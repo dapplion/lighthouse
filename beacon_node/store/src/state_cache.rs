@@ -542,3 +542,38 @@ impl HotHDiffBufferCache {
             .sum()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use types::{Eth1Data, MinimalEthSpec};
+
+    fn buffer() -> HDiffBuffer {
+        let spec = MinimalEthSpec::default_spec();
+        HDiffBuffer::from_state(BeaconState::<MinimalEthSpec>::new(
+            0,
+            Eth1Data::default(),
+            &spec,
+        ))
+    }
+
+    #[test]
+    fn has_room_for_matches_put() {
+        let mut cache = HotHDiffBufferCache::new(1);
+        for (root, slot) in [(1, 8), (2, 4), (3, 4), (4, 6), (5, 2)] {
+            let slot = Slot::new(slot);
+            let expected = cache.has_room_for(slot);
+            assert_eq!(
+                cache.put(Hash256::repeat_byte(root), slot, buffer()),
+                expected
+            );
+        }
+
+        let mut cache = HotHDiffBufferCache::new(2);
+        for (root, slot) in [(1, 8), (2, 4), (3, 16)] {
+            let slot = Slot::new(slot);
+            assert!(cache.has_room_for(slot));
+            assert!(cache.put(Hash256::repeat_byte(root), slot, buffer()));
+        }
+    }
+}
