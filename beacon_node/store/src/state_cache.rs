@@ -289,6 +289,10 @@ impl<E: EthSpec> StateCache<E> {
         {
             return;
         }
+        // Avoid cloning a buffer that the cache would reject.
+        if !self.hdiff_buffers.has_room_for(slot) {
+            return;
+        }
         self.hdiff_buffers.put(state_root, slot, buffer.clone());
     }
 
@@ -461,6 +465,18 @@ impl HotHDiffBufferCache {
         self.hdiff_buffers
             .get(state_root)
             .map(|(_, buffer)| buffer.clone())
+    }
+
+    /// Return `true` if `put` would insert a buffer at `slot`.
+    pub fn has_room_for(&self, slot: Slot) -> bool {
+        self.hdiff_buffers.len() != self.hdiff_buffers.capacity()
+            || self.hdiff_buffers.capacity() > 1
+            || self
+                .hdiff_buffers
+                .iter()
+                .map(|(_, (slot, _))| *slot)
+                .min()
+                .is_some_and(|min_slot| slot < min_slot)
     }
 
     /// Put a value in the cache, making room for it if necessary.
