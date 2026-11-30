@@ -1769,9 +1769,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             );
             return Err(Error::ForkChoicePoisoned);
         }
-        let fork_choice_op =
-            Self::persist_fork_choice_in_batch_standalone(&fork_choice, self.store.get_config())?;
+        let persisted_fork_choice = Self::to_persisted_fork_choice(&fork_choice);
         drop(fork_choice);
+        // Encode and compress without holding the fork choice lock.
+        let fork_choice_op =
+            persisted_fork_choice.as_kv_store_op(FORK_CHOICE_DB_KEY, self.store.get_config())?;
 
         let mut batch = vec![fork_choice_op];
         // Written in the same batch as the fork choice that holds the block.
@@ -1799,11 +1801,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         fork_choice: &BeaconForkChoice<T>,
         store_config: &StoreConfig,
     ) -> Result<KeyValueStoreOp, StoreError> {
-        let persisted_fork_choice = PersistedForkChoice {
+        Self::to_persisted_fork_choice(fork_choice).as_kv_store_op(FORK_CHOICE_DB_KEY, store_config)
+    }
+
+    fn to_persisted_fork_choice(fork_choice: &BeaconForkChoice<T>) -> PersistedForkChoice {
+        PersistedForkChoice {
             fork_choice: fork_choice.to_persisted(),
             fork_choice_store: fork_choice.fc_store().to_persisted(),
-        };
-        persisted_fork_choice.as_kv_store_op(FORK_CHOICE_DB_KEY, store_config)
+        }
     }
 }
 
