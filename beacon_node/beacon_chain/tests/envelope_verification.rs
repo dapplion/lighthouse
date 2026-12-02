@@ -278,9 +278,9 @@ async fn gossip_rejects_signed_envelope_that_does_not_hash_to_the_bid() {
     let signed_envelope = opt_envelope.expect("Gloas block should produce an envelope");
     let builder_index = signed_envelope.message.builder_index;
 
-    // The builder signs an envelope with a wrong parent root under the bid's block hash.
+    // The builder signs an envelope whose payload no longer hashes to the bid's block hash.
     let mut message = signed_envelope.message.clone();
-    message.parent_beacon_block_root = Hash256::repeat_byte(0xff);
+    message.payload.gas_used = message.payload.gas_used.saturating_add(1);
     let epoch = target_slot.epoch(E::slots_per_epoch());
     let domain = harness.spec.get_domain(
         epoch,
