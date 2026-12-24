@@ -8,6 +8,7 @@ mod signed_attestation;
 mod signed_block;
 mod slashing_database;
 pub mod test_utils;
+mod xmss_leaf_tests;
 
 pub mod interchange {
     pub use eip_3076::{Interchange, InterchangeMetadata};
@@ -37,6 +38,13 @@ pub enum NotSafe {
     DisabledValidator(PublicKeyBytes),
     InvalidBlock(InvalidBlock),
     InvalidAttestation(InvalidAttestation),
+    /// The XMSS key has used every leaf up to `last_leaf`, the last one it may sign at.
+    XmssLeavesExhausted {
+        last_leaf: u32,
+    },
+    /// This database was not told where the leaf counter of the XMSS key starts. The key may have
+    /// signed before, so it does not sign.
+    XmssLeafCounterNotStarted,
     PermissionsError,
     IOError(ErrorKind),
     SQLError(String),

@@ -10,10 +10,12 @@ use filesystem::restrict_file_permissions;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use std::fs::File;
+use std::ops::RangeInclusive;
 use std::path::Path;
 use std::time::Duration;
 use tracing::instrument;
 use types::{AttestationData, BeaconBlockHeader, Epoch, Hash256, SignedRoot, Slot};
+use xmss::XmssPublicKey;
 
 type Pool = r2d2::Pool<SqliteConnectionManager>;
 
@@ -151,6 +153,16 @@ impl SlashingDatabase {
                 params![],
             )?;
         }
+
+        // The XMSS keys whose leaf counter was started, each with the first leaf that its
+        // counter may hand out. See `Self::start_xmss_leaf_counter`.
+        txn.execute(
+            "CREATE TABLE IF NOT EXISTS xmss_leaf_counters (
+                xmss_public_key BLOB PRIMARY KEY CHECK(length(xmss_public_key) = 40),
+                first_leaf INTEGER NOT NULL
+            )",
+            params![],
+        )?;
 
         Ok(())
     }
@@ -334,6 +346,69 @@ impl SlashingDatabase {
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?)
+    }
+
+    /// Start the leaf counter of the XMSS key `xmss_public_key`: from now on the key may sign,
+    /// at leaves from `first_leaf` on. If the counter was started before, it is raised to
+    /// `first_leaf` and never lowered.
+    ///
+    /// `first_leaf` must be above every leaf that the key has signed at. A key without a counter
+    /// gets no leaf, so a lost database does not start a used key from its first leaf again.
+    pub fn start_xmss_leaf_counter(
+        &self,
+        txn: &Transaction,
+        xmss_public_key: &XmssPublicKey,
+        first_leaf: u32,
+    ) -> Result<(), NotSafe> {
+        txn.execute(
+            "INSERT INTO xmss_leaf_counters (xmss_public_key, first_leaf) VALUES (?1, ?2)
+             ON CONFLICT (xmss_public_key)
+             DO UPDATE SET first_leaf = MAX(first_leaf, excluded.first_leaf)",
+            params![xmss_public_key.as_bytes().as_slice(), first_leaf],
+        )?;
+        Ok(())
+    }
+
+    /// The first leaf that the XMSS key has not used: 2^32 if it has used them all.
+    fn xmss_leaf_counter(
+        &self,
+        txn: &Transaction,
+        xmss_public_key: &XmssPublicKey,
+    ) -> Result<i64, NotSafe> {
+        txn.query_row(
+            "SELECT first_leaf FROM xmss_leaf_counters WHERE xmss_public_key = ?1",
+            params![xmss_public_key.as_bytes().as_slice()],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(NotSafe::XmssLeafCounterNotStarted)
+    }
+
+    /// Take the next leaf of the XMSS key `xmss_public_key` that is in `leaves`.
+    ///
+    /// Call this in the transaction of the slashing protection check, and sign only after the
+    /// transaction is committed. A leaf that was taken is never handed out again, even if the
+    /// signature is never made.
+    pub fn next_xmss_leaf(
+        &self,
+        txn: &Transaction,
+        xmss_public_key: &XmssPublicKey,
+        leaves: RangeInclusive<u32>,
+    ) -> Result<u32, NotSafe> {
+        let (first_leaf, last_leaf) = leaves.into_inner();
+        let next = self
+            .xmss_leaf_counter(txn, xmss_public_key)?
+            .max(i64::from(first_leaf));
+        if next > i64::from(last_leaf) {
+            return Err(NotSafe::XmssLeavesExhausted { last_leaf });
+        }
+        let leaf_index = u32::try_from(next).map_err(|_| NotSafe::ConsistencyError)?;
+        // An i64 watermark can represent exhaustion after the very last u32 leaf.
+        txn.execute(
+            "UPDATE xmss_leaf_counters SET first_leaf = ?1 WHERE xmss_public_key = ?2",
+            params![next + 1, xmss_public_key.as_bytes().as_slice()],
+        )?;
+        Ok(leaf_index)
     }
 
     /// Check a block proposal from `validator_pubkey` for slash safety.
