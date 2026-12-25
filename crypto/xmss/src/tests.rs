@@ -38,7 +38,7 @@ fn sizes_match_the_spec() {
     assert_eq!(XMSS_SIGNATURE_BYTES_LEN.div_ceil(32), 71);
 }
 
-/// Fixture from leanVM bindings-v0.25.0, crates/lean_xmss/tests/lean_xmss/known_answer.hex.
+/// Fixture from leanVM bindings-v0.26.0, crates/lean_xmss/tests/lean_xmss/known_answer.hex.
 /// The message follows known_seed_and_message in crates/lean_xmss/src/scheme.rs.
 #[test]
 fn verifies_the_lean_xmss_known_answer() {
