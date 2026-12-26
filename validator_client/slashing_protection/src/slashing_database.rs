@@ -1,16 +1,18 @@
 use crate::signed_attestation::InvalidAttestation;
 use crate::signed_block::InvalidBlock;
+use crate::xmss_leaves::XmssLeaves;
 use crate::{NotSafe, Safe, SignedAttestation, SignedBlock, SigningRoot, signing_root_from_row};
 use bls::PublicKeyBytes;
 use eip_3076::{
     Interchange, InterchangeData, InterchangeMetadata, SignedAttestation as InterchangeAttestation,
-    SignedBlock as InterchangeBlock,
+    SignedBlock as InterchangeBlock, XmssLeafCounter,
 };
 use filesystem::restrict_file_permissions;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use std::fs::File;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 use tracing::instrument;
 use types::{AttestationData, BeaconBlockHeader, Epoch, Hash256, SignedRoot, Slot};
@@ -36,6 +38,7 @@ pub const VALIDATORS_ENABLED_CID: i64 = 2;
 #[derive(Debug, Clone)]
 pub struct SlashingDatabase {
     conn_pool: Pool,
+    pub(crate) xmss_leaves: Arc<XmssLeaves>,
 }
 
 /// Whether to check slashability of a message.
@@ -110,7 +113,10 @@ impl SlashingDatabase {
         Self::apply_schema_migrations(&txn)?;
         txn.commit()?;
 
-        Ok(Self { conn_pool })
+        Ok(Self {
+            conn_pool,
+            xmss_leaves: Arc::default(),
+        })
     }
 
     /// Open an existing `SlashingDatabase` from disk.
@@ -118,7 +124,10 @@ impl SlashingDatabase {
     /// This will automatically check for and apply the latest schema migrations.
     pub fn open(path: &Path) -> Result<Self, NotSafe> {
         let conn_pool = Self::open_conn_pool(path)?;
-        let db = Self { conn_pool };
+        let db = Self {
+            conn_pool,
+            xmss_leaves: Arc::default(),
+        };
         db.with_transaction(Self::apply_schema_migrations)?;
         Ok(db)
     }
@@ -152,7 +161,7 @@ impl SlashingDatabase {
             )?;
         }
 
-        Ok(())
+        Self::create_xmss_tables(txn)
     }
 
     /// Open a new connection pool with all of the necessary settings and tweaks.
@@ -821,6 +830,13 @@ impl SlashingDatabase {
             });
         }
 
+        self.change_xmss_counters(|| self.import_interchange_data(interchange))
+    }
+
+    fn import_interchange_data(
+        &self,
+        interchange: Interchange,
+    ) -> Result<Vec<InterchangeImportOutcome>, InterchangeError> {
         // Create a single transaction for the entire batch, which will only be committed if
         // all records are imported successfully.
         let mut conn = self.conn_pool.get()?;
@@ -840,6 +856,16 @@ impl SlashingDatabase {
                     commit = false;
                 }
             }
+        }
+
+        for counter in &interchange.xmss_leaf_counters {
+            self.register_validators_in_txn(std::iter::once(&counter.pubkey), &txn)?;
+            self.raise_xmss_leaf_counter_in_txn(
+                &txn,
+                &counter.pubkey,
+                &counter.xmss_public_key,
+                counter.next_leaf,
+            )?;
         }
 
         if commit {
@@ -958,6 +984,19 @@ impl SlashingDatabase {
             self.list_all_registered_validators(txn)?
         };
 
+        let mut xmss_leaf_counters = vec![];
+        for (validator_id, pubkey) in &to_export {
+            for (xmss_public_key, next_leaf) in
+                Self::xmss_leaf_counters_of_validator(txn, *validator_id)?
+            {
+                xmss_leaf_counters.push(XmssLeafCounter {
+                    pubkey: *pubkey,
+                    xmss_public_key,
+                    next_leaf,
+                });
+            }
+        }
+
         let data = to_export
             .into_iter()
             .map(|(validator_id, pubkey)| {
@@ -978,7 +1017,11 @@ impl SlashingDatabase {
             genesis_validators_root,
         };
 
-        Ok(Interchange { metadata, data })
+        Ok(Interchange {
+            metadata,
+            data,
+            xmss_leaf_counters,
+        })
     }
 
     fn export_interchange_blocks_for_validator(

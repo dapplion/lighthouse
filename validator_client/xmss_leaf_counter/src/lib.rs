@@ -37,6 +37,12 @@ pub struct Batch {
     end: u64,
 }
 
+impl Batch {
+    pub fn remaining(&self) -> u64 {
+        self.end - self.next
+    }
+}
+
 /// The new counter from [`reserve_batch`].
 #[derive(Debug, PartialEq, Eq)]
 pub struct Reservation(u64);
