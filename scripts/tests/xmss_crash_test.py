@@ -28,6 +28,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import time
 
 FS_BYTES = 16 << 20
 RAW_BYTES = 4 << 20
@@ -55,6 +56,12 @@ def kill_after(proc, seconds):
 def kill(args):
     rng = random.Random(args.seed)
     log = os.path.join(args.dir, "released.log")
+    # The first run makes the keys, which takes longer than a run may last.
+    first = start_worker(args, {})
+    deadline = time.monotonic() + 120
+    while not os.path.exists(log) and first.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    kill_after(first, 0)
     signed_in = {}
     killed = runs_that_released = lines = retries = 0
     violations = []
@@ -72,7 +79,7 @@ def kill(args):
     print(f"runs: {args.runs}, killed: {killed}, that released signatures: {runs_that_released}")
     print(f"signatures: {lines}, leaves: {len(signed_in)}, signed again after a crash: {retries}")
     print(f"violations between two runs: {sum(v[3] != v[5] for v in violations)}")
-    return killed == args.runs, violations
+    return killed == args.runs and runs_that_released > args.runs / 2, violations
 
 
 def run(*command):
@@ -184,6 +191,8 @@ def main():
     complete, violations = args.mode(args)
     if args.mode is not check:
         print(f"violations: {len(violations)}")
+        if not complete:
+            print("INCOMPLETE: a worker stopped by itself, or too few runs released a signature")
         for violation in violations[:10]:
             print("  ", violation)
     sys.exit(0 if complete and not violations else 1)
