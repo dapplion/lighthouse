@@ -42,7 +42,6 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .map(|(validator, signer)| XmssKeyToLoad {
                 validator: *validator,
                 xmss_public_key: signer.public_key(),
-                seed_id: signer.seed_id(),
                 window: Window {
                     first: FIRST_LEAF,
                     limit: u64::from(signer.last_leaf()) + 1,

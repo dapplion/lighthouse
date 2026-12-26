@@ -123,8 +123,6 @@ fn sql_leaf(leaf: u64) -> Result<i64, NotSafe> {
 pub struct XmssKeyToLoad {
     pub validator: PublicKeyBytes,
     pub xmss_public_key: XmssPublicKey,
-    /// The fingerprint of the key's seed. A seed signs with one key only.
-    pub seed_id: [u8; 32],
     pub window: Window,
 }
 
@@ -146,15 +144,6 @@ impl SlashingDatabase {
                 leaf_index INTEGER NOT NULL,
                 signing_root BLOB NOT NULL,
                 PRIMARY KEY (xmss_public_key, leaf_index)
-            ) WITHOUT ROWID",
-            params![],
-        )?;
-        // The one key that each seed signs with. Keys of one seed share leaves whatever their
-        // leaf counts, and each has its own counter.
-        txn.execute(
-            "CREATE TABLE IF NOT EXISTS xmss_seeds (
-                seed_id BLOB PRIMARY KEY CHECK(length(seed_id) = 32),
-                xmss_public_key BLOB NOT NULL CHECK(length(xmss_public_key) = 40)
             ) WITHOUT ROWID",
             params![],
         )?;
@@ -264,27 +253,12 @@ impl SlashingDatabase {
     }
 
     /// Lets these keys sign, from their counters on, and returns the next leaf of each. Fails if
-    /// a key has no counter: it may have signed before. Fails if a key's seed is the seed of
-    /// another key that the database knows; otherwise the seed is the key's from then on.
+    /// a key has no counter: it may have signed before.
     pub fn load_xmss_keys(&self, keys: &[XmssKeyToLoad]) -> Result<Vec<u64>, NotSafe> {
         let _counters = self.xmss_leaves.counters.lock();
         let loaded = self.with_transaction(|txn| {
             keys.iter()
                 .map(|key| {
-                    let xmss_public_key = key.xmss_public_key.as_bytes().as_slice();
-                    txn.execute(
-                        "INSERT OR IGNORE INTO xmss_seeds (seed_id, xmss_public_key)
-                         VALUES (?1, ?2)",
-                        params![key.seed_id.as_slice(), xmss_public_key],
-                    )?;
-                    let seed_key: Vec<u8> = txn
-                        .prepare_cached(
-                            "SELECT xmss_public_key FROM xmss_seeds WHERE seed_id = ?1",
-                        )?
-                        .query_row(params![key.seed_id.as_slice()], |row| row.get(0))?;
-                    if seed_key != xmss_public_key {
-                        return Err(NotSafe::XmssSeedOfAnotherKey(key.xmss_public_key));
-                    }
                     let validator_id = self.get_validator_id_in_txn(txn, &key.validator)?;
                     let (owner, counter) = Self::xmss_leaf_counter(txn, &key.xmss_public_key)?
                         .ok_or(NotSafe::XmssLeafCounterNotStarted(key.xmss_public_key))?;

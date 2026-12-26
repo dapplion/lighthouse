@@ -34,9 +34,8 @@ pub struct XmssKeyDefinition {
     /// An ERC-8519 keystore.
     pub keystore_path: PathBuf,
     pub keystore_password_path: PathBuf,
-    /// The key has 2^`log2_leaves` leaves. Never make two keys from one seed with different values:
-    /// they share leaves, and the counter of one does not protect the other. The slashing
-    /// protection database refuses the second.
+    /// The key has 2^`log2_leaves` leaves. Keys of one seed with different values are different
+    /// keys, with different public keys and no one-time key in common.
     pub log2_leaves: u32,
 }
 

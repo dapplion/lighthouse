@@ -154,34 +154,6 @@ async fn refuses_without_spending_a_leaf() {
     assert_eq!(results.next(), Some(Err(unknown)));
 }
 
-/// A seed signs with one key. Two keys of one seed with different leaf counts share leaves, and
-/// each would have its own counter, so the second does not load, in this start or a later one.
-#[tokio::test]
-async fn a_second_key_of_one_seed_does_not_load() {
-    let dir = tempdir().unwrap();
-    let (validator_1, large) = signer(dir.path(), 1);
-    let small = || {
-        let key = xmss_key(1, LOG2_LEAVES - 1);
-        (
-            validator(2),
-            XmssSigner::new(key, dir.path().join("small.frontier")),
-        )
-    };
-    assert_eq!(small().1.seed_id(), large.seed_id());
-    assert_ne!(small().1.public_key(), large.public_key());
-    assert_ne!(signer(dir.path(), 2).1.seed_id(), large.seed_id());
-    let refused = Err(NotSafe::XmssSeedOfAnotherKey(small().1.public_key()));
-
-    let (first, _runtime) = store(dir.path(), false).await;
-    first
-        .load_xmss_signers(vec![(validator_1, large)], Some(1))
-        .unwrap();
-    assert_eq!(first.load_xmss_signers(vec![small()], Some(1)), refused);
-    drop(first);
-    let (second, _runtime) = store(dir.path(), false).await;
-    assert_eq!(second.load_xmss_signers(vec![small()], Some(1)), refused);
-}
-
 #[tokio::test]
 async fn a_validator_under_doppelganger_protection_does_not_sign() {
     let dir = tempdir().unwrap();

@@ -36,7 +36,6 @@ fn load(db: &SlashingDatabase, byte: u8, window: Window) -> Result<Vec<u64>, Not
     db.load_xmss_keys(&[XmssKeyToLoad {
         validator: pubkey(byte.into()),
         xmss_public_key: key(byte),
-        seed_id: [byte; 32],
         window,
     }])
 }
@@ -121,7 +120,6 @@ fn a_key_without_a_counter_does_not_sign() {
     let other = XmssKeyToLoad {
         validator: pubkey(2),
         xmss_public_key: key(1),
-        seed_id: [1; 32],
         window: WINDOW,
     };
     assert_eq!(
@@ -131,40 +129,6 @@ fn a_key_without_a_counter_does_not_sign() {
     db.raise_xmss_leaf_counters(&[(pubkey(2), key(1))], 1)
         .unwrap();
     assert_eq!(db.load_xmss_keys(&[other]), Ok(vec![39]));
-}
-
-/// A seed signs with one key: keys of one seed with different leaf counts share leaves, and each
-/// has its own counter. A second key of a known seed does not load, before or after a restart, and
-/// a load with two keys of one new seed loads neither.
-#[test]
-fn a_second_key_of_one_seed_does_not_load() {
-    let dir = tempdir().unwrap();
-    let db = database(&dir);
-    for i in 2..=4 {
-        db.register_validator(pubkey(i)).unwrap();
-        db.raise_xmss_leaf_counters(&[(pubkey(i), key(i as u8))], FIRST_LEAF)
-            .unwrap();
-    }
-    let key_of_seed = |i: u8, seed: u8| XmssKeyToLoad {
-        validator: pubkey(i.into()),
-        xmss_public_key: key(i),
-        seed_id: [seed; 32],
-        window: WINDOW,
-    };
-    let refused = |i: u8| Err(NotSafe::XmssSeedOfAnotherKey(key(i)));
-    assert_eq!(db.load_xmss_keys(&[key_of_seed(2, 1)]), refused(2));
-    drop(db);
-    let db = SlashingDatabase::open(&path(&dir)).unwrap();
-    assert_eq!(db.load_xmss_keys(&[key_of_seed(2, 1)]), refused(2));
-    assert!(load(&db, 1, WINDOW).is_ok());
-    assert!(load(&db, 2, WINDOW).is_ok());
-
-    assert_eq!(
-        db.load_xmss_keys(&[key_of_seed(3, 3), key_of_seed(4, 3)]),
-        refused(4)
-    );
-    assert!(db.load_xmss_keys(&[key_of_seed(4, 3)]).is_ok());
-    assert_eq!(db.load_xmss_keys(&[key_of_seed(3, 3)]), refused(3));
 }
 
 #[test]
