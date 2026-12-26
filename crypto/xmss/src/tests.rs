@@ -183,16 +183,21 @@ fn cache_reloads_the_key() {
 }
 
 #[test]
-fn refuses_tree_files_of_expanded_keys_below_2_20_leaves() {
-    // A key of `2^20` leaves or more loads from one: `initialized_validators` tests that.
+fn loads_keys_below_2_20_leaves_from_tree_files_of_expanded_keys() {
+    // A key of `2^20` leaves or more converts one: `initialized_validators` tests that.
     let key = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
     let old_tree = lean_xmss::LeanXmssExpandedSecretKey::pruned(&SEED, 11)
         .unwrap()
         .cache_to_bytes();
+    let loaded = XmssSecretKey::from_expanded_cache_bytes(&SEED, key.public_key(), &old_tree);
+    assert_eq!(loaded.unwrap().cache_to_bytes(), key.cache_to_bytes());
+    // Its own tree file, another public key, or the old file with a node changed: refused.
+    let mut changed = old_tree.clone();
+    *changed.last_mut().unwrap() ^= 1;
     for (public_key, bytes) in [
-        (key.public_key(), &old_tree),
         (key.public_key(), &key.cache_to_bytes()),
         (XmssPublicKey::empty(), &old_tree),
+        (key.public_key(), &changed),
     ] {
         assert!(XmssSecretKey::from_expanded_cache_bytes(&SEED, public_key, bytes).is_none());
     }

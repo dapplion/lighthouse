@@ -84,7 +84,7 @@ fn open_signer(
     let tree_error = |e: String| XmssKeyError::Tree(tree_path.clone(), e);
     let key = if tree_path.exists() {
         let tree = fs::read(&tree_path).map_err(|e| tree_error(e.to_string()))?;
-        // A key of `2^20` leaves or more also loads from the tree file of the expanded key.
+        // A key also loads from the tree file of the expanded key, and then replaces it.
         let (key, expanded) = match XmssSecretKey::from_cache_bytes(&seed, public_key, &tree) {
             Some(key) => (Some(key), false),
             None => (
@@ -214,18 +214,22 @@ mod tests {
 
     #[test]
     fn replaces_the_tree_file_of_an_expanded_key() {
-        let dir = tempdir().unwrap();
-        let tree = write_definition_of(&dir, 20, |_| {});
-        let seed = PqAccountSeed::from_bytes([7; 32]).xmss_seed().unwrap();
-        let expanded = lean_xmss::LeanXmssExpandedSecretKey::pruned(&seed, 20).unwrap();
-        let public_key = XmssPublicKey::from(expanded.public_key().to_bytes());
-        let tree_path = dir.path().join(format!("xmss/{public_key}.tree"));
-        fs::create_dir_all(tree_path.parent().unwrap()).unwrap();
-        fs::write(&tree_path, expanded.cache_to_bytes()).unwrap();
+        // Converted at `2^20` leaves and more, hashed again below.
+        for log2_leaves in [LOG2_LEAVES, 20] {
+            let dir = tempdir().unwrap();
+            let tree = write_definition_of(&dir, log2_leaves, |_| {});
+            let seed = PqAccountSeed::from_bytes([7; 32]).xmss_seed().unwrap();
+            let expanded =
+                lean_xmss::LeanXmssExpandedSecretKey::pruned(&seed, log2_leaves).unwrap();
+            let public_key = XmssPublicKey::from(expanded.public_key().to_bytes());
+            let tree_path = dir.path().join(format!("xmss/{public_key}.tree"));
+            fs::create_dir_all(tree_path.parent().unwrap()).unwrap();
+            fs::write(&tree_path, expanded.cache_to_bytes()).unwrap();
 
-        let signers = load_xmss_signers(dir.path()).unwrap();
-        assert_eq!(signers[0].1.public_key(), public_key);
-        assert_eq!(fs::read(&tree_path).unwrap(), tree);
+            let signers = load_xmss_signers(dir.path()).unwrap();
+            assert_eq!(signers[0].1.public_key(), public_key);
+            assert_eq!(fs::read(&tree_path).unwrap(), tree);
+        }
     }
 
     #[test]

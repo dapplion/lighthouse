@@ -8,7 +8,9 @@
 //! and 2264 bytes respectively. A signature carries its own big-endian leaf index.
 
 pub use lean_xmss::LeafIndex;
-use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, LeanXmssTraversalKey};
+use lean_xmss::{
+    LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature, LeanXmssTraversalKey,
+};
 use serde::de::{Deserialize, Deserializer};
 use serde::ser::{Serialize, Serializer};
 use ssz_derive::{Decode, Encode};
@@ -254,12 +256,12 @@ impl XmssSecretKey {
         LeanXmssTraversalKey::from_top_bytes(seed, &public_key, bytes).map(Self)
     }
 
-    /// Reloads a key of `2^20` leaves or more from its seed and the tree file that the expanded key
-    /// kept before this one (level 10 of the tree, 80 MiB for a full key): the level this key
-    /// keeps is hashed from it in seconds, where [`Self::from_seed_pruned`] takes hours for a full
-    /// key. Save its own tree file ([`Self::cache_to_bytes`]) in place of the old one. Returns
-    /// `None` for a smaller key, and as [`Self::from_cache_bytes`] does, with the same caution
-    /// about `public_key`.
+    /// Reloads a key from its seed and the tree file that the expanded key kept before this one
+    /// (level 10 of the tree, 80 MiB for a full key). A key of `2^20` leaves or more hashes the
+    /// level it keeps from it in seconds, where [`Self::from_seed_pruned`] takes hours for a full
+    /// key; a smaller key keeps more than the file holds, and hashes its tree again, in seconds.
+    /// Save its own tree file ([`Self::cache_to_bytes`]) in place of the old one. Returns `None` as
+    /// [`Self::from_cache_bytes`] does, with the same caution about `public_key`.
     pub fn from_expanded_cache_bytes(
         seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN],
         public_key: XmssPublicKey,
@@ -269,7 +271,14 @@ impl XmssSecretKey {
         let height = (u64::from(last) + 1).checked_ilog2()? as usize;
         let public_key = LeanXmssPublicKey::from_bytes(public_key.as_bytes());
         let (k, level) = (traversal_k(height), top_level(height));
-        LeanXmssTraversalKey::from_expanded_cache_bytes(seed, &public_key, bytes, k, level)
+        let converted =
+            LeanXmssTraversalKey::from_expanded_cache_bytes(seed, &public_key, bytes, k, level);
+        if converted.is_some() || height >= 20 {
+            return converted.map(Self);
+        }
+        LeanXmssExpandedSecretKey::from_cache_bytes(seed, &public_key, bytes)?;
+        LeanXmssTraversalKey::generate(seed, height, k, level, threads())
+            .filter(|key| key.public_key() == public_key)
             .map(Self)
     }
 
