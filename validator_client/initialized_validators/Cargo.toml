@@ -31,4 +31,5 @@ yaml_serde = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+lean_xmss = { workspace = true }
 tempfile = { workspace = true }

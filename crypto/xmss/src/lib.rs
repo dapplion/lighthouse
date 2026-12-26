@@ -254,6 +254,25 @@ impl XmssSecretKey {
         LeanXmssTraversalKey::from_top_bytes(seed, &public_key, bytes).map(Self)
     }
 
+    /// Reloads a key of `2^20` leaves or more from its seed and the tree file that the expanded key
+    /// kept before this one (level 10 of the tree, 80 MiB for a full key): the level this key
+    /// keeps is hashed from it in seconds, where [`Self::from_seed_pruned`] takes hours for a full
+    /// key. Save its own tree file ([`Self::cache_to_bytes`]) in place of the old one. Returns
+    /// `None` for a smaller key, and as [`Self::from_cache_bytes`] does, with the same caution
+    /// about `public_key`.
+    pub fn from_expanded_cache_bytes(
+        seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN],
+        public_key: XmssPublicKey,
+        bytes: &[u8],
+    ) -> Option<Self> {
+        let last = LeafIndex::from_le_bytes(bytes.get(4..8)?.try_into().ok()?);
+        let height = (u64::from(last) + 1).checked_ilog2()? as usize;
+        let public_key = LeanXmssPublicKey::from_bytes(public_key.as_bytes());
+        let (k, level) = (traversal_k(height), top_level(height));
+        LeanXmssTraversalKey::from_expanded_cache_bytes(seed, &public_key, bytes, k, level)
+            .map(Self)
+    }
+
     /// The tree file: the leaf range, the traversal's parameter and the level of public nodes the
     /// key keeps. This contains no signing history.
     pub fn cache_to_bytes(&self) -> Vec<u8> {

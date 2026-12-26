@@ -5181,6 +5181,7 @@ dependencies = [
  "bls",
  "eth2_keystore",
  "filesystem",
+ "lean_xmss",
  "lockfile",
  "metrics",
  "p12-keystore",

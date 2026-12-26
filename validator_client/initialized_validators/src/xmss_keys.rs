@@ -7,7 +7,7 @@ use eth2_keystore::PqKeystore;
 use serde::{Deserialize, Serialize};
 use signing_method::{XmssSigner, sync_dir};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use tracing::info;
 use xmss::{XmssPublicKey, XmssSecretKey};
@@ -84,12 +84,25 @@ fn open_signer(
     let tree_error = |e: String| XmssKeyError::Tree(tree_path.clone(), e);
     let key = if tree_path.exists() {
         let tree = fs::read(&tree_path).map_err(|e| tree_error(e.to_string()))?;
-        XmssSecretKey::from_cache_bytes(&seed, public_key, &tree)
+        // A key of `2^20` leaves or more also loads from the tree file of the expanded key.
+        let (key, expanded) = match XmssSecretKey::from_cache_bytes(&seed, public_key, &tree) {
+            Some(key) => (Some(key), false),
+            None => (
+                XmssSecretKey::from_expanded_cache_bytes(&seed, public_key, &tree),
+                true,
+            ),
+        };
+        let key = key
             .filter(|key| {
                 let leaves = u64::from(*key.leaf_indices().end()) + 1;
                 1u64.checked_shl(definition.log2_leaves) == Some(leaves)
             })
-            .ok_or(XmssKeyError::WrongKey(public_key))?
+            .ok_or(XmssKeyError::WrongKey(public_key))?;
+        if expanded {
+            info!(%public_key, "Replacing the tree file of an expanded XMSS key");
+            write_tree(xmss_dir, &tree_path, &key).map_err(|e| tree_error(e.to_string()))?;
+        }
+        key
     } else {
         info!(%public_key, log2_leaves = definition.log2_leaves, "Hashing the tree of an XMSS key");
         let key = XmssSecretKey::from_seed_pruned(&seed, definition.log2_leaves)
@@ -97,23 +110,25 @@ fn open_signer(
         if key.public_key() != public_key {
             return Err(XmssKeyError::WrongKey(public_key));
         }
-        fs::create_dir_all(xmss_dir).map_err(|e| tree_error(e.to_string()))?;
-        // Synced before it gets its name: a tree cut short by a power loss would stop the next start.
-        let partial = tree_path.with_extension("tree.partial");
-        File::create(&partial)
-            .and_then(|mut file| {
-                file.write_all(&key.cache_to_bytes())?;
-                file.sync_all()
-            })
-            .and_then(|()| fs::rename(&partial, &tree_path))
-            // Its name, and the directory's if it is new: without its tree a start hashes it again.
-            .and_then(|()| sync_dir(xmss_dir))
-            .and_then(|()| xmss_dir.parent().map_or(Ok(()), sync_dir))
-            .map_err(|e| tree_error(e.to_string()))?;
+        write_tree(xmss_dir, &tree_path, &key).map_err(|e| tree_error(e.to_string()))?;
         key
     };
     let frontier_path = tree_path.with_extension("frontier");
     Ok(XmssSigner::new(key, frontier_path))
+}
+
+/// Writes the tree file of `key` at `tree_path` in `xmss_dir`.
+fn write_tree(xmss_dir: &Path, tree_path: &Path, key: &XmssSecretKey) -> io::Result<()> {
+    fs::create_dir_all(xmss_dir)?;
+    // Synced before it gets its name: a tree cut short by a power loss would stop the next start.
+    let partial = tree_path.with_extension("tree.partial");
+    let mut file = File::create(&partial)?;
+    file.write_all(&key.cache_to_bytes())?;
+    file.sync_all()?;
+    fs::rename(&partial, tree_path)?;
+    // Its name, and the directory's if it is new: without its tree a start hashes it again.
+    sync_dir(xmss_dir)?;
+    xmss_dir.parent().map_or(Ok(()), sync_dir)
 }
 
 #[cfg(test)]
@@ -125,9 +140,18 @@ mod tests {
     const LOG2_LEAVES: u32 = 11;
 
     fn write_definition(dir: &TempDir, change: impl FnOnce(&mut XmssKeyDefinition)) {
+        write_definition_of(dir, LOG2_LEAVES, change);
+    }
+
+    /// Returns the key's tree file.
+    fn write_definition_of(
+        dir: &TempDir,
+        log2_leaves: u32,
+        change: impl FnOnce(&mut XmssKeyDefinition),
+    ) -> Vec<u8> {
         let account_seed = PqAccountSeed::from_bytes([7; 32]);
         let seed = account_seed.xmss_seed().unwrap();
-        let key = XmssSecretKey::from_seed_pruned(&seed, LOG2_LEAVES).unwrap();
+        let key = XmssSecretKey::from_seed_pruned(&seed, log2_leaves).unwrap();
         let public_key = key.public_key();
         let keystore = PqKeystore::encrypt(
             &account_seed,
@@ -145,7 +169,7 @@ mod tests {
             xmss_public_key: public_key,
             keystore_path: dir.path().join("keystore.json"),
             keystore_password_path: dir.path().join("password.txt"),
-            log2_leaves: LOG2_LEAVES,
+            log2_leaves,
         };
         fs::write(
             &definition.keystore_path,
@@ -159,6 +183,7 @@ mod tests {
             yaml_serde::to_string(&vec![definition]).unwrap(),
         )
         .unwrap();
+        key.cache_to_bytes()
     }
 
     fn load_error(dir: &TempDir) -> XmssKeyError {
@@ -185,6 +210,22 @@ mod tests {
         *tree.last_mut().unwrap() ^= 1;
         fs::write(&tree_path, tree).unwrap();
         assert!(matches_wrong_key(load_error(&dir), public_key));
+    }
+
+    #[test]
+    fn replaces_the_tree_file_of_an_expanded_key() {
+        let dir = tempdir().unwrap();
+        let tree = write_definition_of(&dir, 20, |_| {});
+        let seed = PqAccountSeed::from_bytes([7; 32]).xmss_seed().unwrap();
+        let expanded = lean_xmss::LeanXmssExpandedSecretKey::pruned(&seed, 20).unwrap();
+        let public_key = XmssPublicKey::from(expanded.public_key().to_bytes());
+        let tree_path = dir.path().join(format!("xmss/{public_key}.tree"));
+        fs::create_dir_all(tree_path.parent().unwrap()).unwrap();
+        fs::write(&tree_path, expanded.cache_to_bytes()).unwrap();
+
+        let signers = load_xmss_signers(dir.path()).unwrap();
+        assert_eq!(signers[0].1.public_key(), public_key);
+        assert_eq!(fs::read(&tree_path).unwrap(), tree);
     }
 
     #[test]

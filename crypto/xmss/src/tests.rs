@@ -183,6 +183,22 @@ fn cache_reloads_the_key() {
 }
 
 #[test]
+fn refuses_tree_files_of_expanded_keys_below_2_20_leaves() {
+    // A key of `2^20` leaves or more loads from one: `initialized_validators` tests that.
+    let key = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
+    let old_tree = lean_xmss::LeanXmssExpandedSecretKey::pruned(&SEED, 11)
+        .unwrap()
+        .cache_to_bytes();
+    for (public_key, bytes) in [
+        (key.public_key(), &old_tree),
+        (key.public_key(), &key.cache_to_bytes()),
+        (XmssPublicKey::empty(), &old_tree),
+    ] {
+        assert!(XmssSecretKey::from_expanded_cache_bytes(&SEED, public_key, bytes).is_none());
+    }
+}
+
+#[test]
 fn ssz_and_tree_hash() {
     let raw: Vec<u8> = (0..2264).map(|i| i as u8).collect();
     assert!(<XmssPublicKey as Encode>::is_ssz_fixed_len());
