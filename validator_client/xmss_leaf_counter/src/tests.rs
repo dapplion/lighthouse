@@ -12,7 +12,10 @@ const WINDOW: Window = Window {
 fn reserve_and_load(batch: &mut Batch, counter: u64, size: u64, window: &Window) -> Option<u64> {
     let reservation = reserve_batch(counter, size, window)?;
     let new_counter = reservation.counter();
-    *batch = load_batch(batch, counter, reservation, window);
+    let committed = commit(|| Ok::<_, ()>(vec![((), reservation)])).unwrap();
+    for ((), committed) in committed {
+        *batch = load_batch(batch, counter, committed, window);
+    }
     Some(new_counter)
 }
 
@@ -81,9 +84,19 @@ fn never_lowers_the_counter() {
     assert_eq!(raise_counter(100, 50), 100);
     let batch = Batch { next: 90, end: 95 };
     assert_eq!(
-        load_batch(&batch, 10, Reservation(20), &WINDOW),
+        load_batch(&batch, 10, Committed(Reservation(20)), &WINDOW),
         Batch { next: 90, end: 90 }
     );
+}
+
+#[test]
+fn a_failed_write_commits_nothing() {
+    let reservation = reserve_batch(1, 4, &WINDOW).unwrap();
+    let failed = commit(|| {
+        let _written = [((), reservation)];
+        Err::<Vec<((), Reservation)>, _>("disk full")
+    });
+    assert_eq!(failed, Err("disk full"));
 }
 
 #[test]
