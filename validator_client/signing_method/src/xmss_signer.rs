@@ -52,7 +52,7 @@ impl XmssSigner {
     }
 
     /// Computes ahead what the signature at `leaf_index` needs: a few one-time keys for the next
-    /// leaf, or a rebuild of the key's traversal for a leaf far ahead or behind. Blocking.
+    /// leaf, or a rebuild of the key's traversal for a leaf far ahead. Blocking.
     pub fn prepare(&self, leaf_index: LeafIndex) {
         if self.key.leaf_indices().contains(&leaf_index) {
             self.key.prepare(leaf_index);
