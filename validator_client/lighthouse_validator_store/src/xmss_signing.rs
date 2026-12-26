@@ -53,18 +53,12 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             error!(%xmss_public_key, ?error, "XMSS key cannot sign");
         }
 
-        let to_prepare: Vec<_> = signers.iter().zip(next_leaves).collect();
-        let per_thread = to_prepare.len().div_ceil(threads()).max(1);
-        let epoch = current_epoch::<T, E>(&self.slot_clock);
-        std::thread::scope(|scope| {
-            for part in to_prepare.chunks(per_thread) {
-                scope.spawn(move || {
-                    for ((_, signer), next_leaf) in part {
-                        prepare_xmss_signer(signer, *next_leaf, epoch);
-                    }
-                });
-            }
-        });
+        let to_prepare: Vec<_> = signers
+            .iter()
+            .map(|(_, signer)| signer)
+            .zip(next_leaves)
+            .collect();
+        prepare_xmss_signers(&to_prepare, current_epoch::<T, E>(&self.slot_clock));
         self.xmss_signers.write().extend(
             signers
                 .into_iter()
@@ -138,10 +132,11 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                 if let Err(error) = database.write_xmss_leaves() {
                     warn!(?error, "Failed to reserve XMSS leaves ahead");
                 }
-                let epoch = current_epoch::<T, E>(&slot_clock);
-                for (signer, next_leaf) in next_leaves.values() {
-                    prepare_xmss_signer(signer, *next_leaf, epoch);
-                }
+                let to_prepare: Vec<_> = next_leaves
+                    .values()
+                    .map(|(signer, next_leaf)| (signer.as_ref(), *next_leaf))
+                    .collect();
+                prepare_xmss_signers(&to_prepare, current_epoch::<T, E>(&slot_clock));
             },
             "xmss_signing",
         );
@@ -156,6 +151,22 @@ fn current_epoch<T: SlotClock, E: EthSpec>(slot_clock: &T) -> u64 {
     slot_clock
         .now()
         .map_or(0, |slot| slot.epoch(E::slots_per_epoch()).as_u64())
+}
+
+/// Prepares each key at its next leaf and saves its traversal state, the keys split over every
+/// thread: the first save of an epoch syncs a file for each key, which one thread would do one
+/// after another.
+fn prepare_xmss_signers(signers: &[(&XmssSigner, u64)], epoch: u64) {
+    let per_thread = signers.len().div_ceil(threads()).max(1);
+    std::thread::scope(|scope| {
+        for part in signers.chunks(per_thread) {
+            scope.spawn(move || {
+                for (signer, next_leaf) in part {
+                    prepare_xmss_signer(signer, *next_leaf, epoch);
+                }
+            });
+        }
+    });
 }
 
 fn prepare_xmss_signer(signer: &XmssSigner, next_leaf: u64, epoch: u64) {
