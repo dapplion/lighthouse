@@ -9,6 +9,10 @@ Build the worker, the ignored test `xmss_tests::xmss_crash_worker`:
 
     python3 scripts/tests/xmss_crash_test.py kill <test binary> <empty dir> --runs 200
 
+With `--tamper-states`, before each run it also replaces each key's traversal state file with an
+old copy, another key's, a damaged one or none, at random. The worker checks every signature it
+is given, and stops if one does not verify.
+
 `power` runs it once with its database on ext4 over a dm-log-writes device, then rebuilds the disk
 as a power cut at each flush would leave it, and checks that the database there refuses every leaf
 whose signature was released before. It needs root, the dm-log-writes module and `replay-log`
@@ -53,8 +57,41 @@ def kill_after(proc, seconds):
         return True
 
 
+STATE_CHANGES = ("kept", "old", "another key's", "a byte changed", "cut short", "removed", "garbage")
+
+
+def tamper(args, rng, changes):
+    """Changes each key's state file in one of the ways of STATE_CHANGES, and counts them."""
+    states = {i: os.path.join(args.dir, f"{i}.frontier") for i in range(1, 5)}
+    present = {i: open(path, "rb").read() for i, path in states.items() if os.path.exists(path)}
+    for i, state in present.items():
+        old = states[i] + ".old"
+        if not os.path.exists(old) or rng.random() < 0.2:
+            with open(old, "wb") as f:
+                f.write(state)
+        change = rng.choice(STATE_CHANGES)
+        changes[change] = changes.get(change, 0) + 1
+        other = present.get(i % 4 + 1, b"")
+        changed = {
+            "kept": state,
+            "old": open(old, "rb").read(),
+            "another key's": other,
+            "cut short": state[: rng.randrange(len(state) + 1)],
+            "garbage": rng.randbytes(len(state)),
+        }.get(change)
+        if change == "a byte changed":
+            at = rng.randrange(len(state))
+            changed = state[:at] + bytes([state[at] ^ (1 << rng.randrange(8))]) + state[at + 1 :]
+        if change == "removed":
+            os.remove(states[i])
+        else:
+            with open(states[i], "wb") as f:
+                f.write(changed)
+
+
 def kill(args):
     rng = random.Random(args.seed)
+    changes = {}
     log = os.path.join(args.dir, "released.log")
     # The first run makes the keys, which takes longer than a run may last.
     first = start_worker(args, {})
@@ -66,6 +103,8 @@ def kill(args):
     killed = runs_that_released = lines = retries = 0
     violations = []
     for run in range(args.runs):
+        if args.tamper_states:
+            tamper(args, rng, changes)
         killed += kill_after(start_worker(args, {}), rng.uniform(args.min_s, args.max_s))
         released = open(log).read().splitlines() if os.path.exists(log) else []
         runs_that_released += len(released) > lines
@@ -79,6 +118,8 @@ def kill(args):
     print(f"runs: {args.runs}, killed: {killed}, that released signatures: {runs_that_released}")
     print(f"signatures: {lines}, leaves: {len(signed_in)}, signed again after a crash: {retries}")
     print(f"violations between two runs: {sum(v[3] != v[5] for v in violations)}")
+    if args.tamper_states:
+        print(f"state files before a run: {', '.join(f'{k} {v}' for k, v in sorted(changes.items()))}")
     return killed == args.runs and runs_that_released > args.runs / 2, violations
 
 
@@ -175,6 +216,7 @@ def main():
     mode.add_argument("--min-s", type=float, default=0.1)
     mode.add_argument("--max-s", type=float, default=1.5)
     mode.add_argument("--seed", type=int)
+    mode.add_argument("--tamper-states", action="store_true")
     mode = modes.add_parser("power")
     mode.set_defaults(mode=power)
     mode.add_argument("binary")
