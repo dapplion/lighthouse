@@ -5,7 +5,7 @@ use account_utils::read_password;
 use bls::PublicKeyBytes;
 use eth2_keystore::PqKeystore;
 use serde::{Deserialize, Serialize};
-use signing_method::XmssSigner;
+use signing_method::{XmssSigner, sync_dir};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -106,6 +106,9 @@ fn open_signer(
                 file.sync_all()
             })
             .and_then(|()| fs::rename(&partial, &tree_path))
+            // Its name, and the directory's if it is new: without its tree a start hashes it again.
+            .and_then(|()| sync_dir(xmss_dir))
+            .and_then(|()| xmss_dir.parent().map_or(Ok(()), sync_dir))
             .map_err(|e| tree_error(e.to_string()))?;
         key
     };

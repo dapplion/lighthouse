@@ -18,7 +18,7 @@ use url::Url;
 use web3signer::{ForkInfo, MessageType, SigningRequest, SigningResponse};
 
 pub use web3signer::Web3SignerObject;
-pub use xmss_signer::{XmssSigner, sign_reserved_leaves, verify_signing_root};
+pub use xmss_signer::{XmssSigner, sign_reserved_leaves, sync_dir, verify_signing_root};
 
 mod web3signer;
 mod xmss_signer;

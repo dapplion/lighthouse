@@ -4,7 +4,7 @@ use parking_lot::Mutex;
 use slashing_protection::ReservedLeaf;
 use std::fs::{self, File};
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use types::Hash256;
 use xmss::{LeafIndex, XmssPublicKey, XmssSecretKey, XmssSignature, signing_root_message};
@@ -81,11 +81,25 @@ impl XmssSigner {
             file.write_all(&state)?;
             file.sync_all()?;
             fs::rename(&partial, &self.frontier_path)?;
+            // Without the new name, a start after a power loss moves on from the old state.
+            if let Some(dir) = self.frontier_path.parent() {
+                sync_dir(dir)?;
+            }
             saved.bytes = Some(state);
         }
         saved.epoch = Some(epoch);
         Ok(())
     }
+}
+
+/// Syncs directory `dir`, so that the names just given in it survive a power loss. Only on Unix,
+/// where a directory opens as a file.
+pub fn sync_dir(dir: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    File::open(dir)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = dir;
+    Ok(())
 }
 
 /// Signs each leaf's signing root with the signer beside it, on up to `threads` threads of a pool
