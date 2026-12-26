@@ -5,7 +5,7 @@ use crate::cli::ValidatorClient;
 use crate::duties_service::SelectionProofConfig;
 use builder_store::BuilderStore;
 pub use config::Config;
-use initialized_validators::InitializedValidators;
+use initialized_validators::{InitializedValidators, load_xmss_signers};
 use metrics::set_gauge;
 use monitoring_api::{MonitoringHttpClient, ProcessType};
 use sensitive_url::SensitiveUrl;
@@ -460,6 +460,31 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
             &config.validator_store,
             context.executor.clone(),
         ));
+
+        let xmss_store = validator_store.clone();
+        let validator_dir = config.validator_dir.clone();
+        let xmss_leaf_counter_floor = config.xmss_leaf_counter_floor;
+        let xmss_keys = tokio::task::spawn_blocking(move || {
+            let mut signers = load_xmss_signers(&validator_dir)
+                .map_err(|e| format!("Unable to load XMSS keys: {e:?}"))?;
+            signers.retain(|(validator, _)| xmss_store.has_validator(validator));
+            let count = signers.len();
+            xmss_store
+                .load_xmss_signers(signers, xmss_leaf_counter_floor)
+                .map_err(|e| {
+                    format!(
+                        "Unable to use XMSS keys: {e:?}. If a key has no leaf counter, restore the \
+                         slashing protection database it signed with, or read the help of \
+                         --xmss-leaf-counter-floor."
+                    )
+                })?;
+            Ok::<_, String>(count)
+        })
+        .await
+        .map_err(|e| format!("XMSS key loader stopped: {e}"))??;
+        if xmss_keys > 0 {
+            info!(xmss_keys, "Loaded XMSS keys");
+        }
 
         // Ensure all validators are registered in doppelganger protection.
         validator_store.register_all_in_doppelganger_protection_if_enabled()?;

@@ -14,6 +14,7 @@ use validator_store::{
     Error as StoreError, ProposalData, SignedBlock, SyncMessageToSign, UnsignedBlock,
     ValidatorStore,
 };
+use xmss::XmssSignature;
 
 /// The arguments a service passed to `ValidatorStore::sign_block`.
 #[derive(Debug, Clone)]
@@ -144,6 +145,13 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
         attestations: Vec<AttestationToSign>,
     ) -> impl Stream<Item = Result<Vec<SingleAttestation>, StoreError<Self::Error>>> + Send {
         self.inner.sign_attestations(attestations)
+    }
+
+    async fn sign_xmss_signing_roots(
+        &self,
+        messages: Vec<(PublicKeyBytes, Hash256)>,
+    ) -> Vec<Result<XmssSignature, StoreError<Self::Error>>> {
+        self.inner.sign_xmss_signing_roots(messages).await
     }
 
     async fn sign_validator_registration_data(

@@ -154,6 +154,17 @@ fn init_slashing_protections_flag() {
 }
 
 #[test]
+fn xmss_leaf_counter_floor_flag() {
+    CommandLineTest::new()
+        .run()
+        .with_config(|config| assert_eq!(config.xmss_leaf_counter_floor, None));
+    CommandLineTest::new()
+        .flag("xmss-leaf-counter-floor", Some("7"))
+        .run()
+        .with_config(|config| assert_eq!(config.xmss_leaf_counter_floor, Some(7)));
+}
+
+#[test]
 fn use_long_timeouts_flag() {
     CommandLineTest::new()
         .flag("use-long-timeouts", None)
