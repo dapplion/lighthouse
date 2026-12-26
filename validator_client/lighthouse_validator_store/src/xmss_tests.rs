@@ -12,7 +12,7 @@ use std::time::Duration;
 use task_executor::test_utils::TestRuntime;
 use tempfile::tempdir;
 use types::Spec;
-use xmss::{LeafIndex, XmssSecretKey, signing_root_message};
+use xmss::{LeafIndex, XmssPublicKey, XmssSecretKey, signing_root_message};
 
 type E = Spec;
 type Store = LighthouseValidatorStore<TestingSlotClock, E>;
@@ -225,7 +225,7 @@ async fn concurrent_calls_never_sign_two_roots_at_a_leaf() {
 
 /// Signs until it is killed, over and over on one database: run by
 /// `scripts/tests/xmss_crash_test.py`, which checks what it released. It appends each signature
-/// it is given to `released.log` in `XMSS_CRASH_DIR`, as "key leaf root". The database is in
+/// it is given to `released.log` in `XMSS_CRASH_DIR`, as "key leaf root", and the keys to `keys.txt`. The database is in
 /// `XMSS_CRASH_DB_DIR`, if set. If `XMSS_CRASH_RAW_LOG` names a block device, each line is also
 /// written there, in a sector of its own, and synced.
 #[tokio::test(flavor = "multi_thread")]
@@ -241,9 +241,8 @@ async fn xmss_crash_worker() {
             let tree = dir.join(format!("{i}.tree"));
             let key = match std::fs::read(&tree) {
                 Ok(bytes) => {
-                    let public_key = bytes[bytes.len() - 40..].try_into().unwrap();
-                    let public_key = <[u8; 40]>::into(public_key);
-                    let tree = &bytes[..bytes.len() - 40];
+                    let (tree, public_key) = bytes.split_at(bytes.len() - 40);
+                    let public_key = XmssPublicKey::from_bytes(public_key).unwrap();
                     XmssSecretKey::from_cache_bytes(&[i; 32], public_key, tree).unwrap()
                 }
                 Err(_) => {
@@ -263,6 +262,11 @@ async fn xmss_crash_worker() {
         .enumerate()
         .map(|(i, (validator, signer))| (*validator, (i + 1, signer.public_key())))
         .collect();
+    let keys: String = signers
+        .iter()
+        .map(|(_, signer)| format!("{}\n", signer.public_key()))
+        .collect();
+    std::fs::write(dir.join("keys.txt"), keys).unwrap();
     let new_database = !db_dir.join("slashing.sqlite").exists();
     let (store, _runtime) = store(&db_dir, false).await;
     store
@@ -274,6 +278,11 @@ async fn xmss_crash_worker() {
         .create(true)
         .open(dir.join("released.log"))
         .unwrap();
+    let last_released: Option<Hash256> = std::fs::read_to_string(dir.join("released.log"))
+        .unwrap()
+        .lines()
+        .last()
+        .map(|line| line.split(' ').next_back().unwrap().parse().unwrap());
     let raw_log = std::env::var_os("XMSS_CRASH_RAW_LOG").map(|device| {
         std::fs::OpenOptions::new()
             .write(true)
@@ -301,7 +310,7 @@ async fn xmss_crash_worker() {
         let (store, released, public_keys) = (store.clone(), released.clone(), public_keys.clone());
         tokio::spawn(async move {
             let mut random = start ^ (task + 1).rotate_left(40);
-            let mut last_root = root(random);
+            let mut last_root = last_released.unwrap_or(root(random));
             loop {
                 random ^= random << 13;
                 random ^= random >> 7;
