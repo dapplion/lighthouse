@@ -177,7 +177,7 @@ int_to_bytes = { path = "consensus/int_to_bytes" }
 itertools = "0.14"
 kzg = { path = "crypto/kzg" }
 # leanVM bindings-v0.26.0 with the signing optimizations and traversal keys: local branch xmss-bds-v026
-lean_xmss = { git = "https://github.com/dapplion/leanVM", rev = "b00a773a2c32038f3c97c050b1a167c930039bc0" }
+lean_xmss = { git = "https://github.com/dapplion/leanVM", rev = "22a2b35da8461b02e0cc44cc8942a79244f99f7d" }
 libp2p = { git = "https://github.com/libp2p/rust-libp2p", rev = "9eb8691cd760418305baab4d87c8f4e23573222f", default-features = false, features = ["identify", "yamux", "noise", "dns", "tcp", "tokio", "secp256k1", "macros", "metrics", "quic", "upnp", "gossipsub", "gossipsub-partial-messages"] }
 libp2p-mplex = { git = "https://github.com/libp2p/rust-libp2p", rev = "9eb8691cd760418305baab4d87c8f4e23573222f" }
 lighthouse_network = { path = "beacon_node/lighthouse_network" }
