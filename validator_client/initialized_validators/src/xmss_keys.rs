@@ -84,7 +84,10 @@ fn open_signer(
     let key = if tree_path.exists() {
         let tree = fs::read(&tree_path).map_err(|e| tree_error(e.to_string()))?;
         XmssSecretKey::from_cache_bytes(&seed, public_key, &tree)
-            .filter(|key| u64::from(*key.leaf_indices().end()) + 1 == 1 << definition.log2_leaves)
+            .filter(|key| {
+                let leaves = u64::from(*key.leaf_indices().end()) + 1;
+                1u64.checked_shl(definition.log2_leaves) == Some(leaves)
+            })
             .ok_or(XmssKeyError::WrongKey(public_key))?
     } else {
         info!(%public_key, log2_leaves = definition.log2_leaves, "Hashing the tree of an XMSS key");

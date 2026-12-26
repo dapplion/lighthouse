@@ -467,7 +467,13 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
         let xmss_keys = tokio::task::spawn_blocking(move || {
             let mut signers = load_xmss_signers(&validator_dir)
                 .map_err(|e| format!("Unable to load XMSS keys: {e:?}"))?;
-            signers.retain(|(validator, _)| xmss_store.has_validator(validator));
+            signers.retain(|(validator, _)| {
+                let enabled = xmss_store.has_validator(validator);
+                if !enabled {
+                    warn!(%validator, "XMSS key of a validator that is not enabled");
+                }
+                enabled
+            });
             let count = signers.len();
             xmss_store
                 .load_xmss_signers(signers, xmss_leaf_counter_floor)

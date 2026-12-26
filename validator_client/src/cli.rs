@@ -94,7 +94,8 @@ pub struct ValidatorClient {
                 not know at this leaf, and raise lower counters to it. It MUST be past every leaf \
                 that the keys have ever signed at, or their signatures can be forged. Use 1 for \
                 keys that have never signed. Without this flag, a key without a counter stops the \
-                validator client from starting.",
+                validator client from starting. Remove the flag after one run: if the database is \
+                lost later, it would start the keys at used leaves.",
         display_order = 0
     )]
     pub xmss_leaf_counter_floor: Option<u64>,

@@ -27,7 +27,7 @@ fn benchmark(c: &mut Criterion) {
     let key_16 = XmssSecretKey::from_seed_pruned(&seed, 16).unwrap();
     let mut sign_16 = c.benchmark_group("sign_2^16");
     sign_16.sample_size(60);
-    let mut leaf = 1000;
+    let mut leaf = 1000u32;
     sign_16.bench_function("sequential leaves", |b| {
         b.iter(|| {
             leaf += 1;
