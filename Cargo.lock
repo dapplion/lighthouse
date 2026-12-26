@@ -5504,7 +5504,7 @@ dependencies = [
 [[package]]
 name = "keccak256"
 version = "0.1.0"
-source = "git+https://github.com/dapplion/leanVM?rev=e4d4db60a0d3639ca912e2b934c13bffb9196fdd#e4d4db60a0d3639ca912e2b934c13bffb9196fdd"
+source = "git+https://github.com/dapplion/leanVM?rev=445c5a8fb2cf9f2dea6410d3870cc01744f7508e#445c5a8fb2cf9f2dea6410d3870cc01744f7508e"
 
 [[package]]
 name = "konst"
@@ -5590,7 +5590,7 @@ dependencies = [
 [[package]]
 name = "lean_xmss"
 version = "0.1.0"
-source = "git+https://github.com/dapplion/leanVM?rev=e4d4db60a0d3639ca912e2b934c13bffb9196fdd#e4d4db60a0d3639ca912e2b934c13bffb9196fdd"
+source = "git+https://github.com/dapplion/leanVM?rev=445c5a8fb2cf9f2dea6410d3870cc01744f7508e#445c5a8fb2cf9f2dea6410d3870cc01744f7508e"
 dependencies = [
  "keccak256",
 ]
