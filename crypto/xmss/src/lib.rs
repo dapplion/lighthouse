@@ -315,6 +315,12 @@ impl XmssSecretKey {
         self.0.heap_bytes()
     }
 
+    /// The rebuilds of the key's traversal since it was made or its state loaded, not counting its
+    /// first making.
+    pub fn traversal_rebuilds(&self) -> u64 {
+        self.0.traversal_counts().1
+    }
+
     /// Signs deterministically. Never sign two different messages at the same leaf.
     pub fn sign(
         &self,

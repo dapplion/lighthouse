@@ -64,6 +64,11 @@ impl XmssSigner {
         self.key.heap_bytes()
     }
 
+    /// The rebuilds of the key's traversal since it was made or its state loaded.
+    pub fn key_rebuilds(&self) -> u64 {
+        self.key.traversal_rebuilds()
+    }
+
     /// Writes the state of the key's traversal to disk for the next start, if it changed, and syncs
     /// it, at most once in `epoch`. A start after a crash then moves the traversal on from a state
     /// at most about an epoch of signatures old. Blocking.

@@ -221,6 +221,49 @@ async fn a_restart_keeps_the_counter_and_the_frontier() {
     assert!(signature.unwrap().leaf_index() > last_leaf);
 }
 
+/// A start goes past every leaf reserved before it, up to 48 past the last one used, and a root
+/// signed before it signs again with the same signature without a rebuild of the key's traversal,
+/// with its state file and without. The key has `2^18` leaves, so that a start moves on from the
+/// state, where a smaller key would rebuild its traversal.
+#[tokio::test]
+async fn a_root_signed_before_a_restart_signs_again_without_a_rebuild() {
+    const LOG2_LEAVES: u32 = 18;
+    let fresh = xmss_key(1, LOG2_LEAVES);
+    let tree = fresh.cache_to_bytes();
+    for with_state in [true, false] {
+        let dir = tempdir().unwrap();
+        let state_path = dir.path().join("1.frontier");
+        let signer = || {
+            let key = XmssSecretKey::from_cache_bytes(&[1; 32], fresh.public_key(), &tree).unwrap();
+            vec![(validator(1), XmssSigner::new(key, state_path.clone()))]
+        };
+        let mut signatures = vec![];
+        {
+            let (store, _runtime) = store(dir.path(), false).await;
+            store.load_xmss_signers(signer(), Some(1000)).unwrap();
+            for i in 0..3 {
+                let signature = store.sign_xmss_signing_root(validator(1), root(i)).await;
+                signatures.push(signature.unwrap());
+            }
+            idle(&store).await;
+        }
+        if !with_state {
+            std::fs::remove_file(&state_path).unwrap();
+        }
+        let (store, _runtime) = store(dir.path(), false).await;
+        store.load_xmss_signers(signer(), None).unwrap();
+        for (i, signature) in signatures.iter().enumerate() {
+            let again = store
+                .sign_xmss_signing_root(validator(1), root(i as u64))
+                .await;
+            assert_eq!(again.as_ref(), Ok(signature), "with a state: {with_state}");
+        }
+        let rebuilds = store.xmss_signers.read()[&validator(1)].key_rebuilds();
+        assert_eq!(rebuilds, 0, "with a state: {with_state}");
+        idle(&store).await;
+    }
+}
+
 /// A state file that is old, ahead of the counter, another key's, damaged or of another format
 /// costs the signer time at the next start, and nothing else: every signature released is the
 /// fresh key's at a leaf after every leaf used before, and verifies. The keys have `2^18` leaves,
