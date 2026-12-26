@@ -176,8 +176,8 @@ initialized_validators = { path = "validator_client/initialized_validators" }
 int_to_bytes = { path = "consensus/int_to_bytes" }
 itertools = "0.14"
 kzg = { path = "crypto/kzg" }
-# leanVM bindings-v0.26.0
-lean_xmss = { git = "https://github.com/leanEthereum/leanVM", rev = "5693a0f899bf77f02e59c567e88c8ac22302555a" }
+# leanVM bindings-v0.26.0 with the signing optimizations: github.com/dapplion/leanVM/tree/xmss-sign-opt
+lean_xmss = { git = "https://github.com/dapplion/leanVM", rev = "4728be76d1aee019c5496dcd7f36dd9bc52fa0c2" }
 libp2p = { git = "https://github.com/libp2p/rust-libp2p", rev = "9eb8691cd760418305baab4d87c8f4e23573222f", default-features = false, features = ["identify", "yamux", "noise", "dns", "tcp", "tokio", "secp256k1", "macros", "metrics", "quic", "upnp", "gossipsub", "gossipsub-partial-messages"] }
 libp2p-mplex = { git = "https://github.com/libp2p/rust-libp2p", rev = "9eb8691cd760418305baab4d87c8f4e23573222f" }
 lighthouse_network = { path = "beacon_node/lighthouse_network" }
