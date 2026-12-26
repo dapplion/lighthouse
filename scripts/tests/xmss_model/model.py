@@ -84,13 +84,9 @@ MUTATIONS = {
         "afresh in each transaction (locking_mode NORMAL)",
         "one root per leaf",
     ),
-    "frontier-without-sync": (
-        "the state file is renamed into place without syncing it first: it costs time only",
-        None,
-    ),
     "no-dir-sync": (
-        "neither the state file nor the tree file syncs its directory after the rename: it "
-        "costs time only",
+        "neither the state file nor the tree file syncs its directory after the rename: a lost "
+        "tree file is hashed again, which costs time only",
         None,
     ),
 }
@@ -134,8 +130,10 @@ class File(NamedTuple):
 class Disk(NamedTuple):
     db: Db
     db_durable: Optional[Db]  # with synchronous=OFF: what a power loss keeps for sure
-    tree: File  # xmss/<key>.tree, xmss_keys.rs:84
-    frontier: File  # xmss/<key>.frontier, xmss_keys.rs:117
+    tree: File  # xmss/<key>.tree, xmss_keys.rs:83
+    # xmss/<key>.frontier, xmss_keys.rs:116. Written, never read: a state taken, refused or missing
+    # changes no leaf and no signature (see sign_steps), so its content is left out.
+    frontier: File
 
 
 class Mem(NamedTuple):
@@ -384,21 +382,21 @@ def start_steps(state, slot, proc, thread, cfg):
         proc = set_thread(proc._replace(view=view), thread._replace(pc="tree"))
         yield "open the database and take its lock [lib.rs:247-262]", set_proc(state, slot, proc), None
     elif pc == "tree":
-        # open_signer, xmss_keys.rs:84-115, then XmssSigner::new reads the state file, whose tag
-        # decides whether it is taken (xmss_signer.rs:34-44, traversal.rs:860-871).
+        # open_signer, xmss_keys.rs:83-117, then XmssSigner::new reads the state file, whose tag
+        # decides whether it is taken (xmss_signer.rs:34-44, traversal.rs:868-880).
         if disk.tree.durable in ("good", "unsynced"):
             proc = set_thread(proc, thread._replace(pc="floor"))
             yield (
-                "load the key from its tree file, read the state file [xmss_keys.rs:85-108]",
+                "load the key from its tree file, read the state file [xmss_keys.rs:85-105, 116-117]",
                 set_proc(state, slot, proc),
                 None,
             )
         elif disk.tree.durable == "torn":
-            label = "the tree file does not load: the start fails [xmss_keys.rs:86-104]"
+            label = "the tree file does not load: the start fails [xmss_keys.rs:95-100]"
             yield label, set_proc(state, slot, None), None
         else:
             proc = set_thread(proc, thread._replace(pc="tree_write"))
-            yield "no tree file: hash the tree [xmss_keys.rs:109-114]", set_proc(state, slot, proc), None
+            yield "no tree file: hash the tree [xmss_keys.rs:106-112]", set_proc(state, slot, proc), None
     elif pc == "tree_write":
         tree = disk.tree._replace(pending=(False, False))
         nxt = "tree_rename" if cfg.mutated("tree-without-sync") else "tree_sync"
@@ -509,14 +507,15 @@ def call_steps(state, slot, proc, thread, cfg):
 
 
 def sign_steps(state, slot, proc, thread, cfg):
-    """sign_reserved_leaves and the release, xmss_signer.rs:108-135, xmss_signing.rs:120-129.
+    """sign_reserved_leaves and the release, xmss_signer.rs:113-140, xmss_signing.rs:120-129.
 
-    Signatures are deterministic in the leaf and the root (traversal.rs:896-898), so a signature
-    is its (leaf, root). The signing library may get one wrong, up to `faults` times: a signature
-    that verifies at another leaf, which the signer refuses (xmss_signer.rs:125), or, in no-verify,
-    a path that does not verify. With the checks, such a path is the same as a good one: leanVM
-    rebuilds the traversal and takes the path again (traversal.rs:946-952), and the signer
-    verifies too (xmss_signer.rs:126)."""
+    The batch signs through scheme.rs:402-445. Signatures are deterministic in the leaf and the
+    root (the grind's input and the opening, traversal.rs:1019-1039), so a signature is its (leaf,
+    root). The signing library may get one wrong, up to `faults` times: a signature that verifies
+    at another leaf, which the signer refuses (xmss_signer.rs:130), or, in no-verify, a path that
+    does not verify. With the checks, such a path is the same as a good one: leanVM rebuilds the
+    traversal and takes the path again (traversal.rs:967-973), and the signer verifies too
+    (xmss_signer.rs:131)."""
     jobs = [(i, leaf) for i, leaf in enumerate(thread.leaves) if leaf >= 0]
     kinds = ("good", "wrong leaf") + (("bad path",) if cfg.mutated("no-verify") else ())
     outcomes = [()]
@@ -711,7 +710,7 @@ def write_done(state, slot, proc, thread, w, cfg, label):
 
 
 def save_steps(state, slot, proc, thread, cfg):
-    """XmssSigner::save_frontier, xmss_signer.rs:70-92."""
+    """XmssSigner::save_frontier, xmss_signer.rs:75-97."""
     disk = state.disk
     pc = thread.pc
     if pc == "f_lock":
@@ -719,30 +718,29 @@ def save_steps(state, slot, proc, thread, cfg):
             return
         done = finish_save(proc, thread)
         yield (
-            "no save: saved this epoch, or unchanged [xmss_signer.rs:71-78]",
+            "no save: saved this epoch, or unchanged [xmss_signer.rs:76-83]",
             set_proc(state, slot, done),
             None,
         )
         proc = proc._replace(saving=thread.tid)
         yield (
-            "lock the saved state [xmss_signer.rs:71]",
+            "lock the saved state [xmss_signer.rs:76]",
             set_proc(state, slot, set_thread(proc, thread._replace(pc="f_write"))),
             None,
         )
     elif pc == "f_write":
         frontier = disk.frontier._replace(pending=(False, False))
-        nxt = "f_rename" if cfg.mutated("frontier-without-sync") else "f_sync"
         state = state._replace(disk=disk._replace(frontier=frontier))
         yield (
-            "write frontier.partial [xmss_signer.rs:79-81]",
-            set_proc(state, slot, set_thread(proc, thread._replace(pc=nxt))),
+            "write frontier.partial [xmss_signer.rs:84-86]",
+            set_proc(state, slot, set_thread(proc, thread._replace(pc="f_sync"))),
             None,
         )
     elif pc == "f_sync":
         frontier = disk.frontier._replace(pending=(True, False))
         state = state._replace(disk=disk._replace(frontier=frontier))
         yield (
-            "sync frontier.partial [xmss_signer.rs:82]",
+            "sync frontier.partial [xmss_signer.rs:87]",
             set_proc(state, slot, set_thread(proc, thread._replace(pc="f_rename"))),
             None,
         )
@@ -758,7 +756,7 @@ def save_steps(state, slot, proc, thread, cfg):
             )
             return
         yield (
-            "rename frontier.partial to the state file [xmss_signer.rs:83]",
+            "rename frontier.partial to the state file [xmss_signer.rs:88]",
             set_proc(state, slot, set_thread(proc, thread._replace(pc="f_dsync"))),
             None,
         )
@@ -767,7 +765,7 @@ def save_steps(state, slot, proc, thread, cfg):
         frontier = File("good" if synced else "unsynced", None)
         state = state._replace(disk=disk._replace(frontier=frontier))
         proc = finish_save(proc._replace(saving=None), thread)
-        yield "sync the directory [xmss_signer.rs:85-87]", set_proc(state, slot, proc), None
+        yield "sync the directory [xmss_signer.rs:90-92]", set_proc(state, slot, proc), None
 
 
 def pending_of(file):

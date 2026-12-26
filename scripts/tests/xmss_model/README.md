@@ -57,12 +57,17 @@ A power loss can come between any two steps. These steps are durable:
 
 The model leaves these out of the state, because no step reads them:
 
-- **The signature bytes.** Signing is deterministic in the leaf and the root
-  (`traversal.rs:896-898`), so a signature is its leaf and its root. The traversal gives only
+- **The signature bytes.** The batch signs through `scheme.rs:402-445`. Signing is
+  deterministic in the leaf and the root (the grind's input and the opening,
+  `traversal.rs:1019-1039`), so a signature is its leaf and its root. The traversal gives only
   the path. A wrong path does not verify, and leanVM rebuilds the traversal and takes the path
-  again (`traversal.rs:946-952`).
-- **The content of the state file.** It costs time only. The model keeps whether the file is
-  there, good or torn.
+  again (`traversal.rs:967-973`).
+- **The state file.** The model writes it, with its syncs, but no step reads it: a state that is
+  taken, refused or missing changes no leaf and no signature, as above. So the model cannot show
+  whether its syncs matter. The evidence for that is the code (the leaf comes only from the
+  counter, and every signature is checked before release) and the tests
+  `a_stale_or_damaged_state_file_gives_no_wrong_signature_and_no_used_leaf` and
+  `xmss_crash_test.py kill --tamper-states`.
 
 These constants are small: 2 leaves for each write (32 in the code), 2 remembered roots (128 in
 the code), 64 leaves. A step that only takes a lock goes with the next step under that lock.
@@ -99,12 +104,11 @@ run expects; a run can find others too.
 | restore-without-floor | The known hole: a restore of an old copy, and a start without the floor | `cli.rs:90-101` | one root per leaf |
 | commit-without-sync | `synchronous=OFF`: a power loss can undo a commit | `slashing_database.rs:192-199` | one root per leaf |
 | counters-lock-early | `write_xmss_leaves` releases the counters lock after its commit, before it loads the batch, so an import can run between them | `xmss_leaves.rs:361`, the guard lives to `:430` | one root per leaf |
-| no-leaf-check | The signer releases a signature that verifies, at any leaf | `xmss_signer.rs:125` | one root per leaf |
-| no-verify | Neither leanVM nor the signer verifies before the release | `traversal.rs:946-952`, `xmss_signer.rs:126` | released signatures verify |
+| no-leaf-check | The signer releases a signature that verifies, at any leaf | `xmss_signer.rs:130` | one root per leaf |
+| no-verify | Neither leanVM nor the signer verifies before the release | `traversal.rs:967-973`, `xmss_signer.rs:131` | released signatures verify |
 | tree-without-sync | The tree file is renamed into place without a sync | `xmss_keys.rs:127` | signs again after a restart |
 | lock-shared | A second process opens the database while the first runs, and SQLite reads again at each transaction (`locking_mode` NORMAL) | `slashing_database.rs:194` | one root per leaf |
-| frontier-without-sync | The state file is renamed into place without a sync | `xmss_signer.rs:82` | none |
-| no-dir-sync | No directory sync after the rename of the state file or the tree file | `xmss_signer.rs:85-87`, `xmss_keys.rs:130-131` | none |
+| no-dir-sync | No directory sync after the rename of the state file or the tree file. A lost tree file is hashed again; the state file's half cannot fail in the model (above) | `xmss_signer.rs:90-92`, `xmss_keys.rs:130-131` | none |
 
 ## Step map
 
@@ -112,16 +116,16 @@ Paths are from the repository root. `xmss_leaves.rs` is in
 `validator_client/slashing_protection/src/`, `xmss_signing.rs` in
 `validator_client/lighthouse_validator_store/src/`, `xmss_signer.rs` in
 `validator_client/signing_method/src/`, `xmss_keys.rs` in
-`validator_client/initialized_validators/src/`, and `traversal.rs` in `crates/lean_xmss/src/` of
-the leanVM revision that `Cargo.toml` pins.
+`validator_client/initialized_validators/src/`, and `traversal.rs` and `scheme.rs` in
+`crates/lean_xmss/src/` of the leanVM revision that `Cargo.toml` pins.
 
 | Step in the model | Code |
 |---|---|
 | start a process; open the database and take its lock | `validator_client/src/lib.rs:247-262`, `slashing_database.rs:128-135, 171-199` |
 | no second start while a process runs | `slashing_database.rs:175-181, 192-199`; test `xmss_leaf_tests.rs:364` |
-| load the key from its tree file; the tree file does not load; no tree file: hash the tree | `xmss_keys.rs:84-115` |
+| load the key from its tree file; the tree file does not load; no tree file: hash the tree | `xmss_keys.rs:85-105`, `:95-100`, `:106-112` |
 | write, sync and rename `tree.partial`, sync the directories | `xmss_keys.rs:121-132` |
-| read the state file | `xmss_signer.rs:34-44`, `traversal.rs:860-871` |
+| read the state file | `xmss_keys.rs:116-117`, `xmss_signer.rs:34-44`, `traversal.rs:868-880` |
 | raise the counter to the floor | `xmss_signing.rs:33-39`, `xmss_leaves.rs:157-207` |
 | load the key | `xmss_signing.rs:40-51`, `xmss_leaves.rs:257-303` |
 | the write of the start; prepare the key; the key signs | `xmss_signing.rs:52-66` |
@@ -131,13 +135,13 @@ the leanVM revision that `Cargo.toml` pins.
 | commit | `xmss_leaves.rs:377-415, 433-452`; `xmss_leaf_counter/src/lib.rs:71-103` |
 | drain the records, load the batch | `xmss_leaves.rs:417-430`; `xmss_leaf_counter/src/lib.rs:106-110` |
 | a refused key ends its messages | `xmss_leaves.rs:340-353` |
-| sign and release | `xmss_signing.rs:104-129`, `xmss_signer.rs:108-135`, `traversal.rs:896-955` |
+| sign and release | `xmss_signing.rs:104-129`, `xmss_signer.rs:113-140`, `scheme.rs:402-445`, `traversal.rs:947-975, 1018-1040` |
 | the top-up | `xmss_signing.rs:131-134` |
 | prepare leaf | `xmss_signing.rs:135-139, 172-179` |
-| save: no save; lock; write, sync and rename `frontier.partial`; sync the directory | `xmss_signer.rs:70-92` |
+| save: no save; lock; write, sync and rename `frontier.partial`; sync the directory | `xmss_signer.rs:75-97` |
 | import | `lighthouse_validator_store/src/lib.rs:439-446`, `account_manager/src/validator/slashing_protection.rs:114`, `slashing_database.rs:824-890`, `xmss_leaves.rs:171-207` |
 | copy (export) | `account_manager/src/validator/slashing_protection.rs:209`, `slashing_database.rs:966-1031` |
-| power loss | files: `xmss_keys.rs:121-132`, `xmss_signer.rs:79-87`; database: the SQLite lines above |
+| power loss | files: `xmss_keys.rs:121-132`, `xmss_signer.rs:84-92`; database: the SQLite lines above |
 
 ## What it leaves out
 
@@ -148,5 +152,10 @@ the leanVM revision that `Cargo.toml` pins.
 - SQLite and the file system below the commit point. `scripts/tests/xmss_crash_test.py power`
   tests them on a real disk.
 - A bug that needs more calls, power losses or imports than the bounds.
+- The traversal's window of paths and its rebuilds: a leaf below the window costs a rebuild, time
+  only. The traversal's lock and the nested thread pool, which "no deadlock" does not see.
+- An I/O error in `write_tree`, which stops the start, and the replacement of an expanded key's
+  tree file at load (`xmss_keys.rs:101-104`), whose old and new files both load.
+- An upgrade or a downgrade between versions of the tree or state file.
 - The model keeps a 64-bit fingerprint of each state, as TLC does. A collision can hide a state.
   For 10^7 states the chance is below 10^-5.
