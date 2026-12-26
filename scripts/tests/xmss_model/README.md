@@ -19,8 +19,8 @@ Python 3.8 or later and no packages.
 On one core of an i5-13500, with the default bounds, the run of the code reaches 27,649,173
 states in 14 minutes, needs 6.6 GiB of memory and finds no violation. With `--crashes 1` it
 reaches 6,424,809 states in 3 minutes and needs 1.7 GiB. Each mutation stops at its violation in
-8 s or less. The two controls that should find nothing explore everything: `--all` takes 1 hour
-13 minutes and needs 14.2 GiB.
+11 s or less. The control that should find nothing, `no-dir-sync`, explores everything (73,127,965
+states): `--all` takes 56 minutes and needs 14.2 GiB.
 
 ## What it models
 
