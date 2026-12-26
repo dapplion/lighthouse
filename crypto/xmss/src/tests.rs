@@ -31,6 +31,50 @@ fn signs_only_at_the_leaves_of_the_key() {
     );
 }
 
+/// A batch, and keys that prepared or loaded their subtree, sign as a fresh key does.
+#[test]
+fn batches_and_loaded_frontiers_give_the_same_signatures() {
+    let fresh = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
+    let prepared = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
+    assert_eq!(prepared.frontier_to_bytes(), None);
+    prepared.prepare(1020);
+    let frontier = prepared.frontier_to_bytes().unwrap();
+    let loaded = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
+    assert!(!loaded.load_frontier(&frontier[1..]));
+    assert!(loaded.load_frontier(&frontier));
+
+    for key in [&prepared, &loaded] {
+        let jobs: Vec<_> = (1020..1028)
+            .map(|leaf| {
+                (
+                    key,
+                    signing_root_message(Hash256::repeat_byte(leaf as u8)),
+                    leaf,
+                )
+            })
+            .collect();
+        let signatures = std::sync::Mutex::new(vec![None; jobs.len()]);
+        sign_many(&jobs, 3, |k, signature| {
+            signatures.lock().unwrap()[k] = Some(signature)
+        })
+        .unwrap();
+        for ((_, message, leaf), signature) in jobs.iter().zip(signatures.into_inner().unwrap()) {
+            assert_eq!(signature, Some(fresh.sign(message, *leaf).unwrap()));
+        }
+    }
+
+    let outside = [(&fresh, MESSAGE, 0), (&fresh, MESSAGE, 1 << 11)];
+    let signed = |_, _| panic!("a job was signed");
+    assert_eq!(
+        sign_many(&outside, 2, signed).unwrap_err(),
+        Error::LeafOutOfRange {
+            leaf_index: 1 << 11,
+            first: 0,
+            last: (1 << 11) - 1
+        }
+    );
+}
+
 /// Fixture from leanVM bindings-v0.26.0, crates/lean_xmss/tests/lean_xmss/known_answer.hex.
 /// The message follows known_seed_and_message in crates/lean_xmss/src/scheme.rs.
 #[test]

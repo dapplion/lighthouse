@@ -23,6 +23,32 @@ fn benchmark(c: &mut Criterion) {
         b.iter(|| secret_key.sign(black_box(&message), 0).unwrap())
     });
 
+    // A 2^16-leaf key: each leaf after the last, as a validator signs, then leaves far apart.
+    let key_16 = XmssSecretKey::from_seed_pruned(&seed, 16).unwrap();
+    let mut sign_16 = c.benchmark_group("sign_2^16");
+    sign_16.sample_size(60);
+    let mut leaf = 1000;
+    sign_16.bench_function("sequential leaves", |b| {
+        b.iter(|| {
+            leaf += 1;
+            let mut message = message;
+            message[..4].copy_from_slice(&leaf.to_le_bytes());
+            key_16.sign(black_box(&message), leaf).unwrap()
+        })
+    });
+    let mut x = 0x2545_F491_4F6C_DD1Du64;
+    sign_16.bench_function("random leaves", |b| {
+        b.iter(|| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let mut message = message;
+            message[..8].copy_from_slice(&x.to_le_bytes());
+            key_16.sign(black_box(&message), x as u16 as u32).unwrap()
+        })
+    });
+    sign_16.finish();
+
     c.bench_function("verify", |b| {
         b.iter(|| {
             assert!(verify(

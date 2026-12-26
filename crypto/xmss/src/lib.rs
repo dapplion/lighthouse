@@ -221,12 +221,39 @@ impl XmssSecretKey {
         self.0.leaf_indices()
     }
 
+    /// Hashes ahead what a signature at `leaf_index` needs, so that the first signature after a
+    /// restart does not pay for it. Signatures do not depend on it. Blocking.
+    pub fn prepare(&self, leaf_index: LeafIndex) {
+        self.0.prepare(leaf_index)
+    }
+
+    /// The subtree the key signs in, about 10 KB of public nodes, to give to
+    /// [`Self::load_frontier`] after a restart. `None` until the key has signed or prepared a
+    /// leaf.
+    pub fn frontier_to_bytes(&self) -> Option<Vec<u8>> {
+        self.0.frontier_to_bytes()
+    }
+
+    /// Takes the subtree of [`Self::frontier_to_bytes`] instead of hashing it. Returns `false`,
+    /// and keeps nothing, if the key has signed already or the nodes are not the key's.
+    pub fn load_frontier(&self, bytes: &[u8]) -> bool {
+        self.0.load_frontier(bytes)
+    }
+
     /// Signs deterministically. Never sign two different messages at the same leaf.
     pub fn sign(
         &self,
         message: &[u8; XMSS_MESSAGE_BYTES_LEN],
         leaf_index: LeafIndex,
     ) -> Result<XmssSignature, Error> {
+        self.check_leaf(leaf_index)?;
+        // The upstream signer can panic if it exhausts all randomizer trials.
+        std::panic::catch_unwind(|| lean_xmss::sign(&self.0, message, leaf_index))
+            .map(|signature| XmssSignature(signature.to_bytes()))
+            .map_err(|_| Error::SigningFailed)
+    }
+
+    fn check_leaf(&self, leaf_index: LeafIndex) -> Result<(), Error> {
         let leaves = self.leaf_indices();
         if !leaves.contains(&leaf_index) {
             return Err(Error::LeafOutOfRange {
@@ -235,11 +262,41 @@ impl XmssSecretKey {
                 last: *leaves.end(),
             });
         }
-        // The upstream signer can panic if it exhausts all randomizer trials.
-        std::panic::catch_unwind(|| lean_xmss::sign(&self.0, message, leaf_index))
-            .map(|signature| XmssSignature(signature.to_bytes()))
-            .map_err(|_| Error::SigningFailed)
+        Ok(())
     }
+}
+
+/// Signs each job, a key, a message and a leaf, over up to `threads` threads, and gives job `k`'s
+/// signature to `each(k, signature)` as soon as it is made. The signatures are those of
+/// [`XmssSecretKey::sign`]. Threads without a job join the grinds still running, so one job uses
+/// every thread too. Signs nothing if a leaf is outside its key. Never sign two different
+/// messages at the same leaf.
+pub fn sign_many(
+    jobs: &[(&XmssSecretKey, [u8; XMSS_MESSAGE_BYTES_LEN], LeafIndex)],
+    threads: usize,
+    each: impl Fn(usize, XmssSignature) + Sync,
+) -> Result<(), Error> {
+    for (key, _, leaf_index) in jobs {
+        key.check_leaf(*leaf_index)?;
+    }
+    let jobs: Vec<_> = jobs
+        .iter()
+        .map(|(key, message, leaf_index)| (&key.0, message, *leaf_index))
+        .collect();
+    // The upstream signer can panic if it exhausts all randomizer trials.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        lean_xmss::sign_many_each(&jobs, threads, |k, signature| {
+            each(k, XmssSignature(signature.to_bytes()))
+        })
+    }))
+    .map_err(|_| Error::SigningFailed)
+}
+
+/// The message that a key signs for a 32-byte signing root: the root, padded with zeros.
+pub fn signing_root_message(signing_root: Hash256) -> [u8; XMSS_MESSAGE_BYTES_LEN] {
+    let mut message = [0; XMSS_MESSAGE_BYTES_LEN];
+    message[..signing_root.len()].copy_from_slice(signing_root.as_slice());
+    message
 }
 
 impl fmt::Debug for XmssSecretKey {
