@@ -150,7 +150,8 @@ impl SlashingDatabase {
         Ok(())
     }
 
-    /// Moves the counters of these keys up to `floor`, and starts them there if they have none.
+    /// Moves the counters of these keys up to `floor`, starts them there if they have none, and
+    /// ties each key to the validator beside it.
     /// `floor` must be past every leaf the keys ever signed at: only the operator can know that,
     /// for a key that is new here or a database restored from a copy.
     pub fn raise_xmss_leaf_counters(
@@ -174,14 +175,15 @@ impl SlashingDatabase {
         xmss_public_key: &XmssPublicKey,
         floor: u64,
     ) -> Result<(), NotSafe> {
-        let validator_id = self.get_validator_id_in_txn(txn, validator)?;
+        let validator_id = self.get_validator_id_ignoring_status(txn, validator)?;
         let counter = Self::xmss_leaf_counter(txn, xmss_public_key)?.map_or(0, |(_, next)| next);
         let next_leaf = raise_counter(counter, floor.min(LEAF_LIMIT));
         txn.execute(
             "INSERT INTO xmss_leaf_counters (xmss_public_key, validator_id, next_leaf)
              VALUES (?1, ?2, ?3)
              ON CONFLICT (xmss_public_key)
-             DO UPDATE SET next_leaf = MAX(next_leaf, excluded.next_leaf)",
+             DO UPDATE SET validator_id = excluded.validator_id,
+                 next_leaf = MAX(next_leaf, excluded.next_leaf)",
             params![
                 xmss_public_key.as_bytes().as_slice(),
                 validator_id,

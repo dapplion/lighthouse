@@ -66,11 +66,14 @@ impl SlashingDatabase {
     ///
     /// Error if a database (or any file) already exists at `path`.
     pub fn create(path: &Path) -> Result<Self, NotSafe> {
-        let _file = File::options()
-            .write(true)
-            .read(true)
-            .create_new(true)
-            .open(path)?;
+        // Closed before SQLite locks it: closing any handle to a file drops the process's locks.
+        drop(
+            File::options()
+                .write(true)
+                .read(true)
+                .create_new(true)
+                .open(path)?,
+        );
 
         restrict_file_permissions(path).map_err(|_| NotSafe::PermissionsError)?;
         let conn_pool = Self::open_conn_pool(path)?;
@@ -172,6 +175,9 @@ impl SlashingDatabase {
         let conn_pool = Pool::builder()
             .max_size(POOL_SIZE)
             .connection_timeout(CONNECTION_TIMEOUT)
+            // The lock goes with the connection, and another process could take it in between.
+            .idle_timeout(None)
+            .max_lifetime(None)
             .build(manager)
             .map_err(|e| NotSafe::SQLError(format!("Unable to open database: {:?}", e)))?;
         Ok(conn_pool)
@@ -186,6 +192,8 @@ impl SlashingDatabase {
     fn apply_pragmas(conn: &mut rusqlite::Connection) -> Result<(), rusqlite::Error> {
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+        // On macOS, a plain fsync leaves writes in the drive's cache. No effect elsewhere.
+        conn.pragma_update(None, "fullfsync", true)?;
         Ok(())
     }
 
@@ -858,8 +866,8 @@ impl SlashingDatabase {
             }
         }
 
+        // A counter registers no validator: only a record in `data` does.
         for counter in &interchange.xmss_leaf_counters {
-            self.register_validators_in_txn(std::iter::once(&counter.pubkey), &txn)?;
             self.raise_xmss_leaf_counter_in_txn(
                 &txn,
                 &counter.pubkey,
@@ -1390,6 +1398,8 @@ mod tests {
         let check = |db: &SlashingDatabase| {
             assert_eq!(db.conn_pool.max_size(), POOL_SIZE);
             assert_eq!(db.conn_pool.connection_timeout(), CONNECTION_TIMEOUT);
+            assert_eq!(db.conn_pool.idle_timeout(), None);
+            assert_eq!(db.conn_pool.max_lifetime(), None);
             let conn = db.conn_pool.get().unwrap();
             assert!(
                 conn.pragma_query_value(None, "foreign_keys", |row| { row.get::<_, bool>(0) })

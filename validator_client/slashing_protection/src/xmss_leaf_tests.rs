@@ -123,9 +123,12 @@ fn a_key_without_a_counter_does_not_sign() {
         window: WINDOW,
     };
     assert_eq!(
-        db.load_xmss_keys(&[other]).unwrap_err(),
+        db.load_xmss_keys(std::slice::from_ref(&other)).unwrap_err(),
         NotSafe::XmssKeyOfAnotherValidator(key(1))
     );
+    db.raise_xmss_leaf_counters(&[(pubkey(2), key(1))], 1)
+        .unwrap();
+    assert_eq!(db.load_xmss_keys(&[other]), Ok(vec![39]));
 }
 
 #[test]
@@ -310,6 +313,35 @@ fn an_import_only_raises_a_counter() {
     assert!(i64::from(reserve(&db, [3])[0]) >= counter);
 }
 
+#[test]
+fn an_imported_counter_does_not_register_or_enable_a_validator() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    let counter_only = |validator| {
+        let mut interchange = export(&db);
+        interchange.data.clear();
+        interchange.xmss_leaf_counters = vec![XmssLeafCounter {
+            pubkey: validator,
+            xmss_public_key: key(1),
+            next_leaf: 1000,
+        }];
+        db.import_interchange_info(interchange, DEFAULT_GENESIS_VALIDATORS_ROOT)
+    };
+    counter_only(pubkey(2)).unwrap_err();
+    assert_eq!(counter_on_disk(&db), 1);
+    let unregistered = NotSafe::UnregisteredValidator(pubkey(2));
+    assert_eq!(db.get_validator_id(&pubkey(2)), Err(unregistered));
+
+    db.with_transaction(|txn| {
+        let id = db.get_validator_id_in_txn(txn, &pubkey(1))?;
+        db.update_validator_status(txn, id, false)
+    })
+    .unwrap();
+    counter_only(pubkey(1)).unwrap();
+    assert_eq!(counter_on_disk(&db), 1000);
+    assert_eq!(refusal(&db, 1), NotSafe::DisabledValidator(pubkey(1)));
+}
+
 /// A database put back from a copy cannot tell that it is old: only a floor protects the key.
 #[test]
 fn a_restored_copy_reuses_leaves_without_a_floor() {
@@ -327,11 +359,30 @@ fn a_restored_copy_reuses_leaves_without_a_floor() {
     assert_eq!(reserve(&restored, [1001]), vec![last + 1]);
 }
 
+/// File locks belong to a process, so only another process can show that they are held.
 #[test]
 fn a_second_process_cannot_open_the_database() {
+    let refused_in_another_process = |path: PathBuf| {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "xmss_leaf_tests::open_is_refused"])
+            .env("LOCKED_DATABASE", path)
+            .status()
+            .unwrap()
+            .success()
+    };
     let dir = tempdir().unwrap();
-    let _db = database(&dir);
-    assert!(SlashingDatabase::open(&path(&dir)).is_err());
+    let created = database(&dir);
+    assert!(refused_in_another_process(path(&dir)), "after create");
+    drop(created);
+    let _opened = reopen(&path(&dir));
+    assert!(refused_in_another_process(path(&dir)), "after open");
+}
+
+#[test]
+#[ignore = "run by a_second_process_cannot_open_the_database, in another process"]
+fn open_is_refused() {
+    let path = PathBuf::from(std::env::var_os("LOCKED_DATABASE").unwrap());
+    assert!(SlashingDatabase::open(&path).is_err());
 }
 
 /// Threads sign new roots and roots of each other, while others write and import.
