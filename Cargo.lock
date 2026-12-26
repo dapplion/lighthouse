@@ -5191,12 +5191,15 @@ dependencies = [
  "serde",
  "serde_json",
  "signing_method",
+ "tempfile",
  "tokio",
  "tracing",
  "types",
  "url",
  "validator_dir",
  "validator_metrics",
+ "xmss",
+ "yaml_serde",
  "zeroize",
 ]
 
@@ -6153,6 +6156,8 @@ dependencies = [
  "types",
  "validator_metrics",
  "validator_store",
+ "xmss",
+ "xmss_leaf_counter",
 ]
 
 [[package]]
@@ -9127,11 +9132,15 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "slashing_protection",
  "task_executor",
+ "tempfile",
  "tracing",
  "types",
  "url",
  "validator_metrics",
+ "xmss",
+ "xmss_leaf_counter",
 ]
 
 [[package]]
@@ -10768,6 +10777,7 @@ dependencies = [
  "futures",
  "slashing_protection",
  "types",
+ "xmss",
 ]
 
 [[package]]
@@ -10795,6 +10805,7 @@ dependencies = [
  "tracing",
  "types",
  "validator_store",
+ "xmss",
 ]
 
 [[package]]

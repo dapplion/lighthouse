@@ -18,8 +18,10 @@ use url::Url;
 use web3signer::{ForkInfo, MessageType, SigningRequest, SigningResponse};
 
 pub use web3signer::Web3SignerObject;
+pub use xmss_signer::{XmssSigner, sign_reserved_leaves, verify_signing_root};
 
 mod web3signer;
+mod xmss_signer;
 
 #[derive(Debug, PartialEq)]
 pub enum Error {
@@ -33,6 +35,10 @@ pub enum Error {
     TokioJoin(String),
     MergeForkNotSupported,
     GenesisForkVersionRequired,
+    /// The validator has no XMSS key.
+    NoXmssKey,
+    /// The signature was not made, or does not verify. Its leaf is spent.
+    XmssSigningFailed,
 }
 
 /// Enumerates all messages that can be signed by a validator.
