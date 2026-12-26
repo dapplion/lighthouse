@@ -221,12 +221,13 @@ async fn a_restart_keeps_the_counter_and_the_frontier() {
     assert!(signature.unwrap().leaf_index() > last_leaf);
 }
 
-/// A start goes past every leaf reserved before it, up to 48 past the last one used, and a root
-/// signed before it signs again with the same signature without a rebuild of the key's traversal,
-/// with its state file and without. The key has `2^18` leaves, so that a start moves on from the
-/// state, where a smaller key would rebuild its traversal.
+/// Each start goes past every leaf reserved before it: after a start that signs nothing, the next
+/// one is 64 leaves past the first root's. The roots signed before both starts sign again with the
+/// same signatures and without a rebuild of the key's traversal, with its state file and without.
+/// The key has `2^18` leaves, so that a start moves on from the state, where a smaller key would
+/// rebuild its traversal.
 #[tokio::test]
-async fn a_root_signed_before_a_restart_signs_again_without_a_rebuild() {
+async fn a_root_signed_before_two_restarts_signs_again_without_a_rebuild() {
     const LOG2_LEAVES: u32 = 18;
     let fresh = xmss_key(1, LOG2_LEAVES);
     let tree = fresh.cache_to_bytes();
@@ -247,20 +248,24 @@ async fn a_root_signed_before_a_restart_signs_again_without_a_rebuild() {
             }
             idle(&store).await;
         }
-        if !with_state {
-            std::fs::remove_file(&state_path).unwrap();
+        for start in 0..2 {
+            if !with_state {
+                std::fs::remove_file(&state_path).unwrap();
+            }
+            let (store, _runtime) = store(dir.path(), false).await;
+            store.load_xmss_signers(signer(), None).unwrap();
+            if start == 1 {
+                for (i, signature) in signatures.iter().enumerate() {
+                    let again = store
+                        .sign_xmss_signing_root(validator(1), root(i as u64))
+                        .await;
+                    assert_eq!(again.as_ref(), Ok(signature), "with a state: {with_state}");
+                }
+                let rebuilds = store.xmss_signers.read()[&validator(1)].key_rebuilds();
+                assert_eq!(rebuilds, 0, "with a state: {with_state}");
+            }
+            idle(&store).await;
         }
-        let (store, _runtime) = store(dir.path(), false).await;
-        store.load_xmss_signers(signer(), None).unwrap();
-        for (i, signature) in signatures.iter().enumerate() {
-            let again = store
-                .sign_xmss_signing_root(validator(1), root(i as u64))
-                .await;
-            assert_eq!(again.as_ref(), Ok(signature), "with a state: {with_state}");
-        }
-        let rebuilds = store.xmss_signers.read()[&validator(1)].key_rebuilds();
-        assert_eq!(rebuilds, 0, "with a state: {with_state}");
-        idle(&store).await;
     }
 }
 
@@ -352,9 +357,17 @@ async fn a_stale_or_damaged_state_file_gives_no_wrong_signature_and_no_used_leaf
     for (n, what) in changes.into_iter().enumerate() {
         let good = std::fs::read(state_path(1)).unwrap();
         let mut path_changed = good.clone();
-        // The state's bytes: the window's paths, then the BDS state's height, k and next leaf, then
-        // its path, whose top node changes once in 2^17 leaves.
-        let top_node = 1 + usize::from(good[0]) * 18 * 20 + 10 + 17 * 20;
+        // The state's bytes: the window's leaf count and first leaf, its nodes level by level, then
+        // the BDS state's height, k and next leaf, then its path, whose top node changes once in
+        // 2^17 leaves.
+        let len = u64::from(u32::from_le_bytes(good[..4].try_into().unwrap()));
+        let first = u64::from_le_bytes(good[4..12].try_into().unwrap());
+        let window_nodes: u64 = (0..18)
+            .map(|level| ((first + len - 1) >> level) - (first >> level) + 1)
+            .sum();
+        let bds = 12 + window_nodes as usize * 20;
+        assert_eq!(good[bds..bds + 2], [18, 2], "the BDS state's height and k");
+        let top_node = bds + 10 + 17 * 20;
         path_changed[top_node] ^= 1;
         let (bytes, floor) = match what {
             Change::Old => (previous.clone(), None),

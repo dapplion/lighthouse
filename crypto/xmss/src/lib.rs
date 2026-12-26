@@ -204,7 +204,7 @@ impl XmssSignature {
 }
 
 /// A seed ready to sign: one level of its tree, and a traversal that keeps the paths of the next
-/// leaves, about 65 KB for a full key. Deliberately neither `Clone` nor serializable.
+/// leaves, about 66 KB for a full key. Deliberately neither `Clone` nor serializable.
 pub struct XmssSecretKey(LeanXmssTraversalKey);
 
 impl XmssSecretKey {
@@ -298,13 +298,13 @@ impl XmssSecretKey {
 
     /// Moves the key's traversal on to `leaf_index`, so that a signature there takes its path
     /// without hashing. A leaf far ahead rebuilds the traversal there instead, over every thread,
-    /// and a key without a traversal makes it there; a leaf below the last 64 signed or prepared
+    /// and a key without a traversal makes it there; a leaf below the last 1,024 signed or prepared
     /// leaves it as it is. Signatures do not depend on it. Blocking.
     pub fn prepare(&self, leaf_index: LeafIndex) {
         self.0.prepare_on(leaf_index, threads())
     }
 
-    /// The traversal's state, public nodes and a tag keyed by the seed, up to 43 KB for a full
+    /// The traversal's state, public nodes and a tag keyed by the seed, up to 44 KB for a full
     /// key, to give to [`Self::load_state`] after a restart. `None` until the key has signed or
     /// prepared a leaf.
     pub fn state_to_bytes(&self) -> Option<Vec<u8>> {
