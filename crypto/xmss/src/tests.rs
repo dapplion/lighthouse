@@ -75,6 +75,21 @@ fn batches_and_loaded_frontiers_give_the_same_signatures() {
     );
 }
 
+/// The bytes that `lean_xmss::sign` of leanVM bindings-v0.26.0 gives. A retry signs again, so
+/// other bytes for the same message, after an update, would show two codewords of one leaf.
+#[test]
+fn signatures_are_those_of_the_original_signer() {
+    let secret_key = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
+    let signatures: Vec<u8> = [0, 1023, 1024, 2047]
+        .iter()
+        .flat_map(|leaf| secret_key.sign(&MESSAGE, *leaf).unwrap().to_bytes())
+        .collect();
+    assert_eq!(
+        hex::encode(ethereum_hashing::hash_fixed(&signatures)),
+        "115e428323a17feb0556bcdf10b2bdb7fae30ebae9b2d93db19568dc6c28912e"
+    );
+}
+
 /// Fixture from leanVM bindings-v0.26.0, crates/lean_xmss/tests/lean_xmss/known_answer.hex.
 /// The message follows known_seed_and_message in crates/lean_xmss/src/scheme.rs.
 #[test]

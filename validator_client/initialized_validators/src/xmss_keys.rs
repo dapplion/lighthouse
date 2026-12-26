@@ -6,7 +6,8 @@ use bls::PublicKeyBytes;
 use eth2_keystore::PqKeystore;
 use serde::{Deserialize, Serialize};
 use signing_method::XmssSigner;
-use std::fs;
+use std::fs::{self, File};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use tracing::info;
 use xmss::{XmssPublicKey, XmssSecretKey};
@@ -97,8 +98,13 @@ fn open_signer(
             return Err(XmssKeyError::WrongKey(public_key));
         }
         fs::create_dir_all(xmss_dir).map_err(|e| tree_error(e.to_string()))?;
+        // Synced before it gets its name: a tree cut short by a power loss would stop the next start.
         let partial = tree_path.with_extension("tree.partial");
-        fs::write(&partial, key.cache_to_bytes())
+        File::create(&partial)
+            .and_then(|mut file| {
+                file.write_all(&key.cache_to_bytes())?;
+                file.sync_all()
+            })
             .and_then(|()| fs::rename(&partial, &tree_path))
             .map_err(|e| tree_error(e.to_string()))?;
         key
