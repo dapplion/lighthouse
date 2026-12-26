@@ -176,7 +176,7 @@ initialized_validators = { path = "validator_client/initialized_validators" }
 int_to_bytes = { path = "consensus/int_to_bytes" }
 itertools = "0.14"
 kzg = { path = "crypto/kzg" }
-# leanVM bindings-v0.26.0 with the signing optimizations and traversal keys: local branch xmss-bds-v026
+# leanVM bindings-v0.26.0 with the signing optimizations and traversal keys: github.com/dapplion/leanVM/tree/xmss-sign-opt-bds
 lean_xmss = { git = "https://github.com/dapplion/leanVM", rev = "3b6bb485bd405884b85c2caf3f9a2d199eb95976" }
 libp2p = { git = "https://github.com/libp2p/rust-libp2p", rev = "9eb8691cd760418305baab4d87c8f4e23573222f", default-features = false, features = ["identify", "yamux", "noise", "dns", "tcp", "tokio", "secp256k1", "macros", "metrics", "quic", "upnp", "gossipsub", "gossipsub-partial-messages"] }
 libp2p-mplex = { git = "https://github.com/libp2p/rust-libp2p", rev = "9eb8691cd760418305baab4d87c8f4e23573222f" }
