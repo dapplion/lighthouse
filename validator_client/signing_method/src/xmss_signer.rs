@@ -47,6 +47,11 @@ impl XmssSigner {
         self.public_key
     }
 
+    /// [`XmssSecretKey::seed_id`].
+    pub fn seed_id(&self) -> [u8; 32] {
+        self.key.seed_id()
+    }
+
     pub fn last_leaf(&self) -> LeafIndex {
         *self.key.leaf_indices().end()
     }
@@ -172,6 +177,7 @@ mod tests {
             let key = XmssKeyToLoad {
                 validator,
                 xmss_public_key,
+                seed_id: signer.seed_id(),
                 window: Window {
                     first: 1,
                     limit: 1 << 10,

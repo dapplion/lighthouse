@@ -205,11 +205,24 @@ impl XmssSignature {
 
 /// A seed ready to sign: one level of its tree, and a traversal that keeps the paths of the next
 /// leaves, about 66 KB for a full key. Deliberately neither `Clone` nor serializable.
-pub struct XmssSecretKey(LeanXmssTraversalKey);
+pub struct XmssSecretKey(
+    LeanXmssTraversalKey,
+    /// [`Self::seed_id`].
+    [u8; 32],
+);
+
+/// The start of a seed's fingerprint, apart from every other hash of the seed.
+const SEED_ID_DOMAIN: &[u8] = b"lighthouse xmss seed id";
+
+/// `SHA256(SEED_ID_DOMAIN | seed)`.
+fn seed_id(seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN]) -> [u8; 32] {
+    ethereum_hashing::hash32_concat(SEED_ID_DOMAIN, seed)
+}
 
 impl XmssSecretKey {
     /// Builds a key with leaves `0..2^log2_leaves`, from `2^2` leaves to `2^32` (a full key).
-    /// Never use one seed with two values of `log2_leaves`.
+    /// Never use one seed with two values of `log2_leaves`: the keys share leaves. The slashing
+    /// protection database loads one key for each [`Self::seed_id`].
     ///
     /// This hashes every one-time key over every thread, and can take hours for a full key.
     /// Run it off the async executor and save the tree file ([`Self::cache_to_bytes`]) for future
@@ -227,7 +240,7 @@ impl XmssSecretKey {
         let height = log2_leaves as usize;
         let (k, level) = (traversal_k(height), top_level(height));
         LeanXmssTraversalKey::generate(seed, height, k, level, threads())
-            .map(Self)
+            .map(|key| Self(key, seed_id(seed)))
             .ok_or(Error::TooManyLeaves(log2_leaves))
     }
 
@@ -238,7 +251,8 @@ impl XmssSecretKey {
     pub fn stand_in_full_key(seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN]) -> Option<Self> {
         let height = XMSS_MAX_LOG2_LEAVES as usize;
         let (k, level) = (traversal_k(height), top_level(height));
-        LeanXmssTraversalKey::stand_in(seed, k, level, threads()).map(Self)
+        LeanXmssTraversalKey::stand_in(seed, k, level, threads())
+            .map(|key| Self(key, seed_id(seed)))
     }
 
     /// Reloads a key from its seed and its tree file. Returns `None` if the file's nodes do not
@@ -253,7 +267,8 @@ impl XmssSecretKey {
         bytes: &[u8],
     ) -> Option<Self> {
         let public_key = LeanXmssPublicKey::from_bytes(public_key.as_bytes());
-        LeanXmssTraversalKey::from_top_bytes(seed, &public_key, bytes).map(Self)
+        LeanXmssTraversalKey::from_top_bytes(seed, &public_key, bytes)
+            .map(|key| Self(key, seed_id(seed)))
     }
 
     /// Reloads a key from its seed and the tree file that the expanded key kept before this one
@@ -274,12 +289,12 @@ impl XmssSecretKey {
         let converted =
             LeanXmssTraversalKey::from_expanded_cache_bytes(seed, &public_key, bytes, k, level);
         if converted.is_some() || height >= 20 {
-            return converted.map(Self);
+            return converted.map(|key| Self(key, seed_id(seed)));
         }
         LeanXmssExpandedSecretKey::from_cache_bytes(seed, &public_key, bytes)?;
         LeanXmssTraversalKey::generate(seed, height, k, level, threads())
             .filter(|key| key.public_key() == public_key)
-            .map(Self)
+            .map(|key| Self(key, seed_id(seed)))
     }
 
     /// The tree file: the leaf range, the traversal's parameter and the level of public nodes the
@@ -322,6 +337,12 @@ impl XmssSecretKey {
     /// The bytes of memory the key holds beside itself: its level of the tree and its traversal.
     pub fn heap_bytes(&self) -> usize {
         self.0.heap_bytes()
+    }
+
+    /// A fingerprint of the key's seed: the same for every key made from one seed, whatever its
+    /// leaves, and different for another seed. It reveals nothing of the seed.
+    pub fn seed_id(&self) -> [u8; 32] {
+        self.1
     }
 
     /// The rebuilds of the key's traversal since it was made or its state loaded, not counting its

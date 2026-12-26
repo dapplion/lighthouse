@@ -46,6 +46,9 @@ pub enum NotSafe {
     /// The XMSS key has no leaf left, and signs no new message.
     XmssLeavesExhausted(XmssPublicKey),
     XmssKeyOfAnotherValidator(XmssPublicKey),
+    /// The XMSS key is made from the seed of another key that the database knows. Keys of one seed
+    /// with different leaf counts share leaves, and the counter of one does not protect the other.
+    XmssSeedOfAnotherKey(XmssPublicKey),
     PermissionsError,
     IOError(ErrorKind),
     SQLError(String),

@@ -35,7 +35,8 @@ pub struct XmssKeyDefinition {
     pub keystore_path: PathBuf,
     pub keystore_password_path: PathBuf,
     /// The key has 2^`log2_leaves` leaves. Never make two keys from one seed with different values:
-    /// they share leaves, and the counter of one does not protect the other.
+    /// they share leaves, and the counter of one does not protect the other. The slashing
+    /// protection database refuses the second.
     pub log2_leaves: u32,
 }
 

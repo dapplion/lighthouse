@@ -10,6 +10,7 @@ stand-in-keys = ["lean_xmss/stand-in-keys"]
 
 [dependencies]
 arbitrary = { workspace = true, optional = true }
+ethereum_hashing = { workspace = true }
 ethereum_ssz = { workspace = true }
 ethereum_ssz_derive = { workspace = true }
 hex = { workspace = true }
@@ -20,7 +21,6 @@ tree_hash = { workspace = true }
 
 [dev-dependencies]
 criterion = { workspace = true }
-ethereum_hashing = { workspace = true }
 serde_json = { workspace = true }
 
 [[bench]]
