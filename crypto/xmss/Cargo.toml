@@ -5,6 +5,8 @@ edition = { workspace = true }
 
 [features]
 arbitrary = ["dep:arbitrary"]
+# `XmssSecretKey::stand_in_full_key`, for tests and benchmarks of full keys.
+stand-in-keys = ["lean_xmss/stand-in-keys"]
 
 [dependencies]
 arbitrary = { workspace = true, optional = true }

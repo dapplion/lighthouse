@@ -2,9 +2,10 @@
 
 use parking_lot::Mutex;
 use slashing_protection::ReservedLeaf;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
-use std::{fs, io};
 use types::Hash256;
 use xmss::{LeafIndex, XmssPublicKey, XmssSecretKey, XmssSignature, signing_root_message};
 
@@ -14,21 +15,31 @@ pub struct XmssSigner {
     key: XmssSecretKey,
     public_key: XmssPublicKey,
     frontier_path: PathBuf,
-    saved_frontier: Mutex<Option<Vec<u8>>>,
+    /// Locked before the key's traversal, never after.
+    saved_frontier: Mutex<SavedState>,
+}
+
+/// The key's traversal state on disk.
+struct SavedState {
+    bytes: Option<Vec<u8>>,
+    /// The epoch of the last save, `None` before the first.
+    epoch: Option<u64>,
 }
 
 impl XmssSigner {
-    /// `frontier_path` is where [`Self::save_frontier`] keeps public nodes of the key. A file that
-    /// is missing or not the key's costs time, not safety.
+    /// `frontier_path` is where [`Self::save_frontier`] keeps the state of the key's traversal,
+    /// which the key takes at once if its tag is the key's. A file that is missing, old, damaged
+    /// or not the key's costs time, not safety: the leaf comes from the slashing protection
+    /// database, and every signature is verified before it is released.
     pub fn new(key: XmssSecretKey, frontier_path: PathBuf) -> Self {
-        let saved_frontier = fs::read(&frontier_path)
+        let bytes = fs::read(&frontier_path)
             .ok()
-            .filter(|frontier| key.load_frontier(frontier));
+            .filter(|state| key.load_state(state));
         Self {
             public_key: key.public_key(),
             key,
             frontier_path,
-            saved_frontier: Mutex::new(saved_frontier),
+            saved_frontier: Mutex::new(SavedState { bytes, epoch: None }),
         }
     }
 
@@ -40,25 +51,39 @@ impl XmssSigner {
         *self.key.leaf_indices().end()
     }
 
-    /// Computes ahead what the signature at `leaf_index` needs. Blocking.
+    /// Computes ahead what the signature at `leaf_index` needs: a few one-time keys for the next
+    /// leaf, or a rebuild of the key's traversal for a leaf far ahead or behind. Blocking.
     pub fn prepare(&self, leaf_index: LeafIndex) {
         if self.key.leaf_indices().contains(&leaf_index) {
             self.key.prepare(leaf_index);
         }
     }
 
-    /// Writes what [`Self::prepare`] computed to disk, if it changed, for the next start.
-    pub fn save_frontier(&self) -> io::Result<()> {
+    /// The bytes of memory the key holds beside itself.
+    pub fn key_heap_bytes(&self) -> usize {
+        self.key.heap_bytes()
+    }
+
+    /// Writes the state of the key's traversal to disk for the next start, if it changed, and syncs
+    /// it, at most once in `epoch`. A start after a crash then moves the traversal on from a state
+    /// at most about an epoch of signatures old. Blocking.
+    pub fn save_frontier(&self, epoch: u64) -> io::Result<()> {
         let mut saved = self.saved_frontier.lock();
-        let frontier = self.key.frontier_to_bytes();
-        if let Some(frontier) = &frontier
-            && *saved != Some(frontier.clone())
-        {
-            let partial = self.frontier_path.with_extension("frontier.partial");
-            fs::write(&partial, frontier)?;
-            fs::rename(&partial, &self.frontier_path)?;
-            *saved = Some(frontier.clone());
+        if saved.epoch.is_some_and(|saved_epoch| saved_epoch >= epoch) {
+            return Ok(());
         }
+        let Some(state) = self.key.state_to_bytes() else {
+            return Ok(());
+        };
+        if saved.bytes.as_ref() != Some(&state) {
+            let partial = self.frontier_path.with_extension("frontier.partial");
+            let mut file = File::create(&partial)?;
+            file.write_all(&state)?;
+            file.sync_all()?;
+            fs::rename(&partial, &self.frontier_path)?;
+            saved.bytes = Some(state);
+        }
+        saved.epoch = Some(epoch);
         Ok(())
     }
 }
@@ -183,13 +208,34 @@ mod tests {
         let dir = tempdir().unwrap();
         let other = signer(&dir, 1);
         other.prepare(5);
-        other.save_frontier().unwrap();
+        other.save_frontier(0).unwrap();
         std::fs::rename(dir.path().join("1.frontier"), dir.path().join("2.frontier")).unwrap();
         let signer = signer(&dir, 2);
-        assert_eq!(*signer.saved_frontier.lock(), None);
+        assert_eq!(signer.saved_frontier.lock().bytes, None);
         signer.prepare(5);
-        signer.save_frontier().unwrap();
+        signer.save_frontier(0).unwrap();
         let reloaded = super::tests::signer(&dir, 2);
-        assert!(reloaded.saved_frontier.lock().is_some());
+        assert!(reloaded.saved_frontier.lock().bytes.is_some());
+    }
+
+    /// The state is written once in an epoch, whatever the key signs in it, and synced.
+    #[test]
+    fn the_state_is_saved_once_an_epoch() {
+        let dir = tempdir().unwrap();
+        let signer = signer(&dir, 1);
+        let path = dir.path().join("1.frontier");
+        signer.save_frontier(7).unwrap();
+        assert!(!path.exists(), "no traversal yet");
+        signer.prepare(5);
+        signer.save_frontier(7).unwrap();
+        let saved = std::fs::read(&path).unwrap();
+        signer.prepare(9);
+        signer.save_frontier(7).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), saved);
+        signer.save_frontier(8).unwrap();
+        let moved = std::fs::read(&path).unwrap();
+        assert_ne!(moved, saved);
+        assert_eq!(Some(moved), signer.key.state_to_bytes());
+        assert!(!dir.path().join("1.frontier.partial").exists());
     }
 }

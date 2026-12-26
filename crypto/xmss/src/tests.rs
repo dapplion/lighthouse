@@ -6,7 +6,7 @@ const MESSAGE: [u8; XMSS_MESSAGE_BYTES_LEN] = [0xf2; XMSS_MESSAGE_BYTES_LEN];
 
 #[test]
 fn signs_only_at_the_leaves_of_the_key() {
-    for (log2_leaves, last) in [(0, 0), (4, 15)] {
+    for (log2_leaves, last) in [(2, 3), (4, 15)] {
         let secret_key = XmssSecretKey::from_seed_pruned(&SEED, log2_leaves).unwrap();
         assert_eq!(secret_key.leaf_indices(), 0..=last);
         for leaf in [0, last] {
@@ -29,19 +29,25 @@ fn signs_only_at_the_leaves_of_the_key() {
         XmssSecretKey::from_seed_pruned(&SEED, 33).unwrap_err(),
         Error::TooManyLeaves(33)
     );
+    for log2_leaves in [0, 1] {
+        assert_eq!(
+            XmssSecretKey::from_seed_pruned(&SEED, log2_leaves).unwrap_err(),
+            Error::TooFewLeaves(log2_leaves)
+        );
+    }
 }
 
-/// A batch, and keys that prepared or loaded their subtree, sign as a fresh key does.
+/// A batch, and keys that prepared or loaded their traversal, sign as a fresh key does.
 #[test]
-fn batches_and_loaded_frontiers_give_the_same_signatures() {
+fn batches_and_loaded_states_give_the_same_signatures() {
     let fresh = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
     let prepared = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
-    assert_eq!(prepared.frontier_to_bytes(), None);
+    assert_eq!(prepared.state_to_bytes(), None);
     prepared.prepare(1020);
-    let frontier = prepared.frontier_to_bytes().unwrap();
+    let state = prepared.state_to_bytes().unwrap();
     let loaded = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
-    assert!(!loaded.load_frontier(&frontier[1..]));
-    assert!(loaded.load_frontier(&frontier));
+    assert!(!loaded.load_state(&state[1..]));
+    assert!(loaded.load_state(&state));
 
     for key in [&prepared, &loaded] {
         let jobs: Vec<_> = (1020..1028)
@@ -118,7 +124,8 @@ fn verifies_the_lean_xmss_known_answer() {
     }
 }
 
-/// Public keys and SHA-256 digests of signatures and caches from py-lean-pq 0.26.0.
+/// Public keys and SHA-256 digests of signatures from py-lean-pq 0.26.0. Its cache file is not
+/// the tree file of a key here, which keeps another level.
 #[test]
 fn matches_python_bindings() {
     let vectors = [
@@ -127,7 +134,6 @@ fn matches_python_bindings() {
             3,
             "0x13bb80d0acbf1419e2bc24cc8770229036f262b06852db0526b7f3fe67601bc02cf56bb642ccd43e",
             "9c47332a8b83a735bcfc4820752430841dd68eeef5d59a040ff13d6977add341",
-            "68a3779a9e4117f550d06fe3fa4dc8a819291da7afe90916ae8156b774904a36",
         ),
         // A key that spans two of the subtrees that a signature recomputes.
         (
@@ -135,16 +141,14 @@ fn matches_python_bindings() {
             1024,
             "0xb301c72c6ef85f2fd13b6311971de296d7c46854b8175023797697dbc1353a11b4d06170f59c0379",
             "30090b3c1265d95db8e0877dafacdeeb67fa900a41b48e68fb9c669bc82d20a8",
-            "68a546bfa62877382298c4f2e356f8f73eafaeeb25f03c4b8ef67eebc6269afc",
         ),
     ];
     let digest = |bytes: &[u8]| hex::encode(ethereum_hashing::hash_fixed(bytes));
-    for (log2_leaves, leaf, public_key, signature_digest, cache_digest) in vectors {
+    for (log2_leaves, leaf, public_key, signature_digest) in vectors {
         let secret_key = XmssSecretKey::from_seed_pruned(&SEED, log2_leaves).unwrap();
         let signature = secret_key.sign(&MESSAGE, leaf).unwrap();
         assert_eq!(secret_key.public_key().to_string(), public_key);
         assert_eq!(digest(signature.as_bytes()), signature_digest);
-        assert_eq!(digest(&secret_key.cache_to_bytes()), cache_digest);
     }
 }
 

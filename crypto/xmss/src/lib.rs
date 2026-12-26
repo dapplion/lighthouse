@@ -8,11 +8,12 @@
 //! and 2264 bytes respectively. A signature carries its own big-endian leaf index.
 
 pub use lean_xmss::LeafIndex;
-use lean_xmss::{LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature};
+use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, LeanXmssTraversalKey};
 use serde::de::{Deserialize, Deserializer};
 use serde::ser::{Serialize, Serializer};
 use ssz_derive::{Decode, Encode};
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::ops::RangeInclusive;
 use std::str::FromStr;
 use tree_hash::{Hash256, PackedEncoding, TreeHash, TreeHashType};
@@ -25,6 +26,27 @@ pub const XMSS_SIGNATURE_BYTES_LEN: usize = lean_xmss::SIG_SIZE;
 pub const XMSS_SECRET_KEY_BYTES_LEN: usize = lean_xmss::SECRET_KEY_LEN;
 /// Length of a signed message.
 pub const XMSS_MESSAGE_BYTES_LEN: usize = lean_xmss::MESSAGE_LEN;
+/// The fewest leaves a key can have, `2^2`: a shorter tree has no traversal.
+pub const XMSS_MIN_LOG2_LEAVES: u32 = 2;
+/// The most leaves a key can have, `2^32`: a full key.
+pub const XMSS_MAX_LOG2_LEAVES: u32 = lean_xmss::LOG_LIFETIME as u32;
+
+/// The level of its tree that a key keeps in memory and in its tree file: `2^10` nodes, 20 KB,
+/// level 22 of a full key. Only a rebuild of the key's traversal reads it, and a rebuild hashes
+/// about `3 * 2^level` one-time keys: the level trades memory against the time of a rebuild.
+fn top_level(log2_leaves: usize) -> usize {
+    log2_leaves.saturating_sub(10)
+}
+
+/// The traversal's parameter `k`: the smallest that the key's height allows, which keeps the
+/// fewest nodes, about 3.5 KB for a full key.
+fn traversal_k(log2_leaves: usize) -> usize {
+    2 + log2_leaves % 2
+}
+
+fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, NonZeroUsize::get)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
@@ -36,6 +58,8 @@ pub enum Error {
     SigningFailed,
     #[error("a key cannot have 2^{0} leaves, the maximum is 2^32")]
     TooManyLeaves(u32),
+    #[error("a key cannot have 2^{0} leaves, the minimum is 2^2")]
+    TooFewLeaves(u32),
     #[error("leaf {leaf_index} is outside the leaves {first}..={last} of the key")]
     LeafOutOfRange {
         leaf_index: LeafIndex,
@@ -177,27 +201,49 @@ impl XmssSignature {
     }
 }
 
-/// A seed expanded for signing. Deliberately neither `Clone` nor serializable.
-pub struct XmssSecretKey(LeanXmssExpandedSecretKey);
+/// A seed ready to sign: one level of its tree, and a traversal that keeps the paths of the next
+/// leaves, about 35 KB for a full key. Deliberately neither `Clone` nor serializable.
+pub struct XmssSecretKey(LeanXmssTraversalKey);
 
 impl XmssSecretKey {
-    /// Builds a key with leaves `0..2^log2_leaves`. A full key has `log2_leaves = 32`, the
-    /// maximum. Never use one seed with two values of `log2_leaves`.
+    /// Builds a key with leaves `0..2^log2_leaves`, from `2^2` leaves to `2^32` (a full key).
+    /// Never use one seed with two values of `log2_leaves`.
     ///
-    /// This hashes every one-time key and can take hours for a full key.
-    /// Run it off the async executor and save the public tree cache for future use.
+    /// This hashes every one-time key over every thread, and can take hours for a full key.
+    /// Run it off the async executor and save the tree file ([`Self::cache_to_bytes`]) for future
+    /// use.
     pub fn from_seed_pruned(
         seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN],
         log2_leaves: u32,
     ) -> Result<Self, Error> {
-        LeanXmssExpandedSecretKey::pruned(seed, log2_leaves)
+        if log2_leaves > XMSS_MAX_LOG2_LEAVES {
+            return Err(Error::TooManyLeaves(log2_leaves));
+        }
+        if log2_leaves < XMSS_MIN_LOG2_LEAVES {
+            return Err(Error::TooFewLeaves(log2_leaves));
+        }
+        let height = log2_leaves as usize;
+        let (k, level) = (traversal_k(height), top_level(height));
+        LeanXmssTraversalKey::generate(seed, height, k, level, threads())
             .map(Self)
             .ok_or(Error::TooManyLeaves(log2_leaves))
     }
 
-    /// Reloads a key from its seed and public tree cache. Returns `None` on mismatch.
+    /// A full key whose tree file is made up but for its first node, for tests and benchmarks: its
+    /// signatures at the first `2^22` leaves verify under its own public key, which is not the
+    /// seed's. It hashes `2^22` one-time keys, where a real full key hashes `2^32`.
+    #[cfg(feature = "stand-in-keys")]
+    pub fn stand_in_full_key(seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN]) -> Option<Self> {
+        let height = XMSS_MAX_LOG2_LEAVES as usize;
+        let (k, level) = (traversal_k(height), top_level(height));
+        LeanXmssTraversalKey::stand_in(seed, k, level, threads()).map(Self)
+    }
+
+    /// Reloads a key from its seed and its tree file. Returns `None` if the file's nodes do not
+    /// hash to `public_key`. The key has no traversal yet: [`Self::load_state`] gives it the one
+    /// saved, and the first [`Self::prepare`] or signature moves on from there, or rebuilds it.
     ///
-    /// The caller must authenticate `public_key` independently of the cache. An attacker
+    /// The caller must authenticate `public_key` independently of the file. An attacker
     /// who can replace both could cause reuse of a one-time key.
     pub fn from_cache_bytes(
         seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN],
@@ -205,12 +251,13 @@ impl XmssSecretKey {
         bytes: &[u8],
     ) -> Option<Self> {
         let public_key = LeanXmssPublicKey::from_bytes(public_key.as_bytes());
-        LeanXmssExpandedSecretKey::from_cache_bytes(seed, &public_key, bytes).map(Self)
+        LeanXmssTraversalKey::from_top_bytes(seed, &public_key, bytes).map(Self)
     }
 
-    /// The public leaf range and cached tree nodes. This contains no signing history.
+    /// The tree file: the leaf range, the traversal's parameter and the level of public nodes the
+    /// key keeps. This contains no signing history.
     pub fn cache_to_bytes(&self) -> Vec<u8> {
-        self.0.cache_to_bytes()
+        self.0.top_to_bytes()
     }
 
     pub fn public_key(&self) -> XmssPublicKey {
@@ -221,23 +268,32 @@ impl XmssSecretKey {
         self.0.leaf_indices()
     }
 
-    /// Hashes ahead what a signature at `leaf_index` needs, so that the first signature after a
-    /// restart does not pay for it. Signatures do not depend on it. Blocking.
+    /// Moves the key's traversal on to `leaf_index`, so that a signature there takes its path
+    /// without hashing. A leaf below the last 16 signed or prepared, or far ahead, rebuilds the
+    /// traversal there instead, over every thread; a key without a traversal makes it there.
+    /// Signatures do not depend on it. Blocking.
     pub fn prepare(&self, leaf_index: LeafIndex) {
-        self.0.prepare(leaf_index)
+        self.0.prepare_on(leaf_index, threads())
     }
 
-    /// The subtree the key signs in, about 10 KB of public nodes, to give to
-    /// [`Self::load_frontier`] after a restart. `None` until the key has signed or prepared a
-    /// leaf.
-    pub fn frontier_to_bytes(&self) -> Option<Vec<u8>> {
-        self.0.frontier_to_bytes()
+    /// The traversal's state, public nodes and a tag keyed by the seed, up to 12.3 KB for a full
+    /// key, to give to [`Self::load_state`] after a restart. `None` until the key has signed or
+    /// prepared a leaf.
+    pub fn state_to_bytes(&self) -> Option<Vec<u8>> {
+        self.0.state_to_bytes()
     }
 
-    /// Takes the subtree of [`Self::frontier_to_bytes`] instead of hashing it. Returns `false`,
-    /// and keeps nothing, if the key has signed already or the nodes are not the key's.
-    pub fn load_frontier(&self, bytes: &[u8]) -> bool {
-        self.0.load_frontier(bytes)
+    /// Takes the state of [`Self::state_to_bytes`] in place of the traversal. Returns `false`,
+    /// and keeps nothing, if its tag is not this key's. A state that is old costs moving on at the
+    /// next prepare or signature, or a rebuild; one that is wrong anyway costs a rebuild: every
+    /// signature is verified before it is returned.
+    pub fn load_state(&self, bytes: &[u8]) -> bool {
+        self.0.load_state(bytes)
+    }
+
+    /// The bytes of memory the key holds beside itself: its level of the tree and its traversal.
+    pub fn heap_bytes(&self) -> usize {
+        self.0.heap_bytes()
     }
 
     /// Signs deterministically. Never sign two different messages at the same leaf.
@@ -248,7 +304,7 @@ impl XmssSecretKey {
     ) -> Result<XmssSignature, Error> {
         self.check_leaf(leaf_index)?;
         // The upstream signer can panic if it exhausts all randomizer trials.
-        std::panic::catch_unwind(|| lean_xmss::sign(&self.0, message, leaf_index))
+        std::panic::catch_unwind(|| self.0.sign(message, leaf_index))
             .map(|signature| XmssSignature(signature.to_bytes()))
             .map_err(|_| Error::SigningFailed)
     }
@@ -285,9 +341,12 @@ pub fn sign_many(
         .collect();
     // The upstream signer can panic if it exhausts all randomizer trials.
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        lean_xmss::sign_many_each(&jobs, threads, |k, signature| {
-            each(k, XmssSignature(signature.to_bytes()))
-        })
+        lean_xmss::sign_many_traversal_while(
+            &jobs,
+            threads,
+            |_| true,
+            |k, signature| each(k, XmssSignature(signature.to_bytes())),
+        )
     }))
     .map_err(|_| Error::SigningFailed)
 }

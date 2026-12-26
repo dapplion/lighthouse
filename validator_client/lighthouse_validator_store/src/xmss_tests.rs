@@ -24,8 +24,12 @@ fn validator(i: u8) -> PublicKeyBytes {
 }
 
 fn keypair(i: u8) -> Keypair {
+    keypair_of(i.into())
+}
+
+fn keypair_of(i: u16) -> Keypair {
     let mut secret = [0; 32];
-    secret[31] = i;
+    secret[30..].copy_from_slice(&i.to_be_bytes());
     let sk = SecretKey::deserialize(&secret).unwrap();
     Keypair::from_components(sk.public_key(), sk)
 }
@@ -47,11 +51,20 @@ fn root(i: u64) -> Hash256 {
 
 /// A store with validators 1 to 4 and its database in `dir`.
 async fn store(dir: &Path, doppelganger_protection: bool) -> (Arc<Store>, TestRuntime) {
+    store_of(dir, doppelganger_protection, 4).await
+}
+
+/// A store with validators 1 to `count` and its database in `dir`.
+async fn store_of(
+    dir: &Path,
+    doppelganger_protection: bool,
+    count: u16,
+) -> (Arc<Store>, TestRuntime) {
     // A remote signer needs no keystore, and is never called.
-    let definitions = (1..=4)
+    let definitions = (1..=count)
         .map(|i| ValidatorDefinition {
             enabled: true,
-            voting_public_key: keypair(i).pk,
+            voting_public_key: keypair_of(i).pk,
             graffiti: None,
             suggested_fee_recipient: None,
             gas_limit: None,
@@ -73,9 +86,8 @@ async fn store(dir: &Path, doppelganger_protection: bool) -> (Arc<Store>, TestRu
             .await
             .unwrap();
     let database = SlashingDatabase::open_or_create(&dir.join("slashing.sqlite")).unwrap();
-    database
-        .register_validators((1..=4).map(validator).collect::<Vec<_>>().iter())
-        .unwrap();
+    let voting_keys: Vec<PublicKeyBytes> = (1..=count).map(|i| keypair_of(i).pk.into()).collect();
+    database.register_validators(voting_keys.iter()).unwrap();
     let slot_clock = TestingSlotClock::new(
         Slot::new(0),
         Duration::from_secs(0),
@@ -158,35 +170,136 @@ async fn a_validator_under_doppelganger_protection_does_not_sign() {
     );
 }
 
+/// Waits for the work after the signatures, which holds the signer and the database.
+async fn idle(store: &Store) {
+    let signers: Vec<_> = store.xmss_signers.read().values().cloned().collect();
+    for signer in signers {
+        while Arc::strong_count(&signer) > 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_restart_keeps_the_counter_and_the_frontier() {
     let dir = tempdir().unwrap();
+    let state_path = dir.path().join("1.frontier");
     let last_leaf = {
         let (store, _runtime) = store(dir.path(), false).await;
         let signers = vec![signer(dir.path(), 1)];
         store.load_xmss_signers(signers, Some(1000)).unwrap();
+        let at_start = std::fs::read(&state_path).unwrap();
         let messages = (0..40).map(|i| (validator(1), root(i))).collect();
-        let signatures = store.sign_xmss_signing_roots(messages).await;
-        // The database is locked until the work after the signatures is done.
-        while Arc::strong_count(&store.xmss_signers.read()[&validator(1)]) > 1 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-        signatures[39].as_ref().unwrap().leaf_index()
+        store.sign_xmss_signing_roots(messages).await;
+        idle(&store).await;
+        // Once an epoch: the state of the start stays until the next epoch's signature.
+        assert_eq!(std::fs::read(&state_path).unwrap(), at_start);
+        store.slot_clock.set_slot(1000 + E::slots_per_epoch());
+        let signature = store.sign_xmss_signing_root(validator(1), root(40)).await;
+        idle(&store).await;
+        assert_ne!(std::fs::read(&state_path).unwrap(), at_start);
+        signature.unwrap().leaf_index()
     };
-    let frontier = std::fs::read(dir.path().join("1.frontier")).unwrap();
+    // The key takes the state as it is, and signs on from it as a fresh key does.
+    let state = std::fs::read(&state_path).unwrap();
     let key = xmss_key(1, LOG2_LEAVES);
-    key.prepare(last_leaf + 1);
-    assert_eq!(Some(&frontier), key.frontier_to_bytes().as_ref());
+    assert!(key.load_state(&state));
+    assert_eq!(Some(&state), key.state_to_bytes().as_ref());
+    let message = signing_root_message(root(41));
+    let fresh = xmss_key(1, LOG2_LEAVES).sign(&message, last_leaf + 1);
+    assert_eq!(key.sign(&message, last_leaf + 1), fresh);
     let (_, loaded) = signer(dir.path(), 1);
-    std::fs::remove_file(dir.path().join("1.frontier")).unwrap();
-    loaded.save_frontier().unwrap();
-    assert!(!dir.path().join("1.frontier").exists(), "not loaded");
+    std::fs::remove_file(&state_path).unwrap();
+    loaded.save_frontier(0).unwrap();
+    assert!(!state_path.exists(), "not loaded");
+    std::fs::write(&state_path, &state).unwrap();
 
     let (store, _runtime) = store(dir.path(), false).await;
     let signers = vec![signer(dir.path(), 1)];
     store.load_xmss_signers(signers, None).unwrap();
     let signature = store.sign_xmss_signing_root(validator(1), root(41)).await;
     assert!(signature.unwrap().leaf_index() > last_leaf);
+}
+
+/// A state file that is old, ahead of the counter, another key's, damaged or of another format
+/// costs the signer time at the next start, and nothing else: every signature released is the
+/// fresh key's at a leaf after every leaf used before, and verifies.
+#[tokio::test]
+async fn a_stale_or_damaged_state_file_gives_no_wrong_signature_and_no_used_leaf() {
+    let dir = tempdir().unwrap();
+    let state_path = |i: u8| dir.path().join(format!("{i}.frontier"));
+    let fresh = [1, 2].map(|i| xmss_key(i, LOG2_LEAVES));
+    let mut used = HashMap::new();
+    let mut root_number = 0;
+    let mut first_state = None;
+    let mut sign_and_check = async |floor: Option<u64>, epoch: u64| {
+        let (store, _runtime) = store(dir.path(), false).await;
+        store
+            .slot_clock
+            .set_slot(1000 + epoch * E::slots_per_epoch());
+        let signers = vec![signer(dir.path(), 1), signer(dir.path(), 2)];
+        store.load_xmss_signers(signers, floor).unwrap();
+        for _ in 0..3 {
+            let messages: Vec<_> = (0..5)
+                .map(|j| (validator(j % 2 + 1), root(root_number + u64::from(j))))
+                .collect();
+            root_number += 5;
+            let signatures = store.sign_xmss_signing_roots(messages.clone()).await;
+            for ((validator_key, signing_root), signature) in messages.iter().zip(signatures) {
+                let signature = signature.unwrap();
+                let i = if *validator_key == validator(1) { 0 } else { 1 };
+                let leaf = signature.leaf_index();
+                let message = signing_root_message(*signing_root);
+                assert_eq!(Ok(&signature), fresh[i].sign(&message, leaf).as_ref());
+                let public_key = fresh[i].public_key();
+                assert!(verify_signing_root(&public_key, *signing_root, &signature));
+                let previous = used.insert((i, leaf), *signing_root);
+                assert_eq!(previous, None, "leaf {leaf} of key {i} used again");
+            }
+            idle(&store).await;
+        }
+        store
+            .slot_clock
+            .set_slot(1000 + (epoch + 1) * E::slots_per_epoch());
+        let last = store
+            .sign_xmss_signing_root(validator(1), root(root_number))
+            .await;
+        root_number += 1;
+        let leaf = last.unwrap().leaf_index();
+        assert_eq!(used.insert((0, leaf), root(root_number - 1)), None);
+        idle(&store).await;
+    };
+    sign_and_check(Some(1), 0).await;
+    first_state.get_or_insert_with(|| std::fs::read(state_path(1)).unwrap());
+    sign_and_check(None, 2).await;
+
+    let good = std::fs::read(state_path(1)).unwrap();
+    let ahead = {
+        let key = xmss_key(1, LOG2_LEAVES);
+        key.prepare(2000);
+        key.state_to_bytes().unwrap()
+    };
+    let mut flipped = good.clone();
+    flipped[good.len() / 2] ^= 1;
+    let damaged: Vec<(&str, Vec<u8>)> = vec![
+        ("old", first_state.clone().unwrap()),
+        ("ahead of the counter", ahead),
+        ("another key's", std::fs::read(state_path(2)).unwrap()),
+        ("a byte changed", flipped),
+        ("cut short", good[..good.len() - 7].to_vec()),
+        ("empty", vec![]),
+        ("of another format", vec![0x5a; 10_244]),
+    ];
+    for (n, (what, bytes)) in damaged.into_iter().enumerate() {
+        std::fs::write(state_path(1), &bytes).unwrap();
+        let floor = (n == 3).then_some(1500);
+        sign_and_check(floor, 4 + 2 * n as u64).await;
+        let saved = std::fs::read(state_path(1)).unwrap();
+        assert!(
+            xmss_key(1, LOG2_LEAVES).load_state(&saved),
+            "{what}: a good state saved"
+        );
+    }
 }
 
 /// Calls that race, with roots in common, some dropped before they return.
@@ -338,4 +451,211 @@ async fn xmss_crash_worker() {
     });
     // A task ends only on a failed check.
     futures::future::select_all(tasks).await.0.unwrap();
+}
+
+fn env_or(name: &str, default: u64) -> u64 {
+    std::env::var(name).map_or(default, |value| value.parse().unwrap())
+}
+
+fn resident_kib() -> u64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let line = status
+        .lines()
+        .find(|line| line.starts_with("VmRSS:"))
+        .unwrap();
+    line.split_whitespace().nth(1).unwrap().parse().unwrap()
+}
+
+fn seconds(since: std::time::Instant) -> f64 {
+    since.elapsed().as_secs_f64()
+}
+
+/// Full keys through the store: memory, one signature, a start without state files (an import),
+/// a restart with them, a rebuild, a jump of the counter. The keys are stand-ins whose tree file
+/// is made up but for its first node, so that they sign at their first `2^22` leaves without
+/// hashing all `2^32`. `XMSS_NUMBERS_KEYS` (1 to 4, default 1) keys, `XMSS_NUMBERS_SIGNATURES`
+/// signatures (default 200).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "minutes: numbers"]
+async fn xmss_full_key_numbers() {
+    use std::time::Instant;
+    let dir = tempdir().unwrap();
+    let keys = env_or("XMSS_NUMBERS_KEYS", 1) as u8;
+    let started = Instant::now();
+    let trees: Vec<_> = (1..=keys)
+        .map(|i| {
+            let key = XmssSecretKey::stand_in_full_key(&[i; 32]).unwrap();
+            (key.public_key(), key.cache_to_bytes())
+        })
+        .collect();
+    println!("{keys} stand-in full keys made: {:.1} s", seconds(started));
+    println!("tree file: {} B", trees[0].1.len());
+    let state_path = |i: u8| dir.path().join(format!("{i}.frontier"));
+    let open = |i: u8| {
+        let (public_key, tree) = &trees[usize::from(i) - 1];
+        let key = XmssSecretKey::from_cache_bytes(&[i; 32], *public_key, tree).unwrap();
+        (validator(i), XmssSigner::new(key, state_path(i)))
+    };
+    let start = async |floor: Option<u64>, what: &str| {
+        let (store, runtime) = store(dir.path(), false).await;
+        let resident = resident_kib();
+        let started = Instant::now();
+        let signers = (1..=keys).map(open).collect();
+        store.load_xmss_signers(signers, floor).unwrap();
+        println!(
+            "{what}: {:.3} s for {keys} keys, resident +{} KiB",
+            seconds(started),
+            resident_kib().saturating_sub(resident)
+        );
+        (store, runtime)
+    };
+
+    let (store, runtime) = start(Some(1), "start without state files, at leaf 1").await;
+    let heap = store.xmss_signers.read()[&validator(1)].key_heap_bytes();
+    println!("memory a full key: {heap} B");
+    let signatures = env_or("XMSS_NUMBERS_SIGNATURES", 200);
+    let mut times = vec![];
+    let public_key = trees[0].0;
+    for r in 0..signatures {
+        let started = Instant::now();
+        let signature = store.sign_xmss_signing_root(validator(1), root(r)).await;
+        times.push(seconds(started) * 1e3);
+        assert!(verify_signing_root(
+            &public_key,
+            root(r),
+            &signature.unwrap()
+        ));
+        idle(&store).await;
+    }
+    times.sort_by(f64::total_cmp);
+    let mean = times.iter().sum::<f64>() / times.len() as f64;
+    let at = |q: f64| times[((times.len() - 1) as f64 * q) as usize];
+    println!(
+        "one signature, {signatures} in a row, each prepared: mean {mean:.2} ms, median {:.2}, \
+         p99 {:.2}, max {:.2}",
+        at(0.5),
+        at(0.99),
+        at(1.0)
+    );
+    store.slot_clock.set_slot(1000 + E::slots_per_epoch());
+    let last = store
+        .sign_xmss_signing_root(validator(1), root(signatures))
+        .await;
+    let last = last.unwrap().leaf_index();
+    idle(&store).await;
+    drop((store, runtime));
+    println!(
+        "state file: {} B",
+        std::fs::read(state_path(1)).unwrap().len()
+    );
+
+    let (store, runtime) = start(None, "restart with state files").await;
+    let signature = store
+        .sign_xmss_signing_root(validator(1), root(1 << 20))
+        .await;
+    assert!(signature.unwrap().leaf_index() > last);
+    idle(&store).await;
+    drop((store, runtime));
+
+    for i in 1..=keys {
+        std::fs::remove_file(state_path(i)).unwrap();
+    }
+    let (store, runtime) = start(None, "restart without state files (rebuilds)").await;
+    let signature = store
+        .sign_xmss_signing_root(validator(1), root(2 << 20))
+        .await;
+    let leaf = signature.unwrap().leaf_index();
+    idle(&store).await;
+    drop((store, runtime));
+
+    let jump = env_or("XMSS_NUMBERS_JUMP", 20_000);
+    let what = format!("restart with state files and a floor {jump} leaves ahead");
+    let (store, runtime) = start(Some(u64::from(leaf) + jump), &what).await;
+    let signature = store
+        .sign_xmss_signing_root(validator(1), root(3 << 20))
+        .await;
+    assert!(u64::from(signature.unwrap().leaf_index()) >= u64::from(leaf) + jump);
+    idle(&store).await;
+    drop((store, runtime));
+}
+
+/// 1,024 keys of `2^XMSS_NUMBERS_LOG2` leaves (default 16) through the store: memory, batches of
+/// one signature a key, a start without state files, a restart with them and one without.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "minutes: numbers"]
+async fn xmss_1024_keys_numbers() {
+    use std::time::Instant;
+    let dir = tempdir().unwrap();
+    let count = env_or("XMSS_NUMBERS_VALIDATORS", 1024) as u16;
+    let log2_leaves = env_or("XMSS_NUMBERS_LOG2", 16) as u32;
+    let seed = |i: u16| {
+        let mut seed = [7; 32];
+        seed[..2].copy_from_slice(&i.to_le_bytes());
+        seed
+    };
+    let started = Instant::now();
+    let trees: Vec<_> = (1..=count)
+        .map(|i| {
+            let key = XmssSecretKey::from_seed_pruned(&seed(i), log2_leaves).unwrap();
+            (key.public_key(), key.cache_to_bytes())
+        })
+        .collect();
+    println!(
+        "{count} keys of 2^{log2_leaves} leaves made: {:.1} s",
+        seconds(started)
+    );
+    let state_path = |i: u16| dir.path().join(format!("{i}.frontier"));
+    let start = async |floor: Option<u64>, what: &str| {
+        let (store, runtime) = store_of(dir.path(), false, count).await;
+        let resident = resident_kib();
+        let started = Instant::now();
+        let signers = (1..=count)
+            .map(|i| {
+                let (public_key, tree) = &trees[usize::from(i) - 1];
+                let key = XmssSecretKey::from_cache_bytes(&seed(i), *public_key, tree).unwrap();
+                let voting_key: PublicKeyBytes = keypair_of(i).pk.into();
+                (voting_key, XmssSigner::new(key, state_path(i)))
+            })
+            .collect();
+        store.load_xmss_signers(signers, floor).unwrap();
+        println!(
+            "{what}: {:.3} s, resident +{} KiB",
+            seconds(started),
+            resident_kib().saturating_sub(resident)
+        );
+        (store, runtime)
+    };
+    let (store, runtime) = start(Some(1), "start without state files, at leaf 1").await;
+    let heap: usize = store
+        .xmss_signers
+        .read()
+        .values()
+        .map(|signer| signer.key_heap_bytes())
+        .sum();
+    println!("memory of the {count} keys: {heap} B");
+    let batches = env_or("XMSS_NUMBERS_BATCHES", 8);
+    let mut times = vec![];
+    for batch in 0..batches {
+        store
+            .slot_clock
+            .set_slot(1000 + batch * E::slots_per_epoch());
+        let messages: Vec<_> = (1..=count)
+            .map(|i| (keypair_of(i).pk.into(), root(batch)))
+            .collect();
+        let started = Instant::now();
+        let signatures = store.sign_xmss_signing_roots(messages).await;
+        times.push(seconds(started));
+        assert!(signatures.iter().all(Result::is_ok));
+        idle(&store).await;
+    }
+    let mean = times.iter().sum::<f64>() / times.len() as f64;
+    println!("a batch of {count} signatures, one a key: mean {mean:.3} s, each {times:.3?}");
+    drop((store, runtime));
+    let (store, runtime) = start(None, "restart with state files").await;
+    drop((store, runtime));
+    for i in 1..=count {
+        std::fs::remove_file(state_path(i)).unwrap();
+    }
+    let (store, runtime) = start(None, "restart without state files (rebuilds)").await;
+    drop((store, runtime));
 }
