@@ -223,22 +223,32 @@ async fn a_restart_keeps_the_counter_and_the_frontier() {
 
 /// A state file that is old, ahead of the counter, another key's, damaged or of another format
 /// costs the signer time at the next start, and nothing else: every signature released is the
-/// fresh key's at a leaf after every leaf used before, and verifies.
+/// fresh key's at a leaf after every leaf used before, and verifies. The keys have `2^18` leaves,
+/// so that a start moves on from the state, where a smaller key would rebuild its traversal.
 #[tokio::test]
 async fn a_stale_or_damaged_state_file_gives_no_wrong_signature_and_no_used_leaf() {
+    const LOG2_LEAVES: u32 = 18;
     let dir = tempdir().unwrap();
     let state_path = |i: u8| dir.path().join(format!("{i}.frontier"));
     let fresh = [1, 2].map(|i| xmss_key(i, LOG2_LEAVES));
+    let open = |i: u8| {
+        let (key, tree) = (
+            &fresh[usize::from(i) - 1],
+            fresh[usize::from(i) - 1].cache_to_bytes(),
+        );
+        XmssSecretKey::from_cache_bytes(&[i; 32], key.public_key(), &tree).unwrap()
+    };
+    let signer = |i: u8| (validator(i), XmssSigner::new(open(i), state_path(i)));
     let mut used = HashMap::new();
     let mut root_number = 0;
-    let mut first_state = None;
     let mut sign_and_check = async |floor: Option<u64>, epoch: u64| {
         let (store, _runtime) = store(dir.path(), false).await;
         store
             .slot_clock
             .set_slot(1000 + epoch * E::slots_per_epoch());
-        let signers = vec![signer(dir.path(), 1), signer(dir.path(), 2)];
-        store.load_xmss_signers(signers, floor).unwrap();
+        store
+            .load_xmss_signers(vec![signer(1), signer(2)], floor)
+            .unwrap();
         for _ in 0..3 {
             let messages: Vec<_> = (0..5)
                 .map(|j| (validator(j % 2 + 1), root(root_number + u64::from(j))))
@@ -249,10 +259,10 @@ async fn a_stale_or_damaged_state_file_gives_no_wrong_signature_and_no_used_leaf
                 let signature = signature.unwrap();
                 let i = if *validator_key == validator(1) { 0 } else { 1 };
                 let leaf = signature.leaf_index();
-                let message = signing_root_message(*signing_root);
-                assert_eq!(Ok(&signature), fresh[i].sign(&message, leaf).as_ref());
                 let public_key = fresh[i].public_key();
                 assert!(verify_signing_root(&public_key, *signing_root, &signature));
+                let message = signing_root_message(*signing_root);
+                assert_eq!(Ok(&signature), fresh[i].sign(&message, leaf).as_ref());
                 let previous = used.insert((i, leaf), *signing_root);
                 assert_eq!(previous, None, "leaf {leaf} of key {i} used again");
             }
@@ -270,35 +280,58 @@ async fn a_stale_or_damaged_state_file_gives_no_wrong_signature_and_no_used_leaf
         idle(&store).await;
     };
     sign_and_check(Some(1), 0).await;
-    first_state.get_or_insert_with(|| std::fs::read(state_path(1)).unwrap());
+    let mut previous = std::fs::read(state_path(1)).unwrap();
     sign_and_check(None, 2).await;
 
-    let good = std::fs::read(state_path(1)).unwrap();
-    let ahead = {
-        let key = xmss_key(1, LOG2_LEAVES);
-        key.prepare(2000);
-        key.state_to_bytes().unwrap()
-    };
-    let mut flipped = good.clone();
-    flipped[good.len() / 2] ^= 1;
-    let damaged: Vec<(&str, Vec<u8>)> = vec![
-        ("old", first_state.clone().unwrap()),
-        ("ahead of the counter", ahead),
-        ("another key's", std::fs::read(state_path(2)).unwrap()),
-        ("a byte changed", flipped),
-        ("cut short", good[..good.len() - 7].to_vec()),
-        ("empty", vec![]),
-        ("of another format", vec![0x5a; 10_244]),
+    // Each state is made from the files of the run before, so that the start would move on from
+    // it if its tag were not checked: two runs' leaves behind at most.
+    #[derive(Debug, Clone, Copy)]
+    enum Change {
+        Old,
+        AheadOfTheCounter,
+        AnotherKeys,
+        APathByte,
+        CutShort,
+        Empty,
+        OfAnotherFormat,
+        APathByteAndAFloorFarAhead,
+    }
+    let changes = [
+        Change::Old,
+        Change::AheadOfTheCounter,
+        Change::AnotherKeys,
+        Change::APathByte,
+        Change::CutShort,
+        Change::Empty,
+        Change::OfAnotherFormat,
+        Change::APathByteAndAFloorFarAhead,
     ];
-    for (n, (what, bytes)) in damaged.into_iter().enumerate() {
+    for (n, what) in changes.into_iter().enumerate() {
+        let good = std::fs::read(state_path(1)).unwrap();
+        let mut path_changed = good.clone();
+        // The state's bytes: the window's paths, then the BDS state's height, k and next leaf, then
+        // its path, whose top node changes once in 2^17 leaves.
+        let top_node = 1 + usize::from(good[0]) * 18 * 20 + 10 + 17 * 20;
+        path_changed[top_node] ^= 1;
+        let (bytes, floor) = match what {
+            Change::Old => (previous.clone(), None),
+            Change::AheadOfTheCounter => {
+                let key = open(1);
+                key.prepare(5000);
+                (key.state_to_bytes().unwrap(), None)
+            }
+            Change::AnotherKeys => (std::fs::read(state_path(2)).unwrap(), None),
+            Change::APathByte => (path_changed, None),
+            Change::CutShort => (good[..good.len() - 7].to_vec(), None),
+            Change::Empty => (vec![], None),
+            Change::OfAnotherFormat => (vec![0x5a; 10_244], None),
+            Change::APathByteAndAFloorFarAhead => (path_changed, Some(3000)),
+        };
+        previous = good;
         std::fs::write(state_path(1), &bytes).unwrap();
-        let floor = (n == 3).then_some(1500);
         sign_and_check(floor, 4 + 2 * n as u64).await;
         let saved = std::fs::read(state_path(1)).unwrap();
-        assert!(
-            xmss_key(1, LOG2_LEAVES).load_state(&saved),
-            "{what}: a good state saved"
-        );
+        assert!(open(1).load_state(&saved), "{what:?}: a good state saved");
     }
 }
 
