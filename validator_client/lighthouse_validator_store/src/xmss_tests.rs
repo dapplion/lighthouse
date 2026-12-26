@@ -666,12 +666,14 @@ async fn xmss_1024_keys_numbers() {
         .map(|signer| signer.key_heap_bytes())
         .sum();
     println!("memory of the {count} keys: {heap} B");
+    // Two batches an epoch: the first saves every key's state after its signatures, the second
+    // saves none.
     let batches = env_or("XMSS_NUMBERS_BATCHES", 8);
-    let mut times = vec![];
+    let (mut times, mut after_saving, mut after_not_saving) = (vec![], vec![], vec![]);
     for batch in 0..batches {
         store
             .slot_clock
-            .set_slot(1000 + batch * E::slots_per_epoch());
+            .set_slot(1000 + batch / 2 * E::slots_per_epoch() + batch % 2);
         let messages: Vec<_> = (1..=count)
             .map(|i| (keypair_of(i).pk.into(), root(batch)))
             .collect();
@@ -679,10 +681,26 @@ async fn xmss_1024_keys_numbers() {
         let signatures = store.sign_xmss_signing_roots(messages).await;
         times.push(seconds(started));
         assert!(signatures.iter().all(Result::is_ok));
+        let started = Instant::now();
         idle(&store).await;
+        if batch % 2 == 0 {
+            after_saving.push(seconds(started));
+        } else {
+            after_not_saving.push(seconds(started));
+        }
     }
-    let mean = times.iter().sum::<f64>() / times.len() as f64;
-    println!("a batch of {count} signatures, one a key: mean {mean:.3} s, each {times:.3?}");
+    let mean = |times: &[f64]| times.iter().sum::<f64>() / times.len() as f64;
+    println!(
+        "a batch of {count} signatures, one a key: mean {:.3} s, each {times:.3?}",
+        mean(&times)
+    );
+    println!(
+        "after a batch, preparing the keys and saving their states (first batch of an epoch): \
+         mean {:.3} s, each {after_saving:.3?}; without saving: mean {:.3} s, each \
+         {after_not_saving:.3?}",
+        mean(&after_saving),
+        mean(&after_not_saving)
+    );
     drop((store, runtime));
     let (store, runtime) = start(None, "restart with state files").await;
     drop((store, runtime));
