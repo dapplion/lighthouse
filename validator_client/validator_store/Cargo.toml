@@ -11,3 +11,4 @@ eth2 = { workspace = true }
 futures = { workspace = true }
 slashing_protection = { workspace = true }
 types = { workspace = true }
+xmss = { workspace = true }

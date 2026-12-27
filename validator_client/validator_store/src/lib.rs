@@ -14,6 +14,7 @@ use types::{
     SignedValidatorRegistrationData, SingleAttestation, Slot, SyncCommitteeContribution,
     SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorRegistrationData,
 };
+use xmss::XmssSignature;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum Error<T> {
@@ -162,6 +163,36 @@ pub trait ValidatorStore: Send + Sync {
         self: &Arc<Self>,
         attestations: Vec<AttestationToSign>,
     ) -> impl Stream<Item = Result<Vec<SingleAttestation>, Error<Self::Error>>> + Send;
+
+    /// Signs a signing root with the validator's XMSS key, at a new leaf of the key each time.
+    ///
+    /// ## Warning
+    ///
+    /// This does not know what the root stands for, so it does not check that it is safe to sign.
+    /// A caller with a slashable message must first record it with slashing protection. No API may
+    /// pass roots from outside to this method.
+    fn sign_xmss_signing_root(
+        &self,
+        validator_pubkey: PublicKeyBytes,
+        signing_root: Hash256,
+    ) -> impl Future<Output = Result<XmssSignature, Error<Self::Error>>> + Send;
+
+    /// [`Self::sign_xmss_signing_root`] for each message, one after the other.
+    fn sign_xmss_signing_roots(
+        &self,
+        messages: Vec<(PublicKeyBytes, Hash256)>,
+    ) -> impl Future<Output = Vec<Result<XmssSignature, Error<Self::Error>>>> + Send {
+        async move {
+            let mut signatures = Vec::with_capacity(messages.len());
+            for (validator_pubkey, signing_root) in messages {
+                signatures.push(
+                    self.sign_xmss_signing_root(validator_pubkey, signing_root)
+                        .await,
+                );
+            }
+            signatures
+        }
+    }
 
     fn sign_validator_registration_data(
         &self,

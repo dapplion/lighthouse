@@ -16,6 +16,7 @@ use validator_store::{
     Error as StoreError, ProposalData, SignedBlock, SyncMessageToSign, UnsignedBlock,
     ValidatorStore,
 };
+use xmss::XmssSignature;
 
 type SignPayloadAttestationFn = Box<
     dyn Fn(
@@ -125,6 +126,14 @@ impl ValidatorStore for MockValidatorStore {
         _attestations: Vec<AttestationToSign>,
     ) -> impl Stream<Item = Result<Vec<SingleAttestation>, StoreError<Self::Error>>> + Send {
         stream::empty()
+    }
+
+    async fn sign_xmss_signing_root(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _signing_root: Hash256,
+    ) -> Result<XmssSignature, StoreError<Self::Error>> {
+        panic!("MockValidatorStore::sign_xmss_signing_root called without a hook")
     }
 
     async fn sign_validator_registration_data(

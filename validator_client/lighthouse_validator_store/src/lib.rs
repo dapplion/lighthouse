@@ -1,3 +1,7 @@
+mod xmss_signing;
+#[cfg(test)]
+mod xmss_tests;
+
 use account_utils::validator_definitions::{PasswordStorage, ValidatorDefinition};
 use bls::{AggregateSignature, PublicKeyBytes, Signature};
 use builder_types::{RequestAuth, SignedRequestAuth};
@@ -35,6 +39,8 @@ use validator_store::{
     Error as ValidatorStoreError, ProposalData, SignedBlock, SyncMessageToSign, UnsignedBlock,
     ValidatorStore,
 };
+use xmss::XmssSignature;
+use xmss_signing::XmssSigners;
 
 pub type Error = ValidatorStoreError<SigningError>;
 
@@ -76,6 +82,7 @@ pub struct LighthouseValidatorStore<T, E> {
     prefer_builder_proposals: bool,
     builder_boost_factor: Option<u64>,
     task_executor: TaskExecutor,
+    xmss_signers: Arc<RwLock<XmssSigners>>,
     _phantom: PhantomData<E>,
 }
 
@@ -108,6 +115,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             prefer_builder_proposals: config.prefer_builder_proposals,
             builder_boost_factor: config.builder_boost_factor,
             task_executor,
+            xmss_signers: Arc::default(),
             _phantom: PhantomData,
         }
     }
@@ -1105,6 +1113,15 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
                 .map_err(|_| Error::ExecutorError)??;
             Ok(safe_attestations)
         })
+    }
+
+    async fn sign_xmss_signing_root(
+        &self,
+        validator_pubkey: PublicKeyBytes,
+        signing_root: Hash256,
+    ) -> Result<XmssSignature, Error> {
+        self.sign_with_xmss_key(validator_pubkey, signing_root)
+            .await
     }
 
     async fn sign_validator_registration_data(

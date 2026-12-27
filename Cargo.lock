@@ -6156,6 +6156,8 @@ dependencies = [
  "types",
  "validator_metrics",
  "validator_store",
+ "xmss",
+ "xmss_leaf_counter",
 ]
 
 [[package]]
@@ -10774,6 +10776,7 @@ dependencies = [
  "futures",
  "slashing_protection",
  "types",
+ "xmss",
 ]
 
 [[package]]
@@ -10801,6 +10804,7 @@ dependencies = [
  "tracing",
  "types",
  "validator_store",
+ "xmss",
 ]
 
 [[package]]
