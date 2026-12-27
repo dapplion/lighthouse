@@ -1,7 +1,8 @@
 //! No leaf of an XMSS key is handed out twice.
 #![cfg(test)]
 
-use crate::test_utils::pubkey;
+use crate::interchange::{Interchange, InterchangeMetadata, XmssLeafCounter};
+use crate::test_utils::{DEFAULT_GENESIS_VALIDATORS_ROOT, pubkey};
 use crate::*;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -175,4 +176,99 @@ fn concurrent_reservations_never_share_a_leaf() {
     });
     assert!(!leaves.is_empty());
     assert_eq!(leaves.iter().collect::<HashSet<_>>().len(), leaves.len());
+}
+
+fn counter_on_disk(db: &SlashingDatabase) -> u64 {
+    export(db).xmss_leaf_counters[0].next_leaf
+}
+
+fn export(db: &SlashingDatabase) -> Interchange {
+    db.export_all_interchange_info(DEFAULT_GENESIS_VALIDATORS_ROOT)
+        .unwrap()
+}
+
+fn import_counter(
+    db: &SlashingDatabase,
+    validator: usize,
+    next_leaf: u64,
+) -> Result<(), InterchangeError> {
+    let interchange = Interchange {
+        metadata: InterchangeMetadata {
+            interchange_format_version: SUPPORTED_INTERCHANGE_FORMAT_VERSION,
+            genesis_validators_root: DEFAULT_GENESIS_VALIDATORS_ROOT,
+        },
+        data: vec![],
+        xmss_leaf_counters: vec![XmssLeafCounter {
+            pubkey: pubkey(validator),
+            xmss_public_key: key().xmss_public_key,
+            next_leaf,
+        }],
+    };
+    db.import_interchange_info(interchange, DEFAULT_GENESIS_VALIDATORS_ROOT)
+        .map(|_| ())
+}
+
+fn disable_validator(db: &SlashingDatabase) {
+    db.with_transaction(|txn| {
+        let id = db.get_validator_id_in_txn(txn, &pubkey(1))?;
+        db.update_validator_status(txn, id, false)
+    })
+    .unwrap();
+}
+
+/// What the keymanager API does to a key that moves to another client.
+#[test]
+fn an_exported_counter_is_past_every_leaf_of_a_disabled_validator() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    let last = reserve(&db);
+    disable_validator(&db);
+    let exported = export(&db);
+    let disabled = NotSafe::DisabledValidator(pubkey(1));
+    assert_eq!(try_reserve(&db, &key()), Err(disabled));
+
+    let other_dir = tempdir().unwrap();
+    let other = SlashingDatabase::create(&path(&other_dir)).unwrap();
+    other
+        .import_interchange_info(exported, DEFAULT_GENESIS_VALIDATORS_ROOT)
+        .unwrap();
+    assert_eq!(reserve(&other), last + 1);
+}
+
+#[test]
+fn an_import_only_raises_a_counter() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    assert_eq!(reserve(&db), 1);
+    import_counter(&db, 1, 1000).unwrap();
+    assert_eq!(reserve(&db), 1000);
+    import_counter(&db, 1, 5).unwrap();
+    assert_eq!(reserve(&db), 1001);
+
+    // An interchange of a client without XMSS keys, and one that is refused.
+    let mut without = export(&db);
+    without.xmss_leaf_counters.clear();
+    db.import_interchange_info(without, DEFAULT_GENESIS_VALIDATORS_ROOT)
+        .unwrap();
+    let mut refused = export(&db);
+    refused.xmss_leaf_counters[0].next_leaf = 1 << 20;
+    db.import_interchange_info(refused, Hash256::repeat_byte(9))
+        .unwrap_err();
+    assert_eq!(reserve(&db), 1002);
+}
+
+#[test]
+fn an_imported_counter_does_not_register_or_enable_a_validator() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    import_counter(&db, 2, 1000).unwrap_err();
+    assert_eq!(counter_on_disk(&db), 1);
+    let unregistered = NotSafe::UnregisteredValidator(pubkey(2));
+    assert_eq!(db.get_validator_id(&pubkey(2)), Err(unregistered));
+
+    disable_validator(&db);
+    import_counter(&db, 1, 1000).unwrap();
+    assert_eq!(counter_on_disk(&db), 1000);
+    let disabled = NotSafe::DisabledValidator(pubkey(1));
+    assert_eq!(try_reserve(&db, &key()), Err(disabled));
 }

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 #[cfg(feature = "json")]
 use std::io;
 use types::{Epoch, Hash256, Slot};
+use xmss::XmssPublicKey;
 
 #[derive(Debug)]
 pub enum Error {
@@ -51,11 +52,26 @@ pub struct SignedAttestation {
     pub signing_root: Option<Hash256>,
 }
 
+/// The leaf counter of an XMSS key that signs for the validator `pubkey`: the key has signed, or
+/// may have signed, at no leaf from `next_leaf` on. An extension of the interchange format, which
+/// clients that do not know it ignore.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct XmssLeafCounter {
+    pub pubkey: PublicKeyBytes,
+    pub xmss_public_key: XmssPublicKey,
+    #[serde(with = "serde_utils::quoted_u64::require_quotes")]
+    pub next_leaf: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Interchange {
     pub metadata: InterchangeMetadata,
     pub data: Vec<InterchangeData>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub xmss_leaf_counters: Vec<XmssLeafCounter>,
 }
 
 impl Interchange {
@@ -82,7 +98,9 @@ impl Interchange {
     pub fn equiv(&self, other: &Self) -> bool {
         let self_set = self.data.iter().collect::<HashSet<_>>();
         let other_set = other.data.iter().collect::<HashSet<_>>();
-        self.metadata == other.metadata && self_set == other_set
+        let self_counters = self.xmss_leaf_counters.iter().collect::<HashSet<_>>();
+        let other_counters = other.xmss_leaf_counters.iter().collect::<HashSet<_>>();
+        self.metadata == other.metadata && self_set == other_set && self_counters == other_counters
     }
 
     /// The number of entries in `data`.
@@ -160,9 +178,27 @@ impl Interchange {
             })
             .collect();
 
+        // The highest counter of each key and validator.
+        let mut counters = HashMap::<(PublicKeyBytes, XmssPublicKey), u64>::new();
+        for counter in &self.xmss_leaf_counters {
+            let next_leaf = counters
+                .entry((counter.pubkey, counter.xmss_public_key))
+                .or_default();
+            *next_leaf = max(*next_leaf, counter.next_leaf);
+        }
+        let xmss_leaf_counters = counters
+            .into_iter()
+            .map(|((pubkey, xmss_public_key), next_leaf)| XmssLeafCounter {
+                pubkey,
+                xmss_public_key,
+                next_leaf,
+            })
+            .collect();
+
         Ok(Self {
             metadata: self.metadata.clone(),
             data,
+            xmss_leaf_counters,
         })
     }
 }
@@ -200,6 +236,11 @@ mod tests {
                     signed_attestations: vec![],
                 },
             ],
+            xmss_leaf_counters: vec![XmssLeafCounter {
+                pubkey: PublicKeyBytes::deserialize(&[1u8; 48]).unwrap(),
+                xmss_public_key: XmssPublicKey::from([3u8; 40]),
+                next_leaf: 4,
+            }],
         }
     }
 
@@ -230,6 +271,7 @@ mod tests {
                 genesis_validators_root: Hash256::zero(),
             },
             data: vec![],
+            xmss_leaf_counters: vec![],
         };
 
         let mut file = File::create(&file_path).unwrap();
@@ -257,5 +299,22 @@ mod tests {
         let from_file = Interchange::from_json_reader(file).unwrap();
 
         assert_eq!(minified, from_file);
+    }
+
+    #[test]
+    fn minify_keeps_the_highest_counter_of_each_key() {
+        let mut interchange = get_interchange();
+        let counter = |key: u8, next_leaf: u64| XmssLeafCounter {
+            pubkey: PublicKeyBytes::deserialize(&[1u8; 48]).unwrap(),
+            xmss_public_key: XmssPublicKey::from([key; 40]),
+            next_leaf,
+        };
+        interchange.xmss_leaf_counters =
+            vec![counter(3, 4), counter(3, 9), counter(3, 7), counter(5, 1)];
+
+        let mut counters = interchange.minify().unwrap().xmss_leaf_counters;
+        counters.sort_by_key(|counter| counter.next_leaf);
+
+        assert_eq!(counters, vec![counter(5, 1), counter(3, 9)]);
     }
 }

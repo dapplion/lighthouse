@@ -4,7 +4,7 @@ use crate::{NotSafe, Safe, SignedAttestation, SignedBlock, SigningRoot, signing_
 use bls::PublicKeyBytes;
 use eip_3076::{
     Interchange, InterchangeData, InterchangeMetadata, SignedAttestation as InterchangeAttestation,
-    SignedBlock as InterchangeBlock,
+    SignedBlock as InterchangeBlock, XmssLeafCounter,
 };
 use filesystem::restrict_file_permissions;
 use r2d2_sqlite::SqliteConnectionManager;
@@ -850,6 +850,16 @@ impl SlashingDatabase {
             }
         }
 
+        // A counter registers no validator: only a record in `data` does.
+        for counter in &interchange.xmss_leaf_counters {
+            self.raise_xmss_leaf_counter_in_txn(
+                &txn,
+                &counter.pubkey,
+                &counter.xmss_public_key,
+                counter.next_leaf,
+            )?;
+        }
+
         if commit {
             txn.commit()?;
             Ok(import_outcomes)
@@ -966,6 +976,19 @@ impl SlashingDatabase {
             self.list_all_registered_validators(txn)?
         };
 
+        let mut xmss_leaf_counters = vec![];
+        for (validator_id, pubkey) in &to_export {
+            for (xmss_public_key, next_leaf) in
+                Self::xmss_leaf_counters_of_validator(txn, *validator_id)?
+            {
+                xmss_leaf_counters.push(XmssLeafCounter {
+                    pubkey: *pubkey,
+                    xmss_public_key,
+                    next_leaf,
+                });
+            }
+        }
+
         let data = to_export
             .into_iter()
             .map(|(validator_id, pubkey)| {
@@ -986,7 +1009,11 @@ impl SlashingDatabase {
             genesis_validators_root,
         };
 
-        Ok(Interchange { metadata, data })
+        Ok(Interchange {
+            metadata,
+            data,
+            xmss_leaf_counters,
+        })
     }
 
     fn export_interchange_blocks_for_validator(

@@ -12,7 +12,7 @@ mod xmss_leaf_tests;
 mod xmss_leaves;
 
 pub mod interchange {
-    pub use eip_3076::{Interchange, InterchangeMetadata};
+    pub use eip_3076::{Interchange, InterchangeMetadata, XmssLeafCounter};
 }
 
 pub use crate::signed_attestation::{InvalidAttestation, SignedAttestation};

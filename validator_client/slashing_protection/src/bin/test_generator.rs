@@ -65,6 +65,7 @@ fn interchange_with_signing_roots(
     Interchange {
         metadata: metadata(DEFAULT_GENESIS_VALIDATORS_ROOT),
         data,
+        xmss_leaf_counters: vec![],
     }
 }
 

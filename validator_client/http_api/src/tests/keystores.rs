@@ -581,6 +581,7 @@ async fn import_invalid_slashing_protection() {
                 genesis_validators_root: Hash256::zero(),
             },
             data: vec![],
+            xmss_leaf_counters: vec![],
         };
 
         let import_res = tester

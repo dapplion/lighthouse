@@ -194,4 +194,20 @@ impl SlashingDatabase {
         )?;
         Ok(())
     }
+
+    /// The keys of a validator and their counters.
+    pub(crate) fn xmss_leaf_counters_of_validator(
+        txn: &Transaction,
+        validator_id: i64,
+    ) -> Result<Vec<(XmssPublicKey, u64)>, NotSafe> {
+        txn.prepare(
+            "SELECT xmss_public_key, next_leaf FROM xmss_leaf_counters WHERE validator_id = ?1
+             ORDER BY xmss_public_key",
+        )?
+        .query_and_then(params![validator_id], |row| {
+            let xmss_public_key: [u8; xmss::XMSS_PUBLIC_KEY_BYTES_LEN] = row.get(0)?;
+            Ok((xmss_public_key.into(), leaf_from_sql(row.get(1)?)?))
+        })?
+        .collect()
+    }
 }
