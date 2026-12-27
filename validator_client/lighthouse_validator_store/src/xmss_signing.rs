@@ -4,10 +4,7 @@ use super::*;
 use signing_method::XmssSigner;
 use slashing_protection::XmssKey;
 use std::collections::HashMap;
-use xmss_leaf_counter::Window;
-
-/// Leaf 0 of a key signs its registration, which the validator client does not make.
-const FIRST_LEAF: u64 = 1;
+use xmss_leaf_counter::KeyLeaves;
 
 pub(crate) type XmssSigners = HashMap<PublicKeyBytes, Arc<XmssSigner>>;
 
@@ -15,10 +12,7 @@ pub(crate) fn xmss_key(validator: PublicKeyBytes, signer: &XmssSigner) -> XmssKe
     XmssKey {
         validator,
         xmss_public_key: signer.public_key(),
-        window: Window {
-            first: FIRST_LEAF,
-            limit: u64::from(signer.last_leaf()) + 1,
-        },
+        leaves: KeyLeaves(u64::from(signer.last_leaf()) + 1),
     }
 }
 
@@ -39,7 +33,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             self.slashing_protection
                 .raise_xmss_leaf_counters(&keys, floor)?;
         }
-        self.slashing_protection.check_xmss_leaf_counters(&keys)?;
+        self.slashing_protection.check_xmss_keys(&keys)?;
         self.xmss_signers.write().extend(
             signers
                 .into_iter()
@@ -67,7 +61,10 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .spawn_blocking_handle(
                 move || {
                     let leaf = database
-                        .reserve_xmss_leaf(&xmss_key(validator_pubkey, &signer), signing_root)
+                        .reserve_xmss_leaf_for_root(
+                            &xmss_key(validator_pubkey, &signer),
+                            signing_root,
+                        )
                         .map_err(Error::Slashable)?;
                     Ok(signer.sign(leaf)?)
                 },

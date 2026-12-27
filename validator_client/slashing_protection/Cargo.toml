@@ -28,6 +28,7 @@ xmss = { workspace = true }
 xmss_leaf_counter = { workspace = true }
 
 [dev-dependencies]
+proptest = { workspace = true }
 rayon = { workspace = true }
 
 [[test]]

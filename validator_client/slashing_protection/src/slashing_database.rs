@@ -14,6 +14,8 @@ use std::path::Path;
 use std::time::Duration;
 use tracing::instrument;
 use types::{AttestationData, BeaconBlockHeader, Epoch, Hash256, SignedRoot, Slot};
+use xmss::XmssPublicKey;
+use xmss_leaf_counter::{KeyLeaves, LeafIndex, raise_counter, reserve_leaf};
 
 type Pool = r2d2::Pool<SqliteConnectionManager>;
 
@@ -155,7 +157,19 @@ impl SlashingDatabase {
             )?;
         }
 
-        Self::create_xmss_table(txn)
+        // One XMSS leaf counter per XMSS key. It is stale once its validator was removed and added
+        // again: the key may have signed in another client in between.
+        txn.execute(
+            "CREATE TABLE IF NOT EXISTS xmss_leaf_counters (
+                public_key BLOB PRIMARY KEY,
+                counter INTEGER NOT NULL,
+                validator_id INTEGER REFERENCES validators(id),
+                stale BOOLEAN NOT NULL DEFAULT FALSE
+            )",
+            params![],
+        )?;
+
+        Ok(())
     }
 
     /// Open a new connection pool with all of the necessary settings and tweaks.
@@ -183,7 +197,9 @@ impl SlashingDatabase {
     fn apply_pragmas(conn: &mut rusqlite::Connection) -> Result<(), rusqlite::Error> {
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
-        // On macOS, a plain fsync leaves writes in the drive's cache. No effect elsewhere.
+        // A commit is on disk when it returns. The XMSS leaf counter relies on this.
+        conn.pragma_update(None, "synchronous", "FULL")?;
+        // Makes fsync flush the disk cache on macOS.
         conn.pragma_update(None, "fullfsync", true)?;
         Ok(())
     }
@@ -208,6 +224,117 @@ impl SlashingDatabase {
         let value = f(&txn)?;
         txn.commit().map_err(NotSafe::from)?;
         Ok(value)
+    }
+
+    /// The XMSS leaf counter of `key`. Errors if `key` isn't registered, so a new or deleted DB
+    /// never starts a used key at 0.
+    pub fn xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+    ) -> Result<u64, NotSafe> {
+        self.find_xmss_leaf_counter_in_txn(txn, key)?
+            .ok_or(NotSafe::UnregisteredXmssKey(*key))
+    }
+
+    fn find_xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+    ) -> Result<Option<u64>, NotSafe> {
+        txn.query_row(
+            "SELECT counter FROM xmss_leaf_counters WHERE public_key = ?1",
+            params![key.as_bytes().as_slice()],
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()?
+        .map(|counter| u64::try_from(counter).map_err(|_| NotSafe::ConsistencyError))
+        .transpose()
+    }
+
+    /// Registers `key` with its counter at `floor`, and returns the counter. `floor` must be
+    /// past any leaf the key used, including the one that signed its registration. If `key` is
+    /// already registered, this only raises its counter.
+    pub fn register_xmss_key_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        floor: u64,
+    ) -> Result<u64, NotSafe> {
+        let counter = match self.find_xmss_leaf_counter_in_txn(txn, key)? {
+            Some(counter) => raise_counter(counter, floor),
+            None => floor,
+        };
+        self.set_xmss_leaf_counter_in_txn(txn, key, counter)?;
+        Ok(counter)
+    }
+
+    fn set_xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        counter: u64,
+    ) -> Result<(), NotSafe> {
+        let counter = i64::try_from(counter).map_err(|_| NotSafe::ConsistencyError)?;
+        txn.execute(
+            "INSERT INTO xmss_leaf_counters (public_key, counter) VALUES (?1, ?2)
+            ON CONFLICT(public_key) DO UPDATE SET counter = excluded.counter",
+            params![key.as_bytes().as_slice(), counter],
+        )?;
+        Ok(())
+    }
+
+    /// As for `register_xmss_key_in_txn`, in its own transaction.
+    pub fn register_xmss_key(&self, key: &XmssPublicKey, floor: u64) -> Result<u64, NotSafe> {
+        self.with_transaction(|txn| self.register_xmss_key_in_txn(txn, key, floor))
+    }
+
+    /// Reserves the next leaf of `key` and writes the new counter. Returns `None` if the key is
+    /// out of leaves.
+    ///
+    /// Call this in the same transaction as the slashing protection check, and only sign after
+    /// the transaction commits. If the check fails, the transaction rolls back and the leaf
+    /// isn't used.
+    pub fn reserve_xmss_leaf_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        leaves: KeyLeaves,
+    ) -> Result<Option<LeafIndex>, NotSafe> {
+        let counter = self.xmss_leaf_counter_in_txn(txn, key)?;
+        let Some(reservation) = reserve_leaf(counter, leaves) else {
+            return Ok(None);
+        };
+        self.set_xmss_leaf_counter_in_txn(txn, key, reservation.counter())?;
+        Ok(Some(reservation.leaf()))
+    }
+
+    /// As for `reserve_xmss_leaf_in_txn`, in its own transaction. For messages with no slashing
+    /// protection record.
+    pub fn reserve_xmss_leaf(
+        &self,
+        key: &XmssPublicKey,
+        leaves: KeyLeaves,
+    ) -> Result<Option<LeafIndex>, NotSafe> {
+        self.with_transaction(|txn| self.reserve_xmss_leaf_in_txn(txn, key, leaves))
+    }
+
+    /// Moves the counter of a registered `key` up to `floor` on restore or import, and returns
+    /// it. `floor` must be past any used leaves.
+    pub fn raise_xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        floor: u64,
+    ) -> Result<u64, NotSafe> {
+        let counter = raise_counter(self.xmss_leaf_counter_in_txn(txn, key)?, floor);
+        self.set_xmss_leaf_counter_in_txn(txn, key, counter)?;
+        Ok(counter)
+    }
+
+    /// As for `raise_xmss_leaf_counter_in_txn`, in its own transaction.
+    pub fn raise_xmss_leaf_counter(&self, key: &XmssPublicKey, floor: u64) -> Result<u64, NotSafe> {
+        self.with_transaction(|txn| self.raise_xmss_leaf_counter_in_txn(txn, key, floor))
     }
 
     /// Register a validator with the slashing protection database.
@@ -853,7 +980,7 @@ impl SlashingDatabase {
 
         // A counter registers no validator: only a record in `data` does.
         for counter in &interchange.xmss_leaf_counters {
-            self.raise_xmss_leaf_counter_in_txn(
+            self.import_xmss_leaf_counter_in_txn(
                 &txn,
                 &counter.pubkey,
                 &counter.xmss_public_key,
@@ -1396,11 +1523,16 @@ mod tests {
                     .to_uppercase(),
                 "EXCLUSIVE"
             );
-            // A commit is on disk when it returns: `synchronous` is FULL.
-            for (pragma, value) in [("synchronous", 2), ("fullfsync", 1)] {
-                let setting = conn.pragma_query_value(None, pragma, |row| row.get::<_, i64>(0));
-                assert_eq!(setting.unwrap(), value);
-            }
+            // 2 is FULL.
+            assert_eq!(
+                conn.pragma_query_value(None, "synchronous", |row| { row.get::<_, i64>(0) })
+                    .unwrap(),
+                2
+            );
+            assert!(
+                conn.pragma_query_value(None, "fullfsync", |row| { row.get::<_, bool>(0) })
+                    .unwrap()
+            );
         };
 
         let db1 = SlashingDatabase::create(&file).unwrap();

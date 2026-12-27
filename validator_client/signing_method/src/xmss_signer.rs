@@ -60,7 +60,7 @@ mod tests {
     use super::*;
     use slashing_protection::{NotSafe, SlashingDatabase, XmssKey};
     use tempfile::{TempDir, tempdir};
-    use xmss_leaf_counter::Window;
+    use xmss_leaf_counter::KeyLeaves;
 
     fn signer(i: u8) -> XmssSigner {
         XmssSigner::new(XmssSecretKey::from_seed_pruned(&[i; 32], 4).unwrap())
@@ -75,16 +75,13 @@ mod tests {
         let key = XmssKey {
             validator: bls::PublicKeyBytes::empty(),
             xmss_public_key: signer.public_key(),
-            window: Window {
-                first: 1,
-                limit: 1 << 4,
-            },
+            leaves: KeyLeaves(16),
         };
         database.register_validator(key.validator).unwrap();
         database
             .raise_xmss_leaf_counters(std::slice::from_ref(&key), 1)
             .unwrap();
-        move || database.reserve_xmss_leaf(&key, Hash256::repeat_byte(1))
+        move || database.reserve_xmss_leaf_for_root(&key, Hash256::repeat_byte(1))
     }
 
     #[test]

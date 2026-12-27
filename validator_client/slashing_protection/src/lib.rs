@@ -38,11 +38,13 @@ pub const SLASHING_PROTECTION_FILENAME: &str = "slashing_protection.sqlite";
 #[derive(PartialEq, Debug, Clone)]
 pub enum NotSafe {
     UnregisteredValidator(PublicKeyBytes),
+    UnregisteredXmssKey(XmssPublicKey),
     DisabledValidator(PublicKeyBytes),
     InvalidBlock(InvalidBlock),
     InvalidAttestation(InvalidAttestation),
     /// The database does not know which leaves the XMSS key has signed at, so it does not sign.
-    XmssLeafCounterUnknown(XmssPublicKey),
+    /// With the old counter.
+    StaleXmssLeafCounter(XmssPublicKey, u64),
     XmssLeavesExhausted(XmssPublicKey),
     XmssKeyOfAnotherValidator(XmssPublicKey),
     PermissionsError,
