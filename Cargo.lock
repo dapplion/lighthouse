@@ -9127,11 +9127,15 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "slashing_protection",
  "task_executor",
+ "tempfile",
  "tracing",
  "types",
  "url",
  "validator_metrics",
+ "xmss",
+ "xmss_leaf_counter",
 ]
 
 [[package]]
