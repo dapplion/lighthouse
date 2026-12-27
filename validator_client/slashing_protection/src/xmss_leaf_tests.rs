@@ -1,0 +1,178 @@
+//! No leaf of an XMSS key is handed out twice.
+#![cfg(test)]
+
+use crate::test_utils::pubkey;
+use crate::*;
+use std::collections::HashSet;
+use std::path::PathBuf;
+use tempfile::{TempDir, tempdir};
+use xmss::LeafIndex;
+use xmss_leaf_counter::Window;
+
+fn path(dir: &TempDir) -> PathBuf {
+    dir.path().join("slashing_protection.sqlite")
+}
+
+/// The XMSS key 1 with leaves `1..limit`, of a validator.
+fn key_of(validator: usize, limit: u64) -> XmssKey {
+    XmssKey {
+        validator: pubkey(validator),
+        xmss_public_key: XmssPublicKey::from([1; 40]),
+        window: Window { first: 1, limit },
+    }
+}
+
+fn key() -> XmssKey {
+    key_of(1, 1 << 32)
+}
+
+/// A database in which the key may sign from leaf 1 on.
+fn database(dir: &TempDir) -> SlashingDatabase {
+    let db = SlashingDatabase::create(&path(dir)).unwrap();
+    db.register_validator(pubkey(1)).unwrap();
+    db.raise_xmss_leaf_counters(&[key()], 1).unwrap();
+    db
+}
+
+fn try_reserve(db: &SlashingDatabase, key: &XmssKey) -> Result<LeafIndex, NotSafe> {
+    db.reserve_xmss_leaf(key, Hash256::ZERO)
+        .map(|leaf| leaf.leaf_index())
+}
+
+fn reserve(db: &SlashingDatabase) -> LeafIndex {
+    try_reserve(db, &key()).unwrap()
+}
+
+#[test]
+fn a_key_without_a_counter_does_not_sign() {
+    let dir = tempdir().unwrap();
+    let db = SlashingDatabase::create(&path(&dir)).unwrap();
+    let refused_with = |key: XmssKey, error: NotSafe| {
+        assert_eq!(try_reserve(&db, &key), Err(error.clone()));
+        assert_eq!(db.check_xmss_leaf_counters(&[key]), Err(error));
+    };
+    refused_with(key(), NotSafe::UnregisteredValidator(pubkey(1)));
+    db.register_validator(pubkey(1)).unwrap();
+    let xmss_public_key = key().xmss_public_key;
+    refused_with(key(), NotSafe::XmssLeafCounterNotStarted(xmss_public_key));
+
+    db.raise_xmss_leaf_counters(&[key()], 7).unwrap();
+    db.check_xmss_leaf_counters(&[key()]).unwrap();
+    assert_eq!([reserve(&db), reserve(&db)], [7, 8]);
+
+    // Nor does a key for a validator other than its own.
+    db.register_validator(pubkey(2)).unwrap();
+    let other = key_of(2, 1 << 32);
+    refused_with(
+        other.clone(),
+        NotSafe::XmssKeyOfAnotherValidator(xmss_public_key),
+    );
+    db.raise_xmss_leaf_counters(std::slice::from_ref(&other), 1)
+        .unwrap();
+    assert_eq!(try_reserve(&db, &other), Ok(9));
+}
+
+/// The file as a process killed right after a leaf is handed out leaves it.
+#[test]
+fn a_leaf_is_handed_out_after_its_reservation_is_written() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    for expected in 1..20 {
+        assert_eq!(reserve(&db), expected);
+        let copy = dir.path().join(format!("{expected}.sqlite"));
+        std::fs::copy(path(&dir), &copy).unwrap();
+        let after_crash = SlashingDatabase::open(&copy).unwrap();
+        assert_eq!(reserve(&after_crash), expected + 1);
+    }
+}
+
+#[test]
+fn a_restart_keeps_the_counter() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    assert_eq!([reserve(&db), reserve(&db)], [1, 2]);
+    drop(db);
+    let db = SlashingDatabase::open(&path(&dir)).unwrap();
+    assert_eq!(reserve(&db), 3);
+}
+
+#[test]
+fn a_failed_write_hands_out_no_leaf() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    let execute = |sql: &str| {
+        db.with_transaction(|txn| txn.execute(sql, []).map_err(NotSafe::from))
+            .unwrap()
+    };
+    execute(
+        "CREATE TRIGGER full BEFORE UPDATE ON xmss_leaf_counters
+         BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+    let full = NotSafe::SQLError("disk full".into());
+    assert_eq!(try_reserve(&db, &key()), Err(full));
+    execute("DROP TRIGGER full");
+    assert_eq!(reserve(&db), 1);
+}
+
+#[test]
+fn a_key_out_of_leaves_does_not_sign() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    let exhausted = || Err(NotSafe::XmssLeavesExhausted(key().xmss_public_key));
+    let small = key_of(1, 4);
+    let leaves = [(); 4].map(|()| try_reserve(&db, &small));
+    assert_eq!(leaves, [Ok(1), Ok(2), Ok(3), exhausted()]);
+
+    db.raise_xmss_leaf_counters(&[key()], LeafIndex::MAX.into())
+        .unwrap();
+    assert_eq!(reserve(&db), LeafIndex::MAX);
+    assert_eq!(try_reserve(&db, &key()), exhausted());
+    db.raise_xmss_leaf_counters(&[key()], u64::MAX).unwrap();
+    assert_eq!(try_reserve(&db, &key()), exhausted());
+}
+
+/// A database put back from a copy cannot tell that it is old: only a floor protects the key.
+#[test]
+fn a_restored_copy_reuses_leaves_without_a_floor() {
+    let dir = tempdir().unwrap();
+    let copy = dir.path().join("backup.sqlite");
+    let db = database(&dir);
+    std::fs::copy(path(&dir), &copy).unwrap();
+    let last = [(); 5].map(|()| reserve(&db))[4];
+
+    let restored = SlashingDatabase::open(&copy).unwrap();
+    assert!(reserve(&restored) <= last);
+    restored
+        .raise_xmss_leaf_counters(&[key()], u64::from(last) + 1)
+        .unwrap();
+    assert_eq!(reserve(&restored), last + 1);
+}
+
+/// Threads reserve leaves while another raises the counter. All share one connection, and a thread that waits
+/// too long for it gets no leaf.
+#[test]
+fn concurrent_reservations_never_share_a_leaf() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    let reserve_or_time_out = || match db.reserve_xmss_leaf(&key(), Hash256::ZERO) {
+        Ok(leaf) => Some(leaf.leaf_index()),
+        Err(NotSafe::SQLPoolError(_)) => None,
+        Err(error) => panic!("{error:?}"),
+    };
+    let leaves: Vec<LeafIndex> = std::thread::scope(|scope| {
+        let signers = [(); 8].map(|()| scope.spawn(|| [(); 8].map(|()| reserve_or_time_out())));
+        scope.spawn(|| {
+            for floor in [100, 200, 300, 400] {
+                if db.raise_xmss_leaf_counters(&[key()], floor).is_ok()
+                    && let Some(leaf) = reserve_or_time_out()
+                {
+                    assert!(u64::from(leaf) >= floor);
+                }
+            }
+        });
+        let leaves = signers.into_iter().flat_map(|s| s.join().unwrap());
+        leaves.flatten().collect()
+    });
+    assert!(!leaves.is_empty());
+    assert_eq!(leaves.iter().collect::<HashSet<_>>().len(), leaves.len());
+}

@@ -9266,6 +9266,8 @@ dependencies = [
  "tempfile",
  "tracing",
  "types",
+ "xmss",
+ "xmss_leaf_counter",
 ]
 
 [[package]]

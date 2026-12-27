@@ -155,7 +155,7 @@ impl SlashingDatabase {
             )?;
         }
 
-        Ok(())
+        Self::create_xmss_table(txn)
     }
 
     /// Open a new connection pool with all of the necessary settings and tweaks.

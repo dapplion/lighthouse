@@ -8,6 +8,8 @@ mod signed_attestation;
 mod signed_block;
 mod slashing_database;
 pub mod test_utils;
+mod xmss_leaf_tests;
+mod xmss_leaves;
 
 pub mod interchange {
     pub use eip_3076::{Interchange, InterchangeMetadata};
@@ -19,11 +21,13 @@ pub use crate::slashing_database::{
     CheckSlashability, InterchangeError, InterchangeImportOutcome,
     SUPPORTED_INTERCHANGE_FORMAT_VERSION, SlashingDatabase,
 };
+pub use crate::xmss_leaves::{ReservedLeaf, XmssKey};
 use bls::PublicKeyBytes;
 use rusqlite::Error as SQLError;
 use std::fmt::Display;
 use std::io::{Error as IOError, ErrorKind};
 use types::Hash256;
+use xmss::XmssPublicKey;
 
 /// The filename within the `validators` directory that contains the slashing protection DB.
 pub const SLASHING_PROTECTION_FILENAME: &str = "slashing_protection.sqlite";
@@ -37,6 +41,10 @@ pub enum NotSafe {
     DisabledValidator(PublicKeyBytes),
     InvalidBlock(InvalidBlock),
     InvalidAttestation(InvalidAttestation),
+    /// The database does not know which leaves the XMSS key has signed at, so it does not sign.
+    XmssLeafCounterNotStarted(XmssPublicKey),
+    XmssLeavesExhausted(XmssPublicKey),
+    XmssKeyOfAnotherValidator(XmssPublicKey),
     PermissionsError,
     IOError(ErrorKind),
     SQLError(String),
