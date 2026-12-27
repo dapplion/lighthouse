@@ -7,6 +7,7 @@
 //! validators are managed by this validator client.
 
 pub mod key_cache;
+mod xmss_keys;
 
 use account_utils::{
     read_password, read_password_from_user, read_password_string,
@@ -37,6 +38,9 @@ use validator_dir::Builder as ValidatorDirBuilder;
 use zeroize::Zeroizing;
 
 use key_cache::KeyCache;
+pub use xmss_keys::{
+    XMSS_DEFINITIONS_FILENAME, XmssKeyDefinition, XmssKeyError, load_xmss_signers,
+};
 
 /// Default timeout for a request to a remote signer for a signature.
 ///
@@ -137,6 +141,7 @@ pub enum Error {
     UnableToSaveKeyCache(key_cache::Error),
     UnableToDecryptKeyCache(key_cache::Error),
     UnableToDeletePasswordFile(PathBuf, io::Error),
+    XmssKey(XmssKeyError),
 }
 
 impl From<LockfileError> for Error {

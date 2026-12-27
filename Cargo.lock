@@ -5191,12 +5191,15 @@ dependencies = [
  "serde",
  "serde_json",
  "signing_method",
+ "tempfile",
  "tokio",
  "tracing",
  "types",
  "url",
  "validator_dir",
  "validator_metrics",
+ "xmss",
+ "yaml_serde",
  "zeroize",
 ]
 
