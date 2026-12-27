@@ -1,3 +1,5 @@
+#[cfg(all(test, unix))]
+mod xmss_evidence;
 mod xmss_signing;
 #[cfg(test)]
 mod xmss_tests;
