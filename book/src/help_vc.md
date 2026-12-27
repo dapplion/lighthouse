@@ -175,6 +175,14 @@ Options:
       --web3-signer-max-idle-connections <COUNT>
           Maximum number of idle connections to maintain per web3signer host.
           Default is unlimited.
+      --xmss-leaf-counter-floor <LEAF>
+          Start the leaf counter of each XMSS key that the slashing protection
+          database does not know at this leaf, and raise lower counters to it.
+          It MUST be past every leaf that the keys have ever signed at, or their
+          signatures can be forged. Use 1 for keys that have never signed.
+          Without this flag, a key without a counter stops the validator client
+          from starting. Remove the flag after one run: if the database is lost
+          later, it would start the keys at used leaves.
 
 Flags:
       --beacon-nodes-sync-tolerances <SYNC_TOLERANCES>

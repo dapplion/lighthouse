@@ -48,6 +48,8 @@ pub struct Config {
     pub disable_auto_discover: bool,
     /// If true, re-register existing validators in definitions.yml for slashing protection.
     pub init_slashing_protection: bool,
+    /// Start missing XMSS leaf counters at this leaf, and raise the lower ones to it.
+    pub xmss_leaf_counter_floor: Option<u64>,
     /// If true, use longer timeouts for requests made to the beacon node.
     pub use_long_timeouts: bool,
     /// Multiplier to use for long timeouts.
@@ -129,6 +131,7 @@ impl Default for Config {
             allow_unsynced_beacon_node: false,
             disable_auto_discover: false,
             init_slashing_protection: false,
+            xmss_leaf_counter_floor: None,
             use_long_timeouts: false,
             long_timeouts_multiplier: 1,
             graffiti: None,
@@ -219,6 +222,7 @@ impl Config {
 
         config.disable_auto_discover = validator_client_config.disable_auto_discover;
         config.init_slashing_protection = validator_client_config.init_slashing_protection;
+        config.xmss_leaf_counter_floor = validator_client_config.xmss_leaf_counter_floor;
         config.use_long_timeouts = validator_client_config.use_long_timeouts;
         config.long_timeouts_multiplier = validator_client_config.long_timeouts_multiplier;
 

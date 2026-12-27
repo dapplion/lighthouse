@@ -89,6 +89,19 @@ pub struct ValidatorClient {
 
     #[clap(
         long,
+        value_name = "LEAF",
+        help = "Start the leaf counter of each XMSS key that the slashing protection database does \
+                not know at this leaf, and raise lower counters to it. It MUST be past every leaf \
+                that the keys have ever signed at, or their signatures can be forged. Use 1 for \
+                keys that have never signed. Without this flag, a key without a counter stops the \
+                validator client from starting. Remove the flag after one run: if the database is \
+                lost later, it would start the keys at used leaves.",
+        display_order = 0
+    )]
+    pub xmss_leaf_counter_floor: Option<u64>,
+
+    #[clap(
+        long,
         help = "If present, do not attempt to discover new validators in the validators-dir. Validators \
                 will need to be manually added to the validator_definitions.yml file.",
         display_order = 0,
