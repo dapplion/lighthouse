@@ -1,7 +1,5 @@
 pub mod cli;
 pub mod config;
-#[cfg(test)]
-mod xmss_start_test;
 
 use crate::cli::ValidatorClient;
 use crate::duties_service::SelectionProofConfig;
@@ -956,3 +954,6 @@ pub fn load_pem_certificate<P: AsRef<Path>>(pem_path: P) -> Result<Certificate, 
         .map_err(|e| format!("Unable to read certificate file: {}", e))?;
     Certificate::from_pem(&buf).map_err(|e| format!("Unable to parse certificate: {}", e))
 }
+
+#[cfg(test)]
+mod xmss_start_test;
