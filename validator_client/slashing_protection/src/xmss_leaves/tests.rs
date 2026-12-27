@@ -89,6 +89,29 @@ fn a_failed_commit_hands_out_no_leaf() {
     assert_eq!(reserve(&db), 1);
 }
 
+/// A database from before the counters had a validator. Only the operator knows whose key it is.
+#[test]
+fn counters_without_a_validator_are_migrated() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    db.with_transaction(|txn| {
+        txn.execute_batch(
+            "DROP TABLE xmss_leaf_counters;
+             CREATE TABLE xmss_leaf_counters (public_key BLOB PRIMARY KEY, counter INTEGER NOT NULL)",
+        )
+        .map_err(NotSafe::from)
+    })
+    .unwrap();
+    db.register_xmss_key(&key().xmss_public_key, 7).unwrap();
+    drop(db);
+
+    let db = SlashingDatabase::open(&path(&dir)).unwrap();
+    let not_tied = NotSafe::XmssKeyOfAnotherValidator(key().xmss_public_key);
+    assert_eq!(try_reserve(&db, &key()), Err(not_tied));
+    db.raise_xmss_leaf_counters(&[key()], 1).unwrap();
+    assert_eq!(reserve(&db), 7);
+}
+
 #[test]
 fn a_key_out_of_leaves_does_not_sign() {
     let dir = tempdir().unwrap();

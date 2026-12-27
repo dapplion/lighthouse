@@ -157,17 +157,30 @@ impl SlashingDatabase {
             )?;
         }
 
-        // One XMSS leaf counter per XMSS key. It is stale once its validator was removed and added
-        // again: the key may have signed in another client in between.
+        // One XMSS leaf counter per XMSS key.
         txn.execute(
             "CREATE TABLE IF NOT EXISTS xmss_leaf_counters (
                 public_key BLOB PRIMARY KEY,
-                counter INTEGER NOT NULL,
-                validator_id INTEGER REFERENCES validators(id),
-                stale BOOLEAN NOT NULL DEFAULT FALSE
+                counter INTEGER NOT NULL
             )",
             params![],
         )?;
+
+        // The validator of the key. The counter is stale once that validator was removed and added
+        // again: the key may have signed in another client in between.
+        let validator_col_exists = txn
+            .prepare(
+                "SELECT 1 FROM pragma_table_info('xmss_leaf_counters') WHERE name = 'validator_id'",
+            )?
+            .exists(params![])?;
+        if !validator_col_exists {
+            txn.execute_batch(
+                "ALTER TABLE xmss_leaf_counters
+                    ADD COLUMN validator_id INTEGER REFERENCES validators(id);
+                 ALTER TABLE xmss_leaf_counters
+                    ADD COLUMN stale BOOLEAN NOT NULL DEFAULT FALSE;",
+            )?;
+        }
 
         Ok(())
     }
