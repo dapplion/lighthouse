@@ -16,7 +16,7 @@ use std::path::Path;
 use std::time::Duration;
 use tracing::instrument;
 use types::{AttestationData, BeaconBlockHeader, Epoch, Hash256, SignedRoot, Slot};
-use xmss::XmssPublicKey;
+use xmss::{XMSS_PUBLIC_KEY_BYTES_LEN, XmssPublicKey};
 use xmss_leaf_counter::{KeyLeaves, LeafIndex, raise_counter, reserve_leaf};
 
 type Pool = r2d2::Pool<SqliteConnectionManager>;
@@ -290,6 +290,7 @@ impl SlashingDatabase {
         key: &XmssPublicKey,
         floor: u64,
     ) -> Result<u64, NotSafe> {
+        // This also enables a disabled key, as for BLS keys.
         self.register_validators_in_txn(std::iter::once(key), txn)?;
         let counter = match self.find_xmss_leaf_counter_in_txn(txn, key)? {
             Some(counter) => raise_counter(counter, floor),
@@ -460,7 +461,9 @@ impl SlashingDatabase {
         txn: &Transaction,
     ) -> Result<Vec<XmssPublicKey>, InterchangeError> {
         txn.prepare("SELECT public_key FROM xmss_leaf_counters ORDER BY rowid ASC")?
-            .query_map(params![], |row| row.get::<_, [u8; 40]>(0))?
+            .query_map(params![], |row| {
+                row.get::<_, [u8; XMSS_PUBLIC_KEY_BYTES_LEN]>(0)
+            })?
             .map(|bytes| Ok(XmssPublicKey::from(bytes?)))
             .collect()
     }
