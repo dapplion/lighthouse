@@ -7,11 +7,12 @@
 //! batches: write the new counter to disk first, then allocate the batch's leaves from
 //! memory. A crash loses the rest of the batch, but those leaves are never reused.
 //!
-//! When the batch runs out, call [`reserve_batch`], write the new counter to disk, then call
-//! [`load_batch`]. On restore or import, call [`raise_counter`] to move the
-//! counter past any used leaves, then start from an [`empty_batch`].
+//! When the batch runs out, call [`reserve_batch`] and write the new counter to disk inside
+//! [`commit`], then give the [`Committed`] it returns to [`load_batch`]. On restore or import,
+//! call [`raise_counter`] to move the counter past any used leaves, then start from an
+//! [`empty_batch`].
 //!
-//! Written in a subset of Rust that Aeneas supports.
+//! Written in a subset of Rust that Aeneas supports, except for [`commit`].
 
 #![forbid(unsafe_code)]
 
@@ -46,6 +47,27 @@ impl Reservation {
     }
 }
 
+/// A [`Reservation`] whose counter is on disk. Only [`commit`] makes one, so a batch cannot be
+/// loaded before its write:
+///
+/// ```compile_fail,E0308
+/// use xmss_leaf_counter::*;
+/// let window = Window { first: 1, limit: 8 };
+/// let reservation = reserve_batch(1, 4, &window).unwrap();
+/// load_batch(&empty_batch(1), 1, reservation, &window);
+/// ```
+#[derive(Debug, PartialEq, Eq)]
+pub struct Committed(Reservation);
+
+/// Runs `transaction`, which writes the counter of the reservation it returns, and returns `Ok`
+/// only once its commit has. If it fails, the reservation is gone and its leaves are never
+/// allocated. The reservation comes with what the caller needs to load it.
+pub fn commit<T, E>(
+    transaction: impl FnOnce() -> Result<(T, Reservation), E>,
+) -> Result<(T, Committed), E> {
+    transaction().map(|(context, reservation)| (context, Committed(reservation)))
+}
+
 /// An empty batch, used on startup.
 pub fn empty_batch(counter: u64) -> Batch {
     Batch {
@@ -70,11 +92,10 @@ pub fn reserve_batch(counter: u64, size: u64, window: &Window) -> Option<Reserva
     }
 }
 
-/// Loads the batch from [`reserve_batch`]. Only call this after `reservation` is written to disk.
-// TODO: enforce the disk write before load_batch in the type system (e.g. a `Committed` type).
-pub fn load_batch(batch: &Batch, counter: u64, reservation: Reservation, window: &Window) -> Batch {
+/// Loads the batch from [`reserve_batch`], once [`commit`] has written it to disk.
+pub fn load_batch(batch: &Batch, counter: u64, committed: Committed, window: &Window) -> Batch {
     let next = max(max(batch.next, counter), window.first);
-    let end = max(reservation.0, next);
+    let end = max(committed.0.0, next);
     Batch { next, end }
 }
 
