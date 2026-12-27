@@ -55,7 +55,7 @@ fn a_key_without_a_counter_does_not_sign() {
     refused_with(key(), NotSafe::UnregisteredValidator(pubkey(1)));
     db.register_validator(pubkey(1)).unwrap();
     let xmss_public_key = key().xmss_public_key;
-    refused_with(key(), NotSafe::XmssLeafCounterNotStarted(xmss_public_key));
+    refused_with(key(), NotSafe::XmssLeafCounterUnknown(xmss_public_key));
 
     db.raise_xmss_leaf_counters(&[key()], 7).unwrap();
     db.check_xmss_leaf_counters(&[key()]).unwrap();
@@ -106,12 +106,24 @@ fn a_failed_write_hands_out_no_leaf() {
             .unwrap()
     };
     execute(
-        "CREATE TRIGGER full BEFORE UPDATE ON xmss_leaf_counters
-         BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        "CREATE TABLE late (id INTEGER REFERENCES validators(id) DEFERRABLE INITIALLY DEFERRED)",
     );
-    let full = NotSafe::SQLError("disk full".into());
-    assert_eq!(try_reserve(&db, &key()), Err(full));
-    execute("DROP TRIGGER full");
+    for (trigger, error) in [
+        (
+            "BEFORE UPDATE ON xmss_leaf_counters BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+            "disk full",
+        ),
+        // The update passes, and the commit fails.
+        (
+            "AFTER UPDATE ON xmss_leaf_counters BEGIN INSERT INTO late VALUES (999); END",
+            "FOREIGN KEY constraint failed",
+        ),
+    ] {
+        execute(&format!("CREATE TRIGGER failure {trigger}"));
+        let failed = Err(NotSafe::SQLError(error.into()));
+        assert_eq!(try_reserve(&db, &key()), failed);
+        execute("DROP TRIGGER failure");
+    }
     assert_eq!(reserve(&db), 1);
 }
 
@@ -147,6 +159,20 @@ fn a_restored_copy_reuses_leaves_without_a_floor() {
         .raise_xmss_leaf_counters(&[key()], u64::from(last) + 1)
         .unwrap();
     assert_eq!(reserve(&restored), last + 1);
+}
+
+/// The operator gives the floor for one run: it must reach a key that is not loaded then, such as
+/// that of a disabled validator.
+#[test]
+fn a_floor_raises_the_counters_of_all_keys() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    let loaded = XmssKey {
+        xmss_public_key: XmssPublicKey::from([2; 40]),
+        ..key()
+    };
+    db.raise_xmss_leaf_counters(&[loaded], 100).unwrap();
+    assert_eq!(reserve(&db), 100);
 }
 
 /// Threads reserve leaves while another raises the counter. All share one connection, and a thread that waits
@@ -271,4 +297,33 @@ fn an_imported_counter_does_not_register_or_enable_a_validator() {
     assert_eq!(counter_on_disk(&db), 1000);
     let disabled = NotSafe::DisabledValidator(pubkey(1));
     assert_eq!(try_reserve(&db, &key()), Err(disabled));
+}
+
+/// The validator moves to another client, which signs with its key, and back.
+#[test]
+fn a_validator_added_again_does_not_sign_without_a_new_counter() {
+    let dir = tempdir().unwrap();
+    let db = database(&dir);
+    assert_eq!(reserve(&db), 1);
+    let add_again = || {
+        disable_validator(&db);
+        db.register_validator(pubkey(1)).unwrap();
+        let unknown = NotSafe::XmssLeafCounterUnknown(key().xmss_public_key);
+        assert_eq!(try_reserve(&db, &key()), Err(unknown.clone()));
+        assert_eq!(db.check_xmss_leaf_counters(&[key()]), Err(unknown));
+        assert_eq!(export(&db).xmss_leaf_counters, vec![]);
+    };
+    add_again();
+    db.raise_xmss_leaf_counters(&[key()], 5).unwrap();
+    assert_eq!(reserve(&db), 5);
+    add_again();
+    import_counter(&db, 1, 50).unwrap();
+    assert_eq!(reserve(&db), 50);
+
+    // With an interchange that also has its record, and at a start, which registers it again.
+    disable_validator(&db);
+    db.import_interchange_info(export(&db), DEFAULT_GENESIS_VALIDATORS_ROOT)
+        .unwrap();
+    db.register_validator(pubkey(1)).unwrap();
+    assert_eq!(reserve(&db), 51);
 }

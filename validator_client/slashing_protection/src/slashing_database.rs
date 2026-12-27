@@ -243,6 +243,7 @@ impl SlashingDatabase {
                 }
                 Some((validator_id, false)) => {
                     self.update_validator_status(txn, validator_id, true)?;
+                    Self::mark_xmss_leaf_counters_stale(txn, validator_id)?;
                 }
                 Some((_, true)) => {
                     // Validator already registered and enabled.
@@ -1395,6 +1396,11 @@ mod tests {
                     .to_uppercase(),
                 "EXCLUSIVE"
             );
+            // A commit is on disk when it returns: `synchronous` is FULL.
+            for (pragma, value) in [("synchronous", 2), ("fullfsync", 1)] {
+                let setting = conn.pragma_query_value(None, pragma, |row| row.get::<_, i64>(0));
+                assert_eq!(setting.unwrap(), value);
+            }
         };
 
         let db1 = SlashingDatabase::create(&file).unwrap();

@@ -11,7 +11,7 @@ const FIRST_LEAF: u64 = 1;
 
 pub(crate) type XmssSigners = HashMap<PublicKeyBytes, Arc<XmssSigner>>;
 
-fn xmss_key(validator: PublicKeyBytes, signer: &XmssSigner) -> XmssKey {
+pub(crate) fn xmss_key(validator: PublicKeyBytes, signer: &XmssSigner) -> XmssKey {
     XmssKey {
         validator,
         xmss_public_key: signer.public_key(),
@@ -23,8 +23,8 @@ fn xmss_key(validator: PublicKeyBytes, signer: &XmssSigner) -> XmssKey {
 }
 
 impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
-    /// Gives validators their XMSS keys. Fails if the slashing protection database does not have
-    /// the leaf counter of a key: `floor` starts the counters that are missing, and raises the
+    /// Gives validators their XMSS keys. Fails if the slashing protection database does not know
+    /// the leaf counter of a key: `floor` starts the counters that are missing, and raises all
     /// lower ones. Blocking.
     pub fn load_xmss_signers(
         &self,

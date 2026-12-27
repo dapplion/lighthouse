@@ -42,7 +42,7 @@ pub enum NotSafe {
     InvalidBlock(InvalidBlock),
     InvalidAttestation(InvalidAttestation),
     /// The database does not know which leaves the XMSS key has signed at, so it does not sign.
-    XmssLeafCounterNotStarted(XmssPublicKey),
+    XmssLeafCounterUnknown(XmssPublicKey),
     XmssLeavesExhausted(XmssPublicKey),
     XmssKeyOfAnotherValidator(XmssPublicKey),
     PermissionsError,

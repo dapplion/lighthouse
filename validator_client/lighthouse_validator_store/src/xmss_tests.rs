@@ -126,12 +126,12 @@ async fn signs_each_root_at_the_next_leaf_over_a_restart() {
 }
 
 #[tokio::test]
-async fn refuses_without_spending_a_leaf() {
+async fn refuses_without_a_counter_or_a_key() {
     let dir = tempdir().unwrap();
     let (store, _runtime) = store(dir.path(), false).await;
     let error = store.load_xmss_signers(vec![signer(1)], None);
-    let not_started = NotSafe::XmssLeafCounterNotStarted(signer(1).1.public_key());
-    assert_eq!(error, Err(not_started));
+    let unknown = NotSafe::XmssLeafCounterUnknown(signer(1).1.public_key());
+    assert_eq!(error, Err(unknown));
     store.load_xmss_signers(vec![signer(1)], Some(1)).unwrap();
 
     let messages = [2, 9, 1].map(|i| (validator(i), root(1))).to_vec();
@@ -155,6 +155,9 @@ async fn a_validator_under_doppelganger_protection_does_not_sign() {
         store.sign_xmss_signing_root(validator(1), root(1)).await,
         Err(Error::DoppelgangerProtected(validator(1)))
     );
+    let key = xmss_signing::xmss_key(validator(1), &signer(1).1);
+    let leaf = store.slashing_protection.reserve_xmss_leaf(&key, root(1));
+    assert_eq!(leaf.unwrap().leaf_index(), 1);
 }
 
 /// Calls that race, some dropped before they return.
