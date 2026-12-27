@@ -66,8 +66,12 @@ fn start_and_sign(
         .build()?;
     let context = env.core_context();
     env.runtime().block_on(async move {
-        let node =
-            LocalBeaconNode::<Spec>::production(context.clone(), testing_client_config()).await?;
+        let mut node_config = testing_client_config();
+        // The node writes the secret of its engine API there: by default, to the current directory.
+        if let Some(execution_layer) = &mut node_config.execution_layer {
+            execution_layer.default_datadir = files.secrets_dir.path().into();
+        }
+        let node = LocalBeaconNode::<Spec>::production(context.clone(), node_config).await?;
         let url = node.client.http_api_listen_addr().unwrap();
         let mut config = Config {
             validator_dir: files.validator_dir.path().into(),
