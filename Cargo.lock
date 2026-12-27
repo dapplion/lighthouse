@@ -10596,6 +10596,7 @@ dependencies = [
  "lighthouse_validator_store",
  "metrics",
  "monitoring_api",
+ "node_test_rig",
  "parking_lot",
  "reqwest 0.12.28",
  "sensitive_url",
@@ -10610,6 +10611,8 @@ dependencies = [
  "validator_metrics",
  "validator_services",
  "validator_store",
+ "xmss",
+ "yaml_serde",
 ]
 
 [[package]]

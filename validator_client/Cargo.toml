@@ -40,3 +40,8 @@ validator_http_metrics = { workspace = true }
 validator_metrics = { workspace = true }
 validator_services = { workspace = true }
 validator_store = { workspace = true }
+
+[dev-dependencies]
+node_test_rig = { workspace = true }
+xmss = { workspace = true }
+yaml_serde = { workspace = true }

@@ -1,5 +1,7 @@
 pub mod cli;
 pub mod config;
+#[cfg(test)]
+mod xmss_start_test;
 
 use crate::cli::ValidatorClient;
 use crate::duties_service::SelectionProofConfig;
