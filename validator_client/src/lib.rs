@@ -465,23 +465,17 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
         let validator_dir = config.validator_dir.clone();
         let xmss_leaf_counter_floor = config.xmss_leaf_counter_floor;
         let xmss_keys = tokio::task::spawn_blocking(move || {
-            let mut signers = load_xmss_signers(&validator_dir)
-                .map_err(|e| format!("Unable to load XMSS keys: {e:?}"))?;
-            signers.retain(|(validator, _)| {
-                let enabled = xmss_store.has_validator(validator);
-                if !enabled {
-                    warn!(%validator, "XMSS key of a validator that is not enabled");
-                }
-                enabled
-            });
+            let signers = load_xmss_signers(&validator_dir, |validator| {
+                xmss_store.has_validator(validator)
+            })
+            .map_err(|e| format!("Unable to load XMSS keys: {e:?}"))?;
             let count = signers.len();
             xmss_store
                 .load_xmss_signers(signers, xmss_leaf_counter_floor)
                 .map_err(|e| {
                     format!(
-                        "Unable to use XMSS keys: {e:?}. If a key has no leaf counter, restore the \
-                         slashing protection database it signed with, or read the help of \
-                         --xmss-leaf-counter-floor."
+                        "Unable to use XMSS keys: {e:?}. If the leaf counter of a key is unknown, \
+                         read the help of --xmss-leaf-counter-floor."
                     )
                 })?;
             Ok::<_, String>(count)

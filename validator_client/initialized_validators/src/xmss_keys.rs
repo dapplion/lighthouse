@@ -6,10 +6,11 @@ use bls::PublicKeyBytes;
 use eth2_keystore::PqKeystore;
 use serde::{Deserialize, Serialize};
 use signing_method::XmssSigner;
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use tracing::info;
+use tracing::{info, warn};
 use xmss::{XmssPublicKey, XmssSecretKey};
 
 /// The file in the validators directory that lists the XMSS keys. Without it no validator has one.
@@ -39,19 +40,38 @@ pub struct XmssKeyDefinition {
     pub log2_leaves: u32,
 }
 
-/// Opens every key of `validators_dir`. Hashes the tree of a key that has no tree file yet, which
-/// takes time linear in its leaves. Blocking.
+/// Opens the keys in `validators_dir` of the validators that are enabled. Hashes the tree of a key
+/// that has no tree file yet, which takes time linear in its leaves. Blocking.
 pub fn load_xmss_signers(
     validators_dir: &Path,
+    is_enabled: impl Fn(&PublicKeyBytes) -> bool,
 ) -> Result<Vec<(PublicKeyBytes, XmssSigner)>, Error> {
     let path = validators_dir.join(XMSS_DEFINITIONS_FILENAME);
     if !path.exists() {
         return Ok(vec![]);
     }
-    let definitions: Vec<XmssKeyDefinition> = fs::read(&path)
+    let mut definitions: Vec<XmssKeyDefinition> = fs::read(&path)
         .map_err(|e| e.to_string())
         .and_then(|yaml| yaml_serde::from_slice(&yaml).map_err(|e| e.to_string()))
         .map_err(|e| Error::XmssKey(XmssKeyError::Definitions(e)))?;
+    let mut validators = HashSet::new();
+    for XmssKeyDefinition {
+        voting_public_key, ..
+    } in &definitions
+    {
+        if !validators.insert(*voting_public_key) {
+            let error = format!("two XMSS keys for validator {voting_public_key}");
+            return Err(Error::XmssKey(XmssKeyError::Definitions(error)));
+        }
+    }
+    definitions.retain(|definition| {
+        let validator = definition.voting_public_key;
+        let enabled = is_enabled(&validator);
+        if !enabled {
+            warn!(%validator, "XMSS key of a validator that is not enabled");
+        }
+        enabled
+    });
     let xmss_dir = validators_dir.join(XMSS_DIRNAME);
     definitions
         .into_iter()
@@ -85,10 +105,6 @@ fn open_signer(
     if tree_path.exists() {
         let tree = fs::read(&tree_path).map_err(|e| tree_error(e.to_string()))?;
         XmssSecretKey::from_cache_bytes(&seed, public_key, &tree)
-            .filter(|key| {
-                let leaves = u64::from(*key.leaf_indices().end()) + 1;
-                1u64.checked_shl(definition.log2_leaves) == Some(leaves)
-            })
             .map(XmssSigner::new)
             .ok_or(XmssKeyError::WrongKey(public_key))
     } else {
@@ -173,7 +189,7 @@ mod tests {
     }
 
     fn load_error(dir: &TempDir) -> XmssKeyError {
-        match load_xmss_signers(dir.path()) {
+        match load_xmss_signers(dir.path(), |_| true) {
             Err(Error::XmssKey(error)) => error,
             Err(error) => panic!("{error:?}"),
             Ok(_) => panic!("loaded"),
@@ -183,13 +199,15 @@ mod tests {
     #[test]
     fn loads_a_key_and_keeps_its_tree() {
         let dir = tempdir().unwrap();
-        assert!(load_xmss_signers(dir.path()).unwrap().is_empty());
+        assert!(load_xmss_signers(dir.path(), |_| true).unwrap().is_empty());
 
         write_definition(&dir, |_| {});
-        let public_key = load_xmss_signers(dir.path()).unwrap()[0].1.public_key();
+        let public_key = load_xmss_signers(dir.path(), |_| true).unwrap()[0]
+            .1
+            .public_key();
         let tree_path = dir.path().join(format!("xmss/{public_key}.tree"));
         let mut tree = fs::read(&tree_path).unwrap();
-        let signers = load_xmss_signers(dir.path()).unwrap();
+        let signers = load_xmss_signers(dir.path(), |_| true).unwrap();
         assert_eq!(signers[0].1.public_key(), public_key);
         assert_eq!(signers[0].1.last_leaf(), (1 << LOG2_LEAVES) - 1);
 
@@ -212,6 +230,52 @@ mod tests {
             public_key = definition.xmss_public_key;
         });
         assert!(matches_wrong_key(load_error(&dir), public_key));
+    }
+
+    /// The public key of the definition must be the one under the keystore's checksum: a tree file
+    /// alone does not show that it is the seed's.
+    #[test]
+    fn refuses_a_keystore_of_another_public_key_beside_a_tree_file() {
+        let dir = tempdir().unwrap();
+        write_definition(&dir, |_| {});
+        let public_key = load_xmss_signers(dir.path(), |_| true).unwrap()[0]
+            .1
+            .public_key();
+        write_definition(&dir, |definition| {
+            let keystore = PqKeystore::encrypt(
+                &PqAccountSeed::from_bytes([7; 32]),
+                b"password",
+                [9; 40],
+                None,
+                PqKdf::Pbkdf2,
+                [1; 32],
+                [2; 16],
+                Uuid::nil(),
+            )
+            .unwrap();
+            let json = keystore.to_json_string().unwrap();
+            fs::write(&definition.keystore_path, json).unwrap();
+        });
+        assert!(matches_wrong_key(load_error(&dir), public_key));
+    }
+
+    #[test]
+    fn opens_one_key_for_each_enabled_validator() {
+        let dir = tempdir().unwrap();
+        write_definition(&dir, |definition| {
+            definition.keystore_path = dir.path().join("missing.json");
+        });
+        // A key that cannot be opened does not matter if its validator is not enabled.
+        assert!(load_xmss_signers(dir.path(), |_| false).unwrap().is_empty());
+        assert!(load_xmss_signers(dir.path(), |_| true).is_err());
+
+        let path = dir.path().join(XMSS_DEFINITIONS_FILENAME);
+        let definition = fs::read_to_string(&path).unwrap();
+        fs::write(&path, definition.repeat(2)).unwrap();
+        match load_error(&dir) {
+            XmssKeyError::Definitions(error) => assert!(error.contains("two XMSS keys")),
+            error => panic!("{error:?}"),
+        }
     }
 
     fn matches_wrong_key(error: XmssKeyError, expected: XmssPublicKey) -> bool {
