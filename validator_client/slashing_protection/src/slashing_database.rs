@@ -327,8 +327,7 @@ impl SlashingDatabase {
         txn: &Transaction,
     ) -> Result<Vec<(i64, PublicKeyBytes)>, InterchangeError> {
         let sql = "SELECT id, public_key FROM validators
-                   WHERE public_key NOT IN (SELECT xmss_public_key FROM xmss_leaf_counters)
-                   ORDER BY id ASC";
+                   WHERE typeof(public_key) = 'text' ORDER BY id ASC";
         txn.prepare(sql)?
             .query_and_then(params![], |row| {
                 let validator_id = row.get(0)?;
@@ -338,6 +337,19 @@ impl SlashingDatabase {
                     .map_err(InterchangeError::InvalidPubkey)?;
                 Ok((validator_id, pubkey))
             })?
+            .collect()
+    }
+
+    /// List every registered XMSS key.
+    pub fn list_all_registered_xmss_keys(
+        &self,
+        txn: &Transaction,
+    ) -> Result<Vec<XmssPublicKey>, InterchangeError> {
+        let sql = "SELECT public_key FROM validators
+                   WHERE typeof(public_key) = 'blob' ORDER BY id ASC";
+        txn.prepare(sql)?
+            .query_map(params![], |row| row.get::<_, [u8; 40]>(0))?
+            .map(|bytes| Ok(XmssPublicKey::from(bytes?)))
             .collect()
     }
 
@@ -440,6 +452,8 @@ impl SlashingDatabase {
         xmss_public_key: &XmssPublicKey,
         leaves: RangeInclusive<u32>,
     ) -> Result<u32, NotSafe> {
+        // A disabled key can be in use elsewhere.
+        self.get_validator_id_in_txn(txn, xmss_public_key)?;
         let (first_leaf, last_leaf) = leaves.into_inner();
         let next = self
             .xmss_leaf_counter(txn, xmss_public_key)?
@@ -966,12 +980,13 @@ impl SlashingDatabase {
 
     /// Import XMSS keys from the EIP-8559 interchange format, atomically.
     ///
-    /// The leaf counter of each key is raised above all its ranges, and never lowered.
+    /// The leaf counter of each key is raised above all its ranges, and never lowered. Returns
+    /// each key with its next leaf.
     pub fn import_xmss_interchange_info(
         &self,
         interchange: XmssInterchange,
         genesis_validators_root: Hash256,
-    ) -> Result<Vec<(XmssPublicKey, ValidatorSummary)>, InterchangeError> {
+    ) -> Result<Vec<(XmssPublicKey, i64, ValidatorSummary)>, InterchangeError> {
         check_metadata(
             &interchange.metadata,
             XMSS_INTERCHANGE_FORMAT_VERSION,
@@ -1000,7 +1015,8 @@ impl SlashingDatabase {
                     signed_blocks: record.signed_blocks,
                     signed_attestations: record.signed_attestations,
                 };
-                Ok((pubkey, self.import_interchange_record(record, txn)?))
+                let summary = self.import_interchange_record(record, txn)?;
+                Ok((pubkey, self.xmss_leaf_counter(txn, &pubkey)?, summary))
             };
             interchange.data.into_iter().map(import_record).collect()
         })
@@ -1149,10 +1165,7 @@ impl SlashingDatabase {
             let pubkeys = if let Some(selected_pubkeys) = selected_pubkeys {
                 selected_pubkeys.to_vec()
             } else {
-                txn.prepare("SELECT xmss_public_key FROM xmss_leaf_counters ORDER BY rowid")?
-                    .query_map(params![], |row| row.get::<_, [u8; 40]>(0))?
-                    .map(|bytes| Ok(XmssPublicKey::from(bytes?)))
-                    .collect::<Result<_, InterchangeError>>()?
+                self.list_all_registered_xmss_keys(txn)?
             };
 
             let data = pubkeys

@@ -1,7 +1,6 @@
 //! Tests of the leaf counters of XMSS keys.
 #![cfg(test)]
 
-use crate::test_utils::pubkey;
 use crate::*;
 use rayon::prelude::*;
 use std::ops::RangeInclusive;
@@ -63,7 +62,7 @@ fn a_key_signs_only_once_its_counter_is_started() {
     for _ in 0..2 {
         assert_eq!(
             next_leaf(&db, &key, LEAVES),
-            Err(NotSafe::XmssLeafCounterNotStarted)
+            Err(NotSafe::UnregisteredXmssKey(key))
         );
     }
     start_counter(&db, &key, 100);
@@ -101,13 +100,13 @@ fn block_and_leaf_reservations_commit_together_before_signing() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("slashing_protection.sqlite");
     let db = SlashingDatabase::create(&path).unwrap();
-    let validator = pubkey(0);
     let key = xmss_key(1);
-    db.register_validator(validator).unwrap();
+    db.with_transaction(|txn| db.register_validators_in_txn(std::iter::once(&key), txn))
+        .unwrap();
     let reserve = |db: &SlashingDatabase, slot: u64, root: u8| {
         db.with_transaction(|txn| {
             let root = Hash256::repeat_byte(root).into();
-            db.check_and_insert_block_signing_root_txn(&validator, Slot::new(slot), root, txn)?;
+            db.check_and_insert_block_signing_root_txn(&key, Slot::new(slot), root, txn)?;
             db.next_xmss_leaf(txn, &key, LEAVES)
         })
     };
@@ -123,4 +122,29 @@ fn block_and_leaf_reservations_commit_together_before_signing() {
         panic!("a double block proposal must be refused");
     };
     assert_eq!(reserve(&db, 3, 4), Ok(2));
+
+    // Both are in the export.
+    let exported = db
+        .export_xmss_interchange_info(Hash256::ZERO, None)
+        .unwrap();
+    let slots = exported.data[0].signed_blocks.iter().map(|b| b.slot);
+    assert_eq!(slots.collect::<Vec<_>>(), [Slot::new(2), Slot::new(3)]);
+    assert_eq!(exported.data[0].used_leaf_ranges[0].last, 2);
+}
+
+#[test]
+fn a_disabled_key_takes_no_leaf() {
+    let dir = tempdir().unwrap();
+    let db = SlashingDatabase::create(&dir.path().join("slashing_protection.sqlite")).unwrap();
+    let key = xmss_key(1);
+    start_counter(&db, &key, 1);
+    db.with_transaction(|txn| {
+        let id = db.get_validator_id_in_txn(txn, &key)?;
+        db.update_validator_status(txn, id, false)
+    })
+    .unwrap();
+    assert_eq!(
+        next_leaf(&db, &key, LEAVES),
+        Err(NotSafe::DisabledXmssKey(key))
+    );
 }

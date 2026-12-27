@@ -71,7 +71,7 @@ fn next_leaf(db: &SlashingDatabase, key: &XmssPublicKey) -> Result<u32, NotSafe>
 #[test]
 fn export_and_import_again() {
     let (_dir, db) = new_db();
-    // The ranges, blocks and attestations of the example in EIP-8559.
+    // The example in EIP-8559, but with 40-byte keys.
     let example = record(
         key(1),
         &[(0, 0), (32768, 35776), (1610645504, 1611415504)],
@@ -134,7 +134,7 @@ fn import_raises_the_counter_and_never_lowers_it() {
 fn imported_blocks_and_attestations_are_not_contradicted() {
     let (_dir, db) = new_db();
     let blocks = json!([{"slot": "10", "signing_root": Hash256::repeat_byte(1)}]);
-    let attestations = json!([{"source_epoch": "3", "target_epoch": "4"}]);
+    let attestations = json!([{"source_epoch": "3", "target_epoch": "6"}]);
     import(&db, vec![record(key(1), &[(0, 6)], blocks, attestations)]).unwrap();
 
     let sign_block = |slot: u64| {
@@ -158,33 +158,37 @@ fn imported_blocks_and_attestations_are_not_contradicted() {
         };
     }
     // A double vote, a vote that the imported one surrounds, and one that surrounds it.
-    for (source, target) in [(3, 4), (2, 3), (2, 5)] {
+    for (source, target) in [(3, 6), (4, 5), (2, 7)] {
         let Err(NotSafe::InvalidAttestation(_)) = sign_attestation(source, target) else {
             panic!("attestation {source} => {target} must be refused");
         };
     }
     // None of them took a leaf.
     assert_eq!(sign_block(11), Ok(7));
-    assert_eq!(sign_attestation(4, 5), Ok(8));
+    assert_eq!(sign_attestation(6, 7), Ok(8));
 }
 
 #[test]
 fn a_refused_file_changes_nothing() {
     let (_dir, db) = new_db();
-    import(&db, vec![leaves(key(1), &[(0, 6)])]).unwrap();
+    let valid = |last: u32| {
+        let blocks = json!([{"slot": last.to_string()}]);
+        let attestations = json!([{"source_epoch": "0", "target_epoch": last.to_string()}]);
+        record(key(1), &[(0, last)], blocks, attestations)
+    };
+    import(&db, vec![valid(6)]).unwrap();
     let before = export(&db, None);
-    let valid = || leaves(key(1), &[(0, 10)]);
 
     let Err(InterchangeError::XmssLeavesExhausted(refused)) = import(
         &db,
-        vec![valid(), leaves(key(2), &[(0, 0), (10, u32::MAX)])],
+        vec![valid(10), leaves(key(2), &[(0, 0), (10, u32::MAX)])],
     ) else {
         panic!("a key that used its last leaf must be refused");
     };
     assert_eq!(refused, key(2));
 
     let Err(InterchangeError::InvalidLeafRange(refused, _)) =
-        import(&db, vec![valid(), leaves(key(2), &[(5, 4)])])
+        import(&db, vec![valid(10), leaves(key(2), &[(5, 4)])])
     else {
         panic!("a range that ends before it starts must be refused");
     };
@@ -194,11 +198,11 @@ fn a_refused_file_changes_nothing() {
         db.import_xmss_interchange_info(XmssInterchange::from_json_str(json).unwrap(), GVR)
     };
     let Err(InterchangeError::GenesisValidatorsMismatch { .. }) =
-        import_file(&file(6, Hash256::repeat_byte(1), vec![valid()]))
+        import_file(&file(6, Hash256::repeat_byte(1), vec![valid(10)]))
     else {
         panic!("a file of another chain must be refused");
     };
-    let Err(InterchangeError::UnsupportedVersion(5)) = import_file(&file(5, GVR, vec![valid()]))
+    let Err(InterchangeError::UnsupportedVersion(5)) = import_file(&file(5, GVR, vec![valid(10)]))
     else {
         panic!("a version 5 file must be refused");
     };

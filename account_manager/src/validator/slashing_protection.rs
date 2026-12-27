@@ -246,10 +246,12 @@ pub fn cli_run<E: EthSpec>(
 
             eprintln!("Export completed successfully");
 
-            let xmss_interchange = slashing_protection_database
-                .export_xmss_interchange_info(genesis_validators_root, None)
+            let xmss_keys = slashing_protection_database
+                .with_transaction(|txn| {
+                    slashing_protection_database.list_all_registered_xmss_keys(txn)
+                })
                 .map_err(|e| format!("Error listing XMSS keys: {:?}", e))?;
-            if !xmss_interchange.data.is_empty() {
+            if !xmss_keys.is_empty() {
                 eprintln!(
                     "WARNING: the database has XMSS keys, which are not in this file. \
                      Export them with --{}",
@@ -285,8 +287,8 @@ fn import_xmss(
         })?;
 
     eprintln!("Import completed successfully. Please double-check these records:");
-    for (pubkey, summary) in records {
-        eprintln!("- {:?}: {:?}", pubkey, summary);
+    for (pubkey, next_leaf, summary) in records {
+        eprintln!("- {:?}: next leaf {}, {:?}", pubkey, next_leaf, summary);
     }
     Ok(())
 }
