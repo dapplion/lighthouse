@@ -37,7 +37,6 @@ fn signs_only_at_the_leaves_of_the_key() {
     }
 }
 
-/// A batch, and keys that prepared or loaded their traversal, sign as a fresh key does.
 /// Keys of one seed with different leaf counts have different public parameters, and every
 /// one-time key is hashed from the public parameter: a leaf index that both sign at is two
 /// different one-time keys.
@@ -51,6 +50,7 @@ fn keys_of_one_seed_with_different_leaf_counts_share_no_one_time_key() {
     );
 }
 
+/// A batch, and keys that prepared or loaded their traversal, sign as a fresh key does.
 #[test]
 fn batches_and_loaded_states_give_the_same_signatures() {
     let fresh = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();

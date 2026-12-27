@@ -300,7 +300,8 @@ impl XmssSecretKey {
     /// Moves the key's traversal on to `leaf_index`, so that a signature there takes its path
     /// without hashing. A leaf far ahead rebuilds the traversal there instead, over every thread,
     /// and a key without a traversal makes it there; a leaf below the last 1,024 signed or prepared
-    /// leaves it as it is. Signatures do not depend on it. Blocking.
+    /// (fewer below `2^22` leaves: 25 at `2^16`) leaves it as it is. Signatures do not depend on
+    /// it. Blocking.
     pub fn prepare(&self, leaf_index: LeafIndex) {
         self.0.prepare_on(leaf_index, threads())
     }
