@@ -50,7 +50,7 @@ fn timed<T>(f: impl FnOnce() -> T) -> (Duration, T) {
 
 fn print_times(name: &str, mut times: Vec<Duration>) {
     times.sort();
-    let ms = |percent: usize| times[(times.len() - 1) * percent / 100].as_secs_f64() * 1e3;
+    let ms = |percent: usize| times[((times.len() - 1) * percent + 50) / 100].as_secs_f64() * 1e3;
     println!(
         "{name}: median {:.3} ms, p10 {:.3}, p90 {:.3}, max {:.3} (n = {})",
         ms(50),

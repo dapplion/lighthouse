@@ -48,6 +48,14 @@ def start_worker(args, env):
         return subprocess.Popen(command, env=env, stdout=err, stderr=err)
 
 
+def wait_until_it_signs(args, proc):
+    """The first run on an empty directory makes the keys, which takes longer than a run may last."""
+    deadline = time.monotonic() + 300
+    log = os.path.join(args.dir, "released.log")
+    while not os.path.exists(log) and proc.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.1)
+
+
 def kill_after(proc, seconds):
     """Whether the worker still ran: it stops by itself only on a failed check."""
     try:
@@ -63,11 +71,8 @@ def kill(args):
     seed = random.randrange(1 << 32) if args.seed is None else args.seed
     rng = random.Random(seed)
     log = os.path.join(args.dir, "released.log")
-    # The first run makes the keys, which takes longer than a run may last.
     first = start_worker(args, {})
-    deadline = time.monotonic() + 120
-    while not os.path.exists(log) and first.poll() is None and time.monotonic() < deadline:
-        time.sleep(0.1)
+    wait_until_it_signs(args, first)
     kill_after(first, 0)
     released_in = {}
     last_leaf = {}
@@ -126,11 +131,15 @@ def power(args):
             if args.first_binary:
                 # Start the database durably, then go on with the build under test.
                 first = argparse.Namespace(binary=args.first_binary, dir=args.dir)
-                kill_after(start_worker(first, env), args.seconds)
+                worker = start_worker(first, env)
+                wait_until_it_signs(args, worker)
+                kill_after(worker, args.seconds)
                 run("dd", "if=/dev/zero", f"of={raw}", "bs=1M", f"count={RAW_BYTES >> 20}", "oflag=sync")
             run("sync", "-f", mount)
             run("dmsetup", "message", name, "0", "mark", "start")
-            alive = kill_after(start_worker(args, env), args.seconds)
+            worker = start_worker(args, env)
+            wait_until_it_signs(args, worker)
+            alive = kill_after(worker, args.seconds)
         finally:
             subprocess.run(["umount", mount])
             for device in (raw, fs, logged):
