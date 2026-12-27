@@ -139,12 +139,12 @@ async fn remove_and_add_validator(files: &ValidatorFiles, store: &ValidatorStore
 }
 
 #[test]
-#[ignore = "starts a beacon node and a validator client eight times"]
+#[ignore = "starts a beacon node and a validator client ten times"]
 fn starts_with_an_xmss_key_only_if_its_leaf_counter_is_known() {
     let files = new_files();
-    let refused = |database| {
-        let error = start_and_sign(&files, None, false).unwrap_err();
-        println!("no floor, {database}: refused to start: {error}");
+    let refused = |floor, database| {
+        let error = start_and_sign(&files, floor, false).unwrap_err();
+        println!("floor {floor:?}, {database}: refused to start: {error}");
         assert!(error.contains("XmssLeafCounterUnknown"), "{error}");
     };
     let signs_at = |floor, expected, remove_and_add| {
@@ -152,12 +152,15 @@ fn starts_with_an_xmss_key_only_if_its_leaf_counter_is_known() {
         println!("floor {floor:?}: signed at leaf {leaf}");
         assert_eq!(leaf, expected);
     };
-    refused("new database");
-    refused("database without the counter");
+    refused(None, "new database");
+    refused(None, "database without the counter");
     signs_at(Some(1), 1, false);
     signs_at(None, 2, false);
     signs_at(Some(10), 10, true);
-    refused("validator removed and added again");
+    // Its counter is 11: a floor that is not past it says nothing about this key.
+    for floor in [None, Some(1), Some(11)] {
+        refused(floor, "validator removed and added again");
+    }
     signs_at(Some(20), 20, false);
     signs_at(None, 21, false);
 }
