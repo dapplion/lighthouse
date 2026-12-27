@@ -97,7 +97,7 @@ fn open_signer(
         .map_err(|e| keystore_error(format!("{e:?}")))?;
     let seed = keystore
         .decrypt(password.as_bytes())
-        .and_then(|account_seed| account_seed.xmss_seed())
+        .map(|account_seed| account_seed.xmss_seed())
         .map_err(|e| keystore_error(format!("{e:?}")))?;
 
     let tree_path = xmss_dir.join(format!("{public_key}.tree"));
@@ -146,25 +146,21 @@ fn sync_dir(dir: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eth2_keystore::{PqAccountSeed, PqKdf, Uuid};
+    use eth2_keystore::PqAccountSeed;
     use tempfile::{TempDir, tempdir};
 
     const LOG2_LEAVES: u32 = 11;
 
     fn write_definition(dir: &TempDir, change: impl FnOnce(&mut XmssKeyDefinition)) {
         let account_seed = PqAccountSeed::from_bytes([7; 32]);
-        let seed = account_seed.xmss_seed().unwrap();
+        let seed = account_seed.xmss_seed();
         let key = XmssSecretKey::from_seed_pruned(&seed, LOG2_LEAVES).unwrap();
         let public_key = key.public_key();
         let keystore = PqKeystore::encrypt(
             &account_seed,
             b"password",
             public_key.to_bytes(),
-            None,
-            PqKdf::Pbkdf2,
-            [1; 32],
-            [2; 16],
-            Uuid::nil(),
+            String::new(),
         )
         .unwrap();
         let mut definition = XmssKeyDefinition {
@@ -246,11 +242,7 @@ mod tests {
                 &PqAccountSeed::from_bytes([7; 32]),
                 b"password",
                 [9; 40],
-                None,
-                PqKdf::Pbkdf2,
-                [1; 32],
-                [2; 16],
-                Uuid::nil(),
+                String::new(),
             )
             .unwrap();
             let json = keystore.to_json_string().unwrap();
