@@ -164,24 +164,40 @@ impl SlashingDatabase {
     /// `floor` must be past every leaf the keys ever signed at: only the operator can know that,
     /// for a key that is new here or a database restored from a copy.
     pub fn raise_xmss_leaf_counters(&self, keys: &[XmssKey], floor: u64) -> Result<(), NotSafe> {
+        let sql_floor = sql_leaf(floor.min(LEAF_LIMIT))?;
         self.with_transaction(|txn| {
-            // The keys that are not loaded now, such as those of a disabled validator, too.
-            txn.execute(
-                "UPDATE xmss_leaf_counters SET next_leaf = MAX(next_leaf, ?1)",
-                params![sql_leaf(floor.min(LEAF_LIMIT))?],
-            )?;
-            keys.iter().try_for_each(|key| {
+            for key in keys {
+                // A floor that does not raise a stale counter was meant for another key, such as 1
+                // for a new one.
+                let still_stale = txn
+                    .prepare_cached(
+                        "SELECT 1 FROM xmss_leaf_counters
+                         WHERE xmss_public_key = ?1 AND stale AND next_leaf >= ?2",
+                    )?
+                    .exists(params![
+                        key.xmss_public_key.as_bytes().as_slice(),
+                        sql_floor
+                    ])?;
+                if still_stale {
+                    return Err(NotSafe::XmssLeafCounterUnknown(key.xmss_public_key));
+                }
                 self.raise_xmss_leaf_counter_in_txn(
                     txn,
                     &key.validator,
                     &key.xmss_public_key,
                     floor,
-                )
-            })
+                )?;
+            }
+            // The keys that are not loaded now, such as those of a disabled validator, too.
+            txn.execute(
+                "UPDATE xmss_leaf_counters SET next_leaf = MAX(next_leaf, ?1)",
+                params![sql_floor],
+            )?;
+            Ok(())
         })
     }
 
-    /// Never lowers a counter. One that was stale is not any more.
+    /// Never lowers a counter. A stale one stays stale if `floor` is below it.
     pub(crate) fn raise_xmss_leaf_counter_in_txn(
         &self,
         txn: &Transaction,
@@ -194,7 +210,8 @@ impl SlashingDatabase {
             "INSERT INTO xmss_leaf_counters (xmss_public_key, validator_id, next_leaf)
              VALUES (?1, ?2, ?3)
              ON CONFLICT (xmss_public_key)
-             DO UPDATE SET validator_id = excluded.validator_id, stale = FALSE,
+             DO UPDATE SET validator_id = excluded.validator_id,
+                 stale = stale AND next_leaf > excluded.next_leaf,
                  next_leaf = MAX(next_leaf, excluded.next_leaf)",
             params![
                 xmss_public_key.as_bytes().as_slice(),

@@ -326,4 +326,16 @@ fn a_validator_added_again_does_not_sign_without_a_new_counter() {
         .unwrap();
     db.register_validator(pubkey(1)).unwrap();
     assert_eq!(reserve(&db), 51);
+
+    // A floor or an import that tells nothing new: a flag that was left on, and an old file.
+    add_again();
+    let unknown = NotSafe::XmssLeafCounterUnknown(key().xmss_public_key);
+    for floor in [1, 52] {
+        let refused = db.raise_xmss_leaf_counters(&[key()], floor);
+        assert_eq!(refused, Err(unknown.clone()));
+    }
+    import_counter(&db, 1, 51).unwrap();
+    assert_eq!(try_reserve(&db, &key()), Err(unknown));
+    db.raise_xmss_leaf_counters(&[key()], 53).unwrap();
+    assert_eq!(reserve(&db), 53);
 }
