@@ -177,12 +177,14 @@ Options:
           Default is unlimited.
       --xmss-leaf-counter-floor <LEAF>
           Start the leaf counter of each XMSS key that the slashing protection
-          database does not know at this leaf, and raise lower counters to it.
-          It MUST be past every leaf that the keys have ever signed at, or their
-          signatures can be forged. Use 1 for keys that have never signed.
-          Without this flag, a key without a counter stops the validator client
-          from starting. Remove the flag after one run: if the database is lost
-          later, it would start the keys at used leaves.
+          database does not know at this leaf, and raise all lower counters to
+          it. It MUST be past every leaf that the keys have ever signed at, or
+          their signatures can be forged. Use 1 for keys that have never signed.
+          Without this flag, a key whose counter is unknown stops the validator
+          client from starting. A restored copy of the database, or an old
+          interchange file, has old counters: nothing detects that, so use this
+          flag at the first start with it. Remove the flag after one run: if the
+          database is lost later, it would start the keys at used leaves.
 
 Flags:
       --beacon-nodes-sync-tolerances <SYNC_TOLERANCES>
