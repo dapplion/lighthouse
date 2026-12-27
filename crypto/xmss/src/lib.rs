@@ -182,7 +182,8 @@ pub struct XmssSecretKey(LeanXmssExpandedSecretKey);
 
 impl XmssSecretKey {
     /// Builds a key with leaves `0..2^log2_leaves`. A full key has `log2_leaves = 32`, the
-    /// maximum. Never use one seed with two values of `log2_leaves`.
+    /// maximum. Keys of one seed with different `log2_leaves` share no one-time key: the leaf range
+    /// goes into the public parameter, which goes into every one-time key.
     ///
     /// This hashes every one-time key and can take hours for a full key.
     /// Run it off the async executor and save the public tree cache for future use.

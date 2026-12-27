@@ -89,6 +89,19 @@ fn matches_python_bindings() {
     }
 }
 
+/// Keys of one seed with different leaf counts have different public parameters, and every
+/// one-time key is hashed from the public parameter: a leaf index that both sign at is two
+/// different one-time keys.
+#[test]
+fn keys_of_one_seed_with_different_leaf_counts_share_no_one_time_key() {
+    let small = XmssSecretKey::from_seed_pruned(&SEED, 2).unwrap();
+    let large = XmssSecretKey::from_seed_pruned(&SEED, 3).unwrap();
+    assert_ne!(
+        small.public_key().as_bytes()[..20],
+        large.public_key().as_bytes()[..20]
+    );
+}
+
 #[test]
 fn cache_reloads_the_key() {
     let key = XmssSecretKey::from_seed_pruned(&SEED, 11).unwrap();
