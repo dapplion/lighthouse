@@ -176,7 +176,7 @@ def check(args):
         run("mount", "-o", "loop", snapshot, mount)
         try:
             with contextlib.closing(sqlite3.connect(os.path.join(mount, "slashing.sqlite"))) as db:
-                counters = dict(db.execute("SELECT xmss_public_key, next_leaf FROM xmss_leaf_counters"))
+                counters = dict(db.execute("SELECT public_key, counter FROM xmss_leaf_counters"))
         finally:
             run("umount", mount)
         keys = open(os.path.join(args.dir, "keys.txt")).read().split()

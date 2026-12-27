@@ -5,7 +5,7 @@
 //! `cargo test --release -p lighthouse_validator_store --lib numbers:: -- --ignored --nocapture --test-threads 1`
 
 use super::*;
-use account_utils::eth2_keystore::{PqAccountSeed, PqKdf, PqKeystore, Uuid};
+use account_utils::eth2_keystore::{PqAccountSeed, PqKeystore};
 use initialized_validators::{XMSS_DEFINITIONS_FILENAME, load_xmss_signers};
 use signing_method::{XmssSigner, signing_root_message};
 use std::fmt::Write;
@@ -99,7 +99,11 @@ async fn one_signature() {
         whole.push(start.elapsed());
         signature.unwrap();
 
-        let (time, leaf) = timed(|| store.slashing_protection.reserve_xmss_leaf(&key, root(i)));
+        let (time, leaf) = timed(|| {
+            store
+                .slashing_protection
+                .reserve_xmss_leaf_for_root(&key, root(i))
+        });
         reserve.push(time);
         let (signing_time, signature) = timed(|| signer.sign(leaf.unwrap()).unwrap());
         let message = signing_root_message(root(i));
@@ -174,7 +178,7 @@ async fn starts() {
     let keys: Vec<_> = (1..=64u8)
         .map(|i| {
             let account_seed = PqAccountSeed::from_bytes([i; 32]);
-            let seed = account_seed.xmss_seed().unwrap();
+            let seed = account_seed.xmss_seed();
             let (time, key) =
                 timed(|| XmssSecretKey::from_seed_pruned(&seed, LOG2_LEAVES).unwrap());
             hashing.push(time);
@@ -183,72 +187,66 @@ async fn starts() {
         .collect();
     print_times("hash the tree of a new key", hashing);
     let loads = keys.iter().map(|(account_seed, public_key, tree)| {
-        let seed = account_seed.xmss_seed().unwrap();
+        let seed = account_seed.xmss_seed();
         timed(|| XmssSecretKey::from_cache_bytes(&seed, *public_key, tree).unwrap()).0
     });
     print_times("load a tree from memory", loads.collect());
 
-    for kdf in [PqKdf::Pbkdf2, PqKdf::Scrypt] {
-        for count in [1, 64] {
-            let name = format!("{count} keys, {kdf:?}");
-            let dir = setup.dir.path().join(&name);
-            std::fs::create_dir_all(dir.join("xmss")).unwrap();
-            std::fs::write(dir.join("password.txt"), "password").unwrap();
-            let mut definitions = String::new();
-            let mut decryption = vec![];
-            for (i, (account_seed, public_key, tree)) in (1u8..).zip(&keys).take(count) {
-                let keystore = PqKeystore::encrypt(
-                    account_seed,
-                    b"password",
-                    public_key.to_bytes(),
-                    None,
-                    kdf,
-                    [i; 32],
-                    [i; 16],
-                    Uuid::nil(),
-                )
-                .unwrap();
-                decryption.push(timed(|| keystore.decrypt(b"password").unwrap()).0);
-                let path = dir.join(format!("keystore-{i}.json"));
-                std::fs::write(&path, keystore.to_json_string().unwrap()).unwrap();
-                std::fs::write(dir.join(format!("xmss/{public_key}.tree")), tree).unwrap();
-                writeln!(
-                    definitions,
-                    "- voting_public_key: '{}'\n  xmss_public_key: '{public_key}'\n  \
-                     keystore_path: '{}'\n  keystore_password_path: '{}'\n  \
-                     log2_leaves: {LOG2_LEAVES}",
-                    keypair(i).pk.as_hex_string(),
-                    path.display(),
-                    dir.join("password.txt").display(),
-                )
-                .unwrap();
-            }
-            std::fs::write(dir.join(XMSS_DEFINITIONS_FILENAME), definitions).unwrap();
-            let (store, _runtime) = store(&dir, count as u8).await;
-
-            let start = |floor| {
-                let (keys_time, signers) = timed(|| load_xmss_signers(&dir, |_| true).unwrap());
-                assert_eq!(signers.len(), count);
-                let (counters_time, result) = timed(|| store.load_xmss_signers(signers, floor));
-                result.unwrap();
-                (keys_time, counters_time)
-            };
-            let first = start(Some(1));
-            println!(
-                "{name}: first start with a floor: keys {:?}, counters {:?}",
-                first.0, first.1
-            );
-            let (keys_times, counters_times) = (0..3).map(|_| start(None)).unzip();
-            print_times(&format!("{name}: open every key"), keys_times);
-            print_times(&format!("{name}: check every counter"), counters_times);
-            print_times(&format!("{name}: decrypt one keystore"), decryption);
+    for count in [1, 64] {
+        let name = format!("{count} keys");
+        let dir = setup.dir.path().join(&name);
+        std::fs::create_dir_all(dir.join("xmss")).unwrap();
+        std::fs::write(dir.join("password.txt"), "password").unwrap();
+        let mut definitions = String::new();
+        let mut decryption = vec![];
+        for (i, (account_seed, public_key, tree)) in (1u8..).zip(&keys).take(count) {
+            let keystore = PqKeystore::encrypt(
+                account_seed,
+                b"password",
+                public_key.to_bytes(),
+                String::new(),
+            )
+            .unwrap();
+            decryption.push(timed(|| keystore.decrypt(b"password").unwrap()).0);
+            let path = dir.join(format!("keystore-{i}.json"));
+            std::fs::write(&path, keystore.to_json_string().unwrap()).unwrap();
+            std::fs::write(dir.join(format!("xmss/{public_key}.tree")), tree).unwrap();
+            writeln!(
+                definitions,
+                "- voting_public_key: '{}'\n  xmss_public_key: '{public_key}'\n  \
+                 keystore_path: '{}'\n  keystore_password_path: '{}'\n  \
+                 log2_leaves: {LOG2_LEAVES}",
+                keypair(i).pk.as_hex_string(),
+                path.display(),
+                dir.join("password.txt").display(),
+            )
+            .unwrap();
         }
+        std::fs::write(dir.join(XMSS_DEFINITIONS_FILENAME), definitions).unwrap();
+        let (store, _runtime) = store(&dir, count as u8).await;
+
+        let start = |floor| {
+            let (keys_time, signers) = timed(|| load_xmss_signers(&dir, |_| true).unwrap());
+            assert_eq!(signers.len(), count);
+            let (counters_time, result) = timed(|| store.load_xmss_signers(signers, floor));
+            result.unwrap();
+            (keys_time, counters_time)
+        };
+        let first = start(Some(1));
+        println!(
+            "{name}: first start with a floor: keys {:?}, counters {:?}",
+            first.0, first.1
+        );
+        let (keys_times, counters_times) = (0..3).map(|_| start(None)).unzip();
+        print_times(&format!("{name}: open every key"), keys_times);
+        print_times(&format!("{name}: check every counter"), counters_times);
+        print_times(&format!("{name}: decrypt one keystore"), decryption);
     }
 
     // A start without the tree file hashes the tree and writes it.
-    let dir = setup.dir.path().join("1 keys, Pbkdf2");
+    let dir = setup.dir.path().join("1 keys");
     std::fs::remove_dir_all(dir.join("xmss")).unwrap();
     let (time, signers) = timed(|| load_xmss_signers(&dir, |_| true).unwrap());
     assert_eq!(signers.len(), 1);
-    println!("1 keys, Pbkdf2: a start without its tree file: {time:?}");
+    println!("1 keys: a start without its tree file: {time:?}");
 }

@@ -3,7 +3,7 @@
 //! `cargo test --release -p validator_client --lib xmss_start_test -- --ignored --nocapture`
 
 use super::*;
-use account_utils::eth2_keystore::{PqAccountSeed, PqKdf, PqKeystore, Uuid};
+use account_utils::eth2_keystore::{PqAccountSeed, PqKeystore};
 use account_utils::validator_definitions::PasswordStorage;
 use environment::EnvironmentBuilder;
 use initialized_validators::{XMSS_DEFINITIONS_FILENAME, XmssKeyDefinition};
@@ -18,7 +18,7 @@ fn new_files() -> ValidatorFiles {
     let files = ValidatorFiles::with_keystores(&[0]).unwrap();
     let dir = files.validator_dir.path();
     let account_seed = PqAccountSeed::from_bytes([7; 32]);
-    let seed = account_seed.xmss_seed().unwrap();
+    let seed = account_seed.xmss_seed();
     let public_key = XmssSecretKey::from_seed_pruned(&seed, LOG2_LEAVES)
         .unwrap()
         .public_key();
@@ -26,11 +26,7 @@ fn new_files() -> ValidatorFiles {
         &account_seed,
         b"password",
         public_key.to_bytes(),
-        None,
-        PqKdf::Pbkdf2,
-        [1; 32],
-        [2; 16],
-        Uuid::nil(),
+        String::new(),
     )
     .unwrap();
     let definition = XmssKeyDefinition {
@@ -93,7 +89,7 @@ fn start_and_sign(
             let error = store.sign_xmss_signing_root(validator, root).await;
             let error = format!("{:?}", error.unwrap_err());
             println!("validator removed and added again: {error}");
-            assert!(error.contains("XmssLeafCounterUnknown"), "{error}");
+            assert!(error.contains("StaleXmssLeafCounter"), "{error}");
         }
         Ok(signature.leaf_index())
     })
@@ -146,24 +142,28 @@ async fn remove_and_add_validator(files: &ValidatorFiles, store: &ValidatorStore
 #[ignore = "starts a beacon node and a validator client ten times"]
 fn starts_with_an_xmss_key_only_if_its_leaf_counter_is_known() {
     let files = new_files();
-    let refused = |floor, database| {
+    let refused = |floor, database, reason| {
         let error = start_and_sign(&files, floor, false).unwrap_err();
         println!("floor {floor:?}, {database}: refused to start: {error}");
-        assert!(error.contains("XmssLeafCounterUnknown"), "{error}");
+        assert!(error.contains(reason), "{error}");
     };
     let signs_at = |floor, expected, remove_and_add| {
         let leaf = start_and_sign(&files, floor, remove_and_add).unwrap();
         println!("floor {floor:?}: signed at leaf {leaf}");
         assert_eq!(leaf, expected);
     };
-    refused(None, "new database");
-    refused(None, "database without the counter");
+    refused(None, "new database", "UnregisteredXmssKey");
+    refused(None, "database without the counter", "UnregisteredXmssKey");
     signs_at(Some(1), 1, false);
     signs_at(None, 2, false);
     signs_at(Some(10), 10, true);
     // Its counter is 11: a floor that is not past it says nothing about this key.
     for floor in [None, Some(1), Some(11)] {
-        refused(floor, "validator removed and added again");
+        refused(
+            floor,
+            "validator removed and added again",
+            "StaleXmssLeafCounter",
+        );
     }
     signs_at(Some(20), 20, false);
     signs_at(None, 21, false);
