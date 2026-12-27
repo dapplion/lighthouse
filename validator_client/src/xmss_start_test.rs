@@ -4,6 +4,7 @@
 
 use super::*;
 use account_utils::eth2_keystore::{PqAccountSeed, PqKdf, PqKeystore, Uuid};
+use account_utils::validator_definitions::PasswordStorage;
 use environment::EnvironmentBuilder;
 use initialized_validators::{XMSS_DEFINITIONS_FILENAME, XmssKeyDefinition};
 use node_test_rig::{LocalBeaconNode, ValidatorFiles, testing_client_config};
@@ -53,8 +54,13 @@ fn new_files() -> ValidatorFiles {
     files
 }
 
-/// Starts both clients, signs once, and stops them. Returns the leaf of the signature.
-fn start_and_sign(files: &ValidatorFiles, floor: Option<u64>) -> Result<u32, String> {
+/// Starts both clients, signs once, and stops them. Returns the leaf of the signature. With
+/// `remove_and_add`, the validator is then removed and added again, which must stop its XMSS key.
+fn start_and_sign(
+    files: &ValidatorFiles,
+    floor: Option<u64>,
+    remove_and_add: bool,
+) -> Result<u32, String> {
     let env = EnvironmentBuilder::mainnet()
         .multi_threaded_tokio_runtime()?
         .build()?;
@@ -74,28 +80,84 @@ fn start_and_sign(files: &ValidatorFiles, floor: Option<u64>) -> Result<u32, Str
         config.validator_store.fee_recipient = Some(Address::repeat_byte(1));
         let mut client = ProductionValidatorClient::new(context, config).await?;
         client.start_service().await?;
-        let validator = generate_deterministic_keypair(0).pk.into();
-        let signature = client
-            .validator_store
-            .sign_xmss_signing_root(validator, Hash256::repeat_byte(1))
-            .await
-            .unwrap();
+        let store = &client.validator_store;
+        let validator = generate_deterministic_keypair(0).pk.compress();
+        let root = Hash256::repeat_byte(1);
+        let signature = store.sign_xmss_signing_root(validator, root).await.unwrap();
+        if remove_and_add {
+            remove_and_add_validator(files, store).await;
+            let error = store.sign_xmss_signing_root(validator, root).await;
+            let error = format!("{:?}", error.unwrap_err());
+            println!("validator removed and added again: {error}");
+            assert!(error.contains("XmssLeafCounterUnknown"), "{error}");
+        }
         Ok(signature.leaf_index())
     })
 }
 
+/// What the keymanager API does to delete a keystore, and to import it again without the slashing
+/// protection data that the deletion returned.
+// The keymanager API holds this lock in the same way.
+#[allow(clippy::await_holding_lock)]
+async fn remove_and_add_validator(files: &ValidatorFiles, store: &ValidatorStore<Spec>) {
+    let voting_public_key = generate_deterministic_keypair(0).pk;
+    let validator = voting_public_key.compress();
+    let deleted = store
+        .initialized_validators()
+        .write()
+        .delete_definition_and_keystore(&voting_public_key, true)
+        .await
+        .unwrap()
+        .unwrap();
+    let exported = store
+        .export_slashing_protection_for_keys(&[validator])
+        .unwrap();
+    println!("exported: {:?}", exported.xmss_leaf_counters);
+    assert_eq!(exported.xmss_leaf_counters.len(), 1);
+    let removed = store
+        .sign_xmss_signing_root(validator, Hash256::repeat_byte(1))
+        .await;
+    println!("validator removed: {:?}", removed.unwrap_err());
+
+    let keystore_path = files.validator_dir.path().join("added-again.json");
+    std::fs::write(&keystore_path, deleted.keystore.to_json_string().unwrap()).unwrap();
+    let password = PasswordStorage::ValidatorDefinitions(deleted.password.unwrap());
+    store
+        .add_validator_keystore(
+            keystore_path,
+            password,
+            true,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+}
+
 #[test]
-#[ignore = "starts a beacon node and a validator client five times"]
+#[ignore = "starts a beacon node and a validator client eight times"]
 fn starts_with_an_xmss_key_only_if_its_leaf_counter_is_known() {
     let files = new_files();
-    for database in ["new", "without the counter"] {
-        let error = start_and_sign(&files, None).unwrap_err();
-        println!("no floor, database {database}: {error}");
-        assert!(error.contains("XmssLeafCounter"), "{error}");
-    }
-    for (floor, expected) in [(Some(1), 1), (None, 2), (Some(10), 10)] {
-        let leaf = start_and_sign(&files, floor).unwrap();
+    let refused = |database| {
+        let error = start_and_sign(&files, None, false).unwrap_err();
+        println!("no floor, {database}: refused to start: {error}");
+        assert!(error.contains("XmssLeafCounterUnknown"), "{error}");
+    };
+    let signs_at = |floor, expected, remove_and_add| {
+        let leaf = start_and_sign(&files, floor, remove_and_add).unwrap();
         println!("floor {floor:?}: signed at leaf {leaf}");
         assert_eq!(leaf, expected);
-    }
+    };
+    refused("new database");
+    refused("database without the counter");
+    signs_at(Some(1), 1, false);
+    signs_at(None, 2, false);
+    signs_at(Some(10), 10, true);
+    refused("validator removed and added again");
+    signs_at(Some(20), 20, false);
+    signs_at(None, 21, false);
 }
