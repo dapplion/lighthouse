@@ -8,11 +8,9 @@ use super::*;
 use account_utils::eth2_keystore::{PqAccountSeed, PqKdf, PqKeystore, Uuid};
 use initialized_validators::{XMSS_DEFINITIONS_FILENAME, load_xmss_signers};
 use signing_method::{XmssSigner, signing_root_message};
-use slashing_protection::XmssKey;
 use std::fmt::Write;
 use std::time::Instant;
 use tempfile::TempDir;
-use xmss_leaf_counter::Window;
 
 const LOG2_LEAVES: u32 = 16;
 
@@ -76,18 +74,6 @@ async fn store_with_keys(setup: &Setup, validators: u8) -> (Arc<Store>, TestRunt
     (store, runtime)
 }
 
-/// The key of validator 1 as the store reserves for it.
-fn reserving_key(signer: &XmssSigner) -> XmssKey {
-    XmssKey {
-        validator: validator(1),
-        xmss_public_key: signer.public_key(),
-        window: Window {
-            first: 1,
-            limit: 1 << LOG2_LEAVES,
-        },
-    }
-}
-
 /// Signatures through the store, and between them the steps of one timed apart.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "timings"]
@@ -95,7 +81,7 @@ async fn one_signature() {
     let setup = setup("one signature");
     let (store, _runtime) = store_with_keys(&setup, 1).await;
     let signer = store.xmss_signers.read()[&validator(1)].clone();
-    let key = reserving_key(&signer);
+    let key = xmss_signing::xmss_key(validator(1), &signer);
     for i in 0..10 {
         let signature = store.sign_xmss_signing_root(validator(1), root(i)).await;
         signature.unwrap();
@@ -137,7 +123,7 @@ async fn leaves_around_a_subtree_boundary() {
     let setup = setup("leaves around a subtree boundary");
     let (store, _runtime) = store_with_keys(&setup, 1).await;
     let signer = store.xmss_signers.read()[&validator(1)].clone();
-    let key = reserving_key(&signer);
+    let key = xmss_signing::xmss_key(validator(1), &signer);
     let mut times: [Vec<Duration>; 4] = Default::default();
     for subtree in 1..64u64 {
         let first = 1024 * subtree - 2;
@@ -241,7 +227,7 @@ async fn starts() {
             let (store, _runtime) = store(&dir, count as u8).await;
 
             let start = |floor| {
-                let (keys_time, signers) = timed(|| load_xmss_signers(&dir).unwrap());
+                let (keys_time, signers) = timed(|| load_xmss_signers(&dir, |_| true).unwrap());
                 assert_eq!(signers.len(), count);
                 let (counters_time, result) = timed(|| store.load_xmss_signers(signers, floor));
                 result.unwrap();
@@ -262,7 +248,7 @@ async fn starts() {
     // A start without the tree file hashes the tree and writes it.
     let dir = setup.dir.path().join("1 keys, Pbkdf2");
     std::fs::remove_dir_all(dir.join("xmss")).unwrap();
-    let (time, signers) = timed(|| load_xmss_signers(&dir).unwrap());
+    let (time, signers) = timed(|| load_xmss_signers(&dir, |_| true).unwrap());
     assert_eq!(signers.len(), 1);
     println!("1 keys, Pbkdf2: a start without its tree file: {time:?}");
 }
