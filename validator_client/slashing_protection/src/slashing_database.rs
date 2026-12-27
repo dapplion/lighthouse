@@ -1,5 +1,6 @@
 use crate::signed_attestation::InvalidAttestation;
 use crate::signed_block::InvalidBlock;
+use crate::xmss_leaves::XmssBatches;
 use crate::{NotSafe, Safe, SignedAttestation, SignedBlock, SigningRoot, signing_root_from_row};
 use bls::PublicKeyBytes;
 use eip_3076::{
@@ -14,6 +15,8 @@ use std::path::Path;
 use std::time::Duration;
 use tracing::instrument;
 use types::{AttestationData, BeaconBlockHeader, Epoch, Hash256, SignedRoot, Slot};
+use xmss::XmssPublicKey;
+use xmss_leaf_counter::{KeyLeaves, Reservation, raise_counter, reserve_batch};
 
 type Pool = r2d2::Pool<SqliteConnectionManager>;
 
@@ -36,6 +39,7 @@ pub const VALIDATORS_ENABLED_CID: i64 = 2;
 #[derive(Debug, Clone)]
 pub struct SlashingDatabase {
     conn_pool: Pool,
+    pub(crate) xmss_batches: XmssBatches,
 }
 
 /// Whether to check slashability of a message.
@@ -110,7 +114,10 @@ impl SlashingDatabase {
         Self::apply_schema_migrations(&txn)?;
         txn.commit()?;
 
-        Ok(Self { conn_pool })
+        Ok(Self {
+            conn_pool,
+            xmss_batches: XmssBatches::default(),
+        })
     }
 
     /// Open an existing `SlashingDatabase` from disk.
@@ -118,7 +125,10 @@ impl SlashingDatabase {
     /// This will automatically check for and apply the latest schema migrations.
     pub fn open(path: &Path) -> Result<Self, NotSafe> {
         let conn_pool = Self::open_conn_pool(path)?;
-        let db = Self { conn_pool };
+        let db = Self {
+            conn_pool,
+            xmss_batches: XmssBatches::default(),
+        };
         db.with_transaction(Self::apply_schema_migrations)?;
         Ok(db)
     }
@@ -152,6 +162,15 @@ impl SlashingDatabase {
             )?;
         }
 
+        // One XMSS leaf counter per XMSS key.
+        txn.execute(
+            "CREATE TABLE IF NOT EXISTS xmss_leaf_counters (
+                public_key BLOB PRIMARY KEY,
+                counter INTEGER NOT NULL
+            )",
+            params![],
+        )?;
+
         Ok(())
     }
 
@@ -177,6 +196,10 @@ impl SlashingDatabase {
     fn apply_pragmas(conn: &mut rusqlite::Connection) -> Result<(), rusqlite::Error> {
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+        // A commit is on disk when it returns. The XMSS leaf counter relies on this.
+        conn.pragma_update(None, "synchronous", "FULL")?;
+        // Makes fsync flush the disk cache on macOS.
+        conn.pragma_update(None, "fullfsync", true)?;
         Ok(())
     }
 
@@ -200,6 +223,93 @@ impl SlashingDatabase {
         let value = f(&txn)?;
         txn.commit().map_err(NotSafe::from)?;
         Ok(value)
+    }
+
+    /// The XMSS leaf counter of `key`. Errors if `key` isn't registered, so a new or deleted DB
+    /// never starts a used key at 0.
+    pub fn xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+    ) -> Result<u64, NotSafe> {
+        self.find_xmss_leaf_counter_in_txn(txn, key)?
+            .ok_or(NotSafe::UnregisteredXmssKey(*key))
+    }
+
+    fn find_xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+    ) -> Result<Option<u64>, NotSafe> {
+        txn.query_row(
+            "SELECT counter FROM xmss_leaf_counters WHERE public_key = ?1",
+            params![key.as_bytes().as_slice()],
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()?
+        .map(|counter| u64::try_from(counter).map_err(|_| NotSafe::ConsistencyError))
+        .transpose()
+    }
+
+    /// Sets the counter of a new `key` to `floor`, or raises it to `floor` if `key` exists.
+    pub(crate) fn register_xmss_key_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        floor: u64,
+    ) -> Result<u64, NotSafe> {
+        let counter = match self.find_xmss_leaf_counter_in_txn(txn, key)? {
+            Some(counter) => raise_counter(counter, floor),
+            None => floor,
+        };
+        self.set_xmss_leaf_counter_in_txn(txn, key, counter)?;
+        Ok(counter)
+    }
+
+    fn set_xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        counter: u64,
+    ) -> Result<(), NotSafe> {
+        let counter = i64::try_from(counter).map_err(|_| NotSafe::ConsistencyError)?;
+        txn.execute(
+            "INSERT INTO xmss_leaf_counters (public_key, counter) VALUES (?1, ?2)
+            ON CONFLICT(public_key) DO UPDATE SET counter = excluded.counter",
+            params![key.as_bytes().as_slice(), counter],
+        )?;
+        Ok(())
+    }
+
+    /// Reserves the next `size` leaves of `key` and writes the new counter. Returns the old
+    /// counter and the reservation, or `None` if the key is out of leaves.
+    ///
+    /// Only load the batch after the transaction commits.
+    pub(crate) fn reserve_xmss_leaves_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        size: u64,
+        leaves: KeyLeaves,
+    ) -> Result<(u64, Option<Reservation>), NotSafe> {
+        let counter = self.xmss_leaf_counter_in_txn(txn, key)?;
+        let reservation = reserve_batch(counter, size, leaves);
+        if let Some(reservation) = &reservation {
+            self.set_xmss_leaf_counter_in_txn(txn, key, reservation.counter())?;
+        }
+        Ok((counter, reservation))
+    }
+
+    /// Raises the counter of a registered `key` to `floor`.
+    pub(crate) fn raise_xmss_leaf_counter_in_txn(
+        &self,
+        txn: &Transaction,
+        key: &XmssPublicKey,
+        floor: u64,
+    ) -> Result<u64, NotSafe> {
+        let counter = raise_counter(self.xmss_leaf_counter_in_txn(txn, key)?, floor);
+        self.set_xmss_leaf_counter_in_txn(txn, key, counter)?;
+        Ok(counter)
     }
 
     /// Register a validator with the slashing protection database.
@@ -1357,6 +1467,16 @@ mod tests {
                     .unwrap()
                     .to_uppercase(),
                 "EXCLUSIVE"
+            );
+            // 2 is FULL.
+            assert_eq!(
+                conn.pragma_query_value(None, "synchronous", |row| { row.get::<_, i64>(0) })
+                    .unwrap(),
+                2
+            );
+            assert!(
+                conn.pragma_query_value(None, "fullfsync", |row| { row.get::<_, bool>(0) })
+                    .unwrap()
             );
         };
 
