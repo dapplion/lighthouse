@@ -1,7 +1,9 @@
 use crate::duties_service::DutiesService;
 use beacon_node_fallback::BeaconNodeFallback;
 use eth2::types::ProposerData;
+use serde::Serialize;
 use slot_clock::SlotClock;
+use ssz::Encode;
 use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::sync::Arc;
@@ -184,13 +186,18 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
         );
 
         let mut signed = Vec::with_capacity(preferences_to_sign.len());
+        let mut signed_duties = Vec::with_capacity(preferences_to_sign.len());
         for (pubkey, preferences) in preferences_to_sign {
+            let duty = (preferences.validator_index, preferences.proposal_slot);
             match self
                 .validator_store
                 .sign_proposer_preferences(pubkey, preferences)
                 .await
             {
-                Ok(signed_prefs) => signed.push(signed_prefs),
+                Ok(signed_prefs) => {
+                    signed.push(signed_prefs);
+                    signed_duties.push(duty);
+                }
                 Err(e) => {
                     error!(
                         error = ?e,
@@ -201,22 +208,33 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
             }
         }
 
+        if self.publish(epoch, fork_name, &signed).await {
+            signed_duties
+        } else {
+            vec![]
+        }
+    }
+
+    /// Publish signed preferences for `epoch`, preferring SSZ and falling back to JSON. Returns
+    /// whether a beacon node took them.
+    async fn publish<M: Encode + Serialize + Sync>(
+        &self,
+        epoch: Epoch,
+        fork_name: ForkName,
+        signed: &Vec<M>,
+    ) -> bool {
         if signed.is_empty() {
-            return vec![];
+            return false;
         }
 
         let count = signed.len();
-        let signed = Arc::new(signed);
         let result = self
             .beacon_nodes
-            .first_success(|beacon_node| {
-                let signed = signed.clone();
-                async move {
-                    beacon_node
-                        .post_validator_proposer_preferences_ssz(&signed, fork_name)
-                        .await
-                        .map_err(|e| format!("Failed to publish proposer preferences (SSZ): {e:?}"))
-                }
+            .first_success(|beacon_node| async move {
+                beacon_node
+                    .post_validator_proposer_preferences_ssz(signed, fork_name)
+                    .await
+                    .map_err(|e| format!("Failed to publish proposer preferences (SSZ): {e:?}"))
             })
             .await;
 
@@ -225,16 +243,13 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
             Err(ssz_err) => {
                 debug!(error = %ssz_err, "SSZ publish failed, falling back to JSON");
                 self.beacon_nodes
-                    .first_success(|beacon_node| {
-                        let signed = signed.clone();
-                        async move {
-                            beacon_node
-                                .post_validator_proposer_preferences(&signed, fork_name)
-                                .await
-                                .map_err(|e| {
-                                    format!("Failed to publish proposer preferences (JSON): {e:?}")
-                                })
-                        }
+                    .first_success(|beacon_node| async move {
+                        beacon_node
+                            .post_validator_proposer_preferences(signed, fork_name)
+                            .await
+                            .map_err(|e| {
+                                format!("Failed to publish proposer preferences (JSON): {e:?}")
+                            })
                     })
                     .await
             }
@@ -247,15 +262,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
                     %count,
                     "Successfully published proposer preferences"
                 );
-                signed
-                    .iter()
-                    .map(|preferences| {
-                        (
-                            preferences.message.validator_index,
-                            preferences.message.proposal_slot,
-                        )
-                    })
-                    .collect()
+                true
             }
             Err(e) => {
                 error!(
@@ -263,7 +270,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
                     %epoch,
                     "Failed to publish proposer preferences"
                 );
-                vec![]
+                false
             }
         }
     }

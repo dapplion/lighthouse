@@ -11,6 +11,7 @@ use graffiti_file::{GraffitiFile, determine_graffiti};
 use logging::crit;
 use reqwest::StatusCode;
 use slot_clock::SlotClock;
+use ssz::Encode;
 use std::fmt::Debug;
 use std::future::Future;
 use std::ops::Deref;
@@ -1006,36 +1007,39 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             slot = slot.as_u64(),
             "Signed execution payload envelope, publishing"
         );
+        let beacon_block_root = signed_envelope.message.beacon_block_root;
+        self.publish_payload_envelope(slot, beacon_block_root, &signed_envelope)
+            .await
+    }
 
+    async fn publish_payload_envelope(
+        &self,
+        slot: Slot,
+        beacon_block_root: Hash256,
+        signed_envelope: &(impl Encode + Sync),
+    ) -> Result<(), BlockError> {
         let fork_name = self.chain_spec.fork_name_at_slot::<S::E>(slot);
 
         // Publish the signed envelope
         // TODO(gloas): Use proposer_fallback for the Fetch path once multi-BN is supported (#8313).
         // The Local path already uses proposer_fallback to publish the full contents.
         self.beacon_nodes
-            .first_success(|beacon_node| {
-                let signed_envelope = signed_envelope.clone();
-                async move {
-                    beacon_node
-                        .post_beacon_execution_payload_envelopes_ssz(
-                            &signed_envelope,
-                            fork_name,
-                            None,
-                        )
-                        .await
-                        .map_err(|e| {
-                            BlockError::Recoverable(format!(
-                                "Error publishing execution payload envelope: {:?}",
-                                e
-                            ))
-                        })
-                }
+            .first_success(|beacon_node| async move {
+                beacon_node
+                    .post_beacon_execution_payload_envelopes_ssz(signed_envelope, fork_name, None)
+                    .await
+                    .map_err(|e| {
+                        BlockError::Recoverable(format!(
+                            "Error publishing execution payload envelope: {:?}",
+                            e
+                        ))
+                    })
             })
             .await?;
 
         info!(
             slot = slot.as_u64(),
-            beacon_block_root = %signed_envelope.message.beacon_block_root,
+            %beacon_block_root,
             "Successfully published signed execution payload envelope"
         );
 
@@ -1080,8 +1084,24 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             kzg_proofs,
             blobs,
         };
-        let signed_contents = &signed_contents;
+        self.publish_local_payload_envelope(
+            proposer_fallback,
+            slot,
+            fork_name,
+            beacon_block_root,
+            &signed_contents,
+        )
+        .await
+    }
 
+    async fn publish_local_payload_envelope(
+        &self,
+        proposer_fallback: &ProposerFallback<T>,
+        slot: Slot,
+        fork_name: ForkName,
+        beacon_block_root: Hash256,
+        signed_contents: &(impl Encode + Sync),
+    ) -> Result<(), BlockError> {
         proposer_fallback
             .request_proposers_first(|beacon_node| async move {
                 beacon_node

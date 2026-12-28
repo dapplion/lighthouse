@@ -3,7 +3,9 @@ use beacon_node_fallback::{BeaconNodeFallback, beacon_head_monitor::PayloadAvail
 use eth2::types::PtcDuty;
 use futures::future::join_all;
 use logging::crit;
+use serde::Serialize;
 use slot_clock::SlotClock;
+use ssz::Encode;
 use std::ops::Deref;
 use std::sync::Arc;
 use task_executor::TaskExecutor;
@@ -405,6 +407,15 @@ where
             }
         }
 
+        self.publish(slot, &messages).await
+    }
+
+    /// Publish signed messages of `slot`, preferring SSZ and falling back to JSON.
+    async fn publish<M: Encode + Serialize + Sync>(
+        &self,
+        slot: Slot,
+        messages: &[M],
+    ) -> Result<(), String> {
         if messages.is_empty() {
             return Ok(());
         }
@@ -413,38 +424,32 @@ where
         let fork_name = self.chain_spec.fork_name_at_slot::<S::E>(slot);
         let result = self
             .beacon_nodes
-            .first_success(|beacon_node| {
-                let messages = messages.clone();
-                async move {
-                    let _timer = validator_metrics::start_timer_vec(
-                        &validator_metrics::PAYLOAD_ATTESTATION_SERVICE_TIMES,
-                        &[validator_metrics::PAYLOAD_ATTESTATIONS_HTTP_POST],
-                    );
-                    beacon_node
-                        .post_beacon_pool_payload_attestations_ssz(&messages, fork_name)
-                        .await
-                        .map_err(|e| format!("Failed to publish payload attestations (SSZ): {e:?}"))
-                }
+            .first_success(|beacon_node| async move {
+                let _timer = validator_metrics::start_timer_vec(
+                    &validator_metrics::PAYLOAD_ATTESTATION_SERVICE_TIMES,
+                    &[validator_metrics::PAYLOAD_ATTESTATIONS_HTTP_POST],
+                );
+                beacon_node
+                    .post_beacon_pool_payload_attestations_ssz(messages, fork_name)
+                    .await
+                    .map_err(|e| format!("Failed to publish payload attestations (SSZ): {e:?}"))
             })
             .await;
 
         if result.is_err() {
             debug!(%slot, "SSZ publish failed, falling back to JSON");
             self.beacon_nodes
-                .first_success(|beacon_node| {
-                    let messages = messages.clone();
-                    async move {
-                        let _timer = validator_metrics::start_timer_vec(
-                            &validator_metrics::PAYLOAD_ATTESTATION_SERVICE_TIMES,
-                            &[validator_metrics::PAYLOAD_ATTESTATIONS_HTTP_POST],
-                        );
-                        beacon_node
-                            .post_beacon_pool_payload_attestations(&messages, fork_name)
-                            .await
-                            .map_err(|e| {
-                                format!("Failed to publish payload attestations (JSON): {e:?}")
-                            })
-                    }
+                .first_success(|beacon_node| async move {
+                    let _timer = validator_metrics::start_timer_vec(
+                        &validator_metrics::PAYLOAD_ATTESTATION_SERVICE_TIMES,
+                        &[validator_metrics::PAYLOAD_ATTESTATIONS_HTTP_POST],
+                    );
+                    beacon_node
+                        .post_beacon_pool_payload_attestations(messages, fork_name)
+                        .await
+                        .map_err(|e| {
+                            format!("Failed to publish payload attestations (JSON): {e:?}")
+                        })
                 })
                 .await
                 .map_err(|e| e.to_string())?;

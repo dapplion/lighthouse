@@ -10761,6 +10761,7 @@ dependencies = [
  "builder_types",
  "either",
  "eth2",
+ "ethereum_ssz",
  "futures",
  "graffiti_file",
  "logging",

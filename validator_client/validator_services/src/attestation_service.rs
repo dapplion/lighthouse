@@ -5,6 +5,7 @@ use beacon_node_fallback::{
 };
 use futures::StreamExt;
 use logging::crit;
+use serde::Serialize;
 use slot_clock::SlotClock;
 use std::collections::HashMap;
 use std::ops::Deref;
@@ -554,10 +555,6 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
         let attestation_stream = self.validator_store.sign_attestations(attestations_to_sign);
         tokio::pin!(attestation_stream);
 
-        let fork_name = self
-            .chain_spec
-            .fork_name_at_slot::<S::E>(attestation_data.slot);
-
         // Publish each batch as it arrives from the stream.
         let mut received_non_empty_batch = false;
         while let Some(result) = attestation_stream.next().await {
@@ -565,49 +562,9 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                 Ok(batch) if !batch.is_empty() => {
                     received_non_empty_batch = true;
 
-                    let single_attestations = &batch;
-                    let validator_indices = single_attestations
-                        .iter()
-                        .map(|att| att.attester_index)
-                        .collect::<Vec<_>>();
-                    let published_count = single_attestations.len();
-
-                    // Post the attestations to the BN.
-                    match self
-                        .beacon_nodes
-                        .request(ApiTopic::Attestations, |beacon_node| async move {
-                            let _timer = validator_metrics::start_timer_vec(
-                                &validator_metrics::ATTESTATION_SERVICE_TIMES,
-                                &[validator_metrics::ATTESTATIONS_HTTP_POST],
-                            );
-
-                            beacon_node
-                                .post_beacon_pool_attestations_v2::<S::E>(
-                                    single_attestations.clone(),
-                                    fork_name,
-                                )
-                                .await
-                        })
-                        .instrument(info_span!("publish_attestations", count = published_count))
-                        .await
-                    {
-                        Ok(()) => info!(
-                            count = published_count,
-                            validator_indices = ?validator_indices,
-                            head_block = ?attestation_data.beacon_block_root,
-                            committee_index = attestation_data.index,
-                            slot = attestation_data.slot.as_u64(),
-                            "type" = "unaggregated",
-                            "Successfully published attestations"
-                        ),
-                        Err(e) => error!(
-                            error = %e,
-                            committee_index = attestation_data.index,
-                            slot = slot.as_u64(),
-                            "type" = "unaggregated",
-                            "Unable to publish attestations"
-                        ),
-                    }
+                    let validator_indices = batch.iter().map(|att| att.attester_index).collect();
+                    self.publish_attestations(slot, &attestation_data, &batch, validator_indices)
+                        .await;
                 }
                 Err(e) => {
                     crit!(error = ?e, "Failed to sign attestations");
@@ -621,6 +578,56 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
         }
 
         Ok(())
+    }
+
+    /// Post signed attestations of `attestation_data` to the BN.
+    async fn publish_attestations<A: Serialize + Sync>(
+        &self,
+        slot: Slot,
+        attestation_data: &AttestationData,
+        attestations: &[A],
+        validator_indices: Vec<u64>,
+    ) {
+        let fork_name = self
+            .chain_spec
+            .fork_name_at_slot::<S::E>(attestation_data.slot);
+        let published_count = attestations.len();
+
+        match self
+            .beacon_nodes
+            .request(ApiTopic::Attestations, |beacon_node| async move {
+                let _timer = validator_metrics::start_timer_vec(
+                    &validator_metrics::ATTESTATION_SERVICE_TIMES,
+                    &[validator_metrics::ATTESTATIONS_HTTP_POST],
+                );
+
+                beacon_node
+                    .post_beacon_pool_attestations_v2::<S::E>(
+                        attestations.iter().collect(),
+                        fork_name,
+                    )
+                    .await
+            })
+            .instrument(info_span!("publish_attestations", count = published_count))
+            .await
+        {
+            Ok(()) => info!(
+                count = published_count,
+                validator_indices = ?validator_indices,
+                head_block = ?attestation_data.beacon_block_root,
+                committee_index = attestation_data.index,
+                slot = attestation_data.slot.as_u64(),
+                "type" = "unaggregated",
+                "Successfully published attestations"
+            ),
+            Err(e) => error!(
+                error = %e,
+                committee_index = attestation_data.index,
+                slot = slot.as_u64(),
+                "type" = "unaggregated",
+                "Unable to publish attestations"
+            ),
+        }
     }
 
     /// Performs the second step of the attesting process: downloading an aggregated `Attestation`,
