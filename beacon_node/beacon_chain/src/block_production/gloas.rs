@@ -603,7 +603,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 // Convert Electra attestations left over from before the fork into the Gloas
                 // type. The SSZ bytes are the same, only the hash tree root differs.
                 // TODO(post-gloas): remove this conversion once mainnet has forked to Gloas.
-                Attestation::Electra(a) => Some(AttestationGloas {
+                Attestation::Electra(a) => Some(Attestation::from(AttestationGloas {
                     aggregation_bits: ProgressiveBitList::from_bytes(
                         a.aggregation_bits.into_bytes(),
                     )
@@ -614,8 +614,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     data: a.data,
                     signature: a.signature,
                     committee_bits: a.committee_bits,
-                })
-                .map(Into::into),
+                })),
                 Attestation::Gloas(_) | Attestation::Izar(_) => Some(a),
             })
             .collect::<Vec<_>>();
