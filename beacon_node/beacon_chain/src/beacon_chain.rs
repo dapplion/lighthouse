@@ -2505,7 +2505,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         sync_message: SyncCommitteeMessage,
         subnet_id: SyncSubnetId,
     ) -> Result<VerifiedSyncCommitteeMessage, SyncCommitteeError> {
-        check_bls_message_slot::<T::EthSpec>(sync_message.slot, &self.spec)?;
         metrics::inc_counter(&metrics::SYNC_MESSAGE_PROCESSING_REQUESTS);
         let _timer = metrics::start_timer(&metrics::SYNC_MESSAGE_GOSSIP_VERIFICATION_TIMES);
 
@@ -2520,10 +2519,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         sync_contribution: SignedContributionAndProof<T::EthSpec>,
     ) -> Result<VerifiedSyncContribution<T>, SyncCommitteeError> {
-        check_bls_message_slot::<T::EthSpec>(
-            sync_contribution.message.contribution.slot,
-            &self.spec,
-        )?;
         metrics::inc_counter(&metrics::SYNC_CONTRIBUTION_PROCESSING_REQUESTS);
         let _timer = metrics::start_timer(&metrics::SYNC_CONTRIBUTION_GOSSIP_VERIFICATION_TIMES);
         VerifiedSyncContribution::verify(sync_contribution, self).inspect(|v| {
@@ -2949,7 +2944,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         exit: SignedVoluntaryExit,
     ) -> Result<ObservationOutcome<SignedVoluntaryExit, T::EthSpec>, Error> {
-        check_bls_message_slot::<T::EthSpec>(self.slot()?, &self.spec)?;
         let head_snapshot = self.head().snapshot;
         let head_state = &head_snapshot.beacon_state;
         let wall_clock_epoch = self
@@ -2999,7 +2993,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         proposer_slashing: ProposerSlashing,
     ) -> Result<ObservationOutcome<ProposerSlashing, T::EthSpec>, Error> {
-        check_bls_message_slot::<T::EthSpec>(self.slot()?, &self.spec)?;
         let wall_clock_state = self.wall_clock_state()?;
 
         Ok(self.observed_proposer_slashings.lock().verify_and_observe(
@@ -3030,7 +3023,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         attester_slashing: AttesterSlashing<T::EthSpec>,
     ) -> Result<ObservationOutcome<AttesterSlashing<T::EthSpec>, T::EthSpec>, Error> {
-        check_bls_message_slot::<T::EthSpec>(self.slot()?, &self.spec)?;
         // EIP-8560: the gossip check uses the wall clock with the gossip clock disparity.
         let wall_clock_epoch = self
             .slot_clock
@@ -3093,11 +3085,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         bls_to_execution_change: SignedBlsToExecutionChange,
     ) -> Result<ObservationOutcome<SignedBlsToExecutionChange, T::EthSpec>, Error> {
-        let slot = self
-            .slot_clock
-            .now_or_genesis()
-            .ok_or(Error::UnableToReadSlot)?;
-        check_bls_message_slot::<T::EthSpec>(slot, &self.spec)?;
         // Before checking the gossip duplicate filter, check that no prior change is already
         // in our op pool. Ignore these messages: do not gossip, do not try to override the pool.
         match self
@@ -8546,20 +8533,6 @@ impl ChainSegmentResult {
             ChainSegmentResult::Successful { .. } => Ok(()),
         }
     }
-}
-
-/// Returns an error if `slot` is in Izar, where validators and builders sign with XMSS and a
-/// message with a BLS signature cannot go in a block.
-pub(crate) fn check_bls_message_slot<E: EthSpec>(
-    slot: Slot,
-    spec: &ChainSpec,
-) -> Result<(), BeaconStateError> {
-    if spec.fork_name_at_slot::<E>(slot).izar_enabled() {
-        return Err(BeaconStateError::MissingForIzar(
-            "verification of XMSS messages",
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

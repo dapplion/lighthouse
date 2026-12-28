@@ -35,9 +35,7 @@
 mod batch;
 
 use crate::{
-    BeaconChain, BeaconChainError, BeaconChainTypes,
-    beacon_chain::check_bls_message_slot,
-    metrics,
+    BeaconChain, BeaconChainError, BeaconChainTypes, metrics,
     observed_aggregates::{ObserveOutcome, ObservedAttestationKey},
     observed_attesters::Error as ObservedAttestersError,
     single_attestation::single_attestation_to_attestation,
@@ -705,11 +703,6 @@ impl<'a, T: BeaconChainTypes> IndexedAggregatedAttestation<'a, T> {
         chain: &BeaconChain<T>,
     ) -> Result<Self, AttestationSlashInfo<'a, T, Error>> {
         use AttestationSlashInfo::*;
-
-        let slot = signed_aggregate.message().aggregate().data().slot;
-        check_bls_message_slot::<T::EthSpec>(slot, &chain.spec)
-            .map_err(|e| SignatureInvalid(BeaconChainError::from(e).into()))?;
-
         let observed_attestation_key_root = match Self::verify_early_checks(signed_aggregate, chain)
         {
             Ok(root) => root,
@@ -1100,9 +1093,6 @@ impl<'a, T: BeaconChainTypes> IndexedUnaggregatedAttestation<'a, T> {
         chain: &BeaconChain<T>,
     ) -> Result<Self, AttestationSlashInfo<'a, T, Error>> {
         use AttestationSlashInfo::*;
-
-        check_bls_message_slot::<T::EthSpec>(attestation.data.slot, &chain.spec)
-            .map_err(|e| SignatureInvalid(BeaconChainError::from(e).into()))?;
 
         if let Err(e) = Self::verify_early_checks(attestation, chain) {
             return Err(SignatureNotCheckedSingle(attestation, e));

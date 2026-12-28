@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use crate::{
     BeaconChain, BeaconChainError, BeaconChainTypes, BeaconStore, CanonicalHead,
-    beacon_chain::check_bls_message_slot,
     beacon_proposer_cache::{BeaconProposerCache, with_proposer_cache},
     proposer_preferences_verification::{
         ProposerPreferencesError, proposer_preference_cache::GossipVerifiedProposerPreferenceCache,
@@ -97,7 +96,6 @@ impl GossipVerifiedProposerPreferences {
         let proposal_slot = signed_preferences.message.proposal_slot;
         let dependent_root = signed_preferences.message.dependent_root;
         let validator_index = signed_preferences.message.validator_index;
-        check_bls_message_slot::<T::EthSpec>(proposal_slot, ctx.spec)?;
         let current_slot = ctx
             .slot_clock
             .now()

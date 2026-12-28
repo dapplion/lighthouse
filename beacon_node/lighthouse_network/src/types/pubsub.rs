@@ -228,13 +228,6 @@ impl<E: EthSpec> PubsubMessage<E> {
                 // Therefore compression has already been handled for us by the time we are
                 // decoding the objects here.
 
-                if fork_context
-                    .get_fork_from_context_bytes(gossip_topic.fork_digest)
-                    .is_some_and(|fork_name| fork_name.izar_enabled())
-                {
-                    check_izar_topic(gossip_topic.kind())?;
-                }
-
                 // the ssz decoders
                 match gossip_topic.kind() {
                     GossipKind::BeaconAggregateAndProof => {
@@ -606,33 +599,6 @@ pub fn decode_partial<E: EthSpec>(
     }
 }
 
-/// Returns an error for the topics that have BLS messages before Izar.
-///
-/// Izar removes them or gives them an XMSS signature, and the XMSS messages are not supported yet.
-fn check_izar_topic(kind: &GossipKind) -> Result<(), String> {
-    match kind {
-        GossipKind::BeaconAggregateAndProof
-        | GossipKind::VoluntaryExit
-        | GossipKind::SignedContributionAndProof
-        | GossipKind::SyncCommitteeMessage(_)
-        | GossipKind::BlsToExecutionChange => Err(format!("Izar has no gossip topic {kind}")),
-        GossipKind::Attestation(_)
-        | GossipKind::ProposerSlashing
-        | GossipKind::AttesterSlashing
-        | GossipKind::ExecutionPayload
-        | GossipKind::ExecutionPayloadBid
-        | GossipKind::PayloadAttestation
-        | GossipKind::ProposerPreferences => Err(format!(
-            "gossip topic {kind} has XMSS messages in Izar, which are not supported yet"
-        )),
-        GossipKind::BeaconBlock
-        | GossipKind::DataColumnSidecar(_)
-        | GossipKind::ExecutionProof
-        | GossipKind::LightClientFinalityUpdate
-        | GossipKind::LightClientOptimisticUpdate => Ok(()),
-    }
-}
-
 impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -757,40 +723,6 @@ mod tests {
                 Ok(PubsubMessage::BeaconBlock(Arc::new(block))),
                 "gossip must preserve the {fork} block variant"
             );
-        }
-    }
-
-    #[test]
-    fn izar_refuses_topics_with_bls_messages() {
-        let bls_topics = [
-            GossipKind::BeaconAggregateAndProof,
-            GossipKind::Attestation(0.into()),
-            GossipKind::VoluntaryExit,
-            GossipKind::ProposerSlashing,
-            GossipKind::AttesterSlashing,
-            GossipKind::SignedContributionAndProof,
-            GossipKind::SyncCommitteeMessage(0.into()),
-            GossipKind::BlsToExecutionChange,
-            GossipKind::ExecutionPayload,
-            GossipKind::PayloadAttestation,
-            GossipKind::ExecutionPayloadBid,
-            GossipKind::ProposerPreferences,
-        ];
-        for (fork, refused) in [(ForkName::Heze, false), (ForkName::Izar, true)] {
-            let spec = fork.make_genesis_spec(E::default_spec());
-            let fork_context = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &spec);
-            for kind in &bls_topics {
-                let topic = GossipTopic::new(
-                    kind.clone(),
-                    GossipEncoding::default(),
-                    fork_context.current_fork_digest(),
-                );
-                let topic_hash = TopicHash::from_raw(String::from(topic));
-                // Empty bytes do not decode before Izar either, but the error is another one.
-                let error =
-                    PubsubMessage::<E>::decode(&topic_hash, &[], &fork_context).unwrap_err();
-                assert_eq!(error.contains("Izar"), refused, "{fork} {kind}: {error}");
-            }
         }
     }
 

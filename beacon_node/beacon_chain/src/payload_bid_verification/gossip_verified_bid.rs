@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use crate::{
     BeaconChain, BeaconChainTypes, BeaconStore, CachedHead, CanonicalHead,
-    beacon_chain::check_bls_message_slot,
     canonical_head::ForkChoiceReadGuard,
     observed_execution_payloads::ObservedExecutionPayloads,
     payload_bid_verification::{
@@ -382,7 +381,6 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
         let bid_parent = BidParent::from_bid(&signed_bid.message);
         let bid_parent_block_root = signed_bid.message.parent_block_root;
         let bid_value = signed_bid.message.value;
-        check_bls_message_slot::<E>(bid_slot, ctx.spec)?;
         verify_bid_slot_range(ctx.slot_clock, bid_slot, ctx.spec)?;
         verify_bid_after_payload_attestation_due(ctx.slot_clock, bid_slot, ctx.spec)?;
 
