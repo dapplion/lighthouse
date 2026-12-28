@@ -1435,7 +1435,7 @@ mod tests {
             .unwrap()
             .body
             .signed_execution_payload_bid;
-        Arc::make_mut(bid).message.builder_index = BUILDER_INDEX_SELF_BUILD;
+        bid.message.builder_index = BUILDER_INDEX_SELF_BUILD;
         block
     }
 

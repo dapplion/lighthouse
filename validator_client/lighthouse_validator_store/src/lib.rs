@@ -641,9 +641,9 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                     .sign_xmss_message(domain, validator_pubkey, signing_epoch, message)
                     .await;
                 count_xmss_signature(&validator_metrics::SIGNED_BLOCKS_TOTAL, &signature);
-                return SignedBeaconBlock::from_block(block, Arc::new(signature?)).map_err(|e| {
-                    Error::Middleware(format!("Unable to build signed block: {e:?}"))
-                });
+                return SignedBeaconBlock::try_from_block(block, Arc::new(signature?)).map_err(
+                    |e| Error::Middleware(format!("Unable to build signed block: {e:?}")),
+                );
             }
         };
         let signing_context = self.signing_context(Domain::BeaconProposer, signing_epoch);
