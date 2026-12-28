@@ -47,6 +47,7 @@ pub struct ProposerSlashing {
 /// The persisted form of `ProposerSlashing`, see `AttesterSlashingOnDisk`.
 #[derive(Debug, Clone, Encode, Decode)]
 #[ssz(enum_behaviour = "union")]
+#[allow(clippy::large_enum_variant)]
 pub enum ProposerSlashingOnDisk {
     Base(ProposerSlashingBase),
     Izar(ProposerSlashingIzar),
