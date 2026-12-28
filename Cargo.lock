@@ -5199,6 +5199,7 @@ dependencies = [
  "url",
  "validator_dir",
  "validator_metrics",
+ "xmss",
  "zeroize",
 ]
 
@@ -6155,6 +6156,7 @@ dependencies = [
  "types",
  "validator_metrics",
  "validator_store",
+ "xmss",
 ]
 
 [[package]]

@@ -11,12 +11,12 @@ pub mod key_cache;
 use account_utils::{
     read_password, read_password_from_user, read_password_string,
     validator_definitions::{
-        self, CONFIG_FILENAME, SigningDefinition, ValidatorDefinition, ValidatorDefinitions,
-        Web3SignerDefinition,
+        self, CONFIG_FILENAME, PqDefinition, SigningDefinition, ValidatorDefinition,
+        ValidatorDefinitions, Web3SignerDefinition,
     },
 };
 use bls::{Keypair, PublicKey, PublicKeyBytes};
-use eth2_keystore::Keystore;
+use eth2_keystore::{Keystore, PqKeystore};
 use lockfile::{Lockfile, LockfileError};
 use metrics::set_gauge;
 use parking_lot::{MappedMutexGuard, Mutex, MutexGuard};
@@ -34,6 +34,7 @@ use types::graffiti::GraffitiString;
 use types::{Address, Graffiti};
 use url::{ParseError, Url};
 use validator_dir::Builder as ValidatorDirBuilder;
+use xmss::{XmssPublicKey, XmssSecretKey};
 use zeroize::Zeroizing;
 
 use key_cache::KeyCache;
@@ -137,6 +138,14 @@ pub enum Error {
     UnableToSaveKeyCache(key_cache::Error),
     UnableToDecryptKeyCache(key_cache::Error),
     UnableToDeletePasswordFile(PathBuf, io::Error),
+    UnableToReadTreeCache(PathBuf, io::Error),
+    /// Only version 1 is supported, with the nodes at level 10.
+    UnsupportedTreeCache(PathBuf),
+    /// The tree cache is not the one of the key in the keystore.
+    InvalidTreeCache(PathBuf),
+    /// Its XMSS key would stay enabled in the slashing protection DB. If the key then signs
+    /// elsewhere and comes back, it reuses leaves.
+    UnableToDeletePqValidator,
 }
 
 impl From<LockfileError> for Error {
@@ -156,6 +165,8 @@ pub struct InitializedValidator {
     prefer_builder_proposals: Option<bool>,
     /// The validators index in `state.validators`, to be updated by an external service.
     index: Option<u64>,
+    /// The XMSS key, and the lockfile of its keystore.
+    xmss_key: Option<(Arc<XmssSecretKey>, Lockfile)>,
 }
 
 impl InitializedValidator {
@@ -206,6 +217,35 @@ impl InitializedValidator {
 fn open_keystore(path: &Path) -> Result<Keystore, Error> {
     let keystore_file = File::open(path).map_err(Error::UnableToOpenVotingKeystore)?;
     Keystore::from_json_reader(keystore_file).map_err(Error::UnableToParseVotingKeystore)
+}
+
+/// Opens an ERC-8519 keystore, with the tree cache next to it. Blocking.
+fn open_xmss_key(pq: &PqDefinition) -> Result<(Arc<XmssSecretKey>, Lockfile), Error> {
+    let lockfile_path = get_lockfile_path(&pq.keystore_path)
+        .ok_or_else(|| Error::BadVotingKeystorePath(pq.keystore_path.clone()))?;
+    let lockfile = Lockfile::new(lockfile_path)?;
+    let keystore = PqKeystore::from_json_file(&pq.keystore_path)
+        .map_err(Error::UnableToParseVotingKeystore)?;
+    let password = read_password(&pq.keystore_password_path)
+        .map_err(Error::UnableToReadVotingKeystorePassword)?;
+    let seed = keystore
+        .decrypt(password.as_bytes())
+        .map_err(Error::UnableToDecryptKeystore)?
+        .xmss_seed();
+
+    let path = pq.keystore_path.with_extension("treecache");
+    let tree_cache = fs::read(&path).map_err(|e| Error::UnableToReadTreeCache(path.clone(), e))?;
+    let Some(nodes) = tree_cache.strip_prefix(&[1, 10]) else {
+        return Err(Error::UnsupportedTreeCache(path));
+    };
+    // `from_cache_bytes` wants the first and last leaf before the nodes. A node is 20 bytes and
+    // covers 2^10 leaves. A full key has 2^22 nodes, smaller keys for tests have fewer.
+    let last_leaf = ((nodes.len() as u64 / 20) << 10).saturating_sub(1) as u32;
+    let cache = [&[0; 4], &last_leaf.to_le_bytes()[..], nodes].concat();
+    let key =
+        XmssSecretKey::from_cache_bytes(&seed, XmssPublicKey::from(*keystore.pubkey()), &cache)
+            .ok_or(Error::InvalidTreeCache(path))?;
+    Ok((Arc::new(key), lockfile))
 }
 
 fn get_lockfile_path(file_path: &Path) -> Option<PathBuf> {
@@ -365,6 +405,15 @@ impl InitializedValidator {
             }
         };
 
+        let xmss_key = match def.pq {
+            Some(pq) => Some(
+                tokio::task::spawn_blocking(move || open_xmss_key(&pq))
+                    .await
+                    .map_err(Error::TokioJoin)??,
+            ),
+            None => None,
+        };
+
         Ok(Self {
             signing_method: Arc::new(signing_method),
             graffiti: def.graffiti.map(Into::into),
@@ -374,6 +423,7 @@ impl InitializedValidator {
             builder_boost_factor: def.builder_boost_factor,
             prefer_builder_proposals: def.prefer_builder_proposals,
             index: None,
+            xmss_key,
         })
     }
 
@@ -573,6 +623,12 @@ impl InitializedValidators {
             .map(|v| v.signing_method.clone())
     }
 
+    /// Returns the XMSS key of a validator, if the validator is enabled and has one.
+    pub fn xmss_key(&self, voting_public_key: &PublicKeyBytes) -> Option<Arc<XmssSecretKey>> {
+        let (key, _) = self.validators.get(voting_public_key)?.xmss_key.as_ref()?;
+        Some(key.clone())
+    }
+
     /// Add a validator definition to `self`, replacing any disabled definition with the same
     /// voting public key.
     ///
@@ -635,6 +691,9 @@ impl InitializedValidators {
             .iter_mut()
             .find(|def| &def.voting_public_key == pubkey)
         {
+            if def.pq.is_some() {
+                return Err(Error::UnableToDeletePqValidator);
+            }
             match &def.signing_definition {
                 SigningDefinition::LocalKeystore {
                     voting_keystore_path,

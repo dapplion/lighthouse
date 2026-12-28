@@ -33,6 +33,7 @@ pub enum Error {
     TokioJoin(String),
     MergeForkNotSupported,
     GenesisForkVersionRequired,
+    NoXmssKey,
 }
 
 /// Enumerates all messages that can be signed by a validator.

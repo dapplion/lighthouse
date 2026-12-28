@@ -134,6 +134,14 @@ impl SigningDefinition {
     }
 }
 
+/// The post-quantum keys of a validator.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct PqDefinition {
+    /// An ERC-8519 keystore. Its tree cache must be next to it, with the extension `.treecache`.
+    pub keystore_path: PathBuf,
+    pub keystore_password_path: PathBuf,
+}
+
 /// A validator that may be initialized by this validator client.
 ///
 /// Presently there is only a single variant, however we expect more variants to arise (e.g.,
@@ -160,6 +168,9 @@ pub struct ValidatorDefinition {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prefer_builder_proposals: Option<bool>,
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pq: Option<PqDefinition>,
     #[serde(default)]
     pub description: String,
     #[serde(flatten)]
@@ -205,6 +216,7 @@ impl ValidatorDefinition {
             builder_proposals,
             builder_boost_factor,
             prefer_builder_proposals,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path,
                 voting_keystore_password_path,
@@ -362,6 +374,7 @@ impl ValidatorDefinitions {
                     builder_proposals: None,
                     builder_boost_factor: None,
                     prefer_builder_proposals: None,
+                    pq: None,
                     signing_definition: SigningDefinition::LocalKeystore {
                         voting_keystore_path,
                         voting_keystore_password_path,
@@ -754,6 +767,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -786,6 +800,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -812,6 +827,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -839,6 +855,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -856,6 +873,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -894,6 +912,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -913,6 +932,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -939,6 +959,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,
@@ -956,6 +977,7 @@ mod tests {
             builder_proposals: None,
             builder_boost_factor: None,
             prefer_builder_proposals: None,
+            pq: None,
             signing_definition: SigningDefinition::LocalKeystore {
                 voting_keystore_path: PathBuf::new(),
                 voting_keystore_password_path: None,

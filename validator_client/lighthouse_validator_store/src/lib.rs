@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use signing_method::Error as SigningError;
 use signing_method::{SignableMessage, SigningContext, SigningMethod};
 use slashing_protection::{
-    CheckSlashability, InterchangeError, NotSafe, Safe, SlashingDatabase, interchange::Interchange,
+    CheckSlashability, InterchangeError, NotSafe, Safe, SigningRoot, SlashingDatabase, Transaction,
+    interchange::Interchange,
 };
 use slot_clock::SlotClock;
 use std::marker::PhantomData;
@@ -35,6 +36,7 @@ use validator_store::{
     Error as ValidatorStoreError, ProposalData, SignedBlock, SyncMessageToSign, UnsignedBlock,
     ValidatorStore,
 };
+use xmss::XmssSignature;
 
 pub type Error = ValidatorStoreError<SigningError>;
 
@@ -274,6 +276,35 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .read()
             .signing_method(&validator_pubkey)
             .ok_or(Error::UnknownPubkey(validator_pubkey))
+    }
+
+    /// Signs `signing_root` with the XMSS key of `validator_pubkey`. For `check`, see
+    /// `SlashingDatabase::sign_with_xmss_key`.
+    pub async fn sign_with_xmss_key(
+        &self,
+        validator_pubkey: PublicKeyBytes,
+        signing_root: Hash256,
+        check: impl FnOnce(&Transaction, SigningRoot) -> Result<Safe, NotSafe> + Send + 'static,
+    ) -> Result<XmssSignature, Error> {
+        // Also for messages that are not slashable: another instance would use the same leaves.
+        if !self.doppelganger_protection_allows_signing(validator_pubkey) {
+            return Err(Error::DoppelgangerProtected(validator_pubkey));
+        }
+        let key = self
+            .validators
+            .read()
+            .xmss_key(&validator_pubkey)
+            .ok_or(SigningError::NoXmssKey)?;
+        let slashing_protection = self.slashing_protection.clone();
+        self.task_executor
+            .spawn_blocking_handle(
+                move || slashing_protection.sign_with_xmss_key(&key, signing_root, check),
+                "xmss_signing",
+            )
+            .ok_or(Error::ExecutorError)?
+            .await
+            .map_err(|_| Error::ExecutorError)?
+            .map_err(Error::Slashable)
     }
 
     fn signing_context(&self, domain: Domain, signing_epoch: Epoch) -> SigningContext {
@@ -1571,13 +1602,16 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 #[cfg(test)]
 mod tests {
     use super::*;
-    use account_utils::validator_definitions::ValidatorDefinitions;
-    use bls::FixedBytesExtended;
+    use account_utils::validator_definitions::{CONFIG_FILENAME, ValidatorDefinitions};
+    use bls::{FixedBytesExtended, PublicKey};
     use slot_clock::TestingSlotClock;
+    use std::fs;
+    use std::str::FromStr;
     use std::time::Duration;
     use task_executor::test_utils::TestRuntime;
     use tempfile::{TempDir, tempdir};
     use types::{Epoch, GasLimitSchedule, GasLimitScheduleEntry, Spec};
+    use xmss::XmssPublicKey;
 
     type E = Spec;
 
@@ -1611,7 +1645,15 @@ mod tests {
         process_gas_limit: Option<u64>,
         slot_clock: TestingSlotClock,
     ) -> (LighthouseValidatorStore<TestingSlotClock, E>, TempDir) {
-        let validator_dir = tempdir().unwrap();
+        build_store_in(tempdir().unwrap(), spec, process_gas_limit, slot_clock).await
+    }
+
+    async fn build_store_in(
+        validator_dir: TempDir,
+        spec: ChainSpec,
+        process_gas_limit: Option<u64>,
+        slot_clock: TestingSlotClock,
+    ) -> (LighthouseValidatorStore<TestingSlotClock, E>, TempDir) {
         let validator_defs = ValidatorDefinitions::open_or_create(validator_dir.path()).unwrap();
         let initialized_validators = InitializedValidators::from_definitions(
             validator_defs,
@@ -1721,5 +1763,127 @@ mod tests {
             store.get_gas_limit(&PublicKeyBytes::empty()),
             DEFAULT_GAS_LIMIT
         );
+    }
+
+    const VALIDATOR: &str = "0xaf3c7ddab7e293834710fca2d39d068f884455ede270e0d0293dc818e4f2f0f975355067e8437955cb29aec674e5c9e7";
+    const XMSS_KEY: &str =
+        "0x447cb8f4704c69d1e01dc0c381c69d959286558783607eeab7a4b5be3d76e99fe20c371e9b2dbc9b";
+    /// The keystore of `XMSS_KEY`, which has 2^10 leaves. Its KDF is weak to keep the tests fast.
+    const PQ_KEYSTORE: &str = r#"{
+        "crypto": {
+            "kdf": {
+                "function": "pbkdf2",
+                "params": {
+                    "dklen": 64,
+                    "c": 1,
+                    "prf": "hmac-sha256",
+                    "salt": "0000000000000000000000000000000000000000000000000000000000000000"
+                },
+                "message": ""
+            },
+            "checksum": {
+                "function": "sha256",
+                "params": {},
+                "message": "f2c973699e550cefcf144a6aa4f8930971e276d14656cc52ca372b58eb9c084d"
+            },
+            "cipher": {
+                "function": "aes-256-ctr",
+                "params": { "iv": "00000000000000000000000000000000" },
+                "message": "17c78d56f54edd8f234bc85f0daddb727b9bffb542c9cd9976c9474fd0aa0d46"
+            }
+        },
+        "scheme": "leanxmss",
+        "pubkey": "447cb8f4704c69d1e01dc0c381c69d959286558783607eeab7a4b5be3d76e99fe20c371e9b2dbc9b",
+        "path": "",
+        "uuid": "8c5b9f4a-2f0e-4b6d-9a3c-1e7d5f2b8a60",
+        "version": 5
+    }"#;
+    const TREE_CACHE: [u8; 22] = [
+        1, 10, 74, 208, 60, 250, 116, 8, 72, 247, 225, 240, 32, 18, 147, 17, 70, 118, 224, 64, 206,
+        171,
+    ];
+
+    fn dir_with_xmss_validator(tree_cache: &[u8]) -> TempDir {
+        let dir = tempdir().unwrap();
+        let path = dir.path().display();
+        let definitions = format!(
+            "
+- enabled: true
+  voting_public_key: \"{VALIDATOR}\"
+  type: web3signer
+  url: http://localhost
+  pq:
+    keystore_path: {path}/pq.json
+    keystore_password_path: {path}/password.txt
+"
+        );
+        fs::write(dir.path().join(CONFIG_FILENAME), definitions).unwrap();
+        fs::write(dir.path().join("pq.json"), PQ_KEYSTORE).unwrap();
+        fs::write(dir.path().join("pq.treecache"), tree_cache).unwrap();
+        fs::write(dir.path().join("password.txt"), "password").unwrap();
+        dir
+    }
+
+    #[tokio::test]
+    async fn signs_with_the_xmss_key_of_a_validator() {
+        let dir = dir_with_xmss_validator(&TREE_CACHE);
+        let clock = slot_clock_at_epoch(0);
+        let (mut store, _dir) = build_store_in(dir, E::default_spec(), None, clock).await;
+        let validator = PublicKeyBytes::from_str(VALIDATOR).unwrap();
+        let key = XmssPublicKey::from_str(XMSS_KEY).unwrap();
+        let root = Hash256::repeat_byte(1);
+
+        // Loading a key does not register it, as the key may have signed elsewhere.
+        let signed = store.sign_with_xmss_key(validator, root, |_, _| Ok(Safe::Valid));
+        assert_eq!(
+            signed.await,
+            Err(Error::Slashable(NotSafe::UnregisteredXmssKey(key)))
+        );
+
+        store
+            .slashing_protection
+            .register_xmss_key(&key, 1)
+            .unwrap();
+        let signed = store.sign_with_xmss_key(validator, root, |_, _| Ok(Safe::Valid));
+        let signature = signed.await.unwrap();
+        assert_eq!(signature.leaf_index(), 1);
+        let mut message = [0; 40];
+        message[..32].fill(1);
+        assert!(xmss::verify(&key, &message, &signature));
+
+        store.doppelganger_service = Some(Arc::default());
+        let signed = store.sign_with_xmss_key(validator, root, |_, _| Ok(Safe::Valid));
+        assert_eq!(signed.await, Err(Error::DoppelgangerProtected(validator)));
+    }
+
+    #[tokio::test]
+    async fn refuses_unsafe_use_of_an_xmss_key() {
+        let load = async |dir: &TempDir| {
+            let definitions = ValidatorDefinitions::open(dir.path()).unwrap();
+            InitializedValidators::from_definitions(definitions, dir.path().into(), <_>::default())
+                .await
+                .map_err(|e| format!("{e:?}"))
+        };
+        let mut other_level = TREE_CACHE;
+        other_level[1] = 11;
+        let mut other_node = TREE_CACHE;
+        other_node[2] ^= 1;
+        for (tree_cache, expected) in [
+            (other_level, "UnsupportedTreeCache"),
+            (other_node, "InvalidTreeCache"),
+        ] {
+            let error = load(&dir_with_xmss_validator(&tree_cache)).await.err();
+            assert!(error.unwrap().starts_with(expected), "{expected}");
+        }
+
+        let dir = dir_with_xmss_validator(&TREE_CACHE);
+        let mut validators = load(&dir).await.unwrap();
+        let error = load(&dir).await.err().unwrap();
+        assert!(error.contains("pq.json.lock"), "{error}");
+
+        let validator = PublicKey::from_str(VALIDATOR).unwrap();
+        let deleted = validators.delete_definition_and_keystore(&validator, false);
+        let error = format!("{:?}", deleted.await.err().unwrap());
+        assert_eq!(error, "UnableToDeletePqValidator");
     }
 }
