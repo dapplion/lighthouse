@@ -6221,12 +6221,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         IndexedAttestation::Gloas(slashing.attestation_1),
                         IndexedAttestation::Gloas(slashing.attestation_2),
                     ),
-                    // Izar slashings cannot be included in pre-Izar blocks.
                     AttesterSlashing::Izar(_) => {
-                        warn!(
-                            block_slot = %slot,
-                            "Dropping Izar attester slashing in pre-Izar block production"
-                        );
+                        warn!(block_slot = %slot, "Dropping Izar attester slashing");
                         continue;
                     }
                 };
@@ -6266,11 +6262,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     block_slot = %slot,
                     "Dropping Gloas attestation in pre-Gloas block production"
                 ),
-                // Izar attestations cannot be included in pre-Izar blocks.
-                Attestation::Izar(_) => warn!(
-                    block_slot = %slot,
-                    "Dropping Izar attestation in pre-Izar block production"
-                ),
+                Attestation::Izar(_) => warn!(block_slot = %slot, "Dropping Izar attestation"),
             }
         }
 
