@@ -14,7 +14,7 @@ use std::path::Path;
 use std::time::Duration;
 use tracing::instrument;
 use types::{AttestationData, BeaconBlockHeader, Epoch, Hash256, SignedRoot, Slot};
-use xmss::XmssPublicKey;
+use xmss::{XmssPublicKey, XmssSecretKey, XmssSignature};
 use xmss_leaf_counter::{KeyLeaves, LeafIndex, raise_counter, reserve_leaf};
 
 type Pool = r2d2::Pool<SqliteConnectionManager>;
@@ -381,6 +381,26 @@ impl SlashingDatabase {
         leaves: KeyLeaves,
     ) -> Result<LeafIndex, NotSafe> {
         self.with_transaction(|txn| self.reserve_xmss_leaf_in_txn(txn, key, leaves))
+    }
+
+    /// Signs `signing_root` at a new leaf of `key`. `check` is the slashing protection check for
+    /// the message, and commits together with the leaf. Blocking.
+    ///
+    /// Signs only after the commit, so a crash or a failed sign wastes the leaf.
+    pub fn sign_with_xmss_key(
+        &self,
+        key: &XmssSecretKey,
+        signing_root: Hash256,
+        check: impl FnOnce(&Transaction, SigningRoot) -> Result<Safe, NotSafe>,
+    ) -> Result<XmssSignature, NotSafe> {
+        let leaves = KeyLeaves(u64::from(*key.leaf_indices().end()) + 1);
+        let leaf = self.with_transaction(|txn| {
+            check(txn, signing_root.into())?;
+            self.reserve_xmss_leaf_in_txn(txn, &key.public_key(), leaves)
+        })?;
+        // The spec pads the root with zeros to the length of an XMSS message.
+        let message = std::array::from_fn(|i| signing_root.get(i).copied().unwrap_or(0));
+        key.sign(&message, leaf).map_err(NotSafe::XmssSigningFailed)
     }
 
     /// Moves the counter of a registered `key` up to `floor` on restore or import, and returns

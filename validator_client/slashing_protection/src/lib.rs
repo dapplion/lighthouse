@@ -39,6 +39,7 @@ pub enum NotSafe {
     UnregisteredXmssKey(XmssPublicKey),
     DisabledXmssKey(XmssPublicKey),
     XmssKeyOutOfLeaves(XmssPublicKey),
+    XmssSigningFailed(xmss::Error),
     /// A disabled key needs a floor past its counter to be enabled.
     XmssFloorTooLow {
         key: XmssPublicKey,

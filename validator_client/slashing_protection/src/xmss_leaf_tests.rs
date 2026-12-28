@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use tempfile::tempdir;
 use types::{Epoch, Slot};
-use xmss::XmssPublicKey;
+use xmss::{XmssPublicKey, XmssSecretKey};
 use xmss_leaf_counter::{KeyLeaves, LeafIndex};
 
 const FULL_KEY: KeyLeaves = KeyLeaves(1 << 32);
@@ -208,6 +208,38 @@ fn refused_block_costs_no_leaf() {
     assert!(sign_block(2).is_err());
     assert_eq!(counter(&db, &k), 2);
     assert_eq!(sign(&db, &k), Ok(2));
+}
+
+#[test]
+fn signs_each_block_at_a_new_leaf() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("db.sqlite");
+    let secret_key = XmssSecretKey::from_seed_pruned(&[1; 32], 2).unwrap();
+    let k = secret_key.public_key();
+    let db = SlashingDatabase::create(&path).unwrap();
+    db.register_validator(pubkey(0)).unwrap();
+    db.register_xmss_key(&k, 1).unwrap();
+    drop(db);
+
+    let sign_block = |slot: u8, root: u8| {
+        // Restart before each block.
+        let db = SlashingDatabase::open(&path).unwrap();
+        db.sign_with_xmss_key(&secret_key, Hash256::repeat_byte(root), |txn, root| {
+            let slot = Slot::new(slot.into());
+            db.check_and_insert_block_signing_root_txn(&pubkey(0), slot, root, txn)
+        })
+    };
+    for i in 1..4 {
+        let signature = sign_block(i, i).unwrap();
+        assert_eq!(signature.leaf_index(), u32::from(i));
+        let mut message = [0; 40];
+        message[..32].fill(i);
+        assert!(xmss::verify(&k, &message, &signature));
+
+        // Slashable, so it uses no leaf.
+        assert!(sign_block(i, 9).is_err());
+    }
+    assert_eq!(sign_block(4, 4), Err(NotSafe::XmssKeyOutOfLeaves(k)));
 }
 
 #[test]
