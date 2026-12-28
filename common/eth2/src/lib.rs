@@ -48,8 +48,8 @@ use std::future::Future;
 use std::time::Duration;
 use types::execution::SignedExecutionProofEnvelope;
 use types::{
-    PayloadAttestation, PayloadAttestationData, PayloadAttestationMessage,
-    SignedExecutionPayloadBid, SignedProposerPreferences,
+    PayloadAttestation, PayloadAttestationData, SignedExecutionPayloadBid,
+    SignedProposerPreferences,
 };
 
 pub const V1: EndpointVersion = EndpointVersion(1);
@@ -1966,7 +1966,7 @@ impl BeaconNodeHttpClient {
     /// `POST v2/beacon/pool/attestations`
     pub async fn post_beacon_pool_attestations_v2<E: EthSpec>(
         &self,
-        attestations: Vec<SingleAttestation>,
+        attestations: Vec<impl Serialize>,
         fork_name: ForkName,
     ) -> Result<(), Error> {
         let mut path = self.eth_path(V2)?;
@@ -2197,7 +2197,7 @@ impl BeaconNodeHttpClient {
     /// `POST beacon/pool/payload_attestations` (JSON)
     pub async fn post_beacon_pool_payload_attestations(
         &self,
-        messages: &[PayloadAttestationMessage],
+        messages: &[impl Serialize],
         fork_name: ForkName,
     ) -> Result<(), Error> {
         let mut path = self.eth_path(V1)?;
@@ -2217,7 +2217,7 @@ impl BeaconNodeHttpClient {
     /// `POST beacon/pool/payload_attestations` (SSZ)
     pub async fn post_beacon_pool_payload_attestations_ssz(
         &self,
-        messages: &[PayloadAttestationMessage],
+        messages: &[impl Encode],
         fork_name: ForkName,
     ) -> Result<(), Error> {
         let mut path = self.eth_path(V1)?;
@@ -2353,7 +2353,7 @@ impl BeaconNodeHttpClient {
     /// `POST validator/proposer_preferences`
     pub async fn post_validator_proposer_preferences(
         &self,
-        signed_preferences: &[SignedProposerPreferences],
+        signed_preferences: &[impl Serialize],
         fork_name: ForkName,
     ) -> Result<(), Error> {
         let mut path = self.eth_path(V1)?;
@@ -2372,7 +2372,7 @@ impl BeaconNodeHttpClient {
     /// `POST validator/proposer_preferences` (SSZ)
     pub async fn post_validator_proposer_preferences_ssz(
         &self,
-        signed_preferences: &Vec<SignedProposerPreferences>,
+        signed_preferences: &Vec<impl Encode>,
         fork_name: ForkName,
     ) -> Result<(), Error> {
         let mut path = self.eth_path(V1)?;
@@ -2938,7 +2938,7 @@ impl BeaconNodeHttpClient {
     pub async fn get_validator_blocks_v3_path(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         skip_randao_verification: SkipRandaoVerification,
         builder_booster_factor: Option<u64>,
@@ -2985,7 +2985,7 @@ impl BeaconNodeHttpClient {
     pub async fn get_validator_blocks_v3<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         builder_booster_factor: Option<u64>,
         graffiti_policy: Option<GraffitiPolicy>,
@@ -3005,7 +3005,7 @@ impl BeaconNodeHttpClient {
     pub async fn get_validator_blocks_v3_modular<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         skip_randao_verification: SkipRandaoVerification,
         builder_booster_factor: Option<u64>,
@@ -3058,7 +3058,7 @@ impl BeaconNodeHttpClient {
     pub async fn get_validator_blocks_v3_ssz<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         builder_booster_factor: Option<u64>,
         graffiti_policy: Option<GraffitiPolicy>,
@@ -3078,7 +3078,7 @@ impl BeaconNodeHttpClient {
     pub async fn get_validator_blocks_v3_modular_ssz<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         skip_randao_verification: SkipRandaoVerification,
         builder_booster_factor: Option<u64>,
@@ -3139,7 +3139,7 @@ impl BeaconNodeHttpClient {
     pub async fn post_validator_blocks_v4_path(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         skip_randao_verification: SkipRandaoVerification,
         include_payload: bool,
@@ -3185,7 +3185,7 @@ impl BeaconNodeHttpClient {
     pub async fn post_validator_blocks_v4<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         include_payload: bool,
         builder_config: &BuilderConfig,
@@ -3217,7 +3217,7 @@ impl BeaconNodeHttpClient {
     pub async fn post_validator_blocks_v4_modular<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         skip_randao_verification: SkipRandaoVerification,
         include_payload: bool,
@@ -3280,7 +3280,7 @@ impl BeaconNodeHttpClient {
     pub async fn post_validator_blocks_v4_ssz<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         include_payload: bool,
         builder_config: &BuilderConfig,
@@ -3307,7 +3307,7 @@ impl BeaconNodeHttpClient {
     pub async fn post_validator_blocks_v4_modular_ssz<E: EthSpec>(
         &self,
         slot: Slot,
-        randao_reveal: &SignatureBytes,
+        randao_reveal: &(impl fmt::Display + Sync),
         graffiti: Option<&Graffiti>,
         skip_randao_verification: SkipRandaoVerification,
         include_payload: bool,
@@ -3434,9 +3434,9 @@ impl BeaconNodeHttpClient {
     /// Submits the envelope alone (stateful flow); the beacon node attaches blobs and KZG
     /// proofs from its cache, so this must be sent to the beacon node that built the
     /// payload.
-    pub async fn post_beacon_execution_payload_envelopes<E: EthSpec>(
+    pub async fn post_beacon_execution_payload_envelopes(
         &self,
-        envelope: &SignedExecutionPayloadEnvelope<E>,
+        envelope: &impl Serialize,
         fork_name: ForkName,
         validation_level: Option<BroadcastValidation>,
     ) -> Result<(), Error> {
@@ -3457,9 +3457,9 @@ impl BeaconNodeHttpClient {
     /// `POST v1/beacon/execution_payload_envelopes` in SSZ format
     ///
     /// See [`Self::post_beacon_execution_payload_envelopes`] for the request semantics.
-    pub async fn post_beacon_execution_payload_envelopes_ssz<E: EthSpec>(
+    pub async fn post_beacon_execution_payload_envelopes_ssz(
         &self,
-        envelope: &SignedExecutionPayloadEnvelope<E>,
+        envelope: &impl Encode,
         fork_name: ForkName,
         validation_level: Option<BroadcastValidation>,
     ) -> Result<(), Error> {
@@ -3482,9 +3482,9 @@ impl BeaconNodeHttpClient {
     ///
     /// Submits the full envelope bundled with blobs and KZG proofs (stateless flow), allowing
     /// publication via a beacon node that did not build the payload.
-    pub async fn post_beacon_execution_payload_envelope_contents<E: EthSpec>(
+    pub async fn post_beacon_execution_payload_envelope_contents(
         &self,
-        contents: &SignedExecutionPayloadEnvelopeContents<E>,
+        contents: &impl Serialize,
         fork_name: ForkName,
         validation_level: Option<BroadcastValidation>,
     ) -> Result<(), Error> {
@@ -3505,9 +3505,9 @@ impl BeaconNodeHttpClient {
     /// `POST v1/beacon/execution_payload_envelopes` in SSZ format
     ///
     /// See [`Self::post_beacon_execution_payload_envelope_contents`] for the request semantics.
-    pub async fn post_beacon_execution_payload_envelope_contents_ssz<E: EthSpec>(
+    pub async fn post_beacon_execution_payload_envelope_contents_ssz(
         &self,
-        contents: &SignedExecutionPayloadEnvelopeContents<E>,
+        contents: &impl Encode,
         fork_name: ForkName,
         validation_level: Option<BroadcastValidation>,
     ) -> Result<(), Error> {

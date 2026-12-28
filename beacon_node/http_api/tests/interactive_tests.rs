@@ -11,6 +11,7 @@ use beacon_chain::{
     },
 };
 use beacon_processor::{Work, WorkEvent, work_reprocessing_queue::ReprocessQueueMessage};
+use bls::SignatureBytes;
 use eth2::types::DepositContractData;
 use eth2::types::ProduceBlockV3Response;
 use eth2::types::{
@@ -671,7 +672,7 @@ pub async fn proposer_boost_re_org_test(
     let proposer_index = state_b
         .get_beacon_proposer_index(slot_c, &harness.chain.spec)
         .unwrap();
-    let randao_reveal = harness
+    let randao_reveal: SignatureBytes = harness
         .sign_randao_reveal(&state_b, proposer_index, slot_c)
         .into();
 

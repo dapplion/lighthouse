@@ -4,7 +4,7 @@ use builder_store::BuilderStore;
 use builder_types::{BuilderConfig, SignedRequestAuth};
 use eth2::BeaconNodeHttpClient;
 use eth2::types::{
-    BlockAndEnvelope, GraffitiPolicy, ProduceBlockV4Response,
+    BlockAndEnvelope, GraffitiPolicy, ProduceBlockV4Response, RandaoReveal,
     SignedExecutionPayloadEnvelopeContents,
 };
 use graffiti_file::{GraffitiFile, determine_graffiti};
@@ -626,7 +626,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             .randao_reveal(validator_pubkey, slot.epoch(S::E::slots_per_epoch()))
             .await
         {
-            Ok(signature) => signature.into(),
+            Ok(signature) => RandaoReveal::Bls(signature.into()),
             Err(ValidatorStoreError::UnknownPubkey(pubkey)) => {
                 // A pubkey can be missing when a validator was recently removed
                 // via the API.

@@ -2121,6 +2121,33 @@ pub struct SignedExecutionPayloadEnvelopeContents<E: EthSpec> {
     pub blobs: BlobsList<E>,
 }
 
+/// `SignedExecutionPayloadEnvelopeContents` from Izar.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
+pub struct SignedExecutionPayloadEnvelopeContentsIzar<E: EthSpec> {
+    pub signed_execution_payload_envelope: SignedExecutionPayloadEnvelopeIzar<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+/// The RANDAO reveal of a request for a block. In text, a VRF proof is its SSZ bytes.
+pub enum RandaoReveal {
+    Bls(SignatureBytes),
+    Vrf(VrfProof),
+}
+
+impl fmt::Display for RandaoReveal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RandaoReveal::Bls(signature) => signature.fmt(f),
+            RandaoReveal::Vrf(proof) => {
+                f.write_str(&serde_utils::hex::encode(proof.as_ssz_bytes()))
+            }
+        }
+    }
+}
+
 impl<E: EthSpec> FullBlockContents<E> {
     pub fn new(block: BeaconBlock<E>, blob_data: Option<(KzgProofs<E>, BlobsList<E>)>) -> Self {
         match blob_data {

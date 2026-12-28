@@ -5716,7 +5716,7 @@ impl ApiTester {
                 .map(|kp| kp.sk.clone())
                 .unwrap();
 
-            let randao_reveal = {
+            let randao_reveal: SignatureBytes = {
                 let domain = self.chain.spec.get_domain(
                     epoch,
                     Domain::Randao,
