@@ -15,13 +15,12 @@ fn error(reason: Invalid) -> BlockOperationError<Invalid> {
 /// Returns `Ok(())` if the `ProposerSlashing` is valid, otherwise indicates the reason for invalidity.
 ///
 /// Spec v0.12.1
-pub fn verify_proposer_slashing<'a, E: EthSpec>(
-    proposer_slashing: impl Into<ProposerSlashingRef<'a>>,
+pub fn verify_proposer_slashing<E: EthSpec>(
+    proposer_slashing: ProposerSlashingRef<'_>,
     state: &BeaconState<E>,
     verify_signatures: VerifySignatures,
     spec: &ChainSpec,
 ) -> Result<()> {
-    let proposer_slashing = proposer_slashing.into();
     let header_1 = proposer_slashing.signed_header_1().message();
     let header_2 = proposer_slashing.signed_header_2().message();
 
