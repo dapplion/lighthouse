@@ -552,6 +552,25 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             return Ok(());
         }
 
+        let fork_name = self
+            .chain_spec
+            .fork_name_at_slot::<S::E>(attestation_data.slot);
+        if fork_name.izar_enabled() {
+            let attestations = self
+                .validator_store
+                .sign_attestations_izar(attestations_to_sign)
+                .await
+                .map_err(|e| format!("Failed to sign attestations: {e:?}"))?;
+            if attestations.is_empty() {
+                warn!("No attestations were published");
+                return Ok(());
+            }
+            let validator_indices = attestations.iter().map(|att| att.attester_index).collect();
+            self.publish_attestations(slot, &attestation_data, &attestations, validator_indices)
+                .await;
+            return Ok(());
+        }
+
         let attestation_stream = self.validator_store.sign_attestations(attestations_to_sign);
         tokio::pin!(attestation_stream);
 
@@ -833,10 +852,78 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::duties_service::DutiesServiceBuilder;
+    use eth2::types::AttesterData;
     use futures::future::FutureExt;
     use parking_lot::RwLock;
     use slot_clock::ManualSlotClock;
-    use types::{Epoch, Spec};
+    use types::{Checkpoint, Epoch, ForkName, SingleAttestationIzar, Spec};
+    use validator_test_rig::validator_client_harness::{FIRST_UNUSED_LEAF, ValidatorClientHarness};
+
+    /// All the attestations of a slot are one batch and one request, without the refused ones.
+    #[tokio::test]
+    async fn publishes_attestations_with_xmss_keys() {
+        let spec = ForkName::Izar.make_genesis_spec(Spec::default_spec());
+        let mut harness = ValidatorClientHarness::new_with_xmss_key(spec, &<_>::default()).await;
+        let (mock, bodies) = harness.mock_beacon_node_1.mock_post(
+            "/eth/v2/beacon/pool/attestations",
+            "application/json",
+            ForkName::Izar,
+        );
+        let duties_service = DutiesServiceBuilder::new()
+            .validator_store(harness.validator_store.clone())
+            .slot_clock(harness.slot_clock.clone())
+            .beacon_nodes(harness.beacon_nodes.clone())
+            .executor(harness.test_runtime.task_executor.clone())
+            .spec(harness.spec.clone())
+            .build()
+            .unwrap();
+        let service = AttestationServiceBuilder::new()
+            .duties_service(Arc::new(duties_service))
+            .validator_store(harness.validator_store.clone())
+            .slot_clock(harness.slot_clock.clone())
+            .beacon_nodes(harness.beacon_nodes.clone())
+            .executor(harness.test_runtime.task_executor.clone())
+            .chain_spec(harness.spec.clone())
+            .build()
+            .unwrap();
+
+        let slot = Slot::new(0);
+        let duties = [7, 8].map(|validator_index| {
+            let duty = AttesterData {
+                pubkey: harness.pubkeys[0],
+                validator_index,
+                committees_at_slot: 1,
+                committee_index: 3,
+                committee_length: 2,
+                validator_committee_index: 0,
+                slot,
+            };
+            DutyAndProof::new_without_selection_proof(duty, slot)
+        });
+        let data = AttestationData {
+            slot,
+            index: 0,
+            beacon_block_root: Hash256::ZERO,
+            source: Checkpoint::default(),
+            target: Checkpoint::default(),
+        };
+        service
+            .sign_and_publish_attestations(slot, &duties, data.clone())
+            .await
+            .unwrap();
+
+        mock.expect(1).assert();
+        let attestations: Vec<SingleAttestationIzar> =
+            serde_json::from_slice(&bodies.lock().unwrap()[0]).unwrap();
+        // Both duties have the same key, so it signs only one of them.
+        assert_eq!(attestations.len(), 1);
+        assert_eq!(attestations[0].attester_index, 7);
+        assert_eq!(attestations[0].committee_index, 3);
+        assert_eq!(attestations[0].data, data);
+        let leaf = u64::from(attestations[0].signature.leaf_index());
+        assert_eq!(leaf, FIRST_UNUSED_LEAF);
+    }
 
     #[test]
     fn duration_to_attestation_deadline_is_fork_aware() {

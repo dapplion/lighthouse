@@ -5,7 +5,7 @@ use builder_types::{BuilderConfig, SignedRequestAuth};
 use eth2::BeaconNodeHttpClient;
 use eth2::types::{
     BlockAndEnvelope, GraffitiPolicy, ProduceBlockV4Response, RandaoReveal,
-    SignedExecutionPayloadEnvelopeContents,
+    SignedExecutionPayloadEnvelopeContents, SignedExecutionPayloadEnvelopeContentsIzar,
 };
 use graffiti_file::{GraffitiFile, determine_graffiti};
 use logging::crit;
@@ -622,12 +622,20 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             &[validator_metrics::BEACON_BLOCK],
         );
 
-        let randao_reveal = match self
-            .validator_store
-            .randao_reveal(validator_pubkey, slot.epoch(S::E::slots_per_epoch()))
-            .await
-        {
-            Ok(signature) => RandaoReveal::Bls(signature.into()),
+        let fork_name = self.chain_spec.fork_name_at_slot::<S::E>(slot);
+        let randao_reveal = if fork_name.izar_enabled() {
+            self.validator_store
+                .vrf_reveal(validator_pubkey, slot)
+                .await
+                .map(RandaoReveal::Vrf)
+        } else {
+            self.validator_store
+                .randao_reveal(validator_pubkey, slot.epoch(S::E::slots_per_epoch()))
+                .await
+                .map(|signature| RandaoReveal::Bls(signature.into()))
+        };
+        let randao_reveal = match randao_reveal {
+            Ok(randao_reveal) => randao_reveal,
             Err(ValidatorStoreError::UnknownPubkey(pubkey)) => {
                 // A pubkey can be missing when a validator was recently removed
                 // via the API.
@@ -641,7 +649,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             }
             Err(e) => {
                 return Err(BlockError::Recoverable(format!(
-                    "Unable to produce randao reveal signature: {:?}",
+                    "Unable to produce randao reveal: {:?}",
                     e
                 )));
             }
@@ -665,8 +673,6 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         info!(slot = slot.as_u64(), "Requesting unsigned block");
 
         // Check if Gloas fork is active at this slot
-        let fork_name = self_ref.chain_spec.fork_name_at_slot::<S::E>(slot);
-
         let (block_proposer, unsigned_block, builder_url, envelope_action) = if fork_name
             .gloas_enabled()
         {
@@ -992,16 +998,25 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         );
 
         // Sign the envelope
+        let signing_error =
+            |e| BlockError::Recoverable(format!("Error signing execution payload envelope: {e:?}"));
+        let fork_name = self.chain_spec.fork_name_at_slot::<S::E>(slot);
+        if fork_name.izar_enabled() {
+            let signed_envelope = self
+                .validator_store
+                .sign_execution_payload_envelope_izar(*validator_pubkey, envelope)
+                .await
+                .map_err(signing_error)?;
+            let beacon_block_root = signed_envelope.message.beacon_block_root;
+            return self
+                .publish_payload_envelope(slot, beacon_block_root, &signed_envelope)
+                .await;
+        }
         let signed_envelope = self
             .validator_store
             .sign_execution_payload_envelope(*validator_pubkey, envelope)
             .await
-            .map_err(|e| {
-                BlockError::Recoverable(format!(
-                    "Error signing execution payload envelope: {:?}",
-                    e
-                ))
-            })?;
+            .map_err(signing_error)?;
 
         info!(
             slot = slot.as_u64(),
@@ -1069,16 +1084,34 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             "Signing locally built execution payload envelope"
         );
 
+        let signing_error =
+            |e| BlockError::Recoverable(format!("Error signing execution payload envelope: {e:?}"));
+        if fork_name.izar_enabled() {
+            let signed_execution_payload_envelope = self
+                .validator_store
+                .sign_execution_payload_envelope_izar(*validator_pubkey, envelope)
+                .await
+                .map_err(signing_error)?;
+            let signed_contents = SignedExecutionPayloadEnvelopeContentsIzar {
+                signed_execution_payload_envelope,
+                kzg_proofs,
+                blobs,
+            };
+            return self
+                .publish_local_payload_envelope(
+                    proposer_fallback,
+                    slot,
+                    fork_name,
+                    beacon_block_root,
+                    &signed_contents,
+                )
+                .await;
+        }
         let signed_execution_payload_envelope = self
             .validator_store
             .sign_execution_payload_envelope(*validator_pubkey, envelope)
             .await
-            .map_err(|e| {
-                BlockError::Recoverable(format!(
-                    "Error signing execution payload envelope: {:?}",
-                    e
-                ))
-            })?;
+            .map_err(signing_error)?;
         let signed_contents = SignedExecutionPayloadEnvelopeContents {
             signed_execution_payload_envelope,
             kzg_proofs,
@@ -1233,11 +1266,14 @@ mod tests {
     use super::*;
     use beacon_node_fallback::{CandidateBeaconNode, Config as BeaconNodeConfig};
     use slot_clock::ManualSlotClock;
+    use ssz::Decode;
     use std::time::Duration;
-    use types::{Blob, KzgProof, Spec};
+    use types::{Blob, KzgProof, SignedBeaconBlockIzar, SignedExecutionPayloadEnvelopeIzar, Spec};
     use validator_test_rig::mock_beacon_node::MockBeaconNode;
     use validator_test_rig::recording_validator_store::RecordingValidatorStore;
-    use validator_test_rig::validator_client_harness::{S, ValidatorClientHarness};
+    use validator_test_rig::validator_client_harness::{
+        FIRST_UNUSED_LEAF, S, ValidatorClientHarness,
+    };
 
     #[tokio::test]
     async fn request_auth_sign_deadline_drops_stalled_signer() {
@@ -1292,7 +1328,14 @@ mod tests {
             proposer_node: Option<&MockBeaconNode<Spec>>,
         ) -> Self {
             let harness = ValidatorClientHarness::new(num_validators).await;
+            Self::from_harness(harness, stateless_block_production, proposer_node)
+        }
 
+        fn from_harness(
+            harness: ValidatorClientHarness,
+            stateless_block_production: bool,
+            proposer_node: Option<&MockBeaconNode<Spec>>,
+        ) -> Self {
             // advance the time to Slot 1
             harness
                 .slot_clock
@@ -1383,6 +1426,19 @@ mod tests {
         block
     }
 
+    /// An Izar block at slot 1 with a self-built bid.
+    fn self_build_block_izar(spec: &ChainSpec) -> BeaconBlock<Spec> {
+        let mut block = BeaconBlock::empty(spec);
+        *block.slot_mut() = Slot::new(1);
+        let bid = &mut block
+            .as_izar_mut()
+            .unwrap()
+            .body
+            .signed_execution_payload_bid;
+        Arc::make_mut(bid).message.builder_index = BUILDER_INDEX_SELF_BUILD;
+        block
+    }
+
     /// The `include_payload=true` response for a self-built `block`, with one blob and one proof.
     fn local_contents(block: &BeaconBlock<Spec>) -> BlockAndEnvelope<Spec> {
         let mut envelope = ExecutionPayloadEnvelope::empty();
@@ -1409,6 +1465,57 @@ mod tests {
         );
         assert_eq!(received[0].kzg_proofs, contents.kzg_proofs);
         assert_eq!(received[0].blobs, contents.blobs);
+    }
+
+    /// With and without the payload in the block response of the beacon node.
+    #[tokio::test]
+    async fn proposes_with_an_xmss_key() {
+        for stateless in [false, true] {
+            let spec = ForkName::Izar.make_genesis_spec(Spec::default_spec());
+            let harness = ValidatorClientHarness::new_with_xmss_key(spec, &<_>::default()).await;
+            let mut test_harness = TestHarness::from_harness(harness, stateless, None);
+            let slot = Slot::new(1);
+            let block = self_build_block_izar(&test_harness.harness.spec);
+            let contents = local_contents(&block);
+            let response = if stateless {
+                ProduceBlockV4Response::BlockAndEnvelope(contents.clone())
+            } else {
+                block_only(&block)
+            };
+
+            let bn1 = test_harness.bn1();
+            bn1.mock_post_validator_blocks_v4_ssz(&response, stateless, ForkName::Izar, slot);
+            bn1.mock_get_validator_execution_payload_envelope_ssz(
+                &contents.execution_payload_envelope,
+                slot,
+                block.canonical_root(),
+            );
+            let ssz = "application/octet-stream";
+            let (_, blocks) = bn1.mock_post("/eth/v2/beacon/blocks", ssz, ForkName::Izar);
+            let path = "/eth/v1/beacon/execution_payload_envelopes";
+            let (_, envelopes) = bn1.mock_post(path, ssz, ForkName::Izar);
+
+            test_harness.publish(slot).await;
+
+            let blocks = blocks.lock().unwrap();
+            assert_eq!(blocks.len(), 1);
+            let signed_block = SignedBeaconBlockIzar::<Spec>::from_ssz_bytes(&blocks[0]).unwrap();
+            assert_eq!(&signed_block.message, block.as_izar().unwrap());
+
+            let envelopes = envelopes.lock().unwrap();
+            assert_eq!(envelopes.len(), 1);
+            let signed_envelope = if stateless {
+                SignedExecutionPayloadEnvelopeContentsIzar::<Spec>::from_ssz_bytes(&envelopes[0])
+                    .unwrap()
+                    .signed_execution_payload_envelope
+            } else {
+                SignedExecutionPayloadEnvelopeIzar::<Spec>::from_ssz_bytes(&envelopes[0]).unwrap()
+            };
+            assert_eq!(signed_envelope.message, contents.execution_payload_envelope);
+            let leaves = [&signed_block.signature, &signed_envelope.signature]
+                .map(|signature| u64::from(signature.leaf_index()));
+            assert_eq!(leaves, [FIRST_UNUSED_LEAF, FIRST_UNUSED_LEAF + 1]);
+        }
     }
 
     #[tokio::test]

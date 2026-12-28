@@ -137,6 +137,11 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
             if !fork_name.gloas_enabled() {
                 continue;
             }
+            // The Izar upgrade picks the proposers of its epoch again, so the spec has no
+            // preferences for that epoch. A network that starts at Izar has no upgrade.
+            if self.chain_spec.izar_fork_epoch == Some(epoch) && epoch != Epoch::new(0) {
+                continue;
+            }
 
             let (dependent_root, duties) = {
                 let proposers = self.duties_service.proposers.read();
@@ -184,6 +189,27 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
             count = preferences_to_sign.len(),
             "Signing proposer preferences"
         );
+
+        if fork_name.izar_enabled() {
+            let signed = match self
+                .validator_store
+                .sign_proposer_preferences_izar(preferences_to_sign)
+                .await
+            {
+                Ok(signed) => signed,
+                Err(e) => {
+                    error!(error = ?e, %epoch, "Failed to sign proposer preferences");
+                    return vec![];
+                }
+            };
+            if !self.publish(epoch, fork_name, &signed).await {
+                return vec![];
+            }
+            return signed
+                .iter()
+                .map(|p| (p.message.validator_index, p.message.proposal_slot))
+                .collect();
+        }
 
         let mut signed = Vec::with_capacity(preferences_to_sign.len());
         let mut signed_duties = Vec::with_capacity(preferences_to_sign.len());
@@ -336,8 +362,12 @@ mod tests {
     use eth2::types::ProposerData;
     use futures::FutureExt;
     use slot_clock::ManualSlotClock;
+    use ssz::Decode;
     use std::time::Duration;
-    use types::{Address, ForkName, GasLimitSchedule, GasLimitScheduleEntry, Hash256, Slot, Spec};
+    use types::{
+        Address, ForkName, GasLimitSchedule, GasLimitScheduleEntry, Hash256,
+        SignedProposerPreferencesIzar, Slot, Spec,
+    };
     use validator_test_rig::validator_client_harness::{
         S, ValidatorClientHarness, ValidatorStoreConfig,
     };
@@ -428,7 +458,18 @@ mod tests {
             let harness =
                 ValidatorClientHarness::new_with_spec_and_config(num_validators, spec, &config)
                     .await;
+            Self::from_harness(harness)
+        }
 
+        async fn new_with_xmss_key(spec: ChainSpec) -> Self {
+            let config = ValidatorStoreConfig {
+                fee_recipient: Some(FEE_RECIPIENT),
+                ..Default::default()
+            };
+            Self::from_harness(ValidatorClientHarness::new_with_xmss_key(spec, &config).await)
+        }
+
+        fn from_harness(harness: ValidatorClientHarness) -> Self {
             let duties_service = Arc::new(
                 DutiesServiceBuilder::new()
                     .validator_store(harness.validator_store.clone())
@@ -736,6 +777,46 @@ mod tests {
         // When SSZ fails, it fallbacks to JSON and should succeed on first call on mock_json.
         mock_ssz.expect(2).assert();
         mock_json.expect(1).assert();
+    }
+
+    /// There are no preferences for the epoch of the upgrade to Izar, unless it is genesis.
+    #[tokio::test]
+    async fn publishes_preferences_with_an_xmss_key() {
+        for (izar_fork_epoch, expected_epochs) in [(1, vec![2]), (0, vec![0, 1, 2])] {
+            let mut spec = ForkName::Izar.make_genesis_spec(Spec::default_spec());
+            spec.izar_fork_epoch = Some(Epoch::new(izar_fork_epoch));
+            let mut test_harness = TestHarness::new_with_xmss_key(spec).await;
+            for epoch in izar_fork_epoch..=2 {
+                test_harness.insert_proposer_duties(Epoch::new(epoch));
+            }
+            let (_, bodies) = test_harness.harness.mock_beacon_node_1.mock_post(
+                "/eth/v1/validator/proposer_preferences",
+                "application/octet-stream",
+                ForkName::Izar,
+            );
+
+            let mut published_preferences = HashMap::new();
+            for epoch in 0..=2 {
+                test_harness
+                    .service
+                    .poll_and_publish_preferences(Epoch::new(epoch), &mut published_preferences)
+                    .await;
+            }
+
+            let bodies = bodies.lock().unwrap();
+            let slots = bodies.iter().flat_map(|body| {
+                let signed = Vec::<SignedProposerPreferencesIzar>::from_ssz_bytes(body).unwrap();
+                signed.into_iter().map(|p| p.message.proposal_slot)
+            });
+            let first_slot = |epoch| Epoch::new(epoch).start_slot(Spec::slots_per_epoch());
+            assert_eq!(
+                slots.collect::<Vec<_>>(),
+                expected_epochs
+                    .into_iter()
+                    .map(first_slot)
+                    .collect::<Vec<_>>()
+            );
+        }
     }
 
     #[tokio::test]

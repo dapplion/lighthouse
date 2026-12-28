@@ -379,6 +379,16 @@ where
             &validator_metrics::PAYLOAD_ATTESTATION_SERVICE_TIMES,
             &[validator_metrics::PAYLOAD_ATTESTATIONS],
         );
+        let fork_name = self.chain_spec.fork_name_at_slot::<S::E>(slot);
+        if fork_name.izar_enabled() {
+            let messages = self
+                .validator_store
+                .sign_payload_attestations_izar(duties, attestation_data)
+                .await
+                .map_err(|e| format!("Failed to sign payload attestations: {e:?}"))?;
+            return self.publish(slot, &messages).await;
+        }
+
         let signing_futures = duties.iter().map(|duty| {
             let data = attestation_data.clone();
             async move {
@@ -473,13 +483,16 @@ mod tests {
     use eth2::types::PtcDuty;
     use futures::FutureExt;
     use slot_clock::ManualSlotClock;
+    use ssz::Decode;
     use std::time::Duration;
     use types::{
-        Epoch, ForkName, Hash256, PayloadAttestationData, PayloadAttestationMessage, Slot, Spec,
-        ValidatorPubkey,
+        Epoch, ForkName, Hash256, PayloadAttestationData, PayloadAttestationMessage,
+        PayloadAttestationMessageIzar, Slot, Spec, ValidatorPubkey,
     };
     use validator_test_rig::mock_validator_store::MockValidatorStore;
-    use validator_test_rig::validator_client_harness::{S, ValidatorClientHarness};
+    use validator_test_rig::validator_client_harness::{
+        FIRST_UNUSED_LEAF, S, ValidatorClientHarness,
+    };
 
     struct TestHarness {
         harness: ValidatorClientHarness,
@@ -507,6 +520,13 @@ mod tests {
                 spec
             });
             let service = build_service(&harness, harness.validator_store.clone(), payload_rx);
+            Self { harness, service }
+        }
+
+        async fn new_with_xmss_key() -> Self {
+            let spec = ForkName::Izar.make_genesis_spec(Spec::default_spec());
+            let harness = ValidatorClientHarness::new_with_xmss_key(spec, &<_>::default()).await;
+            let service = build_service(&harness, harness.validator_store.clone(), None);
             Self { harness, service }
         }
 
@@ -737,6 +757,38 @@ mod tests {
         assert_eq!(result.data.slot, attestation_slot);
         assert!(result.data.payload_present);
         assert!(result.data.blob_data_available);
+    }
+
+    /// All the votes of a slot are one batch and one request.
+    #[tokio::test]
+    async fn publishes_payload_attestations_with_xmss_keys() {
+        let mut test_harness = TestHarness::new_with_xmss_key().await;
+        let slot = Slot::new(1);
+        let key = test_harness.harness.pubkeys[0];
+        let (mock, bodies) = test_harness.harness.mock_beacon_node_1.mock_post(
+            "/eth/v1/beacon/pool/payload_attestations",
+            "application/octet-stream",
+            ForkName::Izar,
+        );
+
+        test_harness
+            .service
+            .sign_and_publish(slot, ptc_duties(&[key, key], slot), attestation_data(slot))
+            .await
+            .unwrap();
+
+        mock.expect(1).assert();
+        let messages =
+            Vec::<PayloadAttestationMessageIzar>::from_ssz_bytes(&bodies.lock().unwrap()[0])
+                .unwrap();
+        let indices = messages.iter().map(|message| message.validator_index);
+        assert_eq!(indices.collect::<Vec<_>>(), [0, 1]);
+        assert!(messages.iter().all(|m| m.data == attestation_data(slot)));
+        let leaves = messages.iter().map(|m| u64::from(m.signature.leaf_index()));
+        assert_eq!(
+            leaves.collect::<Vec<_>>(),
+            [FIRST_UNUSED_LEAF, FIRST_UNUSED_LEAF + 1]
+        );
     }
 
     #[tokio::test]
