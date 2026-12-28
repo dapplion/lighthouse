@@ -91,6 +91,7 @@ sensitive_url = { workspace = true }
 slashing_protection = { workspace = true }
 tempfile = { workspace = true }
 validator_dir = { workspace = true }
+xmss = { workspace = true }
 zeroize = { workspace = true }
 
 [[test]]

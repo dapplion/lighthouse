@@ -9,7 +9,8 @@ use initialized_validators::InitializedValidators;
 use metrics::set_gauge;
 use monitoring_api::{MonitoringHttpClient, ProcessType};
 use sensitive_url::SensitiveUrl;
-use slashing_protection::{SLASHING_PROTECTION_FILENAME, SlashingDatabase};
+use signing_method::XmssSigningMethod;
+use slashing_protection::{NotSafe, SLASHING_PROTECTION_FILENAME, SlashingDatabase};
 use tokio::sync::Mutex;
 
 use account_utils::validator_definitions::ValidatorDefinitions;
@@ -231,7 +232,8 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
             "Initialized validators"
         );
 
-        if voting_pubkeys.is_empty() {
+        let no_validators = validators.num_enabled() == 0;
+        if no_validators {
             warn!(
                 hint = "create validators via the API, or the `lighthouse account` CLI command",
                 "No enabled validators"
@@ -244,7 +246,7 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
         // `init_slashing_protection` is not supplied. There is no risk in creating a slashing
         // database without any validators in it.
         let slashing_db_path = config.validator_dir.join(SLASHING_PROTECTION_FILENAME);
-        let slashing_protection = if config.init_slashing_protection || voting_pubkeys.is_empty() {
+        let slashing_protection = if config.init_slashing_protection || no_validators {
             SlashingDatabase::open_or_create(&slashing_db_path).map_err(|e| {
                 format!(
                     "Failed to open or create slashing protection database: {:?}",
@@ -279,6 +281,28 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                     )
                 })?;
         }
+
+        // Even `init_slashing_protection` does not add a local XMSS key: a new counter could reuse
+        // leaves.
+        slashing_protection
+            .with_transaction(|txn| {
+                for (key, method) in validators.iter_xmss_signing_methods() {
+                    match method.as_ref() {
+                        XmssSigningMethod::LocalKeystore { .. } => {
+                            slashing_protection.get_xmss_leaf_counter_in_txn(txn, key)?;
+                        }
+                    }
+                }
+                Ok(())
+            })
+            .map_err(|e: NotSafe| {
+                format!(
+                    "An XMSS key has no leaf counter in the slashing protection database.\n\
+                     Import the EIP-8559 history of the key with `lighthouse account validator \
+                     slashing-protection import`. Error: {:?}",
+                    e
+                )
+            })?;
 
         let last_beacon_node_index = config
             .beacon_nodes
