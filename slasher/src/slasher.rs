@@ -81,7 +81,14 @@ impl<E: EthSpec> Slasher<E> {
 
     /// Accept an attestation from the network and queue it for processing.
     pub fn accept_attestation(&self, attestation: IndexedAttestation<E>) {
-        self.attestation_queue.queue(attestation);
+        match attestation {
+            IndexedAttestation::Base(_)
+            | IndexedAttestation::Electra(_)
+            | IndexedAttestation::Gloas(_) => self.attestation_queue.queue(attestation),
+            IndexedAttestation::Izar(_) => {
+                error!("The slasher does not store Izar attestations yet, attestation ignored")
+            }
+        }
     }
 
     /// Accept a block from the network and queue it for processing.

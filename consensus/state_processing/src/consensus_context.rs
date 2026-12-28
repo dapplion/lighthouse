@@ -190,6 +190,9 @@ impl<E: EthSpec> ConsensusContext<E> {
                     Ok(vacant.insert(indexed_attestation))
                 }
             },
+            AttestationRef::Izar(_) => {
+                Err(BeaconStateError::MissingForIzar("attesting sets").into())
+            }
         }
         .map(|indexed_attestation| (*indexed_attestation).to_ref())
     }

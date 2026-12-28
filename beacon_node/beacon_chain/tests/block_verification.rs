@@ -1140,7 +1140,7 @@ async fn invalid_signature_attestation() {
             .clone()
             .deconstruct();
         if let Some(mut att) = block.body_mut().attestations_mut().next() {
-            *att.signature_mut() = junk_aggregate_signature();
+            *att.signature_mut().unwrap() = junk_aggregate_signature();
         }
 
         if block.body().attestations_len() > 0 {
@@ -1751,12 +1751,14 @@ async fn verify_block_for_gossip_doppelganger_detection() {
             Attestation::Gloas(att) => {
                 attesting_indices_gloas::get_indexed_attestation_from_state(&state, att).unwrap()
             }
+            Attestation::Izar(_) => panic!("Izar attesting sets are missing"),
         };
 
         for index in match indexed_attestation {
             IndexedAttestation::Base(att) => att.attesting_indices.into_iter(),
             IndexedAttestation::Electra(att) => att.attesting_indices.into_iter(),
             IndexedAttestation::Gloas(att) => att.attesting_indices.into_iter(),
+            IndexedAttestation::Izar(att) => att.attesting_indices.into_iter(),
         } {
             let index = index as usize;
 

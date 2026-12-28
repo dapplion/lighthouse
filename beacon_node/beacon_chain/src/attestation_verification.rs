@@ -40,7 +40,7 @@ use crate::{
     observed_attesters::Error as ObservedAttestersError,
     single_attestation::single_attestation_to_attestation,
 };
-use bls::verify_signature_sets;
+use bls::{AggregateSignature, verify_signature_sets};
 use itertools::Itertools;
 use proto_array::{Block as ProtoBlock, ExecutionStatus};
 use slot_clock::SlotClock;
@@ -61,9 +61,9 @@ use tracing::{debug, error};
 use tree_hash::TreeHash;
 use types::{
     Attestation, AttestationData, AttestationRef, BeaconCommittee,
-    BeaconStateError::NoCommitteeFound, ChainSpec, CommitteeIndex, Epoch, EthSpec, ForkName,
-    Hash256, IndexedAttestation, SelectionProof, SignedAggregateAndProof, SingleAttestation, Slot,
-    SubnetId,
+    BeaconStateError::{self, NoCommitteeFound},
+    ChainSpec, CommitteeIndex, Epoch, EthSpec, ForkName, Hash256, IndexedAttestation,
+    SelectionProof, SignedAggregateAndProof, SingleAttestation, Slot, SubnetId,
 };
 
 pub use batch::{batch_verify_aggregated_attestations, batch_verify_unaggregated_attestations};
@@ -1403,6 +1403,16 @@ pub fn verify_propagation_slot_range<S: SlotClock, E: EthSpec>(
     Ok(())
 }
 
+/// Returns the BLS signature. XMSS signatures cannot be verified yet, because the state has no XMSS
+/// keys.
+fn bls_signature<E: EthSpec>(
+    indexed_attestation: &IndexedAttestation<E>,
+) -> Result<&AggregateSignature, Error> {
+    indexed_attestation.signature().map_err(|_| {
+        BeaconChainError::from(BeaconStateError::MissingForIzar("validator XMSS keys")).into()
+    })
+}
+
 /// Verifies that the signature of the `indexed_attestation` is valid.
 pub fn verify_attestation_signature<T: BeaconChainTypes>(
     chain: &BeaconChain<T>,
@@ -1419,7 +1429,7 @@ pub fn verify_attestation_signature<T: BeaconChainTypes>(
 
     let signature_set = indexed_attestation_signature_set_from_pubkeys(
         |validator_index| pubkeys.get(validator_index),
-        indexed_attestation.signature(),
+        bls_signature(indexed_attestation)?,
         indexed_attestation,
         &fork,
         chain.genesis_validators_root,
@@ -1536,7 +1546,7 @@ pub fn verify_signed_aggregate_signatures<T: BeaconChainTypes>(
         .map_err(BeaconChainError::SignatureSetError)?,
         indexed_attestation_signature_set_from_pubkeys(
             |validator_index| pubkeys.get(validator_index),
-            indexed_attestation.signature(),
+            bls_signature(indexed_attestation)?,
             indexed_attestation,
             &fork,
             chain.genesis_validators_root,
@@ -1663,6 +1673,10 @@ pub fn obtain_indexed_attestation_and_committees_per_slot<T: BeaconChainTypes>(
                         }
                     })
             }
+            AttestationRef::Izar(_) => Err(BeaconChainError::from(
+                BeaconStateError::MissingForIzar("attesting sets"),
+            )
+            .into()),
         }
     })
 }

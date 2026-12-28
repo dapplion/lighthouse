@@ -11,7 +11,7 @@
 //! attestation, with no loss of fidelity when compared to individual verification.
 use super::{
     CheckAttestationSignature, Error, IndexedAggregatedAttestation, IndexedUnaggregatedAttestation,
-    VerifiedAggregatedAttestation, VerifiedUnaggregatedAttestation,
+    VerifiedAggregatedAttestation, VerifiedUnaggregatedAttestation, bls_signature,
 };
 use crate::{BeaconChain, BeaconChainError, BeaconChainTypes, metrics};
 use bls::verify_signature_sets;
@@ -90,7 +90,7 @@ where
             signature_sets.push(
                 indexed_attestation_signature_set_from_pubkeys(
                     |validator_index| pubkeys.get(validator_index),
-                    indexed_attestation.signature(),
+                    bls_signature(indexed_attestation)?,
                     indexed_attestation,
                     &fork,
                     chain.genesis_validators_root,
@@ -175,7 +175,7 @@ where
 
             let signature_set = indexed_attestation_signature_set_from_pubkeys(
                 |validator_index| pubkeys.get(validator_index),
-                indexed_attestation.signature(),
+                bls_signature(indexed_attestation)?,
                 indexed_attestation,
                 &fork,
                 chain.genesis_validators_root,

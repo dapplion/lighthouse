@@ -27,16 +27,16 @@ use tracing::{Instrument, debug, debug_span, error, info, instrument, trace, war
 use tree_hash::TreeHash;
 use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
 use types::{
-    Address, Attestation, AttestationGloas, AttesterSlashing, AttesterSlashingGloas, BeaconBlock,
-    BeaconBlockBodyGloas, BeaconBlockBodyHeze, BeaconBlockBodyIzar, BeaconBlockGloas,
-    BeaconBlockHeze, BeaconBlockIzar, BeaconState, BeaconStateError, BlobsList, BuilderIndex,
-    Deposit, Eth1Data, EthSpec, ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadEnvelope,
-    ExecutionRequestsGloas, ExecutionRequestsRef, FullPayload, Graffiti, Hash256,
-    IndexedAttestation, KzgProofs, PayloadAttestation, ProposerSlashing, RelativeEpoch,
-    SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBid,
-    SignedExecutionPayloadEnvelope, SignedExecutionPayloadEnvelopeSummary,
-    SignedProposerPreferences, SignedVoluntaryExit, Slot, SyncAggregate, Uint256, Withdrawal,
-    Withdrawals,
+    Address, Attestation, AttestationError, AttestationGloas, AttesterSlashing,
+    AttesterSlashingGloas, BeaconBlock, BeaconBlockBodyGloas, BeaconBlockBodyHeze,
+    BeaconBlockBodyIzar, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockIzar, BeaconState,
+    BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec, ExecutionBlockHash,
+    ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequestsGloas, ExecutionRequestsRef,
+    FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs, PayloadAttestation,
+    ProposerSlashing, RelativeEpoch, SignedBeaconBlock, SignedBlsToExecutionChange,
+    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelope,
+    SignedExecutionPayloadEnvelopeSummary, SignedProposerPreferences, SignedVoluntaryExit, Slot,
+    SyncAggregate, Uint256, Withdrawal, Withdrawals,
 };
 
 use builder_client::BidRequestContext;
@@ -540,7 +540,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let attester_slashings = attester_slashings
             .into_iter()
             .map(|a| {
-                Ok(match a {
+                Ok(Some(match a {
                     // Convert pre-Gloas slashings into the Gloas type. The SSZ bytes are the same,
                     // only the hash tree root differs.
                     AttesterSlashing::Base(a) => AttesterSlashingGloas {
@@ -552,10 +552,16 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         attestation_2: IndexedAttestation::Electra(a.attestation_2).to_gloas()?,
                     },
                     AttesterSlashing::Gloas(a) => a,
-                })
+                    // Izar slashings cannot be included in pre-Izar blocks.
+                    AttesterSlashing::Izar(_) => {
+                        warn!("Dropping Izar attester slashing in pre-Izar block production");
+                        return Ok(None);
+                    }
+                }))
             })
-            .collect::<Result<Vec<_>, ssz_types::Error>>()
-            .map_err(BlockProductionError::SszTypesError)?;
+            .filter_map(Result::transpose)
+            .collect::<Result<Vec<_>, AttestationError>>()
+            .map_err(BlockProductionError::AttestationError)?;
 
         let attestations = attestations
             .into_iter()
@@ -577,6 +583,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     committee_bits: a.committee_bits,
                 }),
                 Attestation::Gloas(a) => Some(a),
+                Attestation::Izar(_) => {
+                    warn!("Dropping Izar attestation in pre-Izar block production");
+                    None
+                }
             })
             .collect::<Vec<_>>();
 

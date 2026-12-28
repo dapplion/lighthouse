@@ -1047,6 +1047,9 @@ impl<E: EthSpec> Tester<E> {
                     |e| Error::InternalError(format!("attestation indexing failed: {e:?}")),
                 )
             }
+            AttestationRef::Izar(_) => Err(Error::InternalError(
+                "Izar attesting sets are missing".to_string(),
+            )),
         }
     }
 

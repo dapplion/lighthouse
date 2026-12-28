@@ -230,5 +230,6 @@ pub fn get_attesting_indices_from_state<E: EthSpec>(
         AttestationRef::Gloas(att) => {
             attesting_indices_gloas::get_attesting_indices_from_state::<E>(state, att)
         }
+        AttestationRef::Izar(_) => Err(BeaconStateError::MissingForIzar("attesting sets")),
     }
 }

@@ -21,6 +21,7 @@ use crate::{
     },
     core::{ChainSpec, Domain, EthSpec, Hash256, SignedRoot, Slot, SlotData},
     fork::{Fork, ForkName},
+    xmss_ext::XmssSignatures,
 };
 
 #[derive(Debug, PartialEq, Clone)]
@@ -31,6 +32,8 @@ pub enum Error {
     IncorrectStateVariant,
     InvalidCommitteeLength,
     InvalidCommitteeIndex,
+    /// [New in Izar:EIP8530] An Izar attestation holds one XMSS signature per attester.
+    NoBlsSignatureInIzar,
 }
 
 impl From<ssz_types::Error> for Error {
@@ -40,7 +43,7 @@ impl From<ssz_types::Error> for Error {
 }
 
 #[superstruct(
-    variants(Base, Electra, Gloas),
+    variants(Base, Electra, Gloas, Izar),
     variant_attributes(
         derive(
             Debug,
@@ -61,9 +64,16 @@ impl From<ssz_types::Error> for Error {
             arbitrary(bound = "E: EthSpec")
         )
     ),
-    specific_variant_attributes(Gloas(
-        tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1))
-    )),
+    specific_variant_attributes(
+        Gloas(tree_hash(
+            struct_behaviour = "progressive_container",
+            active_fields(1, 1, 1, 1)
+        )),
+        Izar(tree_hash(
+            struct_behaviour = "progressive_container",
+            active_fields(1, 1, 1, 1)
+        ))
+    ),
     ref_attributes(derive(TreeHash), tree_hash(enum_behaviour = "transparent")),
     cast_error(ty = "Error", expr = "Error::IncorrectStateVariant"),
     partial_getter_error(ty = "Error", expr = "Error::IncorrectStateVariant")
@@ -85,11 +95,15 @@ pub struct Attestation<E: EthSpec> {
     #[superstruct(only(Electra), partial_getter(rename = "aggregation_bits_electra"))]
     pub aggregation_bits: BitList<E::MaxValidatorsPerSlot>,
     // [Modified in Gloas:EIP7688]
-    #[superstruct(only(Gloas), partial_getter(rename = "aggregation_bits_gloas"))]
+    #[superstruct(only(Gloas, Izar), partial_getter(rename = "aggregation_bits_gloas"))]
     pub aggregation_bits: ProgressiveBitList,
     pub data: AttestationData,
+    #[superstruct(only(Base, Electra, Gloas))]
     pub signature: AggregateSignature,
-    #[superstruct(only(Electra, Gloas))]
+    // [Modified in Izar:EIP8530:EIP8558]
+    #[superstruct(only(Izar), partial_getter(rename = "signature_izar"))]
+    pub signature: XmssSignatures<E>,
+    #[superstruct(only(Electra, Gloas, Izar))]
     pub committee_bits: BitVector<E::MaxCommitteesPerSlot>,
 }
 
@@ -102,6 +116,7 @@ impl<E: EthSpec> Hash for Attestation<E> {
             Attestation::Base(att) => att.hash(state),
             Attestation::Electra(att) => att.hash(state),
             Attestation::Gloas(att) => att.hash(state),
+            Attestation::Izar(att) => att.hash(state),
         }
     }
 }
@@ -119,27 +134,38 @@ impl<E: EthSpec> Attestation<E> {
         payload_present: bool,
         spec: &ChainSpec,
     ) -> Result<Self, Error> {
-        if spec.fork_name_at_slot::<E>(slot).gloas_enabled() {
+        let fork_name = spec.fork_name_at_slot::<E>(slot);
+        if fork_name.gloas_enabled() {
             let mut committee_bits: BitVector<E::MaxCommitteesPerSlot> = BitVector::default();
             committee_bits
                 .set(committee_index as usize, true)
                 .map_err(|_| Error::InvalidCommitteeIndex)?;
             // Gloas attestation data index now indicates payload presence.
             let index = if payload_present { 1u64 } else { 0u64 };
+            // [Modified in Gloas:EIP7688]
+            let aggregation_bits = ProgressiveBitList::with_capacity(committee_length);
+            let data = AttestationData {
+                slot,
+                index,
+                beacon_block_root,
+                source,
+                target,
+            };
+            if fork_name.izar_enabled() {
+                return Ok(Attestation::Izar(AttestationIzar {
+                    aggregation_bits,
+                    data,
+                    committee_bits,
+                    signature: XmssSignatures::<E>::empty(),
+                }));
+            }
             Ok(Attestation::Gloas(AttestationGloas {
-                // [Modified in Gloas:EIP7688]
-                aggregation_bits: ProgressiveBitList::with_capacity(committee_length),
-                data: AttestationData {
-                    slot,
-                    index,
-                    beacon_block_root,
-                    source,
-                    target,
-                },
+                aggregation_bits,
+                data,
                 committee_bits,
                 signature: AggregateSignature::infinity(),
             }))
-        } else if spec.fork_name_at_slot::<E>(slot).electra_enabled() {
+        } else if fork_name.electra_enabled() {
             let mut committee_bits: BitVector<E::MaxCommitteesPerSlot> = BitVector::default();
             committee_bits
                 .set(committee_index as usize, true)
@@ -182,7 +208,7 @@ impl<E: EthSpec> Attestation<E> {
                 AttestationRef::Base(oth) => {
                     att.aggregate(oth);
                 }
-                AttestationRef::Electra(_) | AttestationRef::Gloas(_) => {
+                AttestationRef::Electra(_) | AttestationRef::Gloas(_) | AttestationRef::Izar(_) => {
                     debug_assert!(false, "Cannot aggregate attestations from different forks");
                 }
             },
@@ -190,7 +216,7 @@ impl<E: EthSpec> Attestation<E> {
                 AttestationRef::Electra(oth) => {
                     att.aggregate(oth);
                 }
-                AttestationRef::Base(_) | AttestationRef::Gloas(_) => {
+                AttestationRef::Base(_) | AttestationRef::Gloas(_) | AttestationRef::Izar(_) => {
                     debug_assert!(false, "Cannot aggregate attestations from different forks");
                 }
             },
@@ -198,10 +224,13 @@ impl<E: EthSpec> Attestation<E> {
                 AttestationRef::Gloas(oth) => {
                     att.aggregate(oth);
                 }
-                AttestationRef::Base(_) | AttestationRef::Electra(_) => {
+                AttestationRef::Base(_) | AttestationRef::Electra(_) | AttestationRef::Izar(_) => {
                     debug_assert!(false, "Cannot aggregate attestations from different forks");
                 }
             },
+            Attestation::Izar(_) => {
+                debug_assert!(false, "XMSS signatures are not aggregated");
+            }
         }
     }
 
@@ -238,6 +267,7 @@ impl<E: EthSpec> Attestation<E> {
                 genesis_validators_root,
                 spec,
             ),
+            Attestation::Izar(_) => Err(Error::NoBlsSignatureInIzar),
         }
     }
 
@@ -251,6 +281,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Base(att) => att.add_signature(signature, committee_position),
             Attestation::Electra(att) => att.add_signature(signature, committee_position),
             Attestation::Gloas(att) => att.add_signature(signature, committee_position),
+            Attestation::Izar(_) => Err(Error::NoBlsSignatureInIzar),
         }
     }
 
@@ -259,6 +290,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Base(att) => Some(att.data.index),
             Attestation::Electra(att) => att.committee_index(),
             Attestation::Gloas(att) => att.committee_index(),
+            Attestation::Izar(att) => att.committee_index(),
         }
     }
 
@@ -267,6 +299,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Base(att) => HashSet::from([att.data.index]),
             Attestation::Electra(att) => att.get_committee_indices().into_iter().collect(),
             Attestation::Gloas(att) => att.get_committee_indices().into_iter().collect(),
+            Attestation::Izar(att) => att.get_committee_indices().into_iter().collect(),
         }
     }
 
@@ -283,6 +316,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Base(att) => att.aggregation_bits.get(index),
             Attestation::Electra(att) => att.aggregation_bits.get(index),
             Attestation::Gloas(att) => att.aggregation_bits.get(index),
+            Attestation::Izar(att) => att.aggregation_bits.get(index),
         }
     }
 
@@ -295,6 +329,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Base(att) => att.aggregation_bits.set(index, value),
             Attestation::Electra(att) => att.aggregation_bits.set(index, value),
             Attestation::Gloas(att) => att.aggregation_bits.set(index, value),
+            Attestation::Izar(att) => att.aggregation_bits.set(index, value),
         }
     }
 
@@ -306,6 +341,7 @@ impl<E: EthSpec> Attestation<E> {
             Self::Base(attn) => attn.to_single_attestation_with_attester_index(attester_index),
             Self::Electra(attn) => attn.to_single_attestation_with_attester_index(attester_index),
             Self::Gloas(attn) => attn.to_single_attestation_with_attester_index(attester_index),
+            Self::Izar(_) => Err(Error::NoBlsSignatureInIzar),
         }
     }
 
@@ -328,11 +364,13 @@ impl<'a, E: EthSpec> AttestationRefMut<'a, E> {
     }
 
     /// Consuming variant of `signature_mut`, see [`Self::into_data_mut`].
-    pub fn into_signature_mut(self) -> &'a mut AggregateSignature {
-        map_attestation_ref_mut!(&'a _, self, |attestation, cons| {
-            let _: fn(_) -> AttestationRefMut<'a, E> = cons;
-            &mut attestation.signature
-        })
+    pub fn into_signature_mut(self) -> Result<&'a mut AggregateSignature, Error> {
+        match self {
+            AttestationRefMut::Base(attestation) => Ok(&mut attestation.signature),
+            AttestationRefMut::Electra(attestation) => Ok(&mut attestation.signature),
+            AttestationRefMut::Gloas(attestation) => Ok(&mut attestation.signature),
+            AttestationRefMut::Izar(_) => Err(Error::NoBlsSignatureInIzar),
+        }
     }
 }
 
@@ -363,6 +401,7 @@ impl<'a, E: EthSpec> AttestationRef<'a, E> {
             AttestationRef::Base(att) => Some(att.data.index),
             AttestationRef::Electra(att) => att.committee_index(),
             AttestationRef::Gloas(att) => att.committee_index(),
+            AttestationRef::Izar(att) => att.committee_index(),
         }
     }
 
@@ -577,6 +616,32 @@ impl<E: EthSpec> AttestationGloas<E> {
     }
 }
 
+impl<E: EthSpec> AttestationIzar<E> {
+    pub fn committee_index(&self) -> Option<u64> {
+        self.committee_bits
+            .iter()
+            .enumerate()
+            .find(|&(_, bit)| bit)
+            .map(|(index, _)| index as u64)
+    }
+
+    pub fn get_aggregation_bits(&self) -> Vec<u64> {
+        self.aggregation_bits
+            .iter()
+            .enumerate()
+            .filter_map(|(index, bit)| if bit { Some(index as u64) } else { None })
+            .collect()
+    }
+
+    pub fn get_committee_indices(&self) -> Vec<u64> {
+        self.committee_bits
+            .iter()
+            .enumerate()
+            .filter_map(|(index, bit)| if bit { Some(index as u64) } else { None })
+            .collect()
+    }
+}
+
 impl<E: EthSpec> AttestationBase<E> {
     /// Aggregate another Attestation into this one.
     ///
@@ -679,6 +744,7 @@ pub enum AttestationOnDisk<E: EthSpec> {
     Base(AttestationBase<E>),
     Electra(AttestationElectra<E>),
     Gloas(AttestationGloas<E>),
+    Izar(AttestationIzar<E>),
 }
 
 impl<E: EthSpec> AttestationOnDisk<E> {
@@ -687,6 +753,7 @@ impl<E: EthSpec> AttestationOnDisk<E> {
             AttestationOnDisk::Base(att) => AttestationRefOnDisk::Base(att),
             AttestationOnDisk::Electra(att) => AttestationRefOnDisk::Electra(att),
             AttestationOnDisk::Gloas(att) => AttestationRefOnDisk::Gloas(att),
+            AttestationOnDisk::Izar(att) => AttestationRefOnDisk::Izar(att),
         }
     }
 }
@@ -697,6 +764,7 @@ pub enum AttestationRefOnDisk<'a, E: EthSpec> {
     Base(&'a AttestationBase<E>),
     Electra(&'a AttestationElectra<E>),
     Gloas(&'a AttestationGloas<E>),
+    Izar(&'a AttestationIzar<E>),
 }
 
 impl<E: EthSpec> From<Attestation<E>> for AttestationOnDisk<E> {
@@ -705,6 +773,7 @@ impl<E: EthSpec> From<Attestation<E>> for AttestationOnDisk<E> {
             Attestation::Base(attestation) => Self::Base(attestation),
             Attestation::Electra(attestation) => Self::Electra(attestation),
             Attestation::Gloas(attestation) => Self::Gloas(attestation),
+            Attestation::Izar(attestation) => Self::Izar(attestation),
         }
     }
 }
@@ -715,6 +784,7 @@ impl<E: EthSpec> From<AttestationOnDisk<E>> for Attestation<E> {
             AttestationOnDisk::Base(attestation) => Self::Base(attestation),
             AttestationOnDisk::Electra(attestation) => Self::Electra(attestation),
             AttestationOnDisk::Gloas(attestation) => Self::Gloas(attestation),
+            AttestationOnDisk::Izar(attestation) => Self::Izar(attestation),
         }
     }
 }
@@ -725,6 +795,7 @@ impl<'a, E: EthSpec> From<AttestationRef<'a, E>> for AttestationRefOnDisk<'a, E>
             AttestationRef::Base(attestation) => Self::Base(attestation),
             AttestationRef::Electra(attestation) => Self::Electra(attestation),
             AttestationRef::Gloas(attestation) => Self::Gloas(attestation),
+            AttestationRef::Izar(attestation) => Self::Izar(attestation),
         }
     }
 }
@@ -735,6 +806,7 @@ impl<'a, E: EthSpec> From<AttestationRefOnDisk<'a, E>> for AttestationRef<'a, E>
             AttestationRefOnDisk::Base(attestation) => Self::Base(attestation),
             AttestationRefOnDisk::Electra(attestation) => Self::Electra(attestation),
             AttestationRefOnDisk::Gloas(attestation) => Self::Gloas(attestation),
+            AttestationRefOnDisk::Izar(attestation) => Self::Izar(attestation),
         }
     }
 }
@@ -744,7 +816,11 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Attestation<E> {
     where
         D: Deserializer<'de>,
     {
-        if context.gloas_enabled() {
+        if context.izar_enabled() {
+            AttestationIzar::<E>::deserialize(deserializer)
+                .map_err(serde::de::Error::custom)
+                .map(Attestation::Izar)
+        } else if context.gloas_enabled() {
             AttestationGloas::<E>::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)
                 .map(Attestation::Gloas)
@@ -887,6 +963,10 @@ mod tests {
     mod electra {
         use super::*;
         ssz_and_tree_hash_tests!(AttestationElectra<Spec>);
+    }
+    mod izar {
+        use super::*;
+        ssz_and_tree_hash_tests!(AttestationIzar<Spec>);
     }
     mod single_izar {
         use super::*;

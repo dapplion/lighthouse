@@ -30,7 +30,8 @@ pub use error::Error;
 
 use tracing::error;
 use types::{
-    AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas,
+    AttestationError, AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra,
+    AttesterSlashingGloas,
 };
 use types::{EthSpec, IndexedAttestation, ProposerSlashing};
 
@@ -71,6 +72,10 @@ impl<E: EthSpec> AttesterSlashingStatus<E> {
                             attestation_2: new.clone(),
                         }))
                     }
+                    // [New in Izar] The database holds BLS signatures only.
+                    (IndexedAttestation::Izar(_), _) | (_, IndexedAttestation::Izar(_)) => {
+                        return Err(AttestationError::NoBlsSignatureInIzar.into());
+                    }
                     // A slashing involving a gloas attestation type must return an
                     // `AttesterSlashingGloas` type.
                     (IndexedAttestation::Gloas(_), _) | (_, IndexedAttestation::Gloas(_)) => {
@@ -89,6 +94,10 @@ impl<E: EthSpec> AttesterSlashingStatus<E> {
                         attestation_1: new.clone(),
                         attestation_2: existing_att.clone(),
                     }))
+                }
+                // [New in Izar] The database holds BLS signatures only.
+                (IndexedAttestation::Izar(_), _) | (_, IndexedAttestation::Izar(_)) => {
+                    return Err(AttestationError::NoBlsSignatureInIzar.into());
                 }
                 // A slashing involving a gloas attestation type must return an
                 // `AttesterSlashingGloas` type.

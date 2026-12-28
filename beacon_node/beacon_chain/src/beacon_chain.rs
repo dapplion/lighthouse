@@ -1851,6 +1851,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         .committee_index()
                         .ok_or(Error::AttestationCommitteeIndexNotSet)?,
                 ),
+            AttestationRef::Izar(_) => {
+                Err(BeaconStateError::MissingForIzar("attesting sets").into())
+            }
         }
     }
 
@@ -6214,6 +6217,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         IndexedAttestation::Gloas(slashing.attestation_1),
                         IndexedAttestation::Gloas(slashing.attestation_2),
                     ),
+                    // Izar slashings cannot be included in pre-Izar blocks.
+                    AttesterSlashing::Izar(_) => {
+                        warn!(
+                            block_slot = %slot,
+                            "Dropping Izar attester slashing in pre-Izar block production"
+                        );
+                        continue;
+                    }
                 };
                 match (attestation_1.to_electra(), attestation_2.to_electra()) {
                     (Ok(attestation_1), Ok(attestation_2)) => {
@@ -6231,7 +6242,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 match slashing {
                     AttesterSlashing::Base(slashing) => attester_slashings_base.push(slashing),
                     // Post-Electra slashings cannot be included in pre-Electra blocks.
-                    AttesterSlashing::Electra(_) | AttesterSlashing::Gloas(_) => warn!(
+                    AttesterSlashing::Electra(_)
+                    | AttesterSlashing::Gloas(_)
+                    | AttesterSlashing::Izar(_) => warn!(
                         block_slot = %slot,
                         "Dropping post-Electra attester slashing in pre-Electra block production"
                     ),
@@ -6248,6 +6261,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 Attestation::Gloas(_) => warn!(
                     block_slot = %slot,
                     "Dropping Gloas attestation in pre-Gloas block production"
+                ),
+                // Izar attestations cannot be included in pre-Izar blocks.
+                Attestation::Izar(_) => warn!(
+                    block_slot = %slot,
+                    "Dropping Izar attestation in pre-Izar block production"
                 ),
             }
         }

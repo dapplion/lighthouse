@@ -46,6 +46,7 @@ pub fn run<E: EthSpec>(matches: &ArgMatches) -> Result<(), String> {
             Attestation::Gloas(att) => {
                 attesting_indices_gloas::get_indexed_attestation_from_state(&state, &att)
             }
+            Attestation::Izar(_) => Err(BeaconStateError::MissingForIzar("attesting sets").into()),
         })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| format!("Error constructing indexed attestation: {:?}", e))?;
