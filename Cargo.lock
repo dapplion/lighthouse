@@ -6161,6 +6161,7 @@ dependencies = [
  "types",
  "validator_metrics",
  "validator_store",
+ "xmss",
 ]
 
 [[package]]

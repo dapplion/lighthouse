@@ -1,4 +1,4 @@
-use account_utils::validator_definitions::{PasswordStorage, ValidatorDefinition};
+use account_utils::validator_definitions::{PasswordStorage, ValidatorDefinition, ValidatorPubkey};
 use bls::{AggregateSignature, PublicKeyBytes, Signature};
 use builder_types::{RequestAuth, SignedRequestAuth};
 use doppelganger_service::DoppelgangerService;
@@ -9,7 +9,7 @@ use logging::crit;
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use signing_method::Error as SigningError;
-use signing_method::{SignableMessage, SigningContext, SigningMethod};
+use signing_method::{SignableMessage, SigningContext, SigningMethod, XmssSigningMethod};
 use slashing_protection::{
     CheckSlashability, InterchangeError, NotSafe, Safe, SlashingDatabase,
     interchange::InterchangeV5,
@@ -36,6 +36,7 @@ use validator_store::{
     Error as ValidatorStoreError, ProposalData, SignedBlock, SyncMessageToSign, UnsignedBlock,
     ValidatorStore,
 };
+use xmss::{XmssPublicKey, XmssSignature};
 
 pub type Error = ValidatorStoreError<SigningError>;
 
@@ -61,6 +62,26 @@ pub struct Config {
 const SLASHING_PROTECTION_HISTORY_EPOCHS: u64 = 1;
 
 pub use types::DEFAULT_GAS_LIMIT;
+
+/// The signature of a block, by the kind of key of its proposer.
+#[derive(Debug, PartialEq)]
+enum BlockSignature {
+    Bls(Signature),
+    Xmss(Box<XmssSignature>),
+}
+
+impl BlockSignature {
+    fn into_signed_block<E: EthSpec, Payload: AbstractExecPayload<E>>(
+        self,
+        block: BeaconBlock<E, Payload>,
+    ) -> Result<SignedBeaconBlock<E, Payload>, Error> {
+        match self {
+            Self::Bls(signature) => Ok(SignedBeaconBlock::from_block(block, signature)),
+            // `SignedBeaconBlock` has only a BLS signature. The one for XMSS comes later.
+            Self::Xmss(_) => Err(SigningError::NoXmssBlockContainer.into()),
+        }
+    }
+}
 
 pub struct LighthouseValidatorStore<T, E> {
     validators: Arc<RwLock<InitializedValidators>>,
@@ -280,6 +301,21 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .ok_or(Error::UnknownPubkey(validator_pubkey))
     }
 
+    /// As `doppelganger_checked_signing_method`, for an XMSS key.
+    fn doppelganger_checked_xmss_signing_method(
+        &self,
+        key: XmssPublicKey,
+    ) -> Result<Arc<XmssSigningMethod>, Error> {
+        // The service watches only BLS keys yet, so it never says that an XMSS key is safe.
+        if self.doppelganger_service.is_some() {
+            return Err(SigningError::DoppelgangerProtectedXmssKey(key).into());
+        }
+        self.validators
+            .read()
+            .xmss_signing_method(&key)
+            .ok_or_else(|| SigningError::UnknownXmssKey(key).into())
+    }
+
     fn signing_context(&self, domain: Domain, signing_epoch: Epoch) -> SigningContext {
         if domain == Domain::VoluntaryExit {
             if self.spec.fork_name_at_epoch(signing_epoch).deneb_enabled() {
@@ -473,12 +509,13 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         })
     }
 
+    /// Signs `block` with the key of its proposer: the BLS or the XMSS key in the proposer duty.
     async fn sign_abstract_block<Payload: AbstractExecPayload<E>>(
         &self,
-        validator_pubkey: PublicKeyBytes,
-        block: BeaconBlock<E, Payload>,
+        proposer: ValidatorPubkey,
+        block: &BeaconBlock<E, Payload>,
         current_slot: Slot,
-    ) -> Result<SignedBeaconBlock<E, Payload>, Error> {
+    ) -> Result<BlockSignature, Error> {
         // Make sure the block slot is not higher than the current slot to avoid potential attacks.
         if block.slot() > current_slot {
             warn!(
@@ -492,8 +529,47 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             });
         }
 
-        let signing_epoch = block.epoch();
-        let signing_context = self.signing_context(Domain::BeaconProposer, signing_epoch);
+        let signing_context = self.signing_context(Domain::BeaconProposer, block.epoch());
+        match proposer {
+            ValidatorPubkey::Bls(pubkey) => self
+                .sign_bls_block(pubkey, block, signing_context)
+                .await
+                .map(BlockSignature::Bls),
+            ValidatorPubkey::Xmss(key) => self
+                .sign_xmss_block(key, block, signing_context)
+                .await
+                .map(|signature| BlockSignature::Xmss(Box::new(signature))),
+        }
+    }
+
+    async fn sign_xmss_block<Payload: AbstractExecPayload<E>>(
+        &self,
+        key: XmssPublicKey,
+        block: &BeaconBlock<E, Payload>,
+        signing_context: SigningContext,
+    ) -> Result<XmssSignature, Error> {
+        let signing_method = self.doppelganger_checked_xmss_signing_method(key)?;
+
+        // This also checks for slashing conditions: the record commits together with the leaf.
+        let signature = signing_method
+            .get_signature(
+                SignableMessage::BeaconBlock(block),
+                signing_context,
+                &self.slashing_protection,
+                self.enable_web3signer_slashing_protection,
+                &self.spec,
+                &self.task_executor,
+            )
+            .await?;
+        Ok(signature)
+    }
+
+    async fn sign_bls_block<Payload: AbstractExecPayload<E>>(
+        &self,
+        validator_pubkey: PublicKeyBytes,
+        block: &BeaconBlock<E, Payload>,
+        signing_context: SigningContext,
+    ) -> Result<Signature, Error> {
         let domain_hash = signing_context.domain_hash(&self.spec);
 
         let signing_method = self.doppelganger_checked_signing_method(validator_pubkey)?;
@@ -521,13 +597,13 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
 
                 let signature = signing_method
                     .get_signature(
-                        SignableMessage::BeaconBlock(&block),
+                        SignableMessage::BeaconBlock(block),
                         signing_context,
                         &self.spec,
                         &self.task_executor,
                     )
                     .await?;
-                Ok(SignedBeaconBlock::from_block(block, signature))
+                Ok(signature)
             }
             Ok(Safe::SameData) => {
                 warn!("Skipping signing of previously signed block");
@@ -1024,16 +1100,19 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         match block {
             UnsignedBlock::Full(block) => {
                 let (block, blobs) = block.deconstruct();
-                self.sign_abstract_block(validator_pubkey, block, current_slot)
-                    .await
-                    .map(|block| {
-                        SignedBlock::Full(PublishBlockRequest::new(Arc::new(block), blobs))
-                    })
+                let signature = self
+                    .sign_abstract_block(validator_pubkey.into(), &block, current_slot)
+                    .await?;
+                let block = Arc::new(signature.into_signed_block(block)?);
+                Ok(SignedBlock::Full(PublishBlockRequest::new(block, blobs)))
             }
-            UnsignedBlock::Blinded(block) => self
-                .sign_abstract_block(validator_pubkey, block, current_slot)
-                .await
-                .map(|block| SignedBlock::Blinded(Arc::new(block))),
+            UnsignedBlock::Blinded(block) => {
+                let signature = self
+                    .sign_abstract_block(validator_pubkey.into(), &block, current_slot)
+                    .await?;
+                let block = Arc::new(signature.into_signed_block(block)?);
+                Ok(SignedBlock::Blinded(block))
+            }
         }
     }
 
@@ -1575,13 +1654,16 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 #[cfg(test)]
 mod tests {
     use super::*;
-    use account_utils::validator_definitions::ValidatorDefinitions;
+    use account_utils::validator_definitions::{CONFIG_FILENAME, ValidatorDefinitions};
     use bls::FixedBytesExtended;
     use slot_clock::TestingSlotClock;
+    use std::fs;
     use std::time::Duration;
     use task_executor::test_utils::TestRuntime;
     use tempfile::{TempDir, tempdir};
-    use types::{Epoch, GasLimitSchedule, GasLimitScheduleEntry, Spec};
+    use types::{
+        BeaconBlockIzar, EmptyBlock, Epoch, ForkName, GasLimitSchedule, GasLimitScheduleEntry, Spec,
+    };
 
     type E = Spec;
 
@@ -1615,7 +1697,15 @@ mod tests {
         process_gas_limit: Option<u64>,
         slot_clock: TestingSlotClock,
     ) -> (LighthouseValidatorStore<TestingSlotClock, E>, TempDir) {
-        let validator_dir = tempdir().unwrap();
+        build_store_in(tempdir().unwrap(), spec, process_gas_limit, slot_clock).await
+    }
+
+    async fn build_store_in(
+        validator_dir: TempDir,
+        spec: ChainSpec,
+        process_gas_limit: Option<u64>,
+        slot_clock: TestingSlotClock,
+    ) -> (LighthouseValidatorStore<TestingSlotClock, E>, TempDir) {
         let validator_defs = ValidatorDefinitions::open_or_create(validator_dir.path()).unwrap();
         let initialized_validators = InitializedValidators::from_definitions(
             validator_defs,
@@ -1725,5 +1815,82 @@ mod tests {
             store.get_gas_limit(&PublicKeyBytes::empty()),
             DEFAULT_GAS_LIMIT
         );
+    }
+
+    /// The key and the tree cache of `initialized_validators/tests/xmss_keys.rs`.
+    fn dir_with_xmss_key() -> (TempDir, XmssPublicKey) {
+        const KEYSTORE: &str =
+            include_str!("../../initialized_validators/tests/xmss_keystore.json");
+        let key =
+            "0x339e9836c5d85a099cd0f35afe9e64f0831975cd310a2085e2f7215762566dbb1bd38cd14a458361";
+        let mut tree_cache = vec![0; 2 + (20 << 22)];
+        tree_cache[..22].copy_from_slice(&[
+            1, 10, 92, 152, 186, 226, 221, 221, 108, 139, 212, 214, 248, 90, 166, 28, 188, 104,
+            222, 240, 3, 188,
+        ]);
+        let dir = tempdir().unwrap();
+        let definitions = format!(
+            "
+- enabled: true
+  voting_public_key: \"{key}\"
+  type: local_keystore
+  voting_keystore_path: {}/xmss.json
+  voting_keystore_password: password
+",
+            dir.path().display()
+        );
+        fs::write(dir.path().join(CONFIG_FILENAME), definitions).unwrap();
+        fs::write(dir.path().join("xmss.json"), KEYSTORE).unwrap();
+        fs::write(dir.path().join("xmss.treecache"), tree_cache).unwrap();
+        (dir, key.parse().unwrap())
+    }
+
+    #[tokio::test]
+    async fn signs_one_block_per_slot_with_an_xmss_key() {
+        let (dir, key) = dir_with_xmss_key();
+        let spec = ForkName::Izar.make_genesis_spec(E::default_spec());
+        let (mut store, _dir) =
+            build_store_in(dir, spec.clone(), None, slot_clock_at_epoch(0)).await;
+        store
+            .slashing_protection
+            .register_xmss_key(&key, 5)
+            .unwrap();
+        let block = |slot, proposer_index| {
+            let mut block = BeaconBlock::<E>::Izar(BeaconBlockIzar::empty(&spec));
+            *block.slot_mut() = Slot::new(slot);
+            *block.proposer_index_mut() = proposer_index;
+            block
+        };
+        let sign = async |store: &LighthouseValidatorStore<_, E>, block, current_slot| {
+            store
+                .sign_abstract_block(ValidatorPubkey::Xmss(key), &block, Slot::new(current_slot))
+                .await
+        };
+
+        let context = store.signing_context(Domain::BeaconProposer, Epoch::new(0));
+        let root = block(1, 0).signing_root(context.domain_hash(&spec));
+        let mut message = [0; 40];
+        message[..32].copy_from_slice(root.as_slice());
+        let Ok(BlockSignature::Xmss(signature)) = sign(&store, block(1, 0), 1).await else {
+            panic!("no XMSS signature");
+        };
+        assert!(xmss::verify(&key, &message, &signature));
+        assert_eq!(signature.leaf_index(), 5);
+
+        // The same slot and a different block.
+        let refused = sign(&store, block(1, 1), 1).await;
+        assert!(format!("{refused:?}").contains("DoubleBlockProposal"));
+        let refused = sign(&store, block(2, 0), 1).await;
+        assert!(format!("{refused:?}").contains("GreaterThanCurrentSlot"));
+        store.doppelganger_service = Some(Arc::default());
+        let refused = sign(&store, block(2, 0), 2).await;
+        assert!(format!("{refused:?}").contains("DoppelgangerProtectedXmssKey"));
+        store.doppelganger_service = None;
+
+        // None of them used a leaf or left a record.
+        let Ok(BlockSignature::Xmss(signature)) = sign(&store, block(2, 0), 2).await else {
+            panic!("no XMSS signature");
+        };
+        assert_eq!(signature.leaf_index(), 6);
     }
 }

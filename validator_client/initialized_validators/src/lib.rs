@@ -699,6 +699,18 @@ impl InitializedValidators {
             })
     }
 
+    /// As `signing_method`, for an XMSS key.
+    pub fn xmss_signing_method(&self, key: &XmssPublicKey) -> Option<Arc<XmssSigningMethod>> {
+        match &self
+            .validators
+            .get(&ValidatorPubkey::Xmss(*key))?
+            .signing_method
+        {
+            KeySigningMethod::Bls(_) => None,
+            KeySigningMethod::Xmss(method) => Some(method.clone()),
+        }
+    }
+
     /// Iterate through the enabled XMSS keys and how they sign.
     pub fn iter_xmss_signing_methods(
         &self,

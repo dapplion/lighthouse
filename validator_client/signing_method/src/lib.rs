@@ -17,6 +17,7 @@ use tracing::instrument;
 use types::*;
 use url::Url;
 use web3signer::{ForkInfo, MessageType, SigningRequest};
+use xmss::XmssPublicKey;
 
 pub use web3signer::Web3SignerObject;
 pub use xmss_signing_method::{FIRST_DUTY_LEAF, XmssSigningKey, XmssSigningMethod};
@@ -43,6 +44,10 @@ pub enum Error {
     XmssSigningFailed(xmss::Error),
     /// The remote signer returned a signature that is not one of the key for the message.
     InvalidXmssSignature,
+    UnknownXmssKey(XmssPublicKey),
+    DoppelgangerProtectedXmssKey(XmssPublicKey),
+    /// A signed block can't hold an XMSS signature yet.
+    NoXmssBlockContainer,
 }
 
 impl From<NotSafe> for Error {
