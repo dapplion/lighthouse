@@ -9,7 +9,7 @@ use bls::{Keypair, PublicKeyBytes};
 use eth2::types::GraffitiPolicy;
 use initialized_validators::DEFAULT_WEB3SIGNER_KEEP_ALIVE;
 use sensitive_url::SensitiveUrl;
-use slashing_protection::{SLASHING_PROTECTION_FILENAME, SlashingDatabase};
+use slashing_protection::{NotSafe, SLASHING_PROTECTION_FILENAME, SlashingDatabase};
 use std::fs::{self, File};
 use std::io::Write;
 use std::net::IpAddr;
@@ -160,7 +160,7 @@ fn init_slashing_protections_flag() {
 }
 
 #[test]
-fn does_not_start_with_an_xmss_key_without_a_leaf_counter() {
+fn does_not_start_with_an_unknown_xmss_key() {
     let dir = TempDir::new().unwrap();
     let validators_dir = dir.path().join("validators");
     fs::create_dir(&validators_dir).unwrap();
@@ -172,6 +172,7 @@ fn does_not_start_with_an_xmss_key_without_a_leaf_counter() {
     let keystore = PqKeystore::encrypt(&seed, b"password", key.to_bytes(), String::new()).unwrap();
     let mut tree_cache = vec![0; 2 + (20 << 22)];
     tree_cache[..2].copy_from_slice(&[1, 10]);
+    let remote_key = XmssPublicKey::from([1; 40]);
     let definitions = format!(
         "
 - enabled: true
@@ -180,6 +181,11 @@ fn does_not_start_with_an_xmss_key_without_a_leaf_counter() {
   type: local_keystore
   voting_keystore_path: {}/xmss.json
   voting_keystore_password: password
+- enabled: true
+  voting_public_key: \"{remote_key}\"
+  suggested_fee_recipient: \"0x0101010101010101010101010101010101010101\"
+  type: web3signer
+  url: http://localhost
 ",
         validators_dir.display()
     );
@@ -189,26 +195,33 @@ fn does_not_start_with_an_xmss_key_without_a_leaf_counter() {
     fs::write(validators_dir.join(CONFIG_FILENAME), definitions).unwrap();
 
     // Returns the log. The missing certificate stops a start that passes the check.
-    let fail_to_start = || {
+    let fail_to_start = |args: &[&str]| {
         let output = base_cmd()
             .arg("--datadir")
             .arg(dir.path())
-            .arg("--init-slashing-protection")
+            .args(args)
             .args(["--beacon-nodes-tls-certs", "missing.pem"])
             .output()
             .unwrap();
         assert!(!output.status.success());
         String::from_utf8(output.stdout).unwrap()
     };
-    let log = fail_to_start();
-    assert!(log.contains("An XMSS key has no leaf counter"), "{log}");
+    // The flag does not add a local key: its leaves may be used.
+    let init = "--init-slashing-protection";
+    let log = fail_to_start(&[init]);
+    let unknown = |key| format!("{:?}", NotSafe::UnregisteredXmssKey(key));
+    assert!(log.contains(&unknown(key)), "{log}");
 
     SlashingDatabase::open(&validators_dir.join(SLASHING_PROTECTION_FILENAME))
         .unwrap()
         .register_xmss_key(&key, 1)
         .unwrap();
-    let log = fail_to_start();
-    assert!(log.contains("Unable to open certificate path"), "{log}");
+    let log = fail_to_start(&[]);
+    assert!(log.contains(&unknown(remote_key)), "{log}");
+    for args in [&[init][..], &[]] {
+        let log = fail_to_start(args);
+        assert!(log.contains("Unable to open certificate path"), "{log}");
+    }
 }
 
 #[test]

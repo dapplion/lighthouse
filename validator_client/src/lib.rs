@@ -291,15 +291,26 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                         XmssSigningMethod::LocalKeystore { .. } => {
                             slashing_protection.get_xmss_leaf_counter_in_txn(txn, key)?;
                         }
+                        // As for BLS: this adds no leaf counter.
+                        XmssSigningMethod::Web3Signer { .. } => {
+                            if config.init_slashing_protection {
+                                slashing_protection
+                                    .register_validators_in_txn(std::iter::once(key), txn)?;
+                            } else {
+                                slashing_protection.get_validator_id_in_txn(txn, key)?;
+                            }
+                        }
                     }
                 }
                 Ok(())
             })
             .map_err(|e: NotSafe| {
                 format!(
-                    "An XMSS key has no leaf counter in the slashing protection database.\n\
-                     Import the EIP-8559 history of the key with `lighthouse account validator \
-                     slashing-protection import`. Error: {:?}",
+                    "An XMSS key is not in the slashing protection database.\n\
+                     If its keystore is local, import the EIP-8559 history of the key with \
+                     `lighthouse account validator slashing-protection import`. If it is on a \
+                     remote signer, carefully consider running with --init-slashing-protection \
+                     (see --help). Error: {:?}",
                     e
                 )
             })?;

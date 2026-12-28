@@ -1,10 +1,12 @@
 //! Contains the types required to make JSON requests to Web3Signer servers.
 
-use super::Error;
-use bls::{PublicKeyBytes, Signature};
+use super::{Error, SignableMessage};
+use bls::PublicKeyBytes;
 use builder_types::RequestAuth;
-use serde::{Deserialize, Serialize};
+use reqwest::{Client, header::ACCEPT};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::*;
+use url::Url;
 
 #[derive(Debug, PartialEq, Copy, Clone, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -106,6 +108,40 @@ pub enum Web3SignerObject<'a, E: EthSpec, Payload: AbstractExecPayload<E>> {
 }
 
 impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Payload> {
+    /// Map the message into a Web3Signer type.
+    pub fn new(message: SignableMessage<'a, E, Payload>) -> Result<Self, Error> {
+        Ok(match message {
+            SignableMessage::RandaoReveal(epoch) => Web3SignerObject::RandaoReveal { epoch },
+            SignableMessage::BeaconBlock(block) => Web3SignerObject::beacon_block(block)?,
+            SignableMessage::AttestationData(a) => Web3SignerObject::Attestation(a),
+            SignableMessage::SignedAggregateAndProof(a) => Web3SignerObject::AggregateAndProof(a),
+            SignableMessage::SelectionProof(slot) => Web3SignerObject::AggregationSlot { slot },
+            SignableMessage::SyncSelectionProof(s) => {
+                Web3SignerObject::SyncAggregatorSelectionData(s)
+            }
+            SignableMessage::SyncCommitteeSignature {
+                beacon_block_root,
+                slot,
+            } => Web3SignerObject::SyncCommitteeMessage {
+                beacon_block_root,
+                slot,
+            },
+            SignableMessage::SignedContributionAndProof(c) => {
+                Web3SignerObject::ContributionAndProof(c)
+            }
+            SignableMessage::ValidatorRegistration(v) => Web3SignerObject::ValidatorRegistration(v),
+            SignableMessage::VoluntaryExit(e) => Web3SignerObject::VoluntaryExit(e),
+            SignableMessage::ExecutionPayloadEnvelope(e) => {
+                Web3SignerObject::execution_payload_envelope(e)
+            }
+            SignableMessage::PayloadAttestationData(d) => {
+                Web3SignerObject::payload_attestation_message(d)
+            }
+            SignableMessage::ProposerPreferences(p) => Web3SignerObject::proposer_preferences(p),
+            SignableMessage::RequestAuth(r) => Web3SignerObject::builder_request_auth(r),
+        })
+    }
+
     pub fn beacon_block(block: &'a BeaconBlock<E, Payload>) -> Result<Self, Error> {
         match block {
             BeaconBlock::Base(_) => Ok(Web3SignerObject::BeaconBlock {
@@ -211,15 +247,39 @@ pub struct SigningRequest<'a, E: EthSpec, Payload: AbstractExecPayload<E>> {
     pub message_type: MessageType,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fork_info: Option<ForkInfo>,
-    #[serde(rename = "signingRoot")]
-    pub signing_root: Hash256,
+    /// Never set for an XMSS key: its signer computes the root from the message.
+    #[serde(rename = "signingRoot", skip_serializing_if = "Option::is_none")]
+    pub signing_root: Option<Hash256>,
     #[serde(flatten)]
     pub object: Web3SignerObject<'a, E, Payload>,
 }
 
+impl<E: EthSpec, Payload: AbstractExecPayload<E>> SigningRequest<'_, E, Payload> {
+    /// Request a BLS or XMSS signature from the Web3Signer instance via HTTP(S).
+    pub async fn send<S: DeserializeOwned>(
+        &self,
+        http_client: &Client,
+        signing_url: &Url,
+    ) -> Result<S, Error> {
+        let response: SigningResponse<S> = http_client
+            .post(signing_url.clone())
+            .header(ACCEPT, "application/json")
+            .json(self)
+            .send()
+            .await
+            .map_err(|e| Error::Web3SignerRequestFailed(e.to_string()))?
+            .error_for_status()
+            .map_err(|e| Error::Web3SignerRequestFailed(e.to_string()))?
+            .json()
+            .await
+            .map_err(|e| Error::Web3SignerJsonParsingFailed(e.to_string()))?;
+        Ok(response.signature)
+    }
+}
+
 #[derive(Debug, PartialEq, Deserialize)]
-pub struct SigningResponse {
-    pub signature: Signature,
+pub struct SigningResponse<S> {
+    pub signature: S,
 }
 
 #[cfg(test)]
@@ -251,7 +311,7 @@ mod tests {
         serde_json::to_value(SigningRequest {
             message_type,
             fork_info,
-            signing_root: Hash256::zero(),
+            signing_root: Some(Hash256::zero()),
             object,
         })
         .expect("signing request should serialize")

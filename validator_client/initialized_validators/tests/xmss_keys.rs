@@ -3,11 +3,16 @@ use bls::Keypair;
 use eth2_keystore::json_keystore::{HexBytes, Kdf, Pbkdf2, Prf};
 use eth2_keystore::{DKLEN, KeystoreBuilder};
 use initialized_validators::InitializedValidators;
+use signing_method::XmssSigningMethod;
+use std::collections::HashMap;
 use std::fs;
 use tempfile::{TempDir, tempdir};
 
 const XMSS_KEY: &str =
     "0x339e9836c5d85a099cd0f35afe9e64f0831975cd310a2085e2f7215762566dbb1bd38cd14a458361";
+
+const REMOTE_XMSS_KEY: &str =
+    "0x11111111111111111111111111111111111111111111111111111111111111111111111111111111";
 
 /// The keystore of `XMSS_KEY`. Its KDF is weak to keep the tests fast.
 const XMSS_KEYSTORE: &str = include_str!("xmss_keystore.json");
@@ -25,7 +30,8 @@ fn tree_cache() -> Vec<u8> {
     tree_cache
 }
 
-/// A directory with a BLS and an XMSS entry. Both keystores are on this machine.
+/// A directory with a BLS and an XMSS entry with a local keystore, and an XMSS entry with a remote
+/// signer.
 fn dir_with_validators(bls: &Keypair, tree_cache: &[u8]) -> TempDir {
     let dir = tempdir().unwrap();
     let path = dir.path().display();
@@ -41,6 +47,10 @@ fn dir_with_validators(bls: &Keypair, tree_cache: &[u8]) -> TempDir {
   type: local_keystore
   voting_keystore_path: {path}/bls.json
   voting_keystore_password: password
+- enabled: true
+  voting_public_key: \"{REMOTE_XMSS_KEY}\"
+  type: web3signer
+  url: http://localhost
 ",
         bls.pk
     );
@@ -76,8 +86,20 @@ async fn loads_bls_and_xmss_entries() {
     let bls_keys: Vec<_> = validators.iter_voting_pubkeys().collect();
     assert_eq!(bls_keys, [&bls.pk.compress()]);
     let xmss_keys = validators.iter_xmss_signing_methods();
-    let xmss_keys: Vec<_> = xmss_keys.map(|(key, _)| key.to_string()).collect();
-    assert_eq!(xmss_keys, [XMSS_KEY]);
+    let xmss_keys: HashMap<_, _> = xmss_keys
+        .map(|(key, method)| match method.as_ref() {
+            XmssSigningMethod::LocalKeystore { .. } => (key.to_string(), None),
+            XmssSigningMethod::Web3Signer { signing_url, .. } => {
+                (key.to_string(), Some(signing_url.to_string()))
+            }
+        })
+        .collect();
+    let url = format!("http://localhost/api/v1/eth2/sign/{REMOTE_XMSS_KEY}");
+    let expected = [(XMSS_KEY, None), (REMOTE_XMSS_KEY, Some(url))];
+    assert_eq!(
+        xmss_keys,
+        expected.map(|(k, url)| (k.to_string(), url)).into()
+    );
 
     let error = load(&dir).await.err().unwrap();
     assert!(error.contains("xmss.json.lock"), "{error}");

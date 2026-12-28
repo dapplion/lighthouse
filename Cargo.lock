@@ -9131,6 +9131,7 @@ dependencies = [
  "eth2_keystore",
  "ethereum_serde_utils",
  "lockfile",
+ "mockito",
  "parking_lot",
  "reqwest 0.12.28",
  "serde",

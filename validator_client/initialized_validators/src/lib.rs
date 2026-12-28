@@ -207,6 +207,7 @@ impl InitializedValidator {
             },
             KeySigningMethod::Xmss(method) => match method.as_ref() {
                 XmssSigningMethod::LocalKeystore { lockfile, .. } => lockfile,
+                XmssSigningMethod::Web3Signer { .. } => return None,
             },
         };
         MutexGuard::try_map(lockfile.lock(), |option_lockfile| option_lockfile.as_mut()).ok()
@@ -476,12 +477,20 @@ impl InitializedValidator {
                     client
                 };
 
-                SigningMethod::Web3Signer {
-                    signing_url,
-                    http_client,
-                    voting_public_key: bls_key(&def.voting_public_key)?,
+                match def.voting_public_key {
+                    ValidatorPubkey::Bls(_) => SigningMethod::Web3Signer {
+                        signing_url,
+                        http_client,
+                        voting_public_key: bls_key(&def.voting_public_key)?,
+                    }
+                    .into(),
+                    ValidatorPubkey::Xmss(voting_public_key) => XmssSigningMethod::Web3Signer {
+                        signing_url,
+                        http_client,
+                        voting_public_key,
+                    }
+                    .into(),
                 }
-                .into()
             }
         };
 
