@@ -232,6 +232,16 @@ impl SlashingDatabase {
         conn.pragma_update(None, "synchronous", "EXTRA")?;
         // Makes fsync flush the disk cache on macOS.
         conn.pragma_update(None, "fullfsync", true)?;
+        // The file keeps WAL mode if another tool set it. This moves the rows of a WAL file into the
+        // database. SQLite returns the mode in use, which is not always the one we ask for.
+        let journal_mode: String =
+            conn.pragma_update_and_check(None, "journal_mode", "DELETE", |row| row.get(0))?;
+        if !journal_mode.eq_ignore_ascii_case("DELETE") {
+            return Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+                Some(format!("journal_mode is {journal_mode}, not DELETE")),
+            ));
+        }
         Ok(())
     }
 
@@ -1658,6 +1668,8 @@ impl From<serde_json::Error> for InterchangeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::Connection;
+    use rusqlite::config::DbConfig;
     use tempfile::tempdir;
 
     #[test]
@@ -1731,6 +1743,11 @@ mod tests {
                 conn.pragma_query_value(None, "fullfsync", |row| { row.get::<_, bool>(0) })
                     .unwrap()
             );
+            assert_eq!(
+                conn.pragma_query_value(None, "journal_mode", |row| { row.get::<_, String>(0) })
+                    .unwrap(),
+                "delete"
+            );
         };
 
         let db1 = SlashingDatabase::create(&file).unwrap();
@@ -1738,6 +1755,56 @@ mod tests {
         drop(db1);
         let db2 = SlashingDatabase::open(&file).unwrap();
         check(&db2);
+    }
+
+    // Another tool can switch the database to WAL and leave rows that are only in the WAL file.
+    #[test]
+    fn open_leaves_wal_and_keeps_all_rows() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("db.sqlite");
+        let wal_file = dir.path().join("db.sqlite-wal");
+        let key = PublicKeyBytes::empty();
+        let xmss_key = XmssPublicKey::empty();
+        let root = SigningRoot::from(Hash256::repeat_byte(1));
+        let db = SlashingDatabase::create(&file).unwrap();
+        db.register_validator(key).unwrap();
+        db.register_xmss_key(&xmss_key, 5).unwrap();
+        db.check_and_insert_block_signing_root(&key, Slot::new(1), root)
+            .unwrap();
+        drop(db);
+
+        let conn = Connection::open(&file).unwrap();
+        conn.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)
+            .unwrap();
+        conn.pragma_update(None, "journal_mode", "WAL").unwrap();
+        conn.execute_batch(
+            "INSERT INTO signed_blocks SELECT validator_id, 2, signing_root FROM signed_blocks;
+             UPDATE xmss_leaf_counters SET counter = 9;",
+        )
+        .unwrap();
+        drop(conn);
+        assert!(wal_file.metadata().unwrap().len() > 0);
+
+        let db = SlashingDatabase::open(&file).unwrap();
+        let conn = db.conn_pool.get().unwrap();
+        let mode = conn.pragma_query_value(None, "journal_mode", |row| row.get::<_, String>(0));
+        assert_eq!(mode.unwrap(), "delete");
+        drop(conn);
+        assert!(!wal_file.exists());
+        for slot in [1, 2] {
+            let safe = db.check_and_insert_block_signing_root(&key, Slot::new(slot), root);
+            assert_eq!(safe, Ok(Safe::SameData));
+        }
+        let counter = db.with_transaction(|txn| db.get_xmss_leaf_counter_in_txn(txn, &xmss_key));
+        assert_eq!(counter, Ok(9));
+    }
+
+    #[test]
+    fn another_journal_mode_is_an_error() {
+        // SQLite does not change the mode of an in-memory database, and reports no error.
+        let mut conn = Connection::open_in_memory().unwrap();
+        let error = SlashingDatabase::apply_pragmas(&mut conn).unwrap_err();
+        assert_eq!(error.to_string(), "journal_mode is memory, not DELETE");
     }
 
     #[test]
