@@ -5242,7 +5242,7 @@ async fn weak_subjectivity_sync_test(
             RangeSyncBlock::Base(first_block) => {
                 let (block_root, block, data) = first_block.deconstruct();
                 let mut corrupt_block = (*block).clone();
-                corrupt_block.signature_mut().set(Signature::empty());
+                *corrupt_block.signature_bls_mut().unwrap() = Signature::empty();
                 RangeSyncBlock::Base(
                     AvailableBlock::new(
                         block_root,
@@ -5259,7 +5259,7 @@ async fn weak_subjectivity_sync_test(
                 envelope,
             } => {
                 let mut corrupt_block = (*block).clone();
-                corrupt_block.signature_mut().set(Signature::empty());
+                *corrupt_block.signature_bls_mut().unwrap() = Signature::empty();
                 RangeSyncBlock::Gloas {
                     block_root,
                     block: Arc::new(corrupt_block),

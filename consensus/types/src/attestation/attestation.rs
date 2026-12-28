@@ -347,10 +347,6 @@ impl<E: EthSpec> Attestation<E> {
     pub fn signature(&self) -> AttestationSignatureRef<'_, E> {
         self.to_ref().signature()
     }
-
-    pub fn signature_mut(&mut self) -> AttestationSignatureMut<'_, E> {
-        self.to_mut().into_signature_mut()
-    }
 }
 
 impl<'a, E: EthSpec> AttestationRefMut<'a, E> {
@@ -362,38 +358,12 @@ impl<'a, E: EthSpec> AttestationRefMut<'a, E> {
             &mut attestation.data
         })
     }
-
-    /// The signature of any fork, see [`Self::into_data_mut`].
-    pub fn into_signature_mut(self) -> AttestationSignatureMut<'a, E> {
-        match self {
-            AttestationRefMut::Base(att) => AttestationSignatureMut::Bls(&mut att.signature),
-            AttestationRefMut::Electra(att) => AttestationSignatureMut::Bls(&mut att.signature),
-            AttestationRefMut::Gloas(att) => AttestationSignatureMut::Bls(&mut att.signature),
-            AttestationRefMut::Izar(att) => AttestationSignatureMut::Xmss(&mut att.signature),
-        }
-    }
 }
 
 /// The signature of an attestation of any fork.
 pub enum AttestationSignatureRef<'a, E: EthSpec> {
     Bls(&'a AggregateSignature),
     Xmss(&'a XmssSignatures<E>),
-}
-
-/// A mutable reference to the signature of an attestation of any fork.
-pub enum AttestationSignatureMut<'a, E: EthSpec> {
-    Bls(&'a mut AggregateSignature),
-    Xmss(&'a mut XmssSignatures<E>),
-}
-
-impl<E: EthSpec> AttestationSignatureMut<'_, E> {
-    /// Replaces the signature. An Izar attestation cannot hold it and gets an empty list.
-    pub fn set(self, signature: AggregateSignature) {
-        match self {
-            Self::Bls(old) => *old = signature,
-            Self::Xmss(old) => *old = <_>::default(),
-        }
-    }
 }
 
 impl<'a, E: EthSpec> AttestationRef<'a, E> {

@@ -137,36 +137,6 @@ impl BlockSecretKey<'_> {
     }
 }
 
-/// A mutable reference to the signature of a block of any fork.
-pub enum BlockSignatureMut<'a> {
-    Bls(&'a mut Signature),
-    Xmss(&'a mut Arc<XmssSignature>),
-}
-
-impl BlockSignatureMut<'_> {
-    /// Replaces the signature. A signature of the other scheme leaves an empty signature.
-    pub fn set(self, signature: impl Into<BlockSignature>) {
-        match (self, signature.into()) {
-            (Self::Bls(old), BlockSignature::Bls(new)) => *old = new,
-            (Self::Bls(old), BlockSignature::Xmss(_)) => *old = Signature::empty(),
-            (Self::Xmss(old), BlockSignature::Xmss(new)) => *old = new,
-            (Self::Xmss(old), BlockSignature::Bls(_)) => *old = Arc::new(XmssSignature::empty()),
-        }
-    }
-}
-
-impl<'a> From<&'a mut Signature> for BlockSignatureMut<'a> {
-    fn from(signature: &'a mut Signature) -> Self {
-        Self::Bls(signature)
-    }
-}
-
-impl<'a> From<&'a mut Arc<XmssSignature>> for BlockSignatureMut<'a> {
-    fn from(signature: &'a mut Arc<XmssSignature>) -> Self {
-        Self::Xmss(signature)
-    }
-}
-
 /// A `BeaconBlock` and a signature from its proposer.
 #[superstruct(
     variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze, Izar),
@@ -394,14 +364,6 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
     /// The BLS signature. An error for Izar, see `signature_izar`.
     pub fn signature(&self) -> Result<&Signature, BeaconStateError> {
         self.signature_bls()
-    }
-
-    /// Accessor for the block's `signature` as a mutable reference, for every fork.
-    pub fn signature_mut<'a>(&'a mut self) -> BlockSignatureMut<'a> {
-        map_signed_beacon_block_ref_mut!(&'a _, self.to_mut(), |inner, cons| {
-            let _: fn(_) -> SignedBeaconBlockRefMut<'a, E, Payload> = cons;
-            BlockSignatureMut::from(&mut inner.signature)
-        })
     }
 
     /// Verify `self.signature`.

@@ -2273,7 +2273,7 @@ where
 
                         attestation.set_aggregation_bit(i, true).unwrap();
 
-                        let signature = {
+                        *attestation.signature_bls_mut().unwrap() = {
                             let domain = self.spec.get_domain(
                                 attestation.data().target.epoch,
                                 Domain::BeaconAttester,
@@ -2291,7 +2291,6 @@ where
 
                             agg_sig
                         };
-                        attestation.signature_mut().set(signature);
 
                         let subnet_id = SubnetId::compute_subnet_for_attestation::<E>(
                             attestation.to_ref(),

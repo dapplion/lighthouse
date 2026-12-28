@@ -1150,8 +1150,8 @@ async fn invalid_signature_attestation() {
             .as_ref()
             .clone()
             .deconstruct();
-        if let Some(att) = block.body_mut().attestations_mut().next() {
-            att.into_signature_mut().set(junk_aggregate_signature());
+        if let Some(mut att) = block.body_mut().attestations_mut().next() {
+            *att.signature_bls_mut().unwrap() = junk_aggregate_signature();
         }
 
         if block.body().attestations_len() > 0 {

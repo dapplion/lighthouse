@@ -573,14 +573,14 @@ async fn invalid_attestation_bad_signature() {
         .clone()
         .deconstruct()
         .0;
-    head_block
+    *head_block
         .to_mut()
         .body_mut()
         .attestations_mut()
         .next()
         .unwrap()
-        .into_signature_mut()
-        .set(AggregateSignature::empty());
+        .signature_bls_mut()
+        .unwrap() = AggregateSignature::empty();
 
     let mut ctxt = ConsensusContext::new(state.slot());
     let parent_slot = state
