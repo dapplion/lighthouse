@@ -9,6 +9,7 @@ use eth2_keystore::Keystore;
 use lockfile::Lockfile;
 use parking_lot::Mutex;
 use reqwest::{Client, header::ACCEPT};
+use slashing_protection::NotSafe;
 use std::path::PathBuf;
 use std::sync::Arc;
 use task_executor::{RayonPoolType, TaskExecutor};
@@ -18,7 +19,7 @@ use url::Url;
 use web3signer::{ForkInfo, MessageType, SigningRequest, SigningResponse};
 
 pub use web3signer::Web3SignerObject;
-pub use xmss_signing_method::XmssSigningMethod;
+pub use xmss_signing_method::{FIRST_DUTY_LEAF, XmssSigningKey, XmssSigningMethod};
 
 mod web3signer;
 mod xmss_signing_method;
@@ -35,6 +36,17 @@ pub enum Error {
     TokioJoin(String),
     MergeForkNotSupported,
     GenesisForkVersionRequired,
+    /// XMSS keys do not sign this type of message.
+    UnsupportedXmssMessage,
+    NotSafe(NotSafe),
+    SameData,
+    XmssSigningFailed(xmss::Error),
+}
+
+impl From<NotSafe> for Error {
+    fn from(e: NotSafe) -> Self {
+        Self::NotSafe(e)
+    }
 }
 
 /// Enumerates all messages that can be signed by a validator.

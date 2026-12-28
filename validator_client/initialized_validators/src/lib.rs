@@ -349,7 +349,7 @@ impl InitializedValidator {
                 .map_err(Error::TokioJoin)??;
 
                 XmssSigningMethod::LocalKeystore {
-                    key: Arc::new(key),
+                    key: Arc::new(key.into()),
                     lockfile: Mutex::new(Some(lockfile)),
                 }
                 .into()

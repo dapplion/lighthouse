@@ -23,6 +23,7 @@ pub use crate::slashing_database::{
 };
 use bls::PublicKeyBytes;
 use rusqlite::Error as SQLError;
+pub use rusqlite::Transaction;
 use std::fmt::Display;
 use std::io::{Error as IOError, ErrorKind};
 use types::Hash256;
