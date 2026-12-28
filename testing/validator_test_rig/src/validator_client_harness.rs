@@ -1,4 +1,6 @@
-use account_utils::validator_definitions::{PasswordStorage, ValidatorDefinition};
+use account_utils::validator_definitions::{
+    PasswordStorage, ValidatorDefinition, ValidatorDefinitions,
+};
 use beacon_node_fallback::{BeaconNodeFallback, CandidateBeaconNode, Config as BeaconNodeConfig};
 use eth2_keystore::json_keystore::{Kdf, Scrypt};
 use eth2_keystore::{DKLEN, KeystoreBuilder};
@@ -6,6 +8,7 @@ use initialized_validators::InitializedValidators;
 pub use lighthouse_validator_store::{Config as ValidatorStoreConfig, LighthouseValidatorStore};
 use slashing_protection::{SLASHING_PROTECTION_FILENAME, SlashingDatabase};
 use slot_clock::{ManualSlotClock, SlotClock};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use task_executor::test_utils::TestRuntime;
@@ -17,9 +20,13 @@ use types::{
 use validator_store::ValidatorStore;
 
 use crate::mock_beacon_node::MockBeaconNode;
+use crate::xmss_validator::write_xmss_validator;
 
 pub type S = LighthouseValidatorStore<ManualSlotClock, E>;
 type E = Spec;
+
+/// The XMSS key of a harness has used the leaves below this one.
+pub const FIRST_UNUSED_LEAF: u64 = 5;
 
 pub struct ValidatorClientHarness {
     pub mock_beacon_node_1: MockBeaconNode<E>,
@@ -49,17 +56,36 @@ impl ValidatorClientHarness {
         spec: ChainSpec,
         config: &ValidatorStoreConfig,
     ) -> Self {
+        let validator_dir = tempdir().unwrap();
+        let definitions = write_bls_validators(validator_dir.path(), num_validators);
+        Self::new_with_validators(validator_dir, definitions, spec, config).await
+    }
+
+    /// A harness with one validator, which has a local XMSS key.
+    pub async fn new_with_xmss_key(spec: ChainSpec, config: &ValidatorStoreConfig) -> Self {
+        let validator_dir = tempdir().unwrap();
+        let definitions = write_xmss_validator(validator_dir.path());
+        Self::new_with_validators(validator_dir, definitions, spec, config).await
+    }
+
+    async fn new_with_validators(
+        validator_dir: TempDir,
+        definitions: ValidatorDefinitions,
+        spec: ChainSpec,
+        config: &ValidatorStoreConfig,
+    ) -> Self {
         let spec = Arc::new(spec);
         let test_runtime = TestRuntime::default();
         let executor = test_runtime.task_executor.clone();
         let slot_duration = spec.get_slot_duration();
         let slot_clock = ManualSlotClock::new(Slot::new(0), Duration::from_secs(0), slot_duration);
 
-        let (validator_store, pubkeys, validator_dir) = create_validator_store(
+        let (validator_store, pubkeys) = create_validator_store(
             slot_clock.clone(),
             spec.clone(),
             executor.clone(),
-            num_validators,
+            validator_dir.path(),
+            definitions,
             config,
         )
         .await;
@@ -97,14 +123,56 @@ pub async fn create_validator_store(
     slot_clock: ManualSlotClock,
     spec: Arc<ChainSpec>,
     executor: task_executor::TaskExecutor,
-    num_validators: usize,
+    validator_dir: &Path,
+    validator_definitions: ValidatorDefinitions,
     config: &ValidatorStoreConfig,
-) -> (Arc<S>, Vec<ValidatorPubkey>, TempDir) {
-    let validator_dir = tempdir().unwrap();
+) -> (Arc<S>, Vec<ValidatorPubkey>) {
+    let pubkeys = validator_definitions
+        .as_slice()
+        .iter()
+        .map(|definition| definition.voting_public_key)
+        .collect::<Vec<_>>();
+    let initialized_validators = InitializedValidators::from_definitions(
+        validator_definitions,
+        validator_dir.into(),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+
+    let slashing_db_path = validator_dir.join(SLASHING_PROTECTION_FILENAME);
+    let slashing_protection = SlashingDatabase::open_or_create(&slashing_db_path).unwrap();
+    slashing_protection
+        .register_validators(pubkeys.iter().filter_map(ValidatorPubkey::as_bls))
+        .unwrap();
+    for key in pubkeys.iter().filter_map(ValidatorPubkey::as_xmss) {
+        slashing_protection
+            .register_xmss_key(key, FIRST_UNUSED_LEAF)
+            .unwrap();
+    }
+
+    let validator_store = Arc::new(LighthouseValidatorStore::<_, E>::new(
+        initialized_validators,
+        slashing_protection,
+        Hash256::ZERO,
+        spec,
+        None,
+        slot_clock,
+        config,
+        executor,
+    ));
+
+    for (i, pubkey) in pubkeys.iter().enumerate() {
+        validator_store.set_validator_index(pubkey, i as u64);
+    }
+
+    (validator_store, pubkeys)
+}
+
+fn write_bls_validators(validator_dir: &Path, num_validators: usize) -> ValidatorDefinitions {
     let password = b"test";
 
     let mut validator_definitions = Vec::with_capacity(num_validators);
-    let mut pubkeys = Vec::with_capacity(num_validators);
 
     for i in 0..num_validators {
         let keypair = generate_deterministic_keypair(i);
@@ -113,9 +181,7 @@ pub async fn create_validator_store(
             .kdf(insecure_kdf())
             .build()
             .unwrap();
-        let keystore_path = validator_dir
-            .path()
-            .join(format!("voting-keystore-{i}.json"));
+        let keystore_path = validator_dir.join(format!("voting-keystore-{i}.json"));
         keystore
             .to_json_writer(std::fs::File::create(&keystore_path).unwrap())
             .unwrap();
@@ -134,40 +200,10 @@ pub async fn create_validator_store(
         )
         .unwrap();
 
-        pubkeys.push(keypair.pk.into());
         validator_definitions.push(validator_definition);
     }
 
-    let initialized_validators = InitializedValidators::from_definitions(
-        validator_definitions.into(),
-        validator_dir.path().into(),
-        Default::default(),
-    )
-    .await
-    .unwrap();
-
-    let slashing_db_path = validator_dir.path().join(SLASHING_PROTECTION_FILENAME);
-    let slashing_protection = SlashingDatabase::open_or_create(&slashing_db_path).unwrap();
-    slashing_protection
-        .register_validators(pubkeys.iter().filter_map(ValidatorPubkey::as_bls))
-        .unwrap();
-
-    let validator_store = Arc::new(LighthouseValidatorStore::<_, E>::new(
-        initialized_validators,
-        slashing_protection,
-        Hash256::ZERO,
-        spec,
-        None,
-        slot_clock,
-        config,
-        executor,
-    ));
-
-    for (i, pubkey) in pubkeys.iter().enumerate() {
-        validator_store.set_validator_index(pubkey, i as u64);
-    }
-
-    (validator_store, pubkeys, validator_dir)
+    validator_definitions.into()
 }
 
 // Use a weak scrypt to speed up key generation process

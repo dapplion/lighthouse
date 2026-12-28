@@ -12,12 +12,14 @@ eth2_keystore = { workspace = true }
 ethereum_ssz = { workspace = true }
 futures = { workspace = true }
 initialized_validators = { workspace = true }
+lean_vrf = { workspace = true }
 lighthouse_validator_store = { workspace = true }
 mockito = { workspace = true }
 regex = { workspace = true }
 reqwest = { workspace = true }
 sensitive_url = { workspace = true }
 serde_json = { workspace = true }
+signing_method = { workspace = true }
 slashing_protection = { workspace = true }
 slot_clock = { workspace = true }
 task_executor = { workspace = true }
@@ -25,3 +27,4 @@ tempfile = { workspace = true }
 tracing = { workspace = true }
 types = { workspace = true }
 validator_store = { workspace = true }
+xmss = { workspace = true }

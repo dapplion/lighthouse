@@ -487,6 +487,30 @@ impl<E: EthSpec> MockBeaconNode<E> {
             .create()
     }
 
+    /// Mocks a `POST` of messages of `fork_name` to `path`, and keeps the request bodies.
+    pub fn mock_post(
+        &mut self,
+        path: &str,
+        content_type: &str,
+        fork_name: ForkName,
+    ) -> (Mock, Arc<Mutex<Vec<Vec<u8>>>>) {
+        let bodies = Arc::new(Mutex::new(vec![]));
+        let received = bodies.clone();
+        let mock = self
+            .server
+            .mock("POST", path)
+            .match_header("content-type", content_type)
+            .match_header(CONSENSUS_VERSION_HEADER, fork_name.to_string().as_str())
+            .with_status(200)
+            .with_body_from_request(move |request| {
+                let body = request.body().expect("Failed to get request body");
+                received.lock().unwrap().push(body.clone());
+                vec![]
+            })
+            .create();
+        (mock, bodies)
+    }
+
     /// Mocks `POST /eth/v2/beacon/blocks` (SSZ)
     pub fn mock_post_beacon_blocks_v2_ssz(&mut self, fork_name: ForkName) -> Mock {
         let path_pattern = Regex::new(r"^/eth/v2/beacon/blocks$").unwrap();
