@@ -92,7 +92,7 @@ struct ApiTester {
     single_attestations: Vec<SingleAttestation>,
     contribution_and_proofs: Vec<SignedContributionAndProof<E>>,
     attester_slashing: AttesterSlashing<E>,
-    proposer_slashing: ProposerSlashingBase,
+    proposer_slashing: ProposerSlashing,
     voluntary_exit: SignedVoluntaryExit,
     bls_to_execution_change: SignedBlsToExecutionChange,
     network_rx: NetworkReceivers<E>,
@@ -2472,18 +2472,7 @@ impl ApiTester {
 
             assert_eq!(result.canonical, canonical, "{:?}", block_id);
             assert_eq!(result.root, block_root, "{:?}", block_id);
-            assert_eq!(
-                result.header.message,
-                block.message().block_header(),
-                "{:?}",
-                block_id
-            );
-            assert_eq!(
-                result.header.signature,
-                block.signature().unwrap().clone().into(),
-                "{:?}",
-                block_id
-            );
+            assert_eq!(result.header, block.signed_block_header(), "{:?}", block_id);
         }
 
         self
@@ -3686,7 +3675,7 @@ impl ApiTester {
 
     pub async fn test_post_beacon_pool_proposer_slashings_valid(mut self) -> Self {
         self.client
-            .post_beacon_pool_proposer_slashings(&self.proposer_slashing.clone().into())
+            .post_beacon_pool_proposer_slashings(&self.proposer_slashing)
             .await
             .unwrap();
 
@@ -3700,10 +3689,10 @@ impl ApiTester {
 
     pub async fn test_post_beacon_pool_proposer_slashings_invalid(mut self) -> Self {
         let mut slashing = self.proposer_slashing.clone();
-        slashing.signed_header_1.message.slot += 1;
+        slashing.signed_header_1_mut().message_mut().slot += 1;
 
         self.client
-            .post_beacon_pool_proposer_slashings(&slashing.into())
+            .post_beacon_pool_proposer_slashings(&slashing)
             .await
             .unwrap_err();
 
