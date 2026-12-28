@@ -5126,22 +5126,20 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             );
         }
 
-        // Blocks have no voluntary exits from Izar onwards.
-        for exit in block.body().voluntary_exits().into_iter().flatten() {
-            validator_monitor.register_block_voluntary_exit(&exit.message)
+        if let Ok(exits) = block.body().voluntary_exits() {
+            for exit in exits {
+                validator_monitor.register_block_voluntary_exit(&exit.message)
+            }
         }
 
         for slashing in block.body().attester_slashings() {
             validator_monitor.register_block_attester_slashing(slashing)
         }
 
-        match block.body().proposer_slashings() {
-            Ok(slashings) => {
-                for slashing in slashings {
-                    validator_monitor.register_block_proposer_slashing(slashing)
-                }
+        if let Ok(slashings) = block.body().proposer_slashings() {
+            for slashing in slashings {
+                validator_monitor.register_block_proposer_slashing(slashing)
             }
-            Err(_) => warn!("The validator monitor does not read Izar proposer slashings yet"),
         }
     }
 
