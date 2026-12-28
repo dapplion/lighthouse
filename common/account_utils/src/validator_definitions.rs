@@ -135,6 +135,9 @@ impl SigningDefinition {
 }
 
 /// The post-quantum keys of a validator.
+///
+/// The slashing protection DB must have the leaf counter of the XMSS key. If the key signed
+/// elsewhere, raise the counter before the key signs here, or it reuses leaves.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct PqDefinition {
     /// An ERC-8519 keystore. Its tree cache must be next to it, with the extension `.treecache`.

@@ -143,9 +143,6 @@ pub enum Error {
     UnsupportedTreeCache(PathBuf),
     /// The tree cache is not the one of the key in the keystore.
     InvalidTreeCache(PathBuf),
-    /// Its XMSS key would stay enabled in the slashing protection DB. If the key then signs
-    /// elsewhere and comes back, it reuses leaves.
-    UnableToDeletePqValidator,
 }
 
 impl From<LockfileError> for Error {
@@ -691,9 +688,6 @@ impl InitializedValidators {
             .iter_mut()
             .find(|def| &def.voting_public_key == pubkey)
         {
-            if def.pq.is_some() {
-                return Err(Error::UnableToDeletePqValidator);
-            }
             match &def.signing_definition {
                 SigningDefinition::LocalKeystore {
                     voting_keystore_path,

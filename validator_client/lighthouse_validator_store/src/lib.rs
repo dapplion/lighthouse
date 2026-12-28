@@ -1603,7 +1603,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 mod tests {
     use super::*;
     use account_utils::validator_definitions::{CONFIG_FILENAME, ValidatorDefinitions};
-    use bls::{FixedBytesExtended, PublicKey};
+    use bls::FixedBytesExtended;
     use slot_clock::TestingSlotClock;
     use std::fs;
     use std::str::FromStr;
@@ -1857,7 +1857,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn refuses_unsafe_use_of_an_xmss_key() {
+    async fn refuses_a_wrong_tree_cache_or_a_keystore_in_use() {
         let load = async |dir: &TempDir| {
             let definitions = ValidatorDefinitions::open(dir.path()).unwrap();
             InitializedValidators::from_definitions(definitions, dir.path().into(), <_>::default())
@@ -1877,13 +1877,8 @@ mod tests {
         }
 
         let dir = dir_with_xmss_validator(&TREE_CACHE);
-        let mut validators = load(&dir).await.unwrap();
+        let _validators = load(&dir).await.unwrap();
         let error = load(&dir).await.err().unwrap();
         assert!(error.contains("pq.json.lock"), "{error}");
-
-        let validator = PublicKey::from_str(VALIDATOR).unwrap();
-        let deleted = validators.delete_definition_and_keystore(&validator, false);
-        let error = format!("{:?}", deleted.await.err().unwrap());
-        assert_eq!(error, "UnableToDeletePqValidator");
     }
 }
