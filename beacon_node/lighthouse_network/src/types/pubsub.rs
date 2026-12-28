@@ -339,10 +339,13 @@ impl<E: EthSpec> PubsubMessage<E> {
                         let proposer_slashing = match fork_context
                             .get_fork_from_context_bytes(gossip_topic.fork_digest)
                         {
-                            Some(fork_name) if fork_name.izar_enabled() => {
-                                ProposerSlashingIzar::from_ssz_bytes(data).map(Into::into)
+                            Some(fork_name) => {
+                                if fork_name.izar_enabled() {
+                                    ProposerSlashingIzar::from_ssz_bytes(data).map(Into::into)
+                                } else {
+                                    ProposerSlashingBase::from_ssz_bytes(data).map(Into::into)
+                                }
                             }
-                            Some(_) => ProposerSlashingBase::from_ssz_bytes(data).map(Into::into),
                             None => {
                                 return Err(format!(
                                     "Unknown gossipsub fork digest: {:?}",
