@@ -5,4 +5,6 @@ import LeafCounterProofs.Model
 import LeafCounterProofs.Invariant
 import LeafCounterProofs.Headline
 import LeafCounterProofs.NonVacuity
+import LeafCounterProofs.Concurrency
+import LeafCounterProofs.ConcurrencyControls
 import LeafCounterProofs.Axioms
