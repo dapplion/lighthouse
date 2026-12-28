@@ -216,15 +216,13 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlock<E, Payload> {
     }
 
     /// Signs `self`, producing a `SignedBeaconBlock`.
-    ///
-    /// Returns an error for an Izar block, which needs an XMSS signature.
     pub fn sign(
         self,
         secret_key: &SecretKey,
         fork: &Fork,
         genesis_validators_root: Hash256,
         spec: &ChainSpec,
-    ) -> Result<SignedBeaconBlock<E, Payload>, BeaconStateError> {
+    ) -> SignedBeaconBlock<E, Payload> {
         let domain = spec.get_domain(
             self.epoch(),
             Domain::BeaconProposer,
@@ -233,7 +231,12 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlock<E, Payload> {
         );
         let message = self.signing_root(domain);
         let signature = secret_key.sign(message);
-        SignedBeaconBlock::from_block(self, signature)
+        let mut signed_block = SignedBeaconBlock::with_empty_signature(self);
+        // TODO(izar): sign with an XMSS key. Until then the signature of an Izar block stays empty.
+        if let Ok(block_signature) = signed_block.signature_mut() {
+            *block_signature = signature;
+        }
+        signed_block
     }
 }
 

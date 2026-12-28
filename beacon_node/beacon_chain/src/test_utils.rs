@@ -1204,14 +1204,12 @@ where
                 .get_beacon_proposer_index(slot, &self.spec)
                 .unwrap();
             // Re-sign after modification.
-            let signed_blinded = blinded_block
-                .sign(
-                    &self.validator_keypairs[proposer_index].sk,
-                    &pending_state.fork(),
-                    pending_state.genesis_validators_root(),
-                    &self.spec,
-                )
-                .unwrap();
+            let signed_blinded = blinded_block.sign(
+                &self.validator_keypairs[proposer_index].sk,
+                &pending_state.fork(),
+                pending_state.genesis_validators_root(),
+                &self.spec,
+            );
             return (signed_blinded, pending_state);
         }
 
@@ -1255,14 +1253,12 @@ where
         let mut block = block_response.block;
         block_modifier(&mut block);
 
-        let signed_block = block
-            .sign(
-                &self.validator_keypairs[proposer_index].sk,
-                &block_response.state.fork(),
-                block_response.state.genesis_validators_root(),
-                &self.spec,
-            )
-            .unwrap();
+        let signed_block = block.sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &block_response.state.fork(),
+            block_response.state.genesis_validators_root(),
+            &self.spec,
+        );
 
         (signed_block, block_response.state)
     }
@@ -1317,17 +1313,12 @@ where
             panic!("Should always be a full payload response");
         };
 
-        let signed_block = Arc::new(
-            block_response
-                .block
-                .sign(
-                    &self.validator_keypairs[proposer_index].sk,
-                    &block_response.state.fork(),
-                    block_response.state.genesis_validators_root(),
-                    &self.spec,
-                )
-                .unwrap(),
-        );
+        let signed_block = Arc::new(block_response.block.sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &block_response.state.fork(),
+            block_response.state.genesis_validators_root(),
+            &self.spec,
+        ));
 
         let block_contents: SignedBlockContentsTuple<E> =
             if signed_block.fork_name_unchecked().deneb_enabled() {
@@ -1630,16 +1621,12 @@ where
             )
             .await?;
 
-        let signed_block = Arc::new(
-            block
-                .sign(
-                    &self.validator_keypairs[proposer_index].sk,
-                    &post_block_state.fork(),
-                    post_block_state.genesis_validators_root(),
-                    &self.spec,
-                )
-                .unwrap(),
-        );
+        let signed_block = Arc::new(block.sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &post_block_state.fork(),
+            post_block_state.genesis_validators_root(),
+            &self.spec,
+        ));
 
         // Retrieve the cached envelope produced during block production and sign it.
         let signed_envelope = self
@@ -1728,17 +1715,12 @@ where
             panic!("Should always be a full payload response");
         };
 
-        let signed_block = Arc::new(
-            block_response
-                .block
-                .sign(
-                    &self.validator_keypairs[proposer_index].sk,
-                    &block_response.state.fork(),
-                    block_response.state.genesis_validators_root(),
-                    &self.spec,
-                )
-                .unwrap(),
-        );
+        let signed_block = Arc::new(block_response.block.sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &block_response.state.fork(),
+            block_response.state.genesis_validators_root(),
+            &self.spec,
+        ));
 
         let block_contents: SignedBlockContentsTuple<E> =
             if signed_block.fork_name_unchecked().deneb_enabled() {
@@ -1800,14 +1782,12 @@ where
         state: &BeaconState<E>,
     ) -> SignedBeaconBlock<E> {
         let proposer_index = block.proposer_index() as usize;
-        block
-            .sign(
-                &self.validator_keypairs[proposer_index].sk,
-                &state.fork(),
-                state.genesis_validators_root(),
-                &self.spec,
-            )
-            .unwrap()
+        block.sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &state.fork(),
+            state.genesis_validators_root(),
+            &self.spec,
+        )
     }
 
     /// Makes an Izar block for the current slot on top of the head. It is correct up to its proposer
@@ -1881,15 +1861,12 @@ where
         });
 
         // Run per_block_processing on a clone to compute the post-state root.
-        let signed_tmp = block
-            .clone()
-            .sign(
-                &self.validator_keypairs[proposer_index].sk,
-                &state.fork(),
-                state.genesis_validators_root(),
-                &self.spec,
-            )
-            .unwrap();
+        let signed_tmp = block.clone().sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &state.fork(),
+            state.genesis_validators_root(),
+            &self.spec,
+        );
         let mut ctxt = ConsensusContext::new(slot).set_proposer_index(proposer_index as u64);
         let mut post_state = state.clone();
         per_block_processing(
@@ -3259,14 +3236,12 @@ where
 
         let proposer_index = state.get_beacon_proposer_index(slot, &self.spec).unwrap();
 
-        let signed_block = block
-            .sign(
-                &self.validator_keypairs[proposer_index].sk,
-                &state.fork(),
-                state.genesis_validators_root(),
-                &self.spec,
-            )
-            .unwrap();
+        let signed_block = block.sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &state.fork(),
+            state.genesis_validators_root(),
+            &self.spec,
+        );
         ((Arc::new(signed_block), blobs), state)
     }
 
@@ -3287,14 +3262,12 @@ where
 
         let proposer_index = state.get_beacon_proposer_index(slot, &self.spec).unwrap();
 
-        let signed_block = block
-            .sign(
-                &self.validator_keypairs[proposer_index].sk,
-                &state.fork(),
-                state.genesis_validators_root(),
-                &self.spec,
-            )
-            .unwrap();
+        let signed_block = block.sign(
+            &self.validator_keypairs[proposer_index].sk,
+            &state.fork(),
+            state.genesis_validators_root(),
+            &self.spec,
+        );
         ((Arc::new(signed_block), blobs), state)
     }
 

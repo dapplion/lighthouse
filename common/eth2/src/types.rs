@@ -2189,13 +2189,10 @@ impl<E: EthSpec> FullBlockContents<E> {
         fork: &Fork,
         genesis_validators_root: Hash256,
         spec: &ChainSpec,
-    ) -> Result<PublishBlockRequest<E>, BeaconStateError> {
+    ) -> PublishBlockRequest<E> {
         let (block, maybe_blobs) = self.deconstruct();
-        let signed_block = block.sign(secret_key, fork, genesis_validators_root, spec)?;
-        Ok(PublishBlockRequest::new(
-            Arc::new(signed_block),
-            maybe_blobs,
-        ))
+        let signed_block = block.sign(secret_key, fork, genesis_validators_root, spec);
+        PublishBlockRequest::new(Arc::new(signed_block), maybe_blobs)
     }
 }
 

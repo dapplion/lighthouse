@@ -5573,9 +5573,7 @@ impl ApiTester {
                 .deconstruct()
                 .0;
 
-            let signed_block = block
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
             let signed_block_contents =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
 
@@ -5645,9 +5643,8 @@ impl ApiTester {
                 FullBlockContents::<E>::from_ssz_bytes(&block_bytes, &self.chain.spec)
                     .expect("block contents bytes can be decoded");
 
-            let signed_block_contents = block_contents
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block_contents =
+                block_contents.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
 
             self.client
                 .post_beacon_blocks_v2_ssz(&signed_block_contents, None, None)
@@ -5745,9 +5742,8 @@ impl ApiTester {
                         metadata.consensus_version,
                         blinded_block.to_ref().fork_name(&self.chain.spec).unwrap()
                     );
-                    let signed_blinded_block = blinded_block
-                        .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                        .unwrap();
+                    let signed_blinded_block =
+                        blinded_block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
 
                     self.client
                         .post_beacon_blinded_blocks_ssz(&signed_blinded_block)
@@ -5769,9 +5765,8 @@ impl ApiTester {
                             .fork_name(&self.chain.spec)
                             .unwrap()
                     );
-                    let signed_block_contents = block_contents
-                        .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                        .unwrap();
+                    let signed_block_contents =
+                        block_contents.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
 
                     self.client
                         .post_beacon_blocks_v2_ssz(&signed_block_contents, None, None)
@@ -5935,9 +5930,7 @@ impl ApiTester {
         let block_root = block.tree_hash_root();
         let proposer_index = block.proposer_index();
 
-        let signed_block = block
-            .sign(&sk, fork, genesis_validators_root, &self.chain.spec)
-            .unwrap();
+        let signed_block = block.sign(&sk, fork, genesis_validators_root, &self.chain.spec);
         let signed_block_request = PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();
         self.client
             .post_beacon_blocks_v2(&signed_block_request, None)
@@ -6600,9 +6593,7 @@ impl ApiTester {
                     .is_err()
             );
 
-            let signed_block = block
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
             self.client
@@ -6673,9 +6664,7 @@ impl ApiTester {
 
             self.assert_envelope_fields(&envelope, block.tree_hash_root(), slot);
 
-            let signed_block = block
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
             self.client
@@ -6765,9 +6754,7 @@ impl ApiTester {
                 blobs,
             } = self.unwrap_v4_block_contents(response, &metadata, slot);
 
-            let signed_block = block
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
             if ssz {
@@ -6985,9 +6972,7 @@ impl ApiTester {
                 .unwrap()
                 .into_data();
 
-            let signed_block = block
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
 
             self.client
                 .post_beacon_blinded_blocks(&signed_block)
@@ -7057,9 +7042,8 @@ impl ApiTester {
                 FullBlockContents::<E>::from_ssz_bytes(&block_contents_bytes, &self.chain.spec)
                     .expect("block contents bytes can be decoded");
 
-            let signed_block_contents = block_contents
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block_contents =
+                block_contents.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
 
             self.client
                 .post_beacon_blinded_blocks_ssz(
@@ -7313,9 +7297,7 @@ impl ApiTester {
             let block = response.into_block();
             let block_root = block.tree_hash_root();
 
-            let signed_block = block
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();
             self.client
@@ -7406,9 +7388,7 @@ impl ApiTester {
             let block = response.into_block();
             let block_root = block.tree_hash_root();
 
-            let signed_block = block
-                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-                .unwrap();
+            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();
             self.client
@@ -10462,9 +10442,7 @@ impl ApiTester {
         let expected_builder_index = signed_bid.message().builder_index;
         let expected_block_hash = signed_bid.message().block_hash;
         assert_eq!(expected_builder_index, BUILDER_INDEX_SELF_BUILD);
-        let signed_block = block
-            .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
-            .unwrap();
+        let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
         let block_root = signed_block.canonical_root();
         let state_root = signed_block.state_root();
         let signed_block_request = PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();

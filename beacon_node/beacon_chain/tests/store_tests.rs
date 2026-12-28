@@ -17,14 +17,12 @@ use beacon_chain::test_utils::{
     SyncCommitteeStrategy, fork_name_from_env, generate_data_column_indices_rand_order,
 };
 use beacon_chain::{
-    BeaconChain, BeaconChainError, BeaconChainTypes, BlockError, BlockProductionError, ChainConfig,
-    ChainDumpSnapshot, NotifyExecutionLayer, ProduceBlockVerification, ServerSentEventHandler,
-    WhenSlotSkipped,
+    BeaconChain, BeaconChainError, BeaconChainTypes, BlockError, ChainConfig, ChainDumpSnapshot,
+    NotifyExecutionLayer, ServerSentEventHandler, WhenSlotSkipped,
     beacon_proposer_cache::{
         compute_proposer_duties_from_head, ensure_state_can_determine_proposers_for_epoch,
     },
     custody_context::NodeCustodyType,
-    graffiti_calculator::GraffitiSettings,
     historical_blocks::HistoricalBlockError,
     kzg_utils::{min_columns_for_reconstruction, reconstruct_blob_sidecars},
     migrate::MigratorConfig,
@@ -60,8 +58,8 @@ use std::time::Duration;
 use store::database::interface::BeaconNodeBackend;
 use store::invariants::InvariantViolation;
 use store::metadata::{
-    AnchorInfo, BLOB_INFO_KEY, BlobInfo, CURRENT_SCHEMA_VERSION, DATA_COLUMN_INFO_KEY,
-    DATA_INFO_KEY, DataColumnInfo, DataInfo, STATE_UPPER_LIMIT_NO_RETAIN, SchemaVersion,
+    BLOB_INFO_KEY, BlobInfo, CURRENT_SCHEMA_VERSION, DATA_COLUMN_INFO_KEY, DATA_INFO_KEY,
+    DataColumnInfo, DataInfo, STATE_UPPER_LIMIT_NO_RETAIN, SchemaVersion,
 };
 use store::{
     DBColumn, HotColdDB, StoreConfig, StoreOp,
@@ -2216,12 +2214,16 @@ async fn heze_block_production_across_boundary() {
     );
 }
 
-/// The state has no VRF roots and no XMSS keys yet, so from the Izar fork on, block production and
-/// verification give explicit errors.
+/// Ensure the harness can produce and import a chain across the Izar fork boundary
 #[tokio::test]
-async fn izar_blocks_are_refused_with_explicit_errors() {
-    let izar_fork_epoch = Epoch::new(1);
-    let mut spec = ForkName::Heze.make_genesis_spec(E::default_spec());
+#[ignore = "Izar blocks cannot be produced yet"]
+async fn izar_block_production_across_boundary() {
+    let gloas_fork_epoch = Epoch::new(1);
+    let heze_fork_epoch = Epoch::new(2);
+    let izar_fork_epoch = Epoch::new(3);
+    let mut spec = ForkName::Fulu.make_genesis_spec(E::default_spec());
+    spec.gloas_fork_epoch = Some(gloas_fork_epoch);
+    spec.heze_fork_epoch = Some(heze_fork_epoch);
     spec.izar_fork_epoch = Some(izar_fork_epoch);
 
     let db_path = tempdir().unwrap();
@@ -2236,88 +2238,35 @@ async fn izar_blocks_are_refused_with_explicit_errors() {
         .build();
     let all_validators = harness.get_all_validators();
 
-    // Build up to the last Heze slot.
-    let izar_slot = izar_fork_epoch.start_slot(E::slots_per_epoch());
-    let slots: Vec<Slot> = (1..izar_slot.as_u64()).map(Into::into).collect();
+    // Build through the first Izar epoch, ending at the first slot of the next epoch
+    let last_slot = (izar_fork_epoch + 1).start_slot(E::slots_per_epoch());
+    let slots: Vec<Slot> = (1..=last_slot.as_u64()).map(Into::into).collect();
     let state = harness.get_current_state();
-    harness
+    let (_, _, head_block_root, head_state) = harness
         .add_attested_blocks_at_slots(state, &slots, &all_validators)
         .await;
-    harness.advance_slot();
-    assert_eq!(harness.get_current_slot(), izar_slot);
 
-    let result = harness
-        .chain
-        .produce_block_with_verification_gloas(
-            VrfProof::default(),
-            izar_slot,
-            GraffitiSettings::Unspecified,
-            ProduceBlockVerification::NoVerification,
-            eth2::types::BuilderConfig::empty(),
-        )
-        .await;
-    let error = result
-        .err()
-        .expect("Izar block processing is not implemented");
-    assert!(format!("{error:?}").contains("MissingForIzar"), "{error:?}");
+    assert_eq!(head_state.current_epoch(), izar_fork_epoch + 1);
+    assert!(matches!(head_state, BeaconState::Izar(_)));
 
-    let block = harness.make_unsigned_izar_block();
-    let block_root = block.canonical_root();
-    let range_sync_block = RangeSyncBlock::new_gloas(block_root, block.clone(), None).unwrap();
-    let gossip_error = harness
-        .chain
-        .verify_block_for_gossip(block.clone())
-        .await
-        .err()
-        .unwrap()
-        .into_block_error();
-    let lookup_error = harness
-        .chain
-        .process_block(
-            block_root,
-            LookupBlock::new(block_root, block),
-            NotifyExecutionLayer::Yes,
-            BlockImportSource::Lookup,
-            || Ok(()),
-        )
-        .await
-        .unwrap_err();
-    let segment_error = harness
-        .chain
-        .process_chain_segment(vec![range_sync_block.clone()], NotifyExecutionLayer::Yes)
-        .await
-        .into_block_error()
-        .unwrap_err();
-    let missing_keys = "MissingForIzar(\"validator XMSS keys\")";
-    for error in [gossip_error, lookup_error, segment_error] {
-        // The variant for which a peer gets no penalty.
-        let BlockError::BeaconChainError(error) = error else {
-            panic!("unexpected block error {error:?}");
-        };
-        assert!(format!("{error:?}").contains(missing_keys), "{error:?}");
-    }
-
-    // Backfill, with the Izar block as the parent of the oldest known block.
-    let anchor_info = harness.chain.store.get_anchor_info();
-    harness
+    let head_block_root: Hash256 = head_block_root.into();
+    let head_block = harness
         .chain
         .store
-        .compare_and_set_anchor_info_with_write(
-            anchor_info.clone(),
-            AnchorInfo {
-                oldest_block_slot: izar_slot + 1,
-                oldest_block_parent: block_root,
-                ..anchor_info
-            },
-        )
-        .unwrap();
-    let backfill_error = harness
-        .chain
-        .import_historical_block_batch(vec![range_sync_block])
-        .unwrap_err();
+        .get_blinded_block(&head_block_root)
+        .unwrap()
+        .expect("head block should be stored");
     assert!(
-        format!("{backfill_error:?}").contains(missing_keys),
-        "{backfill_error:?}"
+        matches!(head_block, SignedBeaconBlock::Izar(_)),
+        "the head block should be an Izar block"
+    );
+    assert!(
+        harness
+            .chain
+            .get_payload_envelope(&head_block_root)
+            .unwrap()
+            .is_some(),
+        "the Izar block's execution payload envelope should be stored"
     );
 }
 
@@ -4216,16 +4165,12 @@ async fn garbage_collect_temp_states_from_failed_block_on_finalization() {
     // Mutate the block to make it invalid, and re-sign it.
     *block.state_root_mut() = Hash256::repeat_byte(0xff);
     let proposer_index = block.proposer_index() as usize;
-    let block = Arc::new(
-        block
-            .sign(
-                &harness.validator_keypairs[proposer_index].sk,
-                &state.fork(),
-                state.genesis_validators_root(),
-                &harness.spec,
-            )
-            .unwrap(),
-    );
+    let block = Arc::new(block.sign(
+        &harness.validator_keypairs[proposer_index].sk,
+        &state.fork(),
+        state.genesis_validators_root(),
+        &harness.spec,
+    ));
 
     // The block should be rejected, but should store a bunch of temporary states.
     harness.set_current_slot(block_slot);

@@ -326,16 +326,12 @@ fn update_proposal_signatures(
             .expect("proposer keypair should be available");
 
         let (block, _) = snapshot.beacon_block.as_ref().clone().deconstruct();
-        snapshot.beacon_block = Arc::new(
-            block
-                .sign(
-                    &keypair.sk,
-                    &state.fork(),
-                    state.genesis_validators_root(),
-                    spec,
-                )
-                .unwrap(),
-        );
+        snapshot.beacon_block = Arc::new(block.sign(
+            &keypair.sk,
+            &state.fork(),
+            state.genesis_validators_root(),
+            spec,
+        ));
     }
 }
 
@@ -1521,14 +1517,12 @@ async fn block_gossip_verification() {
         .find(|i| *i != block.proposer_index())
         .expect("there must be more than one validator in this test");
     *block.proposer_index_mut() = other_proposer;
-    let block = block
-        .sign(
-            &generate_deterministic_keypair(other_proposer as usize).sk,
-            &harness.chain.canonical_head.cached_head().head_fork(),
-            harness.chain.genesis_validators_root,
-            &harness.chain.spec,
-        )
-        .unwrap();
+    let block = block.sign(
+        &generate_deterministic_keypair(other_proposer as usize).sk,
+        &harness.chain.canonical_head.cached_head().head_fork(),
+        harness.chain.genesis_validators_root,
+        &harness.chain.spec,
+    );
     // The proposal is stored even though the block fails, so the same block is received twice to
     // check that it fails with the same error instead of being reported as known.
     for attempt in ["first", "second"] {
