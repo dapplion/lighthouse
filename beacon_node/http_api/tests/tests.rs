@@ -2388,10 +2388,7 @@ impl ApiTester {
             let header = BlockHeaderData {
                 root,
                 canonical: true,
-                header: BlockHeaderAndSignature {
-                    message: block.message().block_header(),
-                    signature: block.signature().unwrap().clone().into(),
-                },
+                header: block.signed_block_header(),
             };
             let expected = vec![header];
 
