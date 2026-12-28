@@ -1,10 +1,12 @@
 //! Contains the types required to make JSON requests to Web3Signer servers.
 
-use super::Error;
-use bls::{PublicKeyBytes, Signature};
+use super::{Error, SignableMessage};
+use bls::PublicKeyBytes;
 use builder_types::RequestAuth;
-use serde::{Deserialize, Serialize};
+use reqwest::{Client, header::ACCEPT};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::*;
+use url::Url;
 
 #[derive(Debug, PartialEq, Copy, Clone, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -47,21 +49,12 @@ pub struct ForkInfo {
     pub genesis_validators_root: Hash256,
 }
 
-/// `{version, data}` wrapper for Gloas remote-signing payloads.
+/// `{version, data}` wrapper for the remote-signing payloads from Gloas on.
 #[doc(hidden)]
 #[derive(Debug, PartialEq, Serialize)]
 pub struct VersionedForkData<'a, T> {
     version: ForkName,
     data: &'a T,
-}
-
-impl<'a, T> VersionedForkData<'a, T> {
-    fn gloas(data: &'a T) -> Self {
-        Self {
-            version: ForkName::Gloas,
-            data,
-        }
-    }
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -106,6 +99,42 @@ pub enum Web3SignerObject<'a, E: EthSpec, Payload: AbstractExecPayload<E>> {
 }
 
 impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Payload> {
+    /// Map the message into a Web3Signer type. `version` is the fork of the objects from Gloas on.
+    pub fn new(message: SignableMessage<'a, E, Payload>, version: ForkName) -> Result<Self, Error> {
+        Ok(match message {
+            SignableMessage::RandaoReveal(epoch) => Web3SignerObject::RandaoReveal { epoch },
+            SignableMessage::BeaconBlock(block) => Web3SignerObject::beacon_block(block)?,
+            SignableMessage::AttestationData(a) => Web3SignerObject::Attestation(a),
+            SignableMessage::SignedAggregateAndProof(a) => Web3SignerObject::AggregateAndProof(a),
+            SignableMessage::SelectionProof(slot) => Web3SignerObject::AggregationSlot { slot },
+            SignableMessage::SyncSelectionProof(s) => {
+                Web3SignerObject::SyncAggregatorSelectionData(s)
+            }
+            SignableMessage::SyncCommitteeSignature {
+                beacon_block_root,
+                slot,
+            } => Web3SignerObject::SyncCommitteeMessage {
+                beacon_block_root,
+                slot,
+            },
+            SignableMessage::SignedContributionAndProof(c) => {
+                Web3SignerObject::ContributionAndProof(c)
+            }
+            SignableMessage::ValidatorRegistration(v) => Web3SignerObject::ValidatorRegistration(v),
+            SignableMessage::VoluntaryExit(e) => Web3SignerObject::VoluntaryExit(e),
+            SignableMessage::ExecutionPayloadEnvelope(e) => {
+                Web3SignerObject::execution_payload_envelope(e, version)
+            }
+            SignableMessage::PayloadAttestationData(d) => {
+                Web3SignerObject::payload_attestation_message(d, version)
+            }
+            SignableMessage::ProposerPreferences(p) => {
+                Web3SignerObject::proposer_preferences(p, version)
+            }
+            SignableMessage::RequestAuth(r) => Web3SignerObject::builder_request_auth(r),
+        })
+    }
+
     pub fn beacon_block(block: &'a BeaconBlock<E, Payload>) -> Result<Self, Error> {
         match block {
             BeaconBlock::Base(_) => Ok(Web3SignerObject::BeaconBlock {
@@ -161,20 +190,35 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Pa
         }
     }
 
-    pub fn execution_payload_envelope(envelope: &'a ExecutionPayloadEnvelope<E>) -> Self {
-        Web3SignerObject::ExecutionPayloadEnvelope(VersionedForkData::gloas(envelope))
+    pub fn execution_payload_envelope(
+        envelope: &'a ExecutionPayloadEnvelope<E>,
+        version: ForkName,
+    ) -> Self {
+        Web3SignerObject::ExecutionPayloadEnvelope(VersionedForkData {
+            version,
+            data: envelope,
+        })
     }
 
-    pub fn payload_attestation_message(data: &'a PayloadAttestationData) -> Self {
-        Web3SignerObject::PayloadAttestationMessage(VersionedForkData::gloas(data))
+    pub fn payload_attestation_message(
+        data: &'a PayloadAttestationData,
+        version: ForkName,
+    ) -> Self {
+        Web3SignerObject::PayloadAttestationMessage(VersionedForkData { version, data })
     }
 
-    pub fn proposer_preferences(preferences: &'a ProposerPreferences) -> Self {
-        Web3SignerObject::ProposerPreferences(VersionedForkData::gloas(preferences))
+    pub fn proposer_preferences(preferences: &'a ProposerPreferences, version: ForkName) -> Self {
+        Web3SignerObject::ProposerPreferences(VersionedForkData {
+            version,
+            data: preferences,
+        })
     }
 
     pub fn builder_request_auth(request_auth: &'a RequestAuth) -> Self {
-        Web3SignerObject::BuilderRequestAuth(VersionedForkData::gloas(request_auth))
+        Web3SignerObject::BuilderRequestAuth(VersionedForkData {
+            version: ForkName::Gloas,
+            data: request_auth,
+        })
     }
 
     pub fn message_type(&self) -> MessageType {
@@ -211,15 +255,39 @@ pub struct SigningRequest<'a, E: EthSpec, Payload: AbstractExecPayload<E>> {
     pub message_type: MessageType,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fork_info: Option<ForkInfo>,
-    #[serde(rename = "signingRoot")]
-    pub signing_root: Hash256,
+    /// Never set for an XMSS key: its signer computes the root from the message.
+    #[serde(rename = "signingRoot", skip_serializing_if = "Option::is_none")]
+    pub signing_root: Option<Hash256>,
     #[serde(flatten)]
     pub object: Web3SignerObject<'a, E, Payload>,
 }
 
+impl<E: EthSpec, Payload: AbstractExecPayload<E>> SigningRequest<'_, E, Payload> {
+    /// Request a BLS or XMSS signature from the Web3Signer instance via HTTP(S).
+    pub async fn send<S: DeserializeOwned>(
+        &self,
+        http_client: &Client,
+        signing_url: &Url,
+    ) -> Result<S, Error> {
+        let response: SigningResponse<S> = http_client
+            .post(signing_url.clone())
+            .header(ACCEPT, "application/json")
+            .json(self)
+            .send()
+            .await
+            .map_err(|e| Error::Web3SignerRequestFailed(e.to_string()))?
+            .error_for_status()
+            .map_err(|e| Error::Web3SignerRequestFailed(e.to_string()))?
+            .json()
+            .await
+            .map_err(|e| Error::Web3SignerJsonParsingFailed(e.to_string()))?;
+        Ok(response.signature)
+    }
+}
+
 #[derive(Debug, PartialEq, Deserialize)]
-pub struct SigningResponse {
-    pub signature: Signature,
+pub struct SigningResponse<S> {
+    pub signature: S,
 }
 
 #[cfg(test)]
@@ -251,7 +319,7 @@ mod tests {
         serde_json::to_value(SigningRequest {
             message_type,
             fork_info,
-            signing_root: Hash256::zero(),
+            signing_root: Some(Hash256::zero()),
             object,
         })
         .expect("signing request should serialize")
@@ -263,7 +331,7 @@ mod tests {
         let value = serialize(
             MessageType::ExecutionPayloadEnvelope,
             Some(dummy_fork_info()),
-            Web3SignerObject::execution_payload_envelope(&envelope),
+            Web3SignerObject::execution_payload_envelope(&envelope, ForkName::Gloas),
         );
 
         assert_eq!(value["type"], "EXECUTION_PAYLOAD_ENVELOPE");
@@ -285,7 +353,7 @@ mod tests {
         let value = serialize(
             MessageType::PayloadAttestationMessage,
             Some(dummy_fork_info()),
-            Web3SignerObject::payload_attestation_message(&data),
+            Web3SignerObject::payload_attestation_message(&data, ForkName::Gloas),
         );
 
         assert_eq!(value["type"], "PAYLOAD_ATTESTATION_MESSAGE");
@@ -311,7 +379,7 @@ mod tests {
         let value = serialize(
             MessageType::ProposerPreferences,
             Some(dummy_fork_info()),
-            Web3SignerObject::proposer_preferences(&preferences),
+            Web3SignerObject::proposer_preferences(&preferences, ForkName::Gloas),
         );
 
         assert_eq!(value["type"], "PROPOSER_PREFERENCES");

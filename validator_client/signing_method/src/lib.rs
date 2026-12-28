@@ -8,14 +8,14 @@ use builder_types::RequestAuth;
 use eth2_keystore::Keystore;
 use lockfile::Lockfile;
 use parking_lot::Mutex;
-use reqwest::{Client, header::ACCEPT};
+use reqwest::Client;
 use std::path::PathBuf;
 use std::sync::Arc;
 use task_executor::{RayonPoolType, TaskExecutor};
 use tracing::instrument;
 use types::*;
 use url::Url;
-use web3signer::{ForkInfo, MessageType, SigningRequest, SigningResponse};
+use web3signer::{ForkInfo, MessageType, SigningRequest};
 
 pub use web3signer::Web3SignerObject;
 pub use xmss_signing_method::XmssSigningMethod;
@@ -214,47 +214,7 @@ impl SigningMethod {
                     &[validator_metrics::WEB3SIGNER],
                 );
 
-                // Map the message into a Web3Signer type.
-                let object = match signable_message {
-                    SignableMessage::RandaoReveal(epoch) => {
-                        Web3SignerObject::RandaoReveal { epoch }
-                    }
-                    SignableMessage::BeaconBlock(block) => Web3SignerObject::beacon_block(block)?,
-                    SignableMessage::AttestationData(a) => Web3SignerObject::Attestation(a),
-                    SignableMessage::SignedAggregateAndProof(a) => {
-                        Web3SignerObject::AggregateAndProof(a)
-                    }
-                    SignableMessage::SelectionProof(slot) => {
-                        Web3SignerObject::AggregationSlot { slot }
-                    }
-                    SignableMessage::SyncSelectionProof(s) => {
-                        Web3SignerObject::SyncAggregatorSelectionData(s)
-                    }
-                    SignableMessage::SyncCommitteeSignature {
-                        beacon_block_root,
-                        slot,
-                    } => Web3SignerObject::SyncCommitteeMessage {
-                        beacon_block_root,
-                        slot,
-                    },
-                    SignableMessage::SignedContributionAndProof(c) => {
-                        Web3SignerObject::ContributionAndProof(c)
-                    }
-                    SignableMessage::ValidatorRegistration(v) => {
-                        Web3SignerObject::ValidatorRegistration(v)
-                    }
-                    SignableMessage::VoluntaryExit(e) => Web3SignerObject::VoluntaryExit(e),
-                    SignableMessage::ExecutionPayloadEnvelope(e) => {
-                        Web3SignerObject::execution_payload_envelope(e)
-                    }
-                    SignableMessage::PayloadAttestationData(d) => {
-                        Web3SignerObject::payload_attestation_message(d)
-                    }
-                    SignableMessage::ProposerPreferences(p) => {
-                        Web3SignerObject::proposer_preferences(p)
-                    }
-                    SignableMessage::RequestAuth(r) => Web3SignerObject::builder_request_auth(r),
-                };
+                let object = Web3SignerObject::new(signable_message, web3signer::ForkName::Gloas)?;
 
                 // Determine the Web3Signer message type.
                 let message_type = object.message_type();
@@ -270,25 +230,11 @@ impl SigningMethod {
                 let request = SigningRequest {
                     message_type,
                     fork_info,
-                    signing_root,
+                    signing_root: Some(signing_root),
                     object,
                 };
 
-                // Request a signature from the Web3Signer instance via HTTP(S).
-                let response: SigningResponse = http_client
-                    .post(signing_url.clone())
-                    .header(ACCEPT, "application/json")
-                    .json(&request)
-                    .send()
-                    .await
-                    .map_err(|e| Error::Web3SignerRequestFailed(e.to_string()))?
-                    .error_for_status()
-                    .map_err(|e| Error::Web3SignerRequestFailed(e.to_string()))?
-                    .json()
-                    .await
-                    .map_err(|e| Error::Web3SignerJsonParsingFailed(e.to_string()))?;
-
-                Ok(response.signature)
+                request.send(http_client, signing_url).await
             }
         }
     }
