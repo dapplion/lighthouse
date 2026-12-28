@@ -30,4 +30,5 @@ xmss = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+lean_vrf = { workspace = true }
 tempfile = { workspace = true }

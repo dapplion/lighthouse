@@ -17,9 +17,11 @@ use types::*;
 use url::Url;
 use web3signer::{ForkInfo, MessageType, SigningRequest};
 
+pub use vrf_key::{VrfError, VrfKey};
 pub use web3signer::Web3SignerObject;
 pub use xmss_signing_method::XmssSigningMethod;
 
+mod vrf_key;
 mod web3signer;
 mod xmss_signing_method;
 

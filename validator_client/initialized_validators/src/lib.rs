@@ -22,7 +22,7 @@ use metrics::set_gauge;
 use parking_lot::{MappedMutexGuard, Mutex, MutexGuard};
 use reqwest::{Certificate, Client, Error as ReqwestError, Identity};
 use serde::{Deserialize, Serialize};
-use signing_method::{SigningMethod, XmssSigningMethod};
+use signing_method::{SigningMethod, VrfError, VrfKey, XmssSigningMethod};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -154,6 +154,7 @@ pub enum Error {
     },
     /// The tree cache has a wrong length, or is not the one of the key in the keystore.
     InvalidTreeCache(PathBuf),
+    Vrf(VrfError),
 }
 
 impl From<LockfileError> for Error {
@@ -254,12 +255,12 @@ fn bls_key(pubkey: &ValidatorPubkey) -> Result<PublicKey, Error> {
         .ok_or(Error::NotABlsKey(*pubkey))
 }
 
-/// Opens an ERC-8519 keystore, with the tree cache next to it. Blocking.
+/// Opens an ERC-8519 keystore, with the caches of its two trees next to it. Blocking.
 fn open_xmss_key(
     public_key: XmssPublicKey,
     keystore_path: &Path,
     definition: &SigningDefinition,
-) -> Result<(XmssSecretKey, Lockfile), Error> {
+) -> Result<(XmssSecretKey, VrfKey, Lockfile), Error> {
     let lockfile_path = get_lockfile_path(keystore_path)
         .ok_or_else(|| Error::BadVotingKeystorePath(keystore_path.into()))?;
     let lockfile = Lockfile::new(lockfile_path)?;
@@ -275,10 +276,14 @@ fn open_xmss_key(
         .voting_keystore_password()
         .map_err(Error::UnableToReadXmssKeystorePassword)?
         .unwrap_or_default();
-    let seed = keystore
+    let account_seed = keystore
         .decrypt(password.as_bytes())
-        .map_err(Error::UnableToDecryptKeystore)?
-        .xmss_seed();
+        .map_err(Error::UnableToDecryptKeystore)?;
+    let vrf_key = VrfKey::open(
+        account_seed.vrf_seed(),
+        keystore_path.with_extension("vrfcache"),
+    )
+    .map_err(Error::Vrf)?;
 
     let path = keystore_path.with_extension("treecache");
     let tree_cache = fs::read(&path).map_err(|e| Error::UnableToReadTreeCache(path.clone(), e))?;
@@ -302,9 +307,9 @@ fn open_xmss_key(
     // `from_cache_bytes` wants the first and last leaf before the nodes. With all 2^32 leaves, it
     // refuses any other number of nodes than 2^22.
     let cache = [&[0; 4], &[0xff; 4], nodes].concat();
-    let key = XmssSecretKey::from_cache_bytes(&seed, public_key, &cache)
+    let key = XmssSecretKey::from_cache_bytes(&account_seed.xmss_seed(), public_key, &cache)
         .ok_or(Error::InvalidTreeCache(path))?;
-    Ok((key, lockfile))
+    Ok((key, vrf_key, lockfile))
 }
 
 fn get_lockfile_path(file_path: &Path) -> Option<PathBuf> {
@@ -343,7 +348,7 @@ impl InitializedValidator {
             } if let ValidatorPubkey::Xmss(public_key) = def.voting_public_key => {
                 let path = voting_keystore_path.clone();
                 let definition = def.signing_definition.clone();
-                let (key, lockfile) = tokio::task::spawn_blocking(move || {
+                let (key, vrf_key, lockfile) = tokio::task::spawn_blocking(move || {
                     open_xmss_key(public_key, &path, &definition)
                 })
                 .await
@@ -351,6 +356,7 @@ impl InitializedValidator {
 
                 XmssSigningMethod::LocalKeystore {
                     key: Arc::new(key),
+                    vrf_key: Arc::new(vrf_key),
                     lockfile: Mutex::new(Some(lockfile)),
                 }
                 .into()

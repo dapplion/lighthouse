@@ -1,12 +1,13 @@
 use account_utils::validator_definitions::{CONFIG_FILENAME, ValidatorDefinitions};
 use bls::Keypair;
 use eth2_keystore::json_keystore::{HexBytes, Kdf, Pbkdf2, Prf};
-use eth2_keystore::{DKLEN, KeystoreBuilder};
+use eth2_keystore::{DKLEN, KeystoreBuilder, PqKeystore};
 use initialized_validators::InitializedValidators;
-use signing_method::XmssSigningMethod;
+use signing_method::{VrfKey, XmssSigningMethod};
 use std::collections::HashMap;
 use std::fs;
 use tempfile::{TempDir, tempdir};
+use types::Slot;
 
 const XMSS_KEY: &str =
     "0x339e9836c5d85a099cd0f35afe9e64f0831975cd310a2085e2f7215762566dbb1bd38cd14a458361";
@@ -28,6 +29,13 @@ fn tree_cache() -> Vec<u8> {
     let mut tree_cache = vec![0; 2 + (20 << 22)];
     tree_cache[..22].copy_from_slice(&TREE_CACHE_START);
     tree_cache
+}
+
+/// The VRF cache of `XMSS_KEY`, for the slots of the tests only: the full tree takes too long.
+fn vrf_cache() -> Vec<u8> {
+    let keystore = PqKeystore::from_json_str(XMSS_KEYSTORE).unwrap();
+    let seed = keystore.decrypt(b"password").unwrap().vrf_seed();
+    VrfKey::cache_file(&lean_vrf::VrfKey::pruned(*seed, 0..=63).unwrap())
 }
 
 /// A directory with a BLS and an XMSS entry with a local keystore, and an XMSS entry with a remote
@@ -67,6 +75,7 @@ fn dir_with_validators(bls: &Keypair, tree_cache: &[u8]) -> TempDir {
     write("bls.json", keystore.to_json_string().unwrap().as_bytes());
     write("xmss.json", XMSS_KEYSTORE.as_bytes());
     write("xmss.treecache", tree_cache);
+    write("xmss.vrfcache", &vrf_cache());
     dir
 }
 
@@ -88,7 +97,11 @@ async fn loads_bls_and_xmss_entries() {
     let xmss_keys = validators.iter_xmss_signing_methods();
     let xmss_keys: HashMap<_, _> = xmss_keys
         .map(|(key, method)| match method.as_ref() {
-            XmssSigningMethod::LocalKeystore { .. } => (key.to_string(), None),
+            XmssSigningMethod::LocalKeystore { vrf_key, .. } => {
+                vrf_key.proof(Slot::new(63)).unwrap();
+                assert!(vrf_key.proof(Slot::new(64)).is_err());
+                (key.to_string(), None)
+            }
             XmssSigningMethod::Web3Signer { signing_url, .. } => {
                 (key.to_string(), Some(signing_url.to_string()))
             }
@@ -129,5 +142,24 @@ async fn refuses_the_keystore_of_the_other_kind() {
         fs::copy(dir.path().join(from), dir.path().join(to)).unwrap();
         let error = load(&dir).await.err().unwrap();
         assert!(error.contains("UnableToParseVotingKeystore"), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn refuses_a_wrong_vrf_cache() {
+    let dir = dir_with_validators(&Keypair::random(), &tree_cache());
+    let path = dir.path().join("xmss.vrfcache");
+    let other_seed = lean_vrf::VrfKey::pruned([0; 32], 0..=63).unwrap();
+    for (cache, expected) in [
+        (Some(VrfKey::cache_file(&other_seed)), "InvalidCache"),
+        (Some(vrf_cache()[1..].to_vec()), "InvalidCache"),
+        (None, "UnableToReadCache"),
+    ] {
+        match cache {
+            Some(cache) => fs::write(&path, cache).unwrap(),
+            None => fs::remove_file(&path).unwrap(),
+        }
+        let error = load(&dir).await.err().unwrap();
+        assert!(error.contains(expected), "{error}");
     }
 }

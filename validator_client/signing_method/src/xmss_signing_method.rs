@@ -1,3 +1,4 @@
+use crate::vrf_key::VrfKey;
 use lockfile::Lockfile;
 use parking_lot::Mutex;
 use reqwest::Client;
@@ -10,6 +11,8 @@ pub enum XmssSigningMethod {
     /// A key that is defined by an ERC-8519 keystore on the local filesystem.
     LocalKeystore {
         key: Arc<XmssSecretKey>,
+        /// Makes the RANDAO reveals. Its seed comes from the same keystore.
+        vrf_key: Arc<VrfKey>,
         lockfile: Mutex<Option<Lockfile>>,
     },
     /// A key on a remote signer, which picks the leaves and keeps their history.
