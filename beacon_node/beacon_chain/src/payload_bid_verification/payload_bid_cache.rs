@@ -142,7 +142,6 @@ impl<E: EthSpec> GossipVerifiedPayloadBidCache<E> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
 
     use bls::Signature;
     use types::{
@@ -162,20 +161,18 @@ mod tests {
         value: u64,
     ) -> GossipVerifiedPayloadBid<E> {
         GossipVerifiedPayloadBid {
-            signed_bid: Arc::new(
-                SignedExecutionPayloadBidBase {
-                    message: ExecutionPayloadBid {
-                        slot,
-                        builder_index,
-                        parent_block_hash,
-                        parent_block_root,
-                        value,
-                        ..ExecutionPayloadBid::default()
-                    },
-                    signature: Signature::empty(),
-                }
-                .into(),
-            ),
+            signed_bid: SignedExecutionPayloadBidBase {
+                message: ExecutionPayloadBid {
+                    slot,
+                    builder_index,
+                    parent_block_hash,
+                    parent_block_root,
+                    value,
+                    ..ExecutionPayloadBid::default()
+                },
+                signature: Signature::empty(),
+            }
+            .into(),
         }
     }
 

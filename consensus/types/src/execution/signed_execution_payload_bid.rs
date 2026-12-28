@@ -98,6 +98,12 @@ impl<E: EthSpec> SignedExecutionPayloadBidRef<'_, E> {
     }
 }
 
+impl<E: EthSpec> From<SignedExecutionPayloadBidBase<E>> for Arc<SignedExecutionPayloadBid<E>> {
+    fn from(bid: SignedExecutionPayloadBidBase<E>) -> Self {
+        Arc::new(bid.into())
+    }
+}
+
 impl<E: EthSpec> SignedExecutionPayloadBidBase<E> {
     pub fn empty() -> Self {
         Self {

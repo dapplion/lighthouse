@@ -299,18 +299,16 @@ mod tests {
         value_gwei: u64,
         payment_gwei: u64,
     ) -> Arc<SignedExecutionPayloadBid<TestSpec>> {
-        Arc::new(
-            SignedExecutionPayloadBidBase {
-                message: ExecutionPayloadBid {
-                    builder_index,
-                    value: value_gwei,
-                    execution_payment: payment_gwei,
-                    ..Default::default()
-                },
-                signature: Signature::empty(),
-            }
-            .into(),
-        )
+        SignedExecutionPayloadBidBase {
+            message: ExecutionPayloadBid {
+                builder_index,
+                value: value_gwei,
+                execution_payment: payment_gwei,
+                ..Default::default()
+            },
+            signature: Signature::empty(),
+        }
+        .into()
     }
 
     fn gossip(value_gwei: u64, boost: u64) -> BidCandidate<TestSpec> {

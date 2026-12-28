@@ -134,38 +134,44 @@ impl<E: EthSpec> Attestation<E> {
         payload_present: bool,
         spec: &ChainSpec,
     ) -> Result<Self, Error> {
-        let fork_name = spec.fork_name_at_slot::<E>(slot);
-        if fork_name.gloas_enabled() {
+        if spec.fork_name_at_slot::<E>(slot).izar_enabled() {
+            let mut committee_bits: BitVector<E::MaxCommitteesPerSlot> = BitVector::default();
+            committee_bits
+                .set(committee_index as usize, true)
+                .map_err(|_| Error::InvalidCommitteeIndex)?;
+            Ok(Attestation::Izar(AttestationIzar {
+                aggregation_bits: ProgressiveBitList::with_capacity(committee_length),
+                data: AttestationData {
+                    slot,
+                    index: u64::from(payload_present),
+                    beacon_block_root,
+                    source,
+                    target,
+                },
+                committee_bits,
+                signature: XmssSignatures::<E>::empty(),
+            }))
+        } else if spec.fork_name_at_slot::<E>(slot).gloas_enabled() {
             let mut committee_bits: BitVector<E::MaxCommitteesPerSlot> = BitVector::default();
             committee_bits
                 .set(committee_index as usize, true)
                 .map_err(|_| Error::InvalidCommitteeIndex)?;
             // Gloas attestation data index now indicates payload presence.
             let index = if payload_present { 1u64 } else { 0u64 };
-            // [Modified in Gloas:EIP7688]
-            let aggregation_bits = ProgressiveBitList::with_capacity(committee_length);
-            let data = AttestationData {
-                slot,
-                index,
-                beacon_block_root,
-                source,
-                target,
-            };
-            if fork_name.izar_enabled() {
-                return Ok(Attestation::Izar(AttestationIzar {
-                    aggregation_bits,
-                    data,
-                    committee_bits,
-                    signature: XmssSignatures::<E>::empty(),
-                }));
-            }
             Ok(Attestation::Gloas(AttestationGloas {
-                aggregation_bits,
-                data,
+                // [Modified in Gloas:EIP7688]
+                aggregation_bits: ProgressiveBitList::with_capacity(committee_length),
+                data: AttestationData {
+                    slot,
+                    index,
+                    beacon_block_root,
+                    source,
+                    target,
+                },
                 committee_bits,
                 signature: AggregateSignature::infinity(),
             }))
-        } else if fork_name.electra_enabled() {
+        } else if spec.fork_name_at_slot::<E>(slot).electra_enabled() {
             let mut committee_bits: BitVector<E::MaxCommitteesPerSlot> = BitVector::default();
             committee_bits
                 .set(committee_index as usize, true)

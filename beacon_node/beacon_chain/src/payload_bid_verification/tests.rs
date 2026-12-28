@@ -213,13 +213,11 @@ impl TestContext {
         );
         let message = bid.signing_root(domain);
         let signature = self.keypairs[bid.builder_index as usize].sk.sign(message);
-        Arc::new(
-            SignedExecutionPayloadBidBase {
-                message: bid,
-                signature,
-            }
-            .into(),
-        )
+        SignedExecutionPayloadBidBase {
+            message: bid,
+            signature,
+        }
+        .into()
     }
 
     fn gossip_ctx(&self) -> GossipVerificationContext<'_, T> {
@@ -262,23 +260,21 @@ impl TestContext {
         value: u64,
         parent_block_root: Hash256,
     ) -> Arc<SignedExecutionPayloadBid<E>> {
-        Arc::new(
-            SignedExecutionPayloadBidBase {
-                message: ExecutionPayloadBid {
-                    slot,
-                    builder_index,
-                    fee_recipient,
-                    gas_limit,
-                    value,
-                    parent_block_root,
-                    parent_block_hash: self.execution_parent_hash(),
-                    prev_randao: self.expected_prev_randao(),
-                    ..ExecutionPayloadBid::default()
-                },
-                signature: Signature::empty(),
-            }
-            .into(),
-        )
+        SignedExecutionPayloadBidBase {
+            message: ExecutionPayloadBid {
+                slot,
+                builder_index,
+                fee_recipient,
+                gas_limit,
+                value,
+                parent_block_root,
+                parent_block_hash: self.execution_parent_hash(),
+                prev_randao: self.expected_prev_randao(),
+                ..ExecutionPayloadBid::default()
+            },
+            signature: Signature::empty(),
+        }
+        .into()
     }
 
     fn slot_1_proto_block(
@@ -674,21 +670,19 @@ fn block_hash_equals_parent_block_hash() {
     seed_preferences(&ctx, slot, Address::ZERO, 30_000_000);
 
     let parent_block_hash = ctx.execution_parent_hash();
-    let bid = Arc::new(
-        SignedExecutionPayloadBidBase {
-            message: ExecutionPayloadBid {
-                slot,
-                gas_limit: 30_000_000,
-                parent_block_root: ctx.genesis_block_root,
-                parent_block_hash,
-                block_hash: parent_block_hash,
-                prev_randao: ctx.expected_prev_randao(),
-                ..ExecutionPayloadBid::default()
-            },
-            signature: Signature::empty(),
-        }
-        .into(),
-    );
+    let bid = SignedExecutionPayloadBidBase {
+        message: ExecutionPayloadBid {
+            slot,
+            gas_limit: 30_000_000,
+            parent_block_root: ctx.genesis_block_root,
+            parent_block_hash,
+            block_hash: parent_block_hash,
+            prev_randao: ctx.expected_prev_randao(),
+            ..ExecutionPayloadBid::default()
+        },
+        signature: Signature::empty(),
+    }
+    .into();
     let result = GossipVerifiedPayloadBid::new(bid, &gossip);
     assert!(matches!(
         result,
@@ -838,21 +832,19 @@ fn execution_payment_nonzero() {
     let slot = Slot::new(1);
     seed_preferences(&ctx, slot, Address::ZERO, 30_000_000);
 
-    let bid = Arc::new(
-        SignedExecutionPayloadBidBase {
-            message: ExecutionPayloadBid {
-                slot,
-                gas_limit: 30_000_000,
-                execution_payment: 42,
-                parent_block_root: ctx.genesis_block_root,
-                parent_block_hash: ctx.execution_parent_hash(),
-                prev_randao: ctx.expected_prev_randao(),
-                ..ExecutionPayloadBid::default()
-            },
-            signature: Signature::empty(),
-        }
-        .into(),
-    );
+    let bid = SignedExecutionPayloadBidBase {
+        message: ExecutionPayloadBid {
+            slot,
+            gas_limit: 30_000_000,
+            execution_payment: 42,
+            parent_block_root: ctx.genesis_block_root,
+            parent_block_hash: ctx.execution_parent_hash(),
+            prev_randao: ctx.expected_prev_randao(),
+            ..ExecutionPayloadBid::default()
+        },
+        signature: Signature::empty(),
+    }
+    .into();
     let result = GossipVerifiedPayloadBid::new(bid, &gossip);
     assert!(matches!(
         result,
@@ -1130,24 +1122,22 @@ fn invalid_blob_kzg_commitments() {
         .map(|_| KzgCommitment::empty_for_testing())
         .collect();
 
-    let bid = Arc::new(
-        SignedExecutionPayloadBidBase {
-            message: ExecutionPayloadBid {
-                slot,
-                builder_index: 0,
-                fee_recipient: Address::ZERO,
-                gas_limit: 30_000_000,
-                value: 0,
-                parent_block_root: ctx.genesis_block_root,
-                parent_block_hash: ctx.execution_parent_hash(),
-                prev_randao: ctx.expected_prev_randao(),
-                blob_kzg_commitments: ProgressiveVariableList::new(commitments).unwrap(),
-                ..ExecutionPayloadBid::default()
-            },
-            signature: Signature::empty(),
-        }
-        .into(),
-    );
+    let bid = SignedExecutionPayloadBidBase {
+        message: ExecutionPayloadBid {
+            slot,
+            builder_index: 0,
+            fee_recipient: Address::ZERO,
+            gas_limit: 30_000_000,
+            value: 0,
+            parent_block_root: ctx.genesis_block_root,
+            parent_block_hash: ctx.execution_parent_hash(),
+            prev_randao: ctx.expected_prev_randao(),
+            blob_kzg_commitments: ProgressiveVariableList::new(commitments).unwrap(),
+            ..ExecutionPayloadBid::default()
+        },
+        signature: Signature::empty(),
+    }
+    .into();
     let result = GossipVerifiedPayloadBid::new(bid, &gossip);
     assert!(matches!(
         result,

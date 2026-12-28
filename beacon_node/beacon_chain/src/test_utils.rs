@@ -1766,13 +1766,11 @@ where
             .sk
             .sign(bid.signing_root(domain));
 
-        Arc::new(
-            SignedExecutionPayloadBidBase {
-                message: bid,
-                signature,
-            }
-            .into(),
-        )
+        SignedExecutionPayloadBidBase {
+            message: bid,
+            signature,
+        }
+        .into()
     }
 
     /// Sign a beacon block using the proposer's key.
