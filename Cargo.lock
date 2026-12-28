@@ -9233,6 +9233,7 @@ dependencies = [
  "tree_hash_derive",
  "typenum",
  "types",
+ "xmss",
 ]
 
 [[package]]
@@ -9437,6 +9438,7 @@ dependencies = [
  "tree_hash",
  "typenum",
  "types",
+ "xmss",
 ]
 
 [[package]]

@@ -22,8 +22,9 @@ use tracing::info;
 use tree_hash::TreeHash;
 use types::{
     AttestationData, ChainSpec, Epoch, EthSpec, Hash256, IndexedAttestation,
-    IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas, ProposerSlashing,
-    ProposerSlashingBase, SignedBeaconBlockHeaderBase, Slot,
+    IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas,
+    IndexedAttestationIzar, ProposerSlashing, ProposerSlashingBase, ProposerSlashingIzar,
+    SignedBeaconBlockHeader, SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderIzar, Slot,
 };
 
 /// Current database schema version, to check compatibility of on-disk DB with software.
@@ -50,7 +51,7 @@ const MAX_TARGETS_DB: &str = "max_targets";
 ///
 /// Used to implement wrap-around semantics for the min and max target arrays.
 const CURRENT_EPOCHS_DB: &str = "current_epochs";
-/// Map from `(slot, validator_index)` to `SignedBeaconBlockHeaderBase`.
+/// Map from `(slot, validator_index)` to `SignedBeaconBlockHeader`.
 const PROPOSERS_DB: &str = "proposers";
 
 /// The number of DBs to use (equal to the number of DBs defined above).
@@ -544,6 +545,10 @@ impl<E: EthSpec> SlasherDB<E> {
             .ok_or(Error::MissingIndexedAttestation {
                 id: indexed_attestation_id.as_u64(),
             })?;
+        // The first SSZ offset is different in Izar, so only an Izar attestation decodes here.
+        if let Ok(attestation) = IndexedAttestationIzar::from_ssz_bytes(&bytes) {
+            return Ok(IndexedAttestation::Izar(attestation));
+        }
         let indexed_attestation_on_disk: IndexedAttestationOnDisk = ssz_decode(bytes)?;
         indexed_attestation_on_disk.into_indexed_attestation(&self.spec)
     }
@@ -691,32 +696,55 @@ impl<E: EthSpec> SlasherDB<E> {
         txn: &mut RwTransaction<'_>,
         proposer_index: u64,
         slot: Slot,
-    ) -> Result<Option<SignedBeaconBlockHeaderBase>, Error> {
+    ) -> Result<Option<SignedBeaconBlockHeader>, Error> {
         let proposer_key = ProposerKey::new(proposer_index, slot);
         txn.get(&self.databases.proposers_db, proposer_key.as_ref())?
-            .map(ssz_decode)
+            .map(|bytes| {
+                // The two types have different fixed lengths, so only the stored one decodes.
+                if let Ok(header) = SignedBeaconBlockHeaderIzar::from_ssz_bytes(&bytes) {
+                    return Ok(header.into());
+                }
+                ssz_decode::<SignedBeaconBlockHeaderBase>(bytes).map(Into::into)
+            })
             .transpose()
     }
 
     pub fn check_or_insert_block_proposal(
         &self,
         txn: &mut RwTransaction<'_>,
-        block_header: SignedBeaconBlockHeaderBase,
+        block_header: SignedBeaconBlockHeader,
     ) -> Result<ProposerSlashingStatus, Error> {
-        let proposer_index = block_header.message.proposer_index;
-        let slot = block_header.message.slot;
+        let proposer_index = block_header.message().proposer_index;
+        let slot = block_header.message().slot;
 
         if let Some(existing_block) = self.get_block_proposal(txn, proposer_index, slot)? {
             if existing_block == block_header {
-                Ok(ProposerSlashingStatus::NotSlashable)
-            } else {
-                Ok(ProposerSlashingStatus::DoubleVote(Box::new(
-                    ProposerSlashing::Base(ProposerSlashingBase {
-                        signed_header_1: existing_block,
-                        signed_header_2: block_header,
-                    }),
-                )))
+                return Ok(ProposerSlashingStatus::NotSlashable);
             }
+            let slashing: ProposerSlashing = match (existing_block, block_header) {
+                (
+                    SignedBeaconBlockHeader::Base(signed_header_1),
+                    SignedBeaconBlockHeader::Base(signed_header_2),
+                ) => ProposerSlashingBase {
+                    signed_header_1,
+                    signed_header_2,
+                }
+                .into(),
+                (
+                    SignedBeaconBlockHeader::Izar(signed_header_1),
+                    SignedBeaconBlockHeader::Izar(signed_header_2),
+                ) => ProposerSlashingIzar {
+                    signed_header_1,
+                    signed_header_2,
+                }
+                .into(),
+                // A slashing cannot hold both types. A slot has only one of them.
+                (SignedBeaconBlockHeader::Base(_), SignedBeaconBlockHeader::Izar(_))
+                | (SignedBeaconBlockHeader::Izar(_), SignedBeaconBlockHeader::Base(_)) => {
+                    return Ok(ProposerSlashingStatus::NotSlashable);
+                }
+            };
+            Ok(ProposerSlashingStatus::DoubleVote(Box::new(slashing)))
         } else {
             txn.put(
                 &self.databases.proposers_db,

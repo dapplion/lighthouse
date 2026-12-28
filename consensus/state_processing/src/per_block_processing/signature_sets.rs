@@ -4,18 +4,19 @@
 //! This module exposes one function to extract each type of `SignatureSet` from a `BeaconBlock`.
 use bls::{AggregateSignature, PublicKey, PublicKeyBytes, Signature, SignatureSet};
 use ssz::DecodeError;
-use std::borrow::Cow;
+use std::borrow::{Borrow, Cow};
 use tree_hash::TreeHash;
 use typenum::Unsigned;
 use types::{
     AbstractExecPayload, AttestationSignatureRef, AttesterSlashingRef, BeaconBlockRef, BeaconState,
     BeaconStateError, BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256,
     InconsistentFork, IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation,
-    ProposerSlashingRef, SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
+    ProposerSlashingRef, SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderRef,
     SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBidRef,
     SignedProposerPreferences, SignedRoot, SignedVoluntaryExit, SigningData, Slot, SyncAggregate,
     SyncAggregatorSelectionData, consts::gloas::BUILDER_INDEX_SELF_BUILD,
 };
+use xmss::XmssSignature;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -92,6 +93,17 @@ where
             pk
         })
         .map(Cow::Owned)
+}
+
+/// Placeholder for the signature set of Izar: `signatures[i]` is valid if the XMSS key of
+/// `signers[i]` signed `message`. The signers are validators, or the builder of a bid.
+// TODO(izar): read the keys from the `BeaconState`, and let a `SignatureSet` hold XMSS signatures.
+fn xmss_signature_set<'a, S: Borrow<XmssSignature>>(
+    _signers: &[u64],
+    _signatures: &[S],
+    _message: Hash256,
+) -> Result<SignatureSet<'a>> {
+    Err(BeaconStateError::MissingForIzar("XMSS keys").into())
 }
 
 /// A signature set that is valid if a block was signed by the expected block producer.
@@ -173,10 +185,12 @@ where
         block.signing_root(domain)
     };
 
+    if let Ok(signature) = signed_block.signature_izar() {
+        return xmss_signature_set(&[proposer_index], std::slice::from_ref(signature), message);
+    }
+
     Ok(SignatureSet::single_pubkey(
-        signed_block
-            .signature()
-            .map_err(|_| Error::from(BeaconStateError::MissingForIzar("validator XMSS keys")))?,
+        signed_block.signature()?,
         get_pubkey(proposer_index as usize).ok_or(Error::ValidatorUnknown(proposer_index))?,
         message,
     ))
@@ -256,57 +270,51 @@ where
     E: EthSpec,
     F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
 {
-    let proposer_slashing = match proposer_slashing {
-        ProposerSlashingRef::Base(proposer_slashing) => proposer_slashing,
-        ProposerSlashingRef::Izar(_) => {
-            return Err(BeaconStateError::MissingForIzar("validator XMSS keys").into());
-        }
-    };
-    let proposer_index = proposer_slashing.signed_header_1.message.proposer_index as usize;
+    let proposer_index = proposer_slashing.proposer_index() as usize;
 
     Ok((
         block_header_signature_set(
             state,
-            &proposer_slashing.signed_header_1,
+            proposer_slashing.signed_header_1(),
             get_pubkey(proposer_index).ok_or(Error::ValidatorUnknown(proposer_index as u64))?,
             spec,
-        ),
+        )?,
         block_header_signature_set(
             state,
-            &proposer_slashing.signed_header_2,
+            proposer_slashing.signed_header_2(),
             get_pubkey(proposer_index).ok_or(Error::ValidatorUnknown(proposer_index as u64))?,
             spec,
-        ),
+        )?,
     ))
 }
 
 /// Returns a signature set that is valid if the given `pubkey` signed the `header`.
 fn block_header_signature_set<'a, E: EthSpec>(
     state: &'a BeaconState<E>,
-    signed_header: &'a SignedBeaconBlockHeaderBase,
+    signed_header: SignedBeaconBlockHeaderRef<'a>,
     pubkey: Cow<'a, PublicKey>,
     spec: &'a ChainSpec,
-) -> SignatureSet<'a> {
+) -> Result<SignatureSet<'a>> {
     let domain = spec.get_domain(
-        signed_header.message.slot.epoch(E::slots_per_epoch()),
+        signed_header.message().slot.epoch(E::slots_per_epoch()),
         Domain::BeaconProposer,
         &state.fork(),
         state.genesis_validators_root(),
     );
 
-    let message = signed_header.message.signing_root(domain);
+    let message = signed_header.message().signing_root(domain);
 
-    SignatureSet::single_pubkey(&signed_header.signature, pubkey, message)
-}
-
-fn bls_signature<E: EthSpec>(
-    signature: AttestationSignatureRef<'_, E>,
-) -> Result<&AggregateSignature> {
-    match signature {
-        AttestationSignatureRef::Bls(signature) => Ok(signature),
-        AttestationSignatureRef::Xmss(_) => {
-            Err(BeaconStateError::MissingForIzar("validator XMSS keys").into())
-        }
+    match signed_header {
+        SignedBeaconBlockHeaderRef::Base(header) => Ok(SignatureSet::single_pubkey(
+            &header.signature,
+            pubkey,
+            message,
+        )),
+        SignedBeaconBlockHeaderRef::Izar(header) => xmss_signature_set(
+            &[header.message.proposer_index],
+            std::slice::from_ref(&header.signature),
+            message,
+        ),
     }
 }
 
@@ -322,7 +330,6 @@ where
     E: EthSpec,
     F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
 {
-    let signature = bls_signature(signature)?;
     let mut pubkeys = Vec::with_capacity(indexed_attestation.attesting_indices_len());
     for &validator_idx in indexed_attestation.attesting_indices_iter() {
         pubkeys.push(
@@ -339,7 +346,15 @@ where
 
     let message = indexed_attestation.data().signing_root(domain);
 
-    Ok(SignatureSet::multiple_pubkeys(signature, pubkeys, message))
+    match signature {
+        AttestationSignatureRef::Bls(signature) => {
+            Ok(SignatureSet::multiple_pubkeys(signature, pubkeys, message))
+        }
+        AttestationSignatureRef::Xmss(signatures) => {
+            let signers = indexed_attestation.attesting_indices_to_vec();
+            xmss_signature_set(&signers, signatures, message)
+        }
+    }
 }
 
 /// Returns the signature set for the given `indexed_attestation` but pubkeys are supplied directly
@@ -356,7 +371,6 @@ where
     E: EthSpec,
     F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
 {
-    let signature = bls_signature(signature)?;
     let mut pubkeys = Vec::with_capacity(indexed_attestation.attesting_indices_len());
     for &validator_idx in indexed_attestation.attesting_indices_iter() {
         pubkeys.push(
@@ -373,7 +387,15 @@ where
 
     let message = indexed_attestation.data().signing_root(domain);
 
-    Ok(SignatureSet::multiple_pubkeys(signature, pubkeys, message))
+    match signature {
+        AttestationSignatureRef::Bls(signature) => {
+            Ok(SignatureSet::multiple_pubkeys(signature, pubkeys, message))
+        }
+        AttestationSignatureRef::Xmss(signatures) => {
+            let signers = indexed_attestation.attesting_indices_to_vec();
+            xmss_signature_set(&signers, signatures, message)
+        }
+    }
 }
 
 pub fn indexed_payload_attestation_signature_set<'a, 'b, E, F>(
@@ -467,13 +489,7 @@ where
     E: EthSpec,
     F: Fn(BuilderIndex) -> Option<Cow<'a, PublicKey>>,
 {
-    let signed_execution_payload_bid = match signed_execution_payload_bid {
-        SignedExecutionPayloadBidRef::Base(signed_bid) => signed_bid,
-        SignedExecutionPayloadBidRef::Izar(_) => {
-            return Err(BeaconStateError::MissingForIzar("builder XMSS keys").into());
-        }
-    };
-    let execution_payload_bid = &signed_execution_payload_bid.message;
+    let execution_payload_bid = signed_execution_payload_bid.message();
     let builder_index = execution_payload_bid.builder_index;
     if builder_index == BUILDER_INDEX_SELF_BUILD {
         // No signatures to verify in case of a self-build, but consensus code MUST check that
@@ -483,7 +499,7 @@ where
     }
 
     let bid_epoch = signed_execution_payload_bid
-        .message
+        .message()
         .slot
         .epoch(E::slots_per_epoch());
     let bid_fork = spec.fork_at_epoch(bid_epoch);
@@ -497,11 +513,17 @@ where
     let pubkey = get_builder_pubkey(builder_index).ok_or(Error::BuilderUnknown(builder_index))?;
     let message = execution_payload_bid.signing_root(domain);
 
-    Ok(Some(SignatureSet::single_pubkey(
-        &signed_execution_payload_bid.signature,
-        pubkey,
-        message,
-    )))
+    match signed_execution_payload_bid {
+        SignedExecutionPayloadBidRef::Base(bid) => Ok(Some(SignatureSet::single_pubkey(
+            &bid.signature,
+            pubkey,
+            message,
+        ))),
+        SignedExecutionPayloadBidRef::Izar(bid) => {
+            let signatures = std::slice::from_ref(&bid.signature);
+            xmss_signature_set(&[builder_index], signatures, message).map(Some)
+        }
+    }
 }
 
 /// Returns the signature set for the given `attester_slashing` and corresponding `pubkeys`.

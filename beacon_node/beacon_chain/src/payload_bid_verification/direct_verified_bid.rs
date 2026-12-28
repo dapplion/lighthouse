@@ -107,7 +107,8 @@ pub fn verify_direct_bid<E: EthSpec>(
         |i| get_builder_pubkey_from_state(state, i),
         signed_bid.to_ref(),
         spec,
-    )?
+    )
+    .map_err(|_| PayloadBidError::BadSignature)?
     .ok_or(PayloadBidError::BadSignature)?
     .verify()
     .then_some(())

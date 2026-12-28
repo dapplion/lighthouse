@@ -401,26 +401,22 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
 
     /// Verify `self.signature`.
     ///
-    /// Returns an error for an Izar block, whose signature is not a BLS signature.
+    /// Returns `false` if the key does not have the type of the signature.
     ///
     /// If the root of `block.message` is already known it can be passed in via `object_root_opt`.
     /// Otherwise, it will be computed locally.
-    pub fn verify_signature(
+    pub fn verify_signature<'k>(
         &self,
         object_root_opt: Option<Hash256>,
-        pubkey: &PublicKey,
+        pubkey: impl Into<BlockPublicKey<'k>>,
         fork: &Fork,
         genesis_validators_root: Hash256,
         spec: &ChainSpec,
-    ) -> Result<bool, BeaconStateError> {
-        let signature = self
-            .signature()
-            .map_err(|_| BeaconStateError::MissingForIzar("validator XMSS keys"))?;
-
+    ) -> bool {
         // Refuse to verify the signature of a block if its structure does not match the fork at
         // `self.slot()`.
         if self.fork_name(spec).is_err() {
-            return Ok(false);
+            return false;
         }
 
         let domain = spec.get_domain(
@@ -440,7 +436,14 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             self.message().signing_root(domain)
         };
 
-        Ok(signature.verify(pubkey, message))
+        match pubkey.into() {
+            BlockPublicKey::Bls(pubkey) => self
+                .signature()
+                .is_ok_and(|signature| signature.verify(pubkey, message)),
+            BlockPublicKey::Xmss(pubkey) => self
+                .signature_izar()
+                .is_ok_and(|signature| xmss::verify(pubkey, &xmss_message(message), signature)),
+        }
     }
 
     /// Produce a signed beacon block header corresponding to this block.
@@ -1136,17 +1139,23 @@ mod test {
             // The key has no leaf 2.
             assert!(sign(BlockSecretKey::Xmss(&xmss_key, 2)) == empty);
 
-            // Only the key of the fork's scheme verifies the header.
+            // Only the key of the fork's scheme verifies the block and its header.
             let key = if is_izar {
                 BlockSecretKey::Xmss(&xmss_key, 0)
             } else {
                 (&bls_key).into()
             };
-            let header = sign(key).signed_block_header();
+            let block = sign(key);
+            let header = block.signed_block_header();
             let verify = |key: BlockPublicKey| {
-                header
-                    .to_ref()
-                    .verify_signature::<Spec>(key, &Fork::default(), root, spec)
+                let fork = &Fork::default();
+                let valid = block.verify_signature(None, key, fork, root, spec);
+                let header = header.to_ref();
+                assert_eq!(
+                    header.verify_signature::<Spec>(key, fork, root, spec),
+                    valid
+                );
+                valid
             };
             assert_eq!(verify((&bls_key.public_key()).into()), !is_izar);
             assert_eq!(verify((&xmss_key.public_key()).into()), is_izar);

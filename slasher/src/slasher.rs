@@ -81,24 +81,12 @@ impl<E: EthSpec> Slasher<E> {
 
     /// Accept an attestation from the network and queue it for processing.
     pub fn accept_attestation(&self, attestation: IndexedAttestation<E>) {
-        match attestation {
-            IndexedAttestation::Base(_)
-            | IndexedAttestation::Electra(_)
-            | IndexedAttestation::Gloas(_) => self.attestation_queue.queue(attestation),
-            IndexedAttestation::Izar(_) => {
-                debug!("The slasher does not store Izar attestations yet, attestation ignored")
-            }
-        }
+        self.attestation_queue.queue(attestation);
     }
 
     /// Accept a block from the network and queue it for processing.
     pub fn accept_block_header(&self, block_header: impl Into<SignedBeaconBlockHeader>) {
-        match block_header.into() {
-            SignedBeaconBlockHeader::Base(block_header) => self.block_queue.queue(block_header),
-            SignedBeaconBlockHeader::Izar(_) => {
-                debug!("The slasher does not store Izar block headers yet, block ignored")
-            }
-        }
+        self.block_queue.queue(block_header.into());
     }
 
     /// Apply queued blocks and attestations to the on-disk database, and detect slashings!

@@ -550,7 +550,8 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             |i| get_builder_pubkey_from_state(head_state, i),
             signed_bid.to_ref(),
             ctx.spec,
-        )?
+        )
+        .map_err(|_| PayloadBidError::BadSignature)?
         .ok_or(PayloadBidError::BadSignature)?
         .verify()
         .then_some(())
