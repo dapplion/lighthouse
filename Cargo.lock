@@ -45,6 +45,7 @@ dependencies = [
  "tracing",
  "types",
  "validator_dir",
+ "xmss",
  "yaml_serde",
  "zeroize",
 ]

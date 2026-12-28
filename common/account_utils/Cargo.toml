@@ -17,5 +17,6 @@ serde = { workspace = true }
 tracing = { workspace = true }
 types = { workspace = true }
 validator_dir = { workspace = true }
+xmss = { workspace = true }
 yaml_serde = { workspace = true }
 zeroize = { workspace = true }
