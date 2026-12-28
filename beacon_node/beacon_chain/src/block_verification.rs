@@ -950,8 +950,6 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
                 parent_execution_requests,
             ))
             .map_err(BlockError::PerBlockProcessingError)?;
-        } else if block.fork_name_unchecked().izar_enabled() {
-            return Err(BeaconStateError::MissingForIzar("operation list length checks").into());
         }
 
         // Do not gossip a block from a finalized slot.

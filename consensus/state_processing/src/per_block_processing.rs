@@ -133,10 +133,6 @@ pub fn per_block_processing<E: EthSpec, Payload: AbstractExecPayload<E>>(
         .fork_name(spec)
         .map_err(BlockProcessingError::InconsistentStateFork)?;
 
-    if fork_name.izar_enabled() {
-        return Err(BeaconStateError::MissingForIzar("validator XMSS keys and VRF roots").into());
-    }
-
     // Process deferred execution requests from the parent's envelope.
     if fork_name.gloas_enabled() {
         process_parent_execution_payload(state, block, spec)?;

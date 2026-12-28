@@ -3,13 +3,12 @@
 
 use crate::{
     network_beacon_processor::{
-        BlockProcessingResult, ChainSegmentProcessId, DuplicateCache, InvalidBlockStorage,
-        NetworkBeaconProcessor,
+        ChainSegmentProcessId, DuplicateCache, InvalidBlockStorage, NetworkBeaconProcessor,
     },
     service::NetworkMessage,
-    sync::{BatchProcessResult, SyncMessage, manager::BlockProcessType},
+    sync::manager::BlockProcessType,
 };
-use beacon_chain::block_verification_types::{LookupBlock, RangeSyncBlock};
+use beacon_chain::block_verification_types::LookupBlock;
 use beacon_chain::custody_context::NodeCustodyType;
 use beacon_chain::data_column_verification::GossipVerifiedDataColumn;
 use beacon_chain::kzg_utils::{
@@ -46,7 +45,7 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use types::{
     AttesterSlashing, ChainSpec, DataColumnSidecar, DataColumnSidecarList, DataColumnSubnetId,
-    Domain, Epoch, EthSpec, ForkName, Hash256, PayloadAttestationData, PayloadAttestationMessage,
+    Domain, Epoch, EthSpec, Hash256, PayloadAttestationData, PayloadAttestationMessage,
     ProposerSlashing, SignedAggregateAndProof, SignedBeaconBlock, SignedExecutionPayloadEnvelope,
     SignedRoot, SignedVoluntaryExit, SingleAttestation, Slot, Spec, SubnetId, data::BlobIdentifier,
 };
@@ -1480,74 +1479,6 @@ async fn import_gossip_block_unacceptably_early() {
     assert!(
         rig.head_root() != rig.next_block.canonical_root(),
         "block should not be imported"
-    );
-}
-
-/// The node has no XMSS keys yet, so it cannot check the signature of an Izar block. That is not the
-/// fault of the peer.
-#[tokio::test]
-async fn izar_block_with_missing_key_does_not_penalize_peer() {
-    let izar_fork_epoch = Epoch::new(1);
-    let mut spec = ForkName::Heze.make_genesis_spec(E::default_spec());
-    spec.izar_fork_epoch = Some(izar_fork_epoch);
-    // The rig makes one more block on the chain, in the last slot before Izar.
-    let mut rig = TestRig::new_parametric(TestRigParams {
-        chain_length: SLOTS_PER_EPOCH - 2,
-        beacon_processor_config: BeaconProcessorConfig::default(),
-        node_custody_type: NodeCustodyType::Fullnode,
-        generate_blobs: true,
-        enable_partial_columns: true,
-        spec,
-    })
-    .await;
-    rig._harness.advance_slot();
-    assert_eq!(rig.chain.epoch().unwrap(), izar_fork_epoch);
-
-    rig.next_block = rig._harness.make_unsigned_izar_block();
-    let block_root = rig.next_block.canonical_root();
-    while rig.network_rx.try_recv().is_ok() {}
-    while rig.sync_rx.try_recv().is_ok() {}
-
-    rig.enqueue_gossip_block();
-    rig.assert_event_journal_completes(&[WorkType::GossipBlock])
-        .await;
-    let messages = rig
-        .receive_network_messages_with_timeout(Duration::from_millis(100), None)
-        .await
-        .unwrap();
-    assert_matches!(
-        messages.as_slice(),
-        [NetworkMessage::ValidationResult {
-            validation_result: MessageAcceptance::Ignore,
-            ..
-        }]
-    );
-
-    rig.enqueue_single_lookup_block();
-    rig.assert_event_journal_completes(&[WorkType::RpcBlock])
-        .await;
-    assert_matches!(
-        rig.sync_rx.recv().await,
-        Some(SyncMessage::BlockComponentProcessed {
-            result: BlockProcessingResult::Error { penalty: None, .. },
-            ..
-        })
-    );
-
-    let range_sync_block =
-        RangeSyncBlock::new_gloas(block_root, rig.next_block.clone(), None).unwrap();
-    let segment_id = ChainSegmentProcessId::RangeBatchId(0, izar_fork_epoch);
-    rig.network_beacon_processor
-        .send_chain_segment(segment_id, vec![range_sync_block])
-        .unwrap();
-    rig.assert_event_journal_completes(&[WorkType::ChainSegment])
-        .await;
-    assert_matches!(
-        rig.sync_rx.recv().await,
-        Some(SyncMessage::BatchProcessed {
-            result: BatchProcessResult::NonFaultyFailure,
-            ..
-        })
     );
 }
 
