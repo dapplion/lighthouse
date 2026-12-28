@@ -1407,10 +1407,11 @@ where
             state.genesis_validators_root(),
         );
         let signature = keypair.sk.sign(bid.signing_root(domain));
-        SignedExecutionPayloadBid {
+        SignedExecutionPayloadBidBase {
             message: bid,
             signature,
         }
+        .into()
     }
 
     /// Build the builder-signed envelope answering the bid committed by `block`, consistent with
@@ -1509,7 +1510,7 @@ where
                 .body()
                 .signed_execution_payload_bid()
                 .expect("Gloas block should carry a bid")
-                .message
+                .message()
                 .builder_index,
             builder_index,
             "the external bid should have won block production"
@@ -1783,10 +1784,13 @@ where
             .sk
             .sign(bid.signing_root(domain));
 
-        Arc::new(SignedExecutionPayloadBid {
-            message: bid,
-            signature,
-        })
+        Arc::new(
+            SignedExecutionPayloadBidBase {
+                message: bid,
+                signature,
+            }
+            .into(),
+        )
     }
 
     /// Sign a beacon block using the proposer's key.
@@ -3501,12 +3505,12 @@ where
             .expect("should read block from store")
             .expect("block should exist in store");
 
-        let bid = &block
+        let bid = block
             .message()
             .body()
             .signed_execution_payload_bid()
             .expect("Gloas block should have a payload bid")
-            .message;
+            .message();
 
         let versioned_hashes = bid
             .blob_kzg_commitments
@@ -4625,7 +4629,7 @@ pub fn generate_data_column_sidecars_from_block<E: EthSpec>(
             .body()
             .signed_execution_payload_bid()
             .expect("Gloas block should have a payload bid")
-            .message
+            .message()
             .blob_kzg_commitments;
         if kzg_commitments.is_empty() {
             return vec![];

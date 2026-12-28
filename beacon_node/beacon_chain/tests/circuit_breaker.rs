@@ -81,7 +81,7 @@ fn block_builder_index(block: &SignedBeaconBlock<E>) -> BuilderIndex {
         .body()
         .signed_execution_payload_bid()
         .unwrap()
-        .message
+        .message()
         .builder_index
 }
 

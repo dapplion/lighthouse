@@ -176,7 +176,7 @@ impl<E: EthSpec> BidCandidate<E> {
     /// terms are far below `Uint256::MAX`, so it is exact (a u64 gwei sum could saturate under a
     /// hostile `execution_payment` with the cap disabled).
     fn trusted_value(&self) -> Uint256 {
-        let bid = &self.signed_bid.message;
+        let bid = self.signed_bid.message();
         match &self.source {
             BidSource::Local { block_value, .. } => *block_value,
             BidSource::Gossip => gwei_to_wei(bid.value), // gossip `execution_payment` is zero
@@ -225,7 +225,7 @@ impl<E: EthSpec> BidCandidate<E> {
     /// or the **unclamped** `value + execution_payment` (the proposer's real revenue; the clamp is a
     /// ranking-only trust bound).
     pub fn payload_value(&self) -> Uint256 {
-        let bid = &self.signed_bid.message;
+        let bid = self.signed_bid.message();
         match &self.source {
             BidSource::Local { block_value, .. } => *block_value,
             _ => gwei_to_wei(bid.value.saturating_add(bid.execution_payment)),
@@ -272,7 +272,9 @@ mod tests {
     use super::*;
     use bls::Signature;
     use ssz_types::VariableList;
-    use types::{ExecutionPayloadBid, SignedExecutionPayloadBid, Spec};
+    use types::{
+        ExecutionPayloadBid, SignedExecutionPayloadBid, SignedExecutionPayloadBidBase, Spec,
+    };
 
     type TestSpec = Spec;
 
@@ -297,15 +299,18 @@ mod tests {
         value_gwei: u64,
         payment_gwei: u64,
     ) -> Arc<SignedExecutionPayloadBid<TestSpec>> {
-        Arc::new(SignedExecutionPayloadBid {
-            message: ExecutionPayloadBid {
-                builder_index,
-                value: value_gwei,
-                execution_payment: payment_gwei,
-                ..Default::default()
-            },
-            signature: Signature::empty(),
-        })
+        Arc::new(
+            SignedExecutionPayloadBidBase {
+                message: ExecutionPayloadBid {
+                    builder_index,
+                    value: value_gwei,
+                    execution_payment: payment_gwei,
+                    ..Default::default()
+                },
+                signature: Signature::empty(),
+            }
+            .into(),
+        )
     }
 
     fn gossip(value_gwei: u64, boost: u64) -> BidCandidate<TestSpec> {
@@ -347,13 +352,14 @@ mod tests {
 
     fn local(block_value_gwei: u64, should_override_builder: bool) -> BidCandidate<TestSpec> {
         BidCandidate::local(
-            SignedExecutionPayloadBid {
+            SignedExecutionPayloadBidBase {
                 message: ExecutionPayloadBid {
                     builder_index: LOCAL_BUILDER,
                     ..Default::default()
                 },
                 signature: Signature::empty(),
-            },
+            }
+            .into(),
             ExecutionPayloadData {
                 payload: ExecutionPayloadGloas::default(),
                 execution_requests: ExecutionRequestsGloas::default(),
@@ -374,7 +380,7 @@ mod tests {
             BidSource::Direct { .. } => "direct",
         };
         (
-            win.signed_bid.message.builder_index,
+            win.signed_bid.message().builder_index,
             win.is_local(),
             win.payload_value(),
             source,
@@ -635,6 +641,6 @@ mod tests {
         low.demote_for_circuit_breaker();
         high.demote_for_circuit_breaker();
         let winner = select_payload_bid(vec![low, high]).unwrap();
-        assert_eq!(winner.signed_bid.message.value, 1_000);
+        assert_eq!(winner.signed_bid.message().value, 1_000);
     }
 }

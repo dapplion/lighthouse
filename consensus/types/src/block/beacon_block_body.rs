@@ -14,7 +14,8 @@ use tree_hash_derive::TreeHash;
 use typenum::U0;
 
 use crate::{
-    ListRef, SignedExecutionPayloadBid, SignedExecutionPayloadBidIzar,
+    ListRef, SignedExecutionPayloadBidBase, SignedExecutionPayloadBidIzar,
+    SignedExecutionPayloadBidRef, SignedExecutionPayloadBidRefMut,
     attestation::{
         AttestationBase, AttestationElectra, AttestationGloas, AttestationIzar, AttestationRef,
         AttestationRefMut, PayloadAttestation,
@@ -25,11 +26,11 @@ use crate::{
     execution::{
         AbstractExecPayload, BlindedPayload, BlindedPayloadBellatrix, BlindedPayloadCapella,
         BlindedPayloadDeneb, BlindedPayloadElectra, BlindedPayloadFulu, Eth1Data, ExecutionPayload,
-        ExecutionPayloadBellatrix, ExecutionPayloadBid, ExecutionPayloadCapella,
-        ExecutionPayloadDeneb, ExecutionPayloadElectra, ExecutionPayloadFulu,
-        ExecutionPayloadGloas, ExecutionRequestsElectra, ExecutionRequestsGloas,
-        ExecutionRequestsHeze, FullPayload, FullPayloadBellatrix, FullPayloadCapella,
-        FullPayloadDeneb, FullPayloadElectra, FullPayloadFulu, SignedBlsToExecutionChange,
+        ExecutionPayloadBellatrix, ExecutionPayloadCapella, ExecutionPayloadDeneb,
+        ExecutionPayloadElectra, ExecutionPayloadFulu, ExecutionPayloadGloas,
+        ExecutionRequestsElectra, ExecutionRequestsGloas, ExecutionRequestsHeze, FullPayload,
+        FullPayloadBellatrix, FullPayloadCapella, FullPayloadDeneb, FullPayloadElectra,
+        FullPayloadFulu, SignedBlsToExecutionChange,
     },
     exit::SignedVoluntaryExit,
     fork::{ForkName, map_fork_name},
@@ -254,14 +255,10 @@ pub struct BeaconBlockBody<E: EthSpec, Payload: AbstractExecPayload<E> = FullPay
     pub blob_kzg_commitments: KzgCommitments<E>,
     #[superstruct(only(Electra, Fulu))]
     pub execution_requests: ExecutionRequestsElectra<E>,
-    #[superstruct(only(Gloas, Heze))]
-    pub signed_execution_payload_bid: SignedExecutionPayloadBid<E>,
-    // [Modified in Izar:EIP8530] Behind an `Arc` so that the inline XMSS signature does not grow the
-    // blocks of the other forks.
-    #[superstruct(
-        only(Izar),
-        partial_getter(rename = "signed_execution_payload_bid_izar")
-    )]
+    #[superstruct(only(Gloas, Heze), no_getter)]
+    pub signed_execution_payload_bid: SignedExecutionPayloadBidBase<E>,
+    // [Modified in Izar:EIP8530]
+    #[superstruct(only(Izar), no_getter)]
     pub signed_execution_payload_bid: Arc<SignedExecutionPayloadBidIzar<E>>,
     #[superstruct(only(Gloas, Heze))]
     pub payload_attestations:
@@ -440,25 +437,15 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
     /// [Modified in Gloas:EIP7732] the block commits to a payload bid rather than to a payload, so
     /// the hash the light client can prove is the bid's `parent_block_hash`.
     fn gloas_execution_block_hash_proof(&self) -> Result<Vec<Hash256>, BeaconStateError> {
-        let bid = self.execution_payload_bid()?;
-        let (signature_root, active_fields) = match self {
-            Self::Base(_)
-            | Self::Altair(_)
-            | Self::Bellatrix(_)
-            | Self::Capella(_)
-            | Self::Deneb(_)
-            | Self::Electra(_)
-            | Self::Fulu(_) => return Err(BeaconStateError::IncorrectStateVariant),
-            Self::Gloas(body) => (
-                body.signed_execution_payload_bid.signature.tree_hash_root(),
+        let signed_bid = self.signed_execution_payload_bid()?;
+        let bid = signed_bid.message();
+        let (signature_root, active_fields) = match signed_bid {
+            SignedExecutionPayloadBidRef::Base(bid) => (
+                bid.signature.tree_hash_root(),
                 BEACON_BLOCK_BODY_ACTIVE_FIELDS,
             ),
-            Self::Heze(body) => (
-                body.signed_execution_payload_bid.signature.tree_hash_root(),
-                BEACON_BLOCK_BODY_ACTIVE_FIELDS,
-            ),
-            Self::Izar(body) => (
-                body.signed_execution_payload_bid.signature.tree_hash_root(),
+            SignedExecutionPayloadBidRef::Izar(bid) => (
+                bid.signature.tree_hash_root(),
                 BEACON_BLOCK_BODY_ACTIVE_FIELDS_IZAR,
             ),
         };
@@ -541,8 +528,10 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
         })
     }
 
-    /// The bid message of a Gloas or later block, without its signature.
-    pub fn execution_payload_bid(&self) -> Result<&'a ExecutionPayloadBid<E>, BeaconStateError> {
+    /// The bid of a Gloas or later block.
+    pub fn signed_execution_payload_bid(
+        &self,
+    ) -> Result<SignedExecutionPayloadBidRef<'a, E>, BeaconStateError> {
         match self {
             Self::Base(_)
             | Self::Altair(_)
@@ -551,9 +540,9 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
             | Self::Deneb(_)
             | Self::Electra(_)
             | Self::Fulu(_) => Err(BeaconStateError::IncorrectStateVariant),
-            Self::Gloas(body) => Ok(&body.signed_execution_payload_bid.message),
-            Self::Heze(body) => Ok(&body.signed_execution_payload_bid.message),
-            Self::Izar(body) => Ok(&body.signed_execution_payload_bid.message),
+            Self::Gloas(body) => Ok((&body.signed_execution_payload_bid).into()),
+            Self::Heze(body) => Ok((&body.signed_execution_payload_bid).into()),
+            Self::Izar(body) => Ok(body.signed_execution_payload_bid.as_ref().into()),
         }
     }
 
@@ -886,10 +875,10 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
         }
     }
 
-    /// The bid message of a Gloas or later block, without its signature.
-    pub fn execution_payload_bid_mut(
+    /// The bid of a Gloas or later block.
+    pub fn signed_execution_payload_bid_mut(
         &mut self,
-    ) -> Result<&mut ExecutionPayloadBid<E>, BeaconStateError> {
+    ) -> Result<SignedExecutionPayloadBidRefMut<'_, E>, BeaconStateError> {
         match self {
             Self::Base(_)
             | Self::Altair(_)
@@ -898,11 +887,15 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
             | Self::Deneb(_)
             | Self::Electra(_)
             | Self::Fulu(_) => Err(BeaconStateError::IncorrectStateVariant),
-            Self::Gloas(body) => Ok(&mut body.signed_execution_payload_bid.message),
-            Self::Heze(body) => Ok(&mut body.signed_execution_payload_bid.message),
-            Self::Izar(body) => {
-                Ok(&mut Arc::make_mut(&mut body.signed_execution_payload_bid).message)
-            }
+            Self::Gloas(body) => Ok(SignedExecutionPayloadBidRefMut::Base(
+                &mut body.signed_execution_payload_bid,
+            )),
+            Self::Heze(body) => Ok(SignedExecutionPayloadBidRefMut::Base(
+                &mut body.signed_execution_payload_bid,
+            )),
+            Self::Izar(body) => Ok(SignedExecutionPayloadBidRefMut::Izar(Arc::make_mut(
+                &mut body.signed_execution_payload_bid,
+            ))),
         }
     }
 }

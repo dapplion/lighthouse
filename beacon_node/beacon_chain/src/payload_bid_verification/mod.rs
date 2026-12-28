@@ -10,6 +10,7 @@
 //!    GossipVerifiedPayloadBid -------> Insert into GossipVerifiedPayloadBidCache
 //! ```
 
+use state_processing::per_block_processing::signature_sets::Error as SignatureSetError;
 use types::{BeaconStateError, ExecutionBlockHash, Hash256, Slot};
 
 pub mod direct_verified_bid;
@@ -113,5 +114,15 @@ impl std::fmt::Display for PayloadBidError {
 impl From<BeaconStateError> for PayloadBidError {
     fn from(e: BeaconStateError) -> Self {
         PayloadBidError::BeaconStateError(e)
+    }
+}
+
+impl From<SignatureSetError> for PayloadBidError {
+    fn from(e: SignatureSetError) -> Self {
+        if let SignatureSetError::BeaconStateError(e) = e {
+            e.into()
+        } else {
+            PayloadBidError::BadSignature
+        }
     }
 }

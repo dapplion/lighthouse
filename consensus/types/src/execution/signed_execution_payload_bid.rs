@@ -1,62 +1,109 @@
 use crate::execution::ExecutionPayloadBid;
-use crate::{EthSpec, ForkName, ForkVersionDecode};
+use crate::{BeaconStateError, EthSpec, ForkName, ForkVersionDecode};
 use bls::Signature;
-use context_deserialize::context_deserialize;
+use context_deserialize::{ContextDeserialize, context_deserialize};
 use educe::Educe;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use ssz::Decode;
 use ssz_derive::{Decode, Encode};
+use std::sync::Arc;
+use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 use xmss::XmssSignature;
 
-#[derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe)]
+#[superstruct(
+    variants(Base, Izar),
+    variant_attributes(
+        derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe),
+        cfg_attr(
+            feature = "arbitrary",
+            derive(arbitrary::Arbitrary),
+            arbitrary(bound = "E: EthSpec")
+        ),
+        educe(PartialEq, Hash),
+        serde(bound = "E: EthSpec"),
+        context_deserialize(ForkName),
+    ),
+    cast_error(
+        ty = "BeaconStateError",
+        expr = "BeaconStateError::IncorrectStateVariant"
+    ),
+    partial_getter_error(
+        ty = "BeaconStateError",
+        expr = "BeaconStateError::IncorrectStateVariant"
+    )
+)]
+#[derive(TreeHash, Debug, Clone, Encode, Serialize, Educe)]
 #[cfg_attr(
     feature = "arbitrary",
     derive(arbitrary::Arbitrary),
     arbitrary(bound = "E: EthSpec")
 )]
 #[educe(PartialEq, Hash)]
-#[serde(bound = "E: EthSpec")]
-#[context_deserialize(ForkName)]
+#[serde(bound = "E: EthSpec", untagged)]
+#[tree_hash(enum_behaviour = "transparent")]
+#[ssz(enum_behaviour = "transparent")]
 // https://github.com/ethereum/consensus-specs/blob/master/specs/gloas/beacon-chain.md#signedexecutionpayloadbid
 pub struct SignedExecutionPayloadBid<E: EthSpec> {
     pub message: ExecutionPayloadBid<E>,
+    #[superstruct(only(Base))]
     pub signature: Signature,
-}
-
-/// [Modified in Izar:EIP8530]
-#[derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe)]
-#[cfg_attr(
-    feature = "arbitrary",
-    derive(arbitrary::Arbitrary),
-    arbitrary(bound = "E: EthSpec")
-)]
-#[educe(PartialEq, Hash)]
-#[serde(bound = "E: EthSpec")]
-#[context_deserialize(ForkName)]
-pub struct SignedExecutionPayloadBidIzar<E: EthSpec> {
-    pub message: ExecutionPayloadBid<E>,
-    pub signature: XmssSignature,
+    /// [Modified in Izar:EIP8530]
+    ///
+    /// In an `Arc`, so that the bids of older forks do not grow.
+    #[superstruct(only(Izar), partial_getter(rename = "signature_izar"))]
+    pub signature: Arc<XmssSignature>,
 }
 
 impl<E: EthSpec> SignedExecutionPayloadBid<E> {
     pub fn epoch(&self) -> crate::Epoch {
-        self.message.slot.epoch(E::slots_per_epoch())
+        self.to_ref().epoch()
     }
 
     pub fn slot(&self) -> crate::Slot {
-        self.message.slot
+        self.to_ref().slot()
     }
 
+    pub fn num_blobs_expected(&self) -> usize {
+        self.to_ref().num_blobs_expected()
+    }
+}
+
+impl<E: EthSpec> SignedExecutionPayloadBidRef<'_, E> {
+    pub fn epoch(&self) -> crate::Epoch {
+        self.message().slot.epoch(E::slots_per_epoch())
+    }
+
+    pub fn slot(&self) -> crate::Slot {
+        self.message().slot
+    }
+
+    pub fn num_blobs_expected(&self) -> usize {
+        self.message().blob_kzg_commitments.len()
+    }
+
+    pub fn clone_as_signed_bid(self) -> SignedExecutionPayloadBid<E> {
+        match self {
+            Self::Base(bid) => bid.clone().into(),
+            Self::Izar(bid) => bid.clone().into(),
+        }
+    }
+
+    /// Returns `true` if the signature is the one that a self-build bid must have.
+    pub fn has_self_build_signature(self) -> bool {
+        match self {
+            Self::Base(bid) => bid.signature.is_infinity(),
+            Self::Izar(bid) => *bid.signature == XmssSignature::empty(),
+        }
+    }
+}
+
+impl<E: EthSpec> SignedExecutionPayloadBidBase<E> {
     pub fn empty() -> Self {
         Self {
             message: ExecutionPayloadBid::default(),
             signature: Signature::empty(),
         }
-    }
-
-    pub fn num_blobs_expected(&self) -> usize {
-        self.message.blob_kzg_commitments.len()
     }
 }
 
@@ -65,7 +112,7 @@ impl<E: EthSpec> SignedExecutionPayloadBidIzar<E> {
     pub fn empty() -> Self {
         Self {
             message: ExecutionPayloadBid::default(),
-            signature: XmssSignature::empty(),
+            signature: Arc::new(XmssSignature::empty()),
         }
     }
 }
@@ -77,7 +124,24 @@ impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadBid<E> {
                 "unsupported fork for SignedExecutionPayloadBid: {fork_name}"
             )));
         }
-        Self::from_ssz_bytes(bytes)
+        if fork_name.izar_enabled() {
+            SignedExecutionPayloadBidIzar::from_ssz_bytes(bytes).map(Self::Izar)
+        } else {
+            SignedExecutionPayloadBidBase::from_ssz_bytes(bytes).map(Self::Base)
+        }
+    }
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedExecutionPayloadBid<E> {
+    fn context_deserialize<D>(deserializer: D, context: ForkName) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        if context.izar_enabled() {
+            SignedExecutionPayloadBidIzar::deserialize(deserializer).map(Self::Izar)
+        } else {
+            SignedExecutionPayloadBidBase::deserialize(deserializer).map(Self::Base)
+        }
     }
 }
 
@@ -86,7 +150,7 @@ mod tests {
     use super::*;
     use crate::Spec;
 
-    ssz_and_tree_hash_tests!(SignedExecutionPayloadBid<Spec>);
+    ssz_and_tree_hash_tests!(SignedExecutionPayloadBidBase<Spec>);
 
     mod izar {
         use super::*;

@@ -12,7 +12,7 @@ use types::{
     BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256, InconsistentFork,
     IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation, ProposerSlashing,
     SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
-    SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBid,
+    SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBidRef,
     SignedProposerPreferences, SignedRoot, SignedVoluntaryExit, SigningData, Slot, SyncAggregate,
     SyncAggregatorSelectionData, consts::gloas::BUILDER_INDEX_SELF_BUILD,
 };
@@ -441,13 +441,19 @@ where
 pub fn execution_payload_bid_signature_set<'a, E, F>(
     state: &'a BeaconState<E>,
     get_builder_pubkey: F,
-    signed_execution_payload_bid: &'a SignedExecutionPayloadBid<E>,
+    signed_execution_payload_bid: SignedExecutionPayloadBidRef<'a, E>,
     spec: &'a ChainSpec,
 ) -> Result<Option<SignatureSet<'a>>>
 where
     E: EthSpec,
     F: Fn(BuilderIndex) -> Option<Cow<'a, PublicKey>>,
 {
+    let signed_execution_payload_bid = match signed_execution_payload_bid {
+        SignedExecutionPayloadBidRef::Base(signed_bid) => signed_bid,
+        SignedExecutionPayloadBidRef::Izar(_) => {
+            return Err(BeaconStateError::MissingForIzar("builder XMSS keys").into());
+        }
+    };
     let execution_payload_bid = &signed_execution_payload_bid.message;
     let builder_index = execution_payload_bid.builder_index;
     if builder_index == BUILDER_INDEX_SELF_BUILD {

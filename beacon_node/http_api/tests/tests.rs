@@ -56,8 +56,8 @@ use types::ApplicationDomain;
 use types::{
     Address, Builder, Domain, EthSpec, ExecutionBlockHash, ExecutionPayloadBid, Hash256,
     ProposerPreferences, RelativeEpoch, SelectionProof, SignedExecutionPayloadBid,
-    SignedExecutionPayloadEnvelope, SignedProposerPreferences, SignedRoot, SingleAttestation, Slot,
-    Spec,
+    SignedExecutionPayloadBidBase, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
+    SignedRoot, SingleAttestation, Slot, Spec,
     attestation::AttestationBase,
     consts::gloas::{BUILDER_INDEX_SELF_BUILD, PAYLOAD_BUILDER_VERSION},
 };
@@ -4354,10 +4354,11 @@ impl ApiTester {
             execution_requests_root: Hash256::zero(),
         };
 
-        let signed = SignedExecutionPayloadBid {
+        let signed = SignedExecutionPayloadBidBase {
             message: bid,
             signature: bls::Signature::empty(),
-        };
+        }
+        .into();
 
         (signed, fork_name)
     }
@@ -10372,9 +10373,9 @@ impl ApiTester {
             slot: next_slot,
             execution_optimistic: false,
             builder_index: bid.as_ref().map(|bid| Quoted {
-                value: bid.message.builder_index,
+                value: bid.message().builder_index,
             }),
-            block_hash: bid.map(|bid| bid.message.block_hash),
+            block_hash: bid.map(|bid| bid.message().block_hash),
         });
 
         let expected_head = EventKind::Head(SseHead {
@@ -10458,8 +10459,8 @@ impl ApiTester {
             .data;
 
         let signed_bid = block.body().signed_execution_payload_bid().unwrap();
-        let expected_builder_index = signed_bid.message.builder_index;
-        let expected_block_hash = signed_bid.message.block_hash;
+        let expected_builder_index = signed_bid.message().builder_index;
+        let expected_block_hash = signed_bid.message().block_hash;
         assert_eq!(expected_builder_index, BUILDER_INDEX_SELF_BUILD);
         let signed_block = block
             .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)

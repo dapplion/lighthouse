@@ -568,7 +568,11 @@ pub fn process_parent_execution_payload<E: EthSpec, Payload: AbstractExecPayload
     block: BeaconBlockRef<'_, E, Payload>,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    let bid_parent_block_hash = block.body().execution_payload_bid()?.parent_block_hash;
+    let bid_parent_block_hash = block
+        .body()
+        .signed_execution_payload_bid()?
+        .message()
+        .parent_block_hash;
     let parent_bid = state.latest_execution_payload_bid()?;
     let requests = block.body().parent_execution_requests()?;
 
@@ -763,12 +767,12 @@ pub fn settle_builder_payment<E: EthSpec>(
 
 pub fn process_execution_payload_bid<E: EthSpec>(
     state: &mut BeaconState<E>,
-    signed_bid: &SignedExecutionPayloadBid<E>,
+    signed_bid: SignedExecutionPayloadBidRef<'_, E>,
     verify_signatures: VerifySignatures,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
     // Verify the bid signature
-    let bid = &signed_bid.message;
+    let bid = signed_bid.message();
     let amount = bid.value;
     let builder_index = bid.builder_index;
 
@@ -779,7 +783,7 @@ pub fn process_execution_payload_bid<E: EthSpec>(
             ExecutionPayloadBidInvalid::SelfBuildNonZeroAmount.into()
         );
         block_verify!(
-            signed_bid.signature.is_infinity(),
+            signed_bid.has_self_build_signature(),
             ExecutionPayloadBidInvalid::BadSignature.into()
         );
     } else {

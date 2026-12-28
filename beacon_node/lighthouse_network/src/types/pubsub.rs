@@ -664,7 +664,8 @@ impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
                 write!(
                     f,
                     "Execution payload bid: slot: {:?} value: {:?}",
-                    data.message.slot, data.message.value
+                    data.message().slot,
+                    data.message().value
                 )
             }
             PubsubMessage::ProposerPreferences(data) => {
@@ -699,8 +700,8 @@ mod tests {
     use types::data::{CellBitmap, PartialDataColumnSidecarGloas};
     use types::{
         BeaconBlock, ChainSpec, Epoch, EthSpec, ForkName, LightClientFinalityUpdateFulu,
-        LightClientHeaderFulu, LightClientOptimisticUpdateFulu, Slot, Spec, SyncAggregate,
-        data::DataColumnSubnetId,
+        LightClientHeaderFulu, LightClientOptimisticUpdateFulu, SignedExecutionPayloadBidBase,
+        Slot, Spec, SyncAggregate, data::DataColumnSubnetId,
     };
 
     type E = Spec;
@@ -808,14 +809,14 @@ mod tests {
             for message_slot in [last_pre_gloas_slot, gloas_slot] {
                 let mut preferences = SignedProposerPreferences::empty();
                 preferences.message.proposal_slot = message_slot;
-                let mut bid = SignedExecutionPayloadBid::<E>::empty();
+                let mut bid = SignedExecutionPayloadBidBase::<E>::empty();
                 bid.message.slot = message_slot;
 
                 let expected_digest =
                     fork_context.context_bytes(message_slot.epoch(E::slots_per_epoch()));
                 for message in [
                     PubsubMessage::<E>::ProposerPreferences(Arc::new(preferences)),
-                    PubsubMessage::ExecutionPayloadBid(Box::new(bid)),
+                    PubsubMessage::ExecutionPayloadBid(Box::new(bid.into())),
                 ] {
                     assert_eq!(
                         message.topics(GossipEncoding::default(), &fork_context)[0].fork_digest,

@@ -67,8 +67,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         } else if block.slot() == self.spec.genesis_slot {
             let bid = block
                 .body()
-                .execution_payload_bid()
-                .map_err(BeaconChainError::BeaconStateError)?;
+                .signed_execution_payload_bid()
+                .map_err(BeaconChainError::BeaconStateError)?
+                .message();
             self.observed_execution_payloads
                 .insert(bid.parent_block_hash, bid.gas_limit);
             let _ = self

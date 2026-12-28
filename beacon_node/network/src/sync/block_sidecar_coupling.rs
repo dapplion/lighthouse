@@ -614,12 +614,12 @@ mod tests {
     }
 
     fn matching_envelope(block: &SignedBeaconBlock<E>) -> Arc<SignedExecutionPayloadEnvelope<E>> {
-        let bid = &block
+        let bid = block
             .message()
             .body()
             .signed_execution_payload_bid()
             .expect("Gloas block should have payload bid")
-            .message;
+            .message();
         let mut envelope = SignedExecutionPayloadEnvelope {
             message: ExecutionPayloadEnvelope::empty(),
             signature: Signature::empty(),
@@ -656,12 +656,12 @@ mod tests {
                 .unwrap();
                 // Commit the (random) bid to the empty execution requests carried by
                 // `matching_envelope`, so the envelope passes `verify_envelope_consistency`.
-                if let Ok(bid) = block
+                if let Ok(mut bid) = block
                     .message_mut()
                     .body_mut()
                     .signed_execution_payload_bid_mut()
                 {
-                    bid.message.execution_requests_root =
+                    bid.message_mut().execution_requests_root =
                         ExecutionRequestsGloas::<E>::default().tree_hash_root();
                 }
                 // The bid mutation changed the block root; re-point the columns at the mutated

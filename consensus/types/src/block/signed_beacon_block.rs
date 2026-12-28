@@ -484,8 +484,8 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             .or_else(|_| {
                 self.message()
                     .body()
-                    .execution_payload_bid()
-                    .map(|bid| bid.blob_kzg_commitments.len())
+                    .signed_execution_payload_bid()
+                    .map(|bid| bid.message().blob_kzg_commitments.len())
             })
             .unwrap_or(0)
     }
@@ -505,8 +505,8 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
     pub fn payload_bid_block_hash(&self) -> Result<ExecutionBlockHash, BeaconStateError> {
         self.message()
             .body()
-            .execution_payload_bid()
-            .map(|bid| bid.block_hash)
+            .signed_execution_payload_bid()
+            .map(|bid| bid.message().block_hash)
     }
 
     /// Convenience accessor for the block's bid's `parent_block_hash`.
@@ -515,8 +515,8 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
     pub fn payload_bid_parent_block_hash(&self) -> Result<ExecutionBlockHash, BeaconStateError> {
         self.message()
             .body()
-            .execution_payload_bid()
-            .map(|bid| bid.parent_block_hash)
+            .signed_execution_payload_bid()
+            .map(|bid| bid.message().parent_block_hash)
     }
 
     /// Check if the `parent_hash` in this block's `signed_payload_bid` matches `parent_block_hash`.
@@ -528,11 +528,11 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
     ///
     /// This function returns `false` for all blocks prior to Gloas.
     pub fn is_parent_block_full(&self, parent_block_hash: ExecutionBlockHash) -> bool {
-        let Ok(bid) = self.message().body().execution_payload_bid() else {
+        let Ok(signed_payload_bid) = self.message().body().signed_execution_payload_bid() else {
             // Prior to Gloas.
             return false;
         };
-        bid.parent_block_hash == parent_block_hash
+        signed_payload_bid.message().parent_block_hash == parent_block_hash
     }
 }
 

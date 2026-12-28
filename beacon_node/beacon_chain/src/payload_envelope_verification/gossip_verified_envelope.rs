@@ -455,9 +455,10 @@ impl<T: BeaconChainTypes> GossipVerifiedEnvelope<T> {
         let execution_bid = block
             .message()
             .body()
-            .execution_payload_bid()
+            .signed_execution_payload_bid()
             // A block from before Gloas has no bid, so it has no envelope.
-            .map_err(|_| EnvelopeError::ForkMismatch)?;
+            .map_err(|_| EnvelopeError::ForkMismatch)?
+            .message();
 
         verify_envelope_consistency(envelope, &block, execution_bid, latest_finalized_slot)?;
         verify_payload_timestamp(envelope, block_slot, ctx)?;
@@ -694,8 +695,8 @@ mod tests {
         Address, BeaconBlock, BeaconBlockBodyGloas, BeaconBlockGloas, BuilderDepositRequest,
         BuilderExitRequest, ConsolidationRequest, Eth1Data, EthSpec, ExecutionBlockHash,
         ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionPayloadGloas,
-        ExecutionRequestsGloas, Graffiti, Hash256, SignedBeaconBlock, SignedExecutionPayloadBid,
-        Slot, Spec, SyncAggregate, Withdrawal, WithdrawalRequest,
+        ExecutionRequestsGloas, Graffiti, Hash256, SignedBeaconBlock,
+        SignedExecutionPayloadBidBase, Slot, Spec, SyncAggregate, Withdrawal, WithdrawalRequest,
     };
 
     use super::verify_envelope_consistency;
@@ -744,7 +745,7 @@ mod tests {
                 sync_aggregate: SyncAggregate::empty(),
                 bls_to_execution_changes: ProgressiveVariableList::empty(),
                 parent_execution_requests: ExecutionRequestsGloas::default(),
-                signed_execution_payload_bid: SignedExecutionPayloadBid::empty(),
+                signed_execution_payload_bid: SignedExecutionPayloadBidBase::empty(),
                 payload_attestations: ProgressiveVariableList::empty(),
                 _phantom: PhantomData,
             },

@@ -521,7 +521,7 @@ impl TestRig {
                 bundle
                     .commitments
                     .iter()
-                    .eq(bid.message.blob_kzg_commitments.iter())
+                    .eq(bid.message().blob_kzg_commitments.iter())
             })
             .expect("the mock EL should hold the blobs of the next block")
             .blobs
@@ -2550,7 +2550,7 @@ async fn rpc_columns_notify_after_deferred_envelope_import() {
                 bundle
                     .commitments
                     .iter()
-                    .eq(bid.message.blob_kzg_commitments.iter())
+                    .eq(bid.message().blob_kzg_commitments.iter())
             })
             .expect("blobs for next block")
             .blobs
@@ -2802,7 +2802,7 @@ async fn reconstructed_columns_notify_after_deferred_envelope_import() {
                 bundle
                     .commitments
                     .iter()
-                    .eq(bid.message.blob_kzg_commitments.iter())
+                    .eq(bid.message().blob_kzg_commitments.iter())
             })
             .expect("blobs for next block")
             .blobs

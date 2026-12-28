@@ -45,7 +45,7 @@ pub fn verify_direct_bid<E: EthSpec>(
     state: &BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), PayloadBidError> {
-    let bid = &signed_bid.message;
+    let bid = signed_bid.message();
 
     // The bid must be for exactly the slot being produced.
     if bid.slot != proposal_slot {
@@ -105,10 +105,9 @@ pub fn verify_direct_bid<E: EthSpec>(
     execution_payload_bid_signature_set(
         state,
         |i| get_builder_pubkey_from_state(state, i),
-        signed_bid,
+        signed_bid.to_ref(),
         spec,
-    )
-    .map_err(|_| PayloadBidError::BadSignature)?
+    )?
     .ok_or(PayloadBidError::BadSignature)?
     .verify()
     .then_some(())
@@ -122,7 +121,8 @@ mod tests {
     use super::*;
     use bls::Signature;
     use types::{
-        Address, ExecutionPayloadBid, ProposerPreferences, SignedExecutionPayloadBid, Spec,
+        Address, ExecutionPayloadBid, ProposerPreferences, SignedExecutionPayloadBid,
+        SignedExecutionPayloadBidBase, Spec,
     };
 
     type E = Spec;
@@ -153,7 +153,7 @@ mod tests {
         parent_block_root: Hash256,
         prev_randao: Hash256,
     ) -> SignedExecutionPayloadBid<E> {
-        SignedExecutionPayloadBid {
+        SignedExecutionPayloadBidBase {
             message: ExecutionPayloadBid {
                 slot,
                 parent_block_hash,
@@ -163,6 +163,7 @@ mod tests {
             },
             signature: Signature::empty(),
         }
+        .into()
     }
 
     #[test]
@@ -283,8 +284,8 @@ mod tests {
             Hash256::ZERO,
             Hash256::ZERO,
         );
-        bid.message.block_hash = executed_ancestor;
-        bid.message.gas_limit = EXECUTED_ANCESTOR_GAS_LIMIT;
+        bid.message_mut().block_hash = executed_ancestor;
+        bid.message_mut().gas_limit = EXECUTED_ANCESTOR_GAS_LIMIT;
         let result = verify_direct_bid(
             &bid,
             Slot::new(1),
@@ -313,7 +314,7 @@ mod tests {
             Hash256::ZERO,
             Hash256::ZERO,
         );
-        bid.message.gas_limit = EXECUTED_ANCESTOR_GAS_LIMIT * 2;
+        bid.message_mut().gas_limit = EXECUTED_ANCESTOR_GAS_LIMIT * 2;
         let result = verify_direct_bid(
             &bid,
             Slot::new(1),
@@ -339,10 +340,10 @@ mod tests {
             Hash256::ZERO,
             Hash256::ZERO,
         );
-        bid.message.gas_limit = EXECUTED_ANCESTOR_GAS_LIMIT;
+        bid.message_mut().gas_limit = EXECUTED_ANCESTOR_GAS_LIMIT;
         // A default (zero) `block_hash` would equal the zero parent hash and trip the
         // block-hash-equals-parent rejection before the checks this test targets.
-        bid.message.block_hash = ExecutionBlockHash::repeat_byte(1);
+        bid.message_mut().block_hash = ExecutionBlockHash::repeat_byte(1);
         let result = verify_direct_bid(
             &bid,
             Slot::new(1),

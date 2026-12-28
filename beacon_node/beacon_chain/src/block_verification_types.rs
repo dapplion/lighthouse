@@ -153,8 +153,9 @@ impl<E: EthSpec> RangeSyncBlock<E> {
             let execution_bid = block
                 .message()
                 .body()
-                .execution_payload_bid()
-                .map_err(|e| format!("missing signed_execution_payload_bid: {e:?}"))?;
+                .signed_execution_payload_bid()
+                .map_err(|e| format!("missing signed_execution_payload_bid: {e:?}"))?
+                .message();
             // Skip the finalized-slot check; range sync imports historical (finalized) blocks.
             let latest_finalized_slot = Slot::new(0);
             verify_envelope_consistency(

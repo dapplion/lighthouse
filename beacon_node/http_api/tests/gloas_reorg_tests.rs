@@ -821,7 +821,7 @@ pub async fn proposer_boost_re_org_test(
             .body()
             .signed_execution_payload_bid()
             .unwrap()
-            .message
+            .message()
             .block_hash
     };
     let exec_parent_hash = |block: BeaconBlockRef<E>| -> ExecutionBlockHash {
@@ -829,7 +829,7 @@ pub async fn proposer_boost_re_org_test(
             .body()
             .signed_execution_payload_bid()
             .unwrap()
-            .message
+            .message()
             .parent_block_hash
     };
 

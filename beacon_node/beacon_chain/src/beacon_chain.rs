@@ -3848,7 +3848,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .any(|c| matches!(c.as_ref(), DataColumnSidecar::Gloas(_)))
         {
             let bid = self.get_or_load_gloas_payload_bid(block_root).await?;
-            let block_slot = bid.message.slot;
+            let block_slot = bid.message().slot;
             if let Some(column) = custody_columns.iter().find(|c| c.slot() != block_slot) {
                 return Err(BlockError::DataColumnSlotMismatch {
                     column_index: *column.index(),
@@ -5288,15 +5288,15 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             };
 
             // The bid is present on Gloas and later blocks, but not on earlier forks.
-            let bid = block.body().execution_payload_bid().ok();
+            let bid = block.body().signed_execution_payload_bid().ok();
             event_handler.register(EventKind::Block(SseBlock {
                 slot: block.slot(),
                 block: block_root,
                 execution_optimistic,
                 builder_index: bid.as_ref().map(|bid| Quoted {
-                    value: bid.builder_index,
+                    value: bid.message().builder_index,
                 }),
-                block_hash: bid.map(|bid| bid.block_hash),
+                block_hash: bid.map(|bid| bid.message().block_hash),
             }));
         }
 
