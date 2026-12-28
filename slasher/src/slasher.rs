@@ -92,8 +92,8 @@ impl<E: EthSpec> Slasher<E> {
     }
 
     /// Accept a block from the network and queue it for processing.
-    pub fn accept_block_header(&self, block_header: SignedBeaconBlockHeader) {
-        match block_header {
+    pub fn accept_block_header(&self, block_header: impl Into<SignedBeaconBlockHeader>) {
+        match block_header.into() {
             SignedBeaconBlockHeader::Base(block_header) => self.block_queue.queue(block_header),
             SignedBeaconBlockHeader::Izar(_) => {
                 error!("The slasher does not store Izar block headers yet, block ignored")

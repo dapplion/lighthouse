@@ -29,14 +29,15 @@ use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
 use types::{
     Address, Attestation, AttestationError, AttestationGloas, AttesterSlashing,
     AttesterSlashingGloas, BeaconBlock, BeaconBlockBodyGloas, BeaconBlockBodyHeze,
-    BeaconBlockGloas, BeaconBlockHeze, BeaconState, BeaconStateError, BlobsList, BuilderIndex,
-    Deposit, Eth1Data, EthSpec, ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadEnvelope,
-    ExecutionRequestsGloas, ExecutionRequestsRef, FullPayload, Graffiti, Hash256,
-    IndexedAttestation, KzgProofs, PayloadAttestation, ProposerSlashing, RelativeEpoch,
-    SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBid,
-    SignedExecutionPayloadBidBase, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeSummary, SignedProposerPreferences, SignedVoluntaryExit, Slot,
-    SyncAggregate, Uint256, Withdrawal, Withdrawals,
+    BeaconBlockBodyIzar, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockIzar, BeaconState,
+    BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec, ExecutionBlockHash,
+    ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequestsGloas, ExecutionRequestsRef,
+    FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs, PayloadAttestation,
+    ProposerSlashing, RelativeEpoch, SignedBeaconBlock, SignedBlsToExecutionChange,
+    SignedExecutionPayloadBid, SignedExecutionPayloadBidBase, SignedExecutionPayloadBidIzar,
+    SignedExecutionPayloadEnvelope, SignedExecutionPayloadEnvelopeSummary,
+    SignedProposerPreferences, SignedVoluntaryExit, Slot, SyncAggregate, Uint256, VrfProof,
+    Withdrawal, Withdrawals,
 };
 
 use builder_client::BidRequestContext;
@@ -91,7 +92,7 @@ pub struct PartialBeaconBlock<E: EthSpec> {
     slot: Slot,
     proposer_index: u64,
     parent_root: Hash256,
-    randao_reveal: Signature,
+    randao_reveal: RandaoReveal,
     eth1_data: Eth1Data,
     graffiti: Graffiti,
     proposer_slashings: Vec<ProposerSlashing>,
@@ -117,16 +118,44 @@ pub struct LocalBuildResult<E: EthSpec> {
     pub should_override_builder: bool,
 }
 
-fn izar_not_implemented() -> BlockProductionError {
-    BlockProductionError::IzarNotImplemented(
-        "Izar blocks need a VRF reveal and an operation pool of XMSS messages".to_owned(),
-    )
+/// The RANDAO reveal of the proposer: a BLS signature, or a VRF proof from Izar onwards.
+pub enum RandaoReveal {
+    Bls(Signature),
+    Vrf(VrfProof),
+}
+
+impl RandaoReveal {
+    fn bls(self) -> Result<Signature, BlockProductionError> {
+        match self {
+            Self::Bls(reveal) => Ok(reveal),
+            Self::Vrf(_) => Err(BlockProductionError::IncorrectRandaoReveal),
+        }
+    }
+
+    fn vrf(self) -> Result<VrfProof, BlockProductionError> {
+        match self {
+            Self::Bls(_) => Err(BlockProductionError::IncorrectRandaoReveal),
+            Self::Vrf(reveal) => Ok(reveal),
+        }
+    }
+}
+
+impl From<Signature> for RandaoReveal {
+    fn from(reveal: Signature) -> Self {
+        Self::Bls(reveal)
+    }
+}
+
+impl From<VrfProof> for RandaoReveal {
+    fn from(reveal: VrfProof) -> Self {
+        Self::Vrf(reveal)
+    }
 }
 
 impl<T: BeaconChainTypes> BeaconChain<T> {
     pub async fn produce_block_with_verification_gloas(
         self: &Arc<Self>,
-        randao_reveal: Signature,
+        randao_reveal: impl Into<RandaoReveal>,
         slot: Slot,
         graffiti_settings: GraffitiSettings,
         verification: ProduceBlockVerification,
@@ -183,11 +212,13 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         parent_payload_status: PayloadStatus,
         parent_envelope: Option<Arc<SignedExecutionPayloadEnvelopeSummary<T::EthSpec>>>,
         produce_at_slot: Slot,
-        randao_reveal: Signature,
+        randao_reveal: impl Into<RandaoReveal>,
         graffiti_settings: GraffitiSettings,
         verification: ProduceBlockVerification,
         builder_config: BuilderConfig,
     ) -> Result<BlockProductionResult<T::EthSpec>, BlockProductionError> {
+        let randao_reveal = randao_reveal.into();
+
         debug!(
             slot = %produce_at_slot,
             direct_builders = builder_config.builders.len(),
@@ -412,7 +443,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         state_root_opt: Option<Hash256>,
         parent_root: Hash256,
         produce_at_slot: Slot,
-        randao_reveal: Signature,
+        randao_reveal: RandaoReveal,
         graffiti: Graffiti,
         parent_execution_requests: &ExecutionRequestsGloas<T::EthSpec>,
         should_build_on_full: bool,
@@ -546,7 +577,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let attester_slashings = attester_slashings
             .into_iter()
             .map(|a| {
-                Ok(Some(match a {
+                Ok(match a {
                     // Convert pre-Gloas slashings into the Gloas type. The SSZ bytes are the same,
                     // only the hash tree root differs.
                     AttesterSlashing::Base(a) => AttesterSlashingGloas {
@@ -558,21 +589,19 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         attestation_2: IndexedAttestation::Electra(a.attestation_2).to_gloas()?,
                     },
                     AttesterSlashing::Gloas(a) => a,
-                    // Izar slashings cannot be included in pre-Izar blocks.
-                    AttesterSlashing::Izar(_) => {
-                        warn!("Dropping Izar attester slashing in pre-Izar block production");
-                        return Ok(None);
-                    }
-                }))
+                    AttesterSlashing::Izar(a) => AttesterSlashingGloas {
+                        attestation_1: IndexedAttestation::Izar(a.attestation_1).to_gloas()?,
+                        attestation_2: IndexedAttestation::Izar(a.attestation_2).to_gloas()?,
+                    },
+                })
             })
-            .filter_map(Result::transpose)
             .collect::<Result<Vec<_>, AttestationError>>()
             .map_err(BlockProductionError::AttestationError)?;
 
         let attestations = attestations
             .into_iter()
             .filter_map(|a| match a {
-                Attestation::Base(_) => None,
+                Attestation::Base(_) | Attestation::Izar(_) => None,
                 // Convert Electra attestations left over from before the fork into the Gloas
                 // type. The SSZ bytes are the same, only the hash tree root differs.
                 // TODO(post-gloas): remove this conversion once mainnet has forked to Gloas.
@@ -589,10 +618,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     committee_bits: a.committee_bits,
                 }),
                 Attestation::Gloas(a) => Some(a),
-                Attestation::Izar(_) => {
-                    warn!("Dropping Izar attestation in pre-Izar block production");
-                    None
-                }
             })
             .collect::<Vec<_>>();
 
@@ -700,7 +725,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let BidCandidate {
             signed_bid, source, ..
         } = winning_bid;
-        let signed_execution_payload_bid = signed_bid.as_base()?.clone();
         // `payload_data` (`Some` only for a local build) drives envelope construction below.
         let payload_data = match source {
             BidSource::Local { payload_data, .. } => Some(*payload_data),
@@ -742,7 +766,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 parent_root,
                 state_root: Hash256::ZERO,
                 body: BeaconBlockBodyGloas {
-                    randao_reveal,
+                    randao_reveal: randao_reveal.bls()?,
                     eth1_data,
                     graffiti,
                     // The operation list lengths are bounded by the op pool packing limits above.
@@ -762,7 +786,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     )
                     .map_err(BlockProductionError::SszTypesError)?,
                     parent_execution_requests,
-                    signed_execution_payload_bid,
+                    signed_execution_payload_bid: signed_bid.as_base()?.clone(),
                     payload_attestations: ProgressiveVariableList::try_from_iter(
                         payload_attestations,
                     )
@@ -776,7 +800,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 parent_root,
                 state_root: Hash256::ZERO,
                 body: BeaconBlockBodyHeze {
-                    randao_reveal,
+                    randao_reveal: randao_reveal.bls()?,
                     eth1_data,
                     graffiti,
                     // The operation list lengths are bounded by the op pool packing limits above.
@@ -796,7 +820,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     )
                     .map_err(BlockProductionError::SszTypesError)?,
                     parent_execution_requests,
-                    signed_execution_payload_bid,
+                    signed_execution_payload_bid: signed_bid.as_base()?.clone(),
                     payload_attestations: ProgressiveVariableList::try_from_iter(
                         payload_attestations,
                     )
@@ -804,7 +828,23 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     _phantom: PhantomData::<FullPayload<T::EthSpec>>,
                 },
             }),
-            BeaconState::Izar(_) => return Err(izar_not_implemented()),
+            BeaconState::Izar(_) => BeaconBlock::Izar(BeaconBlockIzar {
+                slot,
+                proposer_index,
+                parent_root,
+                state_root: Hash256::ZERO,
+                body: BeaconBlockBodyIzar {
+                    randao_reveal: randao_reveal.vrf()?,
+                    graffiti,
+                    // TODO(izar): the op pool does not hold Izar operations yet.
+                    proposer_slashings: <_>::default(),
+                    attester_slashings: <_>::default(),
+                    attestations: <_>::default(),
+                    parent_execution_requests: parent_execution_requests.into(),
+                    signed_execution_payload_bid: Arc::new(signed_bid.as_izar()?.clone()),
+                    _phantom: PhantomData::<FullPayload<T::EthSpec>>,
+                },
+            }),
         };
 
         // The block is not signed here, that is the task of a validator client.
@@ -1019,12 +1059,22 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             blobs_and_proofs,
         };
 
-        Ok((
+        let signed_bid = if state.fork_name_unchecked().izar_enabled() {
+            SignedExecutionPayloadBidIzar {
+                message: bid,
+                ..SignedExecutionPayloadBidIzar::empty()
+            }
+            .into()
+        } else {
             SignedExecutionPayloadBidBase {
                 message: bid,
                 signature: Signature::infinity().map_err(BlockProductionError::BlsError)?,
             }
-            .into(),
+            .into()
+        };
+
+        Ok((
+            signed_bid,
             LocalBuildResult {
                 payload_data,
                 payload_value,

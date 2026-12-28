@@ -343,6 +343,21 @@ impl<E: EthSpec> TryFrom<&ExecutionRequestsElectra<E>> for ExecutionRequestsGloa
     }
 }
 
+impl<E: EthSpec> From<ExecutionRequestsGloas<E>> for ExecutionRequestsHeze<E> {
+    /// The registration lists, new in Heze, start empty.
+    fn from(requests: ExecutionRequestsGloas<E>) -> Self {
+        Self {
+            deposits: requests.deposits,
+            withdrawals: requests.withdrawals,
+            consolidations: requests.consolidations,
+            builder_deposits: requests.builder_deposits,
+            builder_exits: requests.builder_exits,
+            validator_pq_registrations: <_>::default(),
+            builder_pq_registrations: <_>::default(),
+        }
+    }
+}
+
 /// The prefix types for `ExecutionRequest` objects.
 #[derive(Debug, Copy, Clone)]
 pub enum RequestType {

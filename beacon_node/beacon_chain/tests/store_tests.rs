@@ -2249,16 +2249,17 @@ async fn izar_blocks_are_refused_with_explicit_errors() {
     let result = harness
         .chain
         .produce_block_with_verification_gloas(
-            Signature::empty(),
+            VrfProof::default(),
             izar_slot,
             GraffitiSettings::Unspecified,
             ProduceBlockVerification::NoVerification,
             eth2::types::BuilderConfig::empty(),
         )
         .await;
-    let Err(BlockProductionError::IzarNotImplemented(_)) = result else {
-        panic!("Izar block production must not succeed");
-    };
+    let error = result
+        .err()
+        .expect("Izar block processing is not implemented");
+    assert!(format!("{error:?}").contains("MissingForIzar"), "{error:?}");
 
     let block = harness.make_unsigned_izar_block();
     let block_root = block.canonical_root();
