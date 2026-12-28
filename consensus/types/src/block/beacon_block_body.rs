@@ -42,7 +42,8 @@ use crate::{
     },
     slashing::{
         AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas, AttesterSlashingIzar,
-        AttesterSlashingRef, ProposerSlashingBase, ProposerSlashingIzar, ProposerSlashingRef,
+        AttesterSlashingRef, ProposerSlashing, ProposerSlashingBase, ProposerSlashingIzar,
+        ProposerSlashingRef,
     },
     state::BeaconStateError,
     sync_committee::SyncAggregate,
@@ -678,8 +679,20 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
     /// Append a proposer slashing to the block body.
     pub fn proposer_slashings_push(
         &mut self,
-        slashing: ProposerSlashingBase,
+        slashing: ProposerSlashing,
     ) -> Result<(), BeaconStateError> {
+        let slashing = match slashing {
+            ProposerSlashing::Base(slashing) => slashing,
+            ProposerSlashing::Izar(slashing) => {
+                let Self::Izar(body) = self else {
+                    return Err(BeaconStateError::IncorrectStateVariant);
+                };
+                return body
+                    .proposer_slashings
+                    .push(slashing)
+                    .map_err(BeaconStateError::SszTypesError);
+            }
+        };
         match self {
             Self::Base(body) => body
                 .proposer_slashings

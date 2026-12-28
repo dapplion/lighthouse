@@ -2113,7 +2113,7 @@ impl BeaconNodeHttpClient {
     /// `POST beacon/pool/proposer_slashings`
     pub async fn post_beacon_pool_proposer_slashings(
         &self,
-        slashing: &ProposerSlashingBase,
+        slashing: &ProposerSlashing,
     ) -> Result<(), Error> {
         let mut path = self.eth_path(V1)?;
 
@@ -2131,7 +2131,7 @@ impl BeaconNodeHttpClient {
     /// `GET beacon/pool/proposer_slashings`
     pub async fn get_beacon_pool_proposer_slashings(
         &self,
-    ) -> Result<GenericResponse<Vec<ProposerSlashingBase>>, Error> {
+    ) -> Result<GenericResponse<Vec<ProposerSlashing>>, Error> {
         let mut path = self.eth_path(V1)?;
 
         path.path_segments_mut()

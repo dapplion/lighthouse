@@ -28,17 +28,17 @@ use tracing::{Instrument, debug, debug_span, error, info, instrument, trace, war
 use tree_hash::TreeHash;
 use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
 use types::{
-    Address, Attestation, AttestationError, AttestationGloas, AttestationIzar, AttesterSlashing,
-    AttesterSlashingGloas, AttesterSlashingIzar, BeaconBlock, BeaconBlockBodyGloas,
-    BeaconBlockBodyHeze, BeaconBlockBodyIzar, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockIzar,
-    BeaconState, BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec,
-    ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequestsGloas,
-    ExecutionRequestsRef, FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs,
-    PayloadAttestation, ProposerSlashingBase, RelativeEpoch, SignedBeaconBlock,
-    SignedBlsToExecutionChange, SignedExecutionPayloadBid, SignedExecutionPayloadBidBase,
-    SignedExecutionPayloadBidIzar, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeSummary, SignedProposerPreferences, SignedVoluntaryExit, Slot,
-    SyncAggregate, Uint256, VrfProof, Withdrawal, Withdrawals,
+    Address, Attestation, AttestationError, AttestationGloas, AttesterSlashing,
+    AttesterSlashingGloas, BeaconBlock, BeaconBlockBodyGloas, BeaconBlockBodyHeze,
+    BeaconBlockBodyIzar, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockIzar, BeaconState,
+    BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec, ExecutionBlockHash,
+    ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequestsGloas, ExecutionRequestsRef,
+    FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs, PayloadAttestation,
+    ProposerSlashing, RelativeEpoch, SignedBeaconBlock, SignedBlsToExecutionChange,
+    SignedExecutionPayloadBid, SignedExecutionPayloadBidBase, SignedExecutionPayloadBidIzar,
+    SignedExecutionPayloadEnvelope, SignedExecutionPayloadEnvelopeSummary,
+    SignedProposerPreferences, SignedVoluntaryExit, Slot, SyncAggregate, Uint256, VrfProof,
+    Withdrawal, Withdrawals,
 };
 
 use builder_client::BidRequestContext;
@@ -96,11 +96,9 @@ pub struct PartialBeaconBlock<E: EthSpec> {
     randao_reveal: RandaoReveal,
     eth1_data: Eth1Data,
     graffiti: Graffiti,
-    proposer_slashings: Vec<ProposerSlashingBase>,
-    attester_slashings: Vec<AttesterSlashingGloas<E>>,
-    attester_slashings_izar: Vec<AttesterSlashingIzar<E>>,
-    attestations: Vec<AttestationGloas<E>>,
-    attestations_izar: Vec<AttestationIzar<E>>,
+    proposer_slashings: Vec<ProposerSlashing>,
+    attester_slashings: Vec<AttesterSlashing<E>>,
+    attestations: Vec<Attestation<E>>,
     payload_attestations: Vec<PayloadAttestation<E>>,
     deposits: Vec<Deposit>,
     voluntary_exits: Vec<SignedVoluntaryExit>,
@@ -577,65 +575,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         self.filter_invalid_payload_attestations(&ops_state, &mut payload_attestations);
 
-        let (attester_slashings_izar, attester_slashings): (Vec<_>, Vec<_>) =
-            attester_slashings.into_iter().partition_map(|a| match a {
-                AttesterSlashing::Izar(a) => Either::Left(a),
-                AttesterSlashing::Base(_)
-                | AttesterSlashing::Electra(_)
-                | AttesterSlashing::Gloas(_) => Either::Right(a),
-            });
-        let attester_slashings = attester_slashings
-            .into_iter()
-            .map(|a| {
-                Ok(match a {
-                    // Convert pre-Gloas slashings into the Gloas type. The SSZ bytes are the same,
-                    // only the hash tree root differs.
-                    AttesterSlashing::Base(a) => AttesterSlashingGloas {
-                        attestation_1: IndexedAttestation::Base(a.attestation_1).to_gloas()?,
-                        attestation_2: IndexedAttestation::Base(a.attestation_2).to_gloas()?,
-                    },
-                    AttesterSlashing::Electra(a) => AttesterSlashingGloas {
-                        attestation_1: IndexedAttestation::Electra(a.attestation_1).to_gloas()?,
-                        attestation_2: IndexedAttestation::Electra(a.attestation_2).to_gloas()?,
-                    },
-                    AttesterSlashing::Gloas(a) => a,
-                    AttesterSlashing::Izar(a) => AttesterSlashingGloas {
-                        attestation_1: IndexedAttestation::Izar(a.attestation_1).to_gloas()?,
-                        attestation_2: IndexedAttestation::Izar(a.attestation_2).to_gloas()?,
-                    },
-                })
-            })
-            .collect::<Result<Vec<_>, AttestationError>>()
-            .map_err(BlockProductionError::AttestationError)?;
-
-        let mut attestations_izar = vec![];
-        let attestations = attestations
-            .into_iter()
-            .filter_map(|a| match a {
-                Attestation::Base(_) => None,
-                // Convert Electra attestations left over from before the fork into the Gloas
-                // type. The SSZ bytes are the same, only the hash tree root differs.
-                // TODO(post-gloas): remove this conversion once mainnet has forked to Gloas.
-                Attestation::Electra(a) => Some(AttestationGloas {
-                    aggregation_bits: ProgressiveBitList::from_bytes(
-                        a.aggregation_bits.into_bytes(),
-                    )
-                    .inspect_err(
-                        |e| warn!(error = ?e, "Dropping attestation with invalid aggregation bits"),
-                    )
-                    .ok()?,
-                    data: a.data,
-                    signature: a.signature,
-                    committee_bits: a.committee_bits,
-                }),
-                Attestation::Gloas(a) => Some(a),
-                Attestation::Izar(a) => {
-                    attestations_izar.push(a);
-                    None
-                }
-            })
-            .collect::<Vec<_>>();
-
         let slot = state.slot();
 
         let sync_aggregate = self
@@ -660,9 +599,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 graffiti,
                 proposer_slashings,
                 attester_slashings,
-                attester_slashings_izar,
                 attestations,
-                attestations_izar,
                 deposits,
                 voluntary_exits,
                 sync_aggregate,
@@ -757,15 +694,78 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             graffiti,
             proposer_slashings,
             attester_slashings,
-            attester_slashings_izar,
             attestations,
-            attestations_izar,
             deposits,
             voluntary_exits,
             sync_aggregate,
             payload_attestations,
             bls_to_execution_changes,
         } = partial_beacon_block;
+
+        let (proposer_slashings, proposer_slashings_izar): (Vec<_>, Vec<_>) =
+            proposer_slashings.into_iter().partition_map(|s| match s {
+                ProposerSlashing::Base(s) => Either::Left(s),
+                ProposerSlashing::Izar(s) => Either::Right(s),
+            });
+
+        let (attester_slashings_izar, attester_slashings): (Vec<_>, Vec<_>) =
+            attester_slashings.into_iter().partition_map(|a| match a {
+                AttesterSlashing::Izar(a) => Either::Left(a),
+                AttesterSlashing::Base(_)
+                | AttesterSlashing::Electra(_)
+                | AttesterSlashing::Gloas(_) => Either::Right(a),
+            });
+        let attester_slashings = attester_slashings
+            .into_iter()
+            .map(|a| {
+                Ok(match a {
+                    // Convert pre-Gloas slashings into the Gloas type. The SSZ bytes are the same,
+                    // only the hash tree root differs.
+                    AttesterSlashing::Base(a) => AttesterSlashingGloas {
+                        attestation_1: IndexedAttestation::Base(a.attestation_1).to_gloas()?,
+                        attestation_2: IndexedAttestation::Base(a.attestation_2).to_gloas()?,
+                    },
+                    AttesterSlashing::Electra(a) => AttesterSlashingGloas {
+                        attestation_1: IndexedAttestation::Electra(a.attestation_1).to_gloas()?,
+                        attestation_2: IndexedAttestation::Electra(a.attestation_2).to_gloas()?,
+                    },
+                    AttesterSlashing::Gloas(a) => a,
+                    AttesterSlashing::Izar(a) => AttesterSlashingGloas {
+                        attestation_1: IndexedAttestation::Izar(a.attestation_1).to_gloas()?,
+                        attestation_2: IndexedAttestation::Izar(a.attestation_2).to_gloas()?,
+                    },
+                })
+            })
+            .collect::<Result<Vec<_>, AttestationError>>()
+            .map_err(BlockProductionError::AttestationError)?;
+
+        let mut attestations_izar = vec![];
+        let attestations = attestations
+            .into_iter()
+            .filter_map(|a| match a {
+                Attestation::Base(_) => None,
+                // Convert Electra attestations left over from before the fork into the Gloas
+                // type. The SSZ bytes are the same, only the hash tree root differs.
+                // TODO(post-gloas): remove this conversion once mainnet has forked to Gloas.
+                Attestation::Electra(a) => Some(AttestationGloas {
+                    aggregation_bits: ProgressiveBitList::from_bytes(
+                        a.aggregation_bits.into_bytes(),
+                    )
+                    .inspect_err(
+                        |e| warn!(error = ?e, "Dropping attestation with invalid aggregation bits"),
+                    )
+                    .ok()?,
+                    data: a.data,
+                    signature: a.signature,
+                    committee_bits: a.committee_bits,
+                }),
+                Attestation::Gloas(a) => Some(a),
+                Attestation::Izar(a) => {
+                    attestations_izar.push(a);
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
 
         let beacon_block = match &state {
             BeaconState::Base(_)
@@ -855,8 +855,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 body: BeaconBlockBodyIzar {
                     randao_reveal: randao_reveal.vrf()?,
                     graffiti,
-                    // TODO(izar): the op pool does not hold Izar proposer slashings yet.
-                    proposer_slashings: <_>::default(),
+                    proposer_slashings: ProgressiveVariableList::try_from_iter(
+                        proposer_slashings_izar,
+                    )
+                    .map_err(BlockProductionError::SszTypesError)?,
                     attester_slashings: ProgressiveVariableList::try_from_iter(
                         attester_slashings_izar,
                     )

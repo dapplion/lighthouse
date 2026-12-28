@@ -357,7 +357,7 @@ struct PartialBeaconBlock<E: EthSpec> {
     randao_reveal: Signature,
     eth1_data: Eth1Data,
     graffiti: Graffiti,
-    proposer_slashings: Vec<ProposerSlashingBase>,
+    proposer_slashings: Vec<ProposerSlashing>,
     attester_slashings: Vec<AttesterSlashing<E>>,
     attestations: Vec<Attestation<E>>,
     deposits: Vec<Deposit>,
@@ -464,7 +464,7 @@ pub struct BeaconChain<T: BeaconChainTypes> {
     /// Maintains a record of which validators have submitted voluntary exits.
     pub observed_voluntary_exits: Mutex<ObservedOperations<SignedVoluntaryExit, T::EthSpec>>,
     /// Maintains a record of which validators we've seen proposer slashings for.
-    pub observed_proposer_slashings: Mutex<ObservedOperations<ProposerSlashingBase, T::EthSpec>>,
+    pub observed_proposer_slashings: Mutex<ObservedOperations<ProposerSlashing, T::EthSpec>>,
     /// Maintains a record of which validators we've seen attester slashings for.
     pub observed_attester_slashings:
         Mutex<ObservedOperations<AttesterSlashing<T::EthSpec>, T::EthSpec>>,
@@ -2991,12 +2991,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     /// Verify a proposer slashing before allowing it to propagate on the gossip network.
     pub fn verify_proposer_slashing_for_gossip(
         &self,
-        proposer_slashing: ProposerSlashingBase,
-    ) -> Result<ObservationOutcome<ProposerSlashingBase, T::EthSpec>, Error> {
+        proposer_slashing: impl Into<ProposerSlashing>,
+    ) -> Result<ObservationOutcome<ProposerSlashing, T::EthSpec>, Error> {
         let wall_clock_state = self.wall_clock_state()?;
 
         Ok(self.observed_proposer_slashings.lock().verify_and_observe(
-            proposer_slashing,
+            proposer_slashing.into(),
             &wall_clock_state,
             &self.spec,
         )?)
@@ -3005,7 +3005,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     /// Accept some proposer slashing and queue it for inclusion in an appropriate block.
     pub fn import_proposer_slashing(
         &self,
-        proposer_slashing: SigVerifiedOp<ProposerSlashingBase, T::EthSpec>,
+        proposer_slashing: SigVerifiedOp<ProposerSlashing, T::EthSpec>,
     ) {
         if let Some(event_handler) = self.event_handler.as_ref()
             && event_handler.has_proposer_slashing_subscribers()
@@ -6198,6 +6198,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             prepare_payload_handle: _,
             bls_to_execution_changes,
         } = partial_beacon_block;
+
+        let proposer_slashings = proposer_slashings
+            .into_iter()
+            .filter_map(|s| match s {
+                ProposerSlashing::Base(s) => Some(s),
+                ProposerSlashing::Izar(_) => None,
+            })
+            .collect::<Vec<_>>();
 
         let fork_name = state.fork_name_unchecked();
         let mut attester_slashings_base = Vec::new();

@@ -10,7 +10,7 @@ use state_processing::per_block_processing::{
 };
 use tracing::{debug, error, info, instrument, warn};
 use types::{
-    Attestation, AttesterSlashing, BeaconState, EthSpec, Hash256, ProposerSlashingBase,
+    Attestation, AttesterSlashing, BeaconState, EthSpec, Hash256, ProposerSlashing,
     SignedBlsToExecutionChange, SignedExecutionPayloadEnvelopeSummary, SignedVoluntaryExit, Slot,
 };
 
@@ -314,7 +314,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         state: &BeaconState<T::EthSpec>,
         attestations: &mut Vec<Attestation<T::EthSpec>>,
-        proposer_slashings: &mut Vec<ProposerSlashingBase>,
+        proposer_slashings: &mut Vec<ProposerSlashing>,
         attester_slashings: &mut Vec<AttesterSlashing<T::EthSpec>>,
         voluntary_exits: &mut Vec<SignedVoluntaryExit>,
         bls_to_execution_changes: &mut Vec<SignedBlsToExecutionChange>,

@@ -3689,7 +3689,7 @@ impl ApiTester {
 
     pub async fn test_post_beacon_pool_proposer_slashings_valid(mut self) -> Self {
         self.client
-            .post_beacon_pool_proposer_slashings(&self.proposer_slashing)
+            .post_beacon_pool_proposer_slashings(&self.proposer_slashing.clone().into())
             .await
             .unwrap();
 
@@ -3706,7 +3706,7 @@ impl ApiTester {
         slashing.signed_header_1.message.slot += 1;
 
         self.client
-            .post_beacon_pool_proposer_slashings(&slashing)
+            .post_beacon_pool_proposer_slashings(&slashing.into())
             .await
             .unwrap_err();
 

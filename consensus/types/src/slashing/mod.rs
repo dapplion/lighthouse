@@ -6,5 +6,6 @@ pub use attester_slashing::{
     AttesterSlashingIzar, AttesterSlashingOnDisk, AttesterSlashingRef, AttesterSlashingRefOnDisk,
 };
 pub use proposer_slashing::{
-    ProposerSlashing, ProposerSlashingBase, ProposerSlashingIzar, ProposerSlashingRef,
+    ProposerSlashing, ProposerSlashingBase, ProposerSlashingIzar, ProposerSlashingOnDisk,
+    ProposerSlashingRef,
 };

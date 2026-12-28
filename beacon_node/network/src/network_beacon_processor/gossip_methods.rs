@@ -53,8 +53,8 @@ use tracing::{Span, debug, error, info, instrument, trace, warn};
 use types::{
     Attestation, AttestationData, AttestationRef, AttesterSlashing, ColumnIndex, DataColumnSidecar,
     DataColumnSubnetId, EthSpec, Hash256, IndexedAttestation, LightClientFinalityUpdate,
-    LightClientOptimisticUpdate, PartialDataColumn, PayloadAttestationMessage,
-    ProposerSlashingBase, SignedAggregateAndProof, SignedBeaconBlock, SignedBlsToExecutionChange,
+    LightClientOptimisticUpdate, PartialDataColumn, PayloadAttestationMessage, ProposerSlashing,
+    SignedAggregateAndProof, SignedBeaconBlock, SignedBlsToExecutionChange,
     SignedContributionAndProof, SignedExecutionPayloadBid, SignedExecutionPayloadEnvelope,
     SignedProposerPreferences, SignedVoluntaryExit, SingleAttestation, Slot, SubnetId,
     SyncCommitteeMessage, SyncSubnetId, block::BlockImportSource, data::CellBitmap,
@@ -2199,9 +2199,9 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        proposer_slashing: ProposerSlashingBase,
+        proposer_slashing: ProposerSlashing,
     ) -> MessageAcceptance {
-        let validator_index = proposer_slashing.signed_header_1.message.proposer_index;
+        let validator_index = proposer_slashing.proposer_index();
 
         let (validation_result, verified_slashing_opt) = match self
             .chain

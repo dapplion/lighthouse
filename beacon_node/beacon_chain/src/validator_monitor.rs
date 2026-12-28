@@ -29,7 +29,7 @@ use types::consts::altair::{
 use types::{
     Attestation, AttestationData, AttesterSlashingRef, BeaconBlockRef, BeaconState,
     BeaconStateError, ChainSpec, Epoch, EthSpec, Hash256, IndexedAttestation,
-    IndexedAttestationRef, ProposerSlashingBase, ProposerSlashingRef, SignedAggregateAndProof,
+    IndexedAttestationRef, ProposerSlashing, ProposerSlashingRef, SignedAggregateAndProof,
     SignedContributionAndProof, Slot, SyncCommitteeMessage, VoluntaryExit,
 };
 
@@ -1774,13 +1774,13 @@ impl<E: EthSpec> ValidatorMonitor<E> {
     }
 
     /// Register a proposer slashing from the gossip network.
-    pub fn register_gossip_proposer_slashing(&self, slashing: &ProposerSlashingBase) {
-        self.register_proposer_slashing("gossip", slashing.into())
+    pub fn register_gossip_proposer_slashing(&self, slashing: &ProposerSlashing) {
+        self.register_proposer_slashing("gossip", slashing.to_ref())
     }
 
     /// Register a proposer slashing from the HTTP API.
-    pub fn register_api_proposer_slashing(&self, slashing: &ProposerSlashingBase) {
-        self.register_proposer_slashing("api", slashing.into())
+    pub fn register_api_proposer_slashing(&self, slashing: &ProposerSlashing) {
+        self.register_proposer_slashing("api", slashing.to_ref())
     }
 
     /// Register a proposer slashing included in a *valid* `BeaconBlock`.

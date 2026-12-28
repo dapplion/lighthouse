@@ -33,7 +33,7 @@ use crate::{
     ref_attributes(derive(Debug))
 )]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-#[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize, Encode, TreeHash)]
+#[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize, Deserialize, Encode, TreeHash)]
 #[serde(untagged)]
 #[ssz(enum_behaviour = "transparent")]
 #[tree_hash(enum_behaviour = "transparent")]
@@ -44,10 +44,36 @@ pub struct ProposerSlashing {
     pub signed_header_2: SignedBeaconBlockHeader,
 }
 
-impl ProposerSlashingBase {
+/// The persisted form of `ProposerSlashing`, see `AttesterSlashingOnDisk`.
+#[derive(Debug, Clone, Encode, Decode)]
+#[ssz(enum_behaviour = "union")]
+pub enum ProposerSlashingOnDisk {
+    Base(ProposerSlashingBase),
+    Izar(ProposerSlashingIzar),
+}
+
+impl From<ProposerSlashing> for ProposerSlashingOnDisk {
+    fn from(slashing: ProposerSlashing) -> Self {
+        match slashing {
+            ProposerSlashing::Base(slashing) => Self::Base(slashing),
+            ProposerSlashing::Izar(slashing) => Self::Izar(slashing),
+        }
+    }
+}
+
+impl From<ProposerSlashingOnDisk> for ProposerSlashing {
+    fn from(slashing: ProposerSlashingOnDisk) -> Self {
+        match slashing {
+            ProposerSlashingOnDisk::Base(slashing) => Self::Base(slashing),
+            ProposerSlashingOnDisk::Izar(slashing) => Self::Izar(slashing),
+        }
+    }
+}
+
+impl ProposerSlashing {
     /// Get proposer index, assuming slashing validity has already been checked.
     pub fn proposer_index(&self) -> u64 {
-        self.signed_header_1.message.proposer_index
+        self.to_ref().proposer_index()
     }
 }
 

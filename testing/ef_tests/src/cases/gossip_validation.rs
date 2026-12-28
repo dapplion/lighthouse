@@ -578,7 +578,7 @@ impl<E: EthSpec> GossipTester<E> {
             ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
 
         self.network_beacon_processor
-            .process_gossip_proposer_slashing(message_id, peer_id, slashing);
+            .process_gossip_proposer_slashing(message_id, peer_id, slashing.into());
         Ok(())
     }
 

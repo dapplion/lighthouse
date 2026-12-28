@@ -32,7 +32,7 @@ use tracing::error;
 use types::{
     AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas,
 };
-use types::{EthSpec, IndexedAttestation, ProposerSlashingBase};
+use types::{EthSpec, IndexedAttestation, ProposerSlashing};
 
 #[derive(Debug, PartialEq)]
 pub enum AttesterSlashingStatus<E: EthSpec> {
@@ -49,7 +49,7 @@ pub enum AttesterSlashingStatus<E: EthSpec> {
 #[derive(Debug, PartialEq)]
 pub enum ProposerSlashingStatus {
     NotSlashable,
-    DoubleVote(Box<ProposerSlashingBase>),
+    DoubleVote(Box<ProposerSlashing>),
 }
 
 impl<E: EthSpec> AttesterSlashingStatus<E> {

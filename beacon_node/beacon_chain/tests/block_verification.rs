@@ -947,7 +947,7 @@ async fn invalid_signature_proposer_slashing() {
         };
         block
             .body_mut()
-            .proposer_slashings_push(proposer_slashing)
+            .proposer_slashings_push(proposer_slashing.into())
             .expect("should update proposer slashing");
         snapshots[block_index].beacon_block =
             Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());

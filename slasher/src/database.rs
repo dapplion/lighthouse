@@ -22,7 +22,7 @@ use tracing::info;
 use tree_hash::TreeHash;
 use types::{
     AttestationData, ChainSpec, Epoch, EthSpec, Hash256, IndexedAttestation,
-    IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas,
+    IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas, ProposerSlashing,
     ProposerSlashingBase, SignedBeaconBlockHeaderBase, Slot,
 };
 
@@ -711,10 +711,10 @@ impl<E: EthSpec> SlasherDB<E> {
                 Ok(ProposerSlashingStatus::NotSlashable)
             } else {
                 Ok(ProposerSlashingStatus::DoubleVote(Box::new(
-                    ProposerSlashingBase {
+                    ProposerSlashing::Base(ProposerSlashingBase {
                         signed_header_1: existing_block,
                         signed_header_2: block_header,
-                    },
+                    }),
                 )))
             }
         } else {

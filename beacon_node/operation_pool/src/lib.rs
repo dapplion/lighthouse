@@ -41,7 +41,7 @@ use typenum::Unsigned;
 use types::{
     AbstractExecPayload, Attestation, AttestationData, AttesterSlashing, BeaconState,
     BeaconStateError, ChainSpec, Epoch, EthSpec, Hash256, PTC, PayloadAttestation,
-    PayloadAttestationData, PayloadAttestationMessage, ProposerSlashingBase, SignedBeaconBlock,
+    PayloadAttestationData, PayloadAttestationMessage, ProposerSlashing, SignedBeaconBlock,
     SignedBlsToExecutionChange, SignedVoluntaryExit, Slot, SyncAggregate, SyncAggregateError,
     SyncCommitteeContribution, Validator,
 };
@@ -49,7 +49,7 @@ use types::{
 type SyncContributions<E> = RwLock<HashMap<SyncAggregateId, Vec<SyncCommitteeContribution<E>>>>;
 
 pub type SlashingsAndExits<E> = (
-    Vec<ProposerSlashingBase>,
+    Vec<ProposerSlashing>,
     Vec<AttesterSlashing<E>>,
     Vec<SignedVoluntaryExit>,
 );
@@ -63,7 +63,7 @@ pub struct OperationPool<E: EthSpec + Default> {
     /// Set of attester slashings, and the fork version they were verified against.
     attester_slashings: RwLock<HashSet<SigVerifiedOp<AttesterSlashing<E>, E>>>,
     /// Map from proposer index to slashing.
-    proposer_slashings: RwLock<HashMap<u64, SigVerifiedOp<ProposerSlashingBase, E>>>,
+    proposer_slashings: RwLock<HashMap<u64, SigVerifiedOp<ProposerSlashing, E>>>,
     /// Map from exiting validator to their exit data.
     voluntary_exits: RwLock<HashMap<u64, SigVerifiedOp<SignedVoluntaryExit, E>>>,
     /// Map from credential changing validator to their position in the queue.
@@ -472,7 +472,7 @@ impl<E: EthSpec> OperationPool<E> {
     /// Insert a proposer slashing into the pool.
     pub fn insert_proposer_slashing(
         &self,
-        verified_proposer_slashing: SigVerifiedOp<ProposerSlashingBase, E>,
+        verified_proposer_slashing: SigVerifiedOp<ProposerSlashing, E>,
     ) {
         self.proposer_slashings.write().insert(
             verified_proposer_slashing.as_inner().proposer_index(),
@@ -511,10 +511,13 @@ impl<E: EthSpec> OperationPool<E> {
         let proposer_slashings = filter_limit_operations(
             self.proposer_slashings.read().values(),
             |slashing| {
+                // A block can only include slashings with the signature type of its fork.
                 slashing.signature_is_still_valid(&state.fork())
+                    && slashing.as_inner().as_izar().is_ok()
+                        == state.fork_name_unchecked().izar_enabled()
                     && state
                         .validators()
-                        .get(slashing.as_inner().signed_header_1.message.proposer_index as usize)
+                        .get(slashing.as_inner().proposer_index() as usize)
                         .is_some_and(|validator| validator.is_slashable_at(state.current_epoch()))
             },
             |slashing| slashing.as_inner().clone(),
@@ -825,7 +828,7 @@ impl<E: EthSpec> OperationPool<E> {
     /// Returns all known `ProposerSlashing` objects.
     ///
     /// This method may return objects that are invalid for block inclusion.
-    pub fn get_all_proposer_slashings(&self) -> Vec<ProposerSlashingBase> {
+    pub fn get_all_proposer_slashings(&self) -> Vec<ProposerSlashing> {
         self.proposer_slashings
             .read()
             .values()
@@ -1559,10 +1562,11 @@ mod release_tests {
         let proposer_index = 0;
         let slashing1 = harness.make_proposer_slashing(proposer_index);
 
-        let slashing2 = ProposerSlashingBase {
+        let slashing2 = ProposerSlashing::from(ProposerSlashingBase {
             signed_header_1: slashing1.signed_header_2.clone(),
             signed_header_2: slashing1.signed_header_1.clone(),
-        };
+        });
+        let slashing1 = ProposerSlashing::from(slashing1);
 
         // Both slashings should be valid and accepted by the pool.
         op_pool
@@ -1591,7 +1595,8 @@ mod release_tests {
         validator.exit_epoch = current_epoch;
         validator.withdrawable_epoch = withdrawable_epoch;
 
-        let slashing = harness.make_proposer_slashing(proposer_index as u64);
+        let slashing =
+            ProposerSlashing::from(harness.make_proposer_slashing(proposer_index as u64));
         op_pool.insert_proposer_slashing(slashing.clone().validate(&state, &harness.spec).unwrap());
 
         *state.slot_mut() = withdrawable_epoch.start_slot(Spec::slots_per_epoch());
@@ -1611,7 +1616,7 @@ mod release_tests {
         let state = harness.get_current_state();
         let op_pool = OperationPool::<Spec>::new();
 
-        let slashing = harness.make_proposer_slashing(0);
+        let slashing = ProposerSlashing::from(harness.make_proposer_slashing(0));
         op_pool.insert_proposer_slashing(slashing.clone().validate(&state, &harness.spec).unwrap());
         op_pool.prune_proposer_slashings(&state);
         assert_eq!(
@@ -1695,7 +1700,7 @@ mod release_tests {
         let state = harness.get_current_state();
         let op_pool = OperationPool::<Spec>::new();
 
-        let p_slashing = harness.make_proposer_slashing(1);
+        let p_slashing = ProposerSlashing::from(harness.make_proposer_slashing(1));
         let a_slashing_1 = harness.make_attester_slashing(vec![1, 2, 3, 4]);
         let a_slashing_2 = harness.make_attester_slashing(vec![1, 3, 4]);
         let a_slashing_3 = harness.make_attester_slashing(vec![5, 6]);
@@ -2066,7 +2071,8 @@ mod release_tests {
         let op_pool = OperationPool::<Spec>::new();
 
         // Sign a proposer slashing in Capella with a Capella slot.
-        let slashing1 = harness.make_proposer_slashing_at_slot(0, Some(Slot::new(1)));
+        let slashing1 =
+            ProposerSlashing::from(harness.make_proposer_slashing_at_slot(0, Some(Slot::new(1))));
 
         // Advance to Deneb.
         harness
@@ -2090,7 +2096,9 @@ mod release_tests {
         // Sign a proposer slashing with a Electra slot using the Deneb fork domain.
         //
         // This slashing is valid only before the Electra fork epoch.
-        let slashing2 = harness.make_proposer_slashing_at_slot(1, Some(electra_fork_slot));
+        let slashing2 = ProposerSlashing::from(
+            harness.make_proposer_slashing_at_slot(1, Some(electra_fork_slot)),
+        );
         let verified_slashing2 = slashing2
             .clone()
             .validate(&deneb_head.beacon_state, &harness.chain.spec)
@@ -2113,7 +2121,8 @@ mod release_tests {
         // Sign a proposer slashing with the Deneb domain and a Capella slot. This is a weird type
         // of slashing that is only valid after the Electra fork because we'll use the Deneb fork
         // domain to verify all prior epochs.
-        let slashing3 = harness.make_proposer_slashing_at_slot(2, Some(Slot::new(1)));
+        let slashing3 =
+            ProposerSlashing::from(harness.make_proposer_slashing_at_slot(2, Some(Slot::new(1))));
         let verified_slashing3 = slashing3
             .clone()
             .validate(&electra_head.beacon_state, &harness.chain.spec)

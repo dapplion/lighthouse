@@ -4,7 +4,7 @@ use state_processing::{SigVerifiedOp, TransformPersist, VerifyOperation, VerifyO
 use std::collections::HashSet;
 use std::marker::PhantomData;
 use types::{
-    AttesterSlashing, BeaconState, ChainSpec, Epoch, EthSpec, ForkName, ProposerSlashingBase,
+    AttesterSlashing, BeaconState, ChainSpec, Epoch, EthSpec, ForkName, ProposerSlashing,
     SignedBlsToExecutionChange, SignedVoluntaryExit, Slot,
 };
 
@@ -52,9 +52,9 @@ impl<E: EthSpec> ObservableOperation<E> for SignedVoluntaryExit {
     }
 }
 
-impl<E: EthSpec> ObservableOperation<E> for ProposerSlashingBase {
+impl<E: EthSpec> ObservableOperation<E> for ProposerSlashing {
     fn observed_validators(&self) -> SmallVec<[u64; SMALL_VEC_SIZE]> {
-        smallvec![self.signed_header_1.message.proposer_index]
+        smallvec![self.proposer_index()]
     }
 }
 

@@ -85,7 +85,8 @@ impl<E: EthSpec> PersistedOperationPool<E> {
             .proposer_slashings
             .read()
             .values()
-            .cloned()
+            // TODO(izar): persist Izar slashings, which needs a new schema version.
+            .filter_map(|slashing| slashing.clone().try_into().ok())
             .collect();
 
         let voluntary_exits = operation_pool
@@ -139,6 +140,7 @@ impl<E: EthSpec> PersistedOperationPool<E> {
             self.proposer_slashings()
                 .iter()
                 .cloned()
+                .map(SigVerifiedOp::<ProposerSlashing, E>::from)
                 .map(|slashing| (slashing.as_inner().proposer_index(), slashing))
                 .collect(),
         );

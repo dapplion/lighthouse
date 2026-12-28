@@ -703,7 +703,7 @@ impl TestRig {
             .send_gossip_proposer_slashing(
                 junk_message_id(),
                 junk_peer_id(),
-                Box::new(self.proposer_slashing.clone()),
+                Box::new(self.proposer_slashing.clone().into()),
             )
             .unwrap();
     }
