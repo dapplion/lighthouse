@@ -221,7 +221,10 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BuilderPreferencesServ
                 if slot < current_slot {
                     continue;
                 }
-                let pubkey = proposer_data.pubkey;
+                // A request auth is a BLS message.
+                let Some(&pubkey) = proposer_data.pubkey.as_bls() else {
+                    continue;
+                };
 
                 // Resolve and sign the whole builder config for this proposer/slot. Auths are
                 // cached, so builders already published for this slot cost only a cache hit.
@@ -234,7 +237,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BuilderPreferencesServ
                         &pubkey,
                         self.inner
                             .validator_store
-                            .validator_definitions_builder_boost_factor(&pubkey),
+                            .validator_definitions_builder_boost_factor(&proposer_data.pubkey),
                         |auth_data| {
                             self.inner.request_auth_cache.get_or_sign(
                                 slot,
@@ -787,14 +790,17 @@ mod tests {
             ..Default::default()
         };
         configured_builders
-            .set_validator_config(&test_harness.harness.pubkeys[0], validator_config.clone())
+            .set_validator_config(
+                test_harness.harness.pubkeys[0].as_bls().unwrap(),
+                validator_config.clone(),
+            )
             .unwrap();
         service
             .poll_and_publish_preferences(Slot::new(2), &mut published)
             .await;
 
         configured_builders
-            .delete_validator_config(&test_harness.harness.pubkeys[0])
+            .delete_validator_config(test_harness.harness.pubkeys[0].as_bls().unwrap())
             .unwrap();
         service
             .poll_and_publish_preferences(Slot::new(2), &mut published)
@@ -811,7 +817,10 @@ mod tests {
         // A failed update must stay retryable and must not suppress a later restore.
         let failed_mock = mock.with_status(500).with_body("").expect(2).create();
         configured_builders
-            .set_validator_config(&test_harness.harness.pubkeys[0], validator_config)
+            .set_validator_config(
+                test_harness.harness.pubkeys[0].as_bls().unwrap(),
+                validator_config,
+            )
             .unwrap();
         for _ in 0..2 {
             service
@@ -826,7 +835,7 @@ mod tests {
             .mock_beacon_node_1
             .mock_post_validator_builder_preferences_ssz(ForkName::Gloas, 200, "");
         configured_builders
-            .delete_validator_config(&test_harness.harness.pubkeys[0])
+            .delete_validator_config(test_harness.harness.pubkeys[0].as_bls().unwrap())
             .unwrap();
         service
             .poll_and_publish_preferences(Slot::new(2), &mut published)
@@ -853,7 +862,10 @@ mod tests {
                 "only the upcoming duty should be submitted"
             );
             assert_eq!(entries[0].auth.message.slot, Slot::new(3));
-            assert_eq!(entries[0].proposer_pubkey, test_harness.harness.pubkeys[0]);
+            assert_eq!(
+                Some(&entries[0].proposer_pubkey),
+                test_harness.harness.pubkeys[0].as_bls()
+            );
         }
     }
 }

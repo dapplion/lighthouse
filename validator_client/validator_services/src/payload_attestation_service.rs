@@ -471,6 +471,7 @@ mod tests {
     use std::time::Duration;
     use types::{
         Epoch, ForkName, Hash256, PayloadAttestationData, PayloadAttestationMessage, Slot, Spec,
+        ValidatorPubkey,
     };
     use validator_test_rig::mock_validator_store::MockValidatorStore;
     use validator_test_rig::validator_client_harness::{S, ValidatorClientHarness};
@@ -538,7 +539,7 @@ mod tests {
         )
     }
 
-    fn ptc_duties(pubkeys: &[PublicKeyBytes], slot: Slot) -> Vec<PtcDuty> {
+    fn ptc_duties(pubkeys: &[ValidatorPubkey], slot: Slot) -> Vec<PtcDuty> {
         pubkeys
             .iter()
             .enumerate()
@@ -1410,7 +1411,7 @@ mod tests {
         // sibling's publish.
         let duties = vec![
             PtcDuty {
-                pubkey: PublicKeyBytes::empty(),
+                pubkey: PublicKeyBytes::empty().into(),
                 validator_index: 99,
                 slot: attestation_slot,
             },

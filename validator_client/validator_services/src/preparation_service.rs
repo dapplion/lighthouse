@@ -12,7 +12,7 @@ use tokio::time::sleep;
 use tracing::{debug, error, info, warn};
 use types::{
     Address, ChainSpec, EthSpec, ProposerPreparationData, SignedValidatorRegistrationData, Slot,
-    ValidatorRegistrationData,
+    ValidatorPubkey, ValidatorRegistrationData,
 };
 use validator_store::{
     DoppelgangerStatus, Error as ValidatorStoreError, ProposalData, ValidatorStore,
@@ -295,6 +295,8 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> PreparationService<S, 
         self.collect_proposal_data(|pubkey, proposal_data| {
             // Ignore fee recipients for keys without indices, they are inactive.
             proposal_data.validator_index?;
+            // A registration is a BLS message.
+            let pubkey = *pubkey.as_bls()?;
 
             // We don't log for missing fee recipients here because this will be logged more
             // frequently in `collect_preparation_data`.
@@ -312,7 +314,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> PreparationService<S, 
 
     fn collect_proposal_data<G, U>(&self, map_fn: G) -> Vec<U>
     where
-        G: Fn(PublicKeyBytes, ProposalData) -> Option<U>,
+        G: Fn(ValidatorPubkey, ProposalData) -> Option<U>,
     {
         let all_pubkeys: Vec<_> = self
             .validator_store

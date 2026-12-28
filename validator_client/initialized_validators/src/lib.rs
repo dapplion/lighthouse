@@ -682,8 +682,8 @@ impl InitializedValidators {
 
     /// Iterate through all voting public keys in `self` that should be used when querying for duties.
     /// These are BLS keys: no duty signs with an XMSS key yet.
-    pub fn iter_voting_pubkeys(&self) -> impl Iterator<Item = &PublicKeyBytes> {
-        self.validators.keys().filter_map(ValidatorPubkey::as_bls)
+    pub fn iter_voting_pubkeys(&self) -> impl Iterator<Item = &ValidatorPubkey> {
+        self.validators.keys()
     }
 
     /// Returns the voting `Keypair` for a given voting `PublicKey`, if all are true:
@@ -927,10 +927,8 @@ impl InitializedValidators {
     }
 
     /// Returns the `graffiti` for a given public key specified in the `ValidatorDefinitions`.
-    pub fn graffiti(&self, public_key: &PublicKeyBytes) -> Option<Graffiti> {
-        self.validators
-            .get(&(*public_key).into())
-            .and_then(|v| v.graffiti)
+    pub fn graffiti(&self, public_key: &ValidatorPubkey) -> Option<Graffiti> {
+        self.validators.get(public_key).and_then(|v| v.graffiti)
     }
 
     /// Sets the `InitializedValidator` and `ValidatorDefinition` `graffiti` values.
@@ -996,7 +994,7 @@ impl InitializedValidators {
     }
 
     /// Returns a `HashMap` of `public_key` -> `graffiti` for all initialized validators.
-    pub fn get_all_validators_graffiti(&self) -> HashMap<&PublicKeyBytes, Option<Graffiti>> {
+    pub fn get_all_validators_graffiti(&self) -> HashMap<&ValidatorPubkey, Option<Graffiti>> {
         let mut result = HashMap::new();
         for public_key in self.iter_voting_pubkeys() {
             result.insert(public_key, self.graffiti(public_key));
@@ -1006,48 +1004,46 @@ impl InitializedValidators {
 
     /// Returns the `suggested_fee_recipient` for a given public key specified in the
     /// `ValidatorDefinitions`.
-    pub fn suggested_fee_recipient(&self, public_key: &PublicKeyBytes) -> Option<Address> {
+    pub fn suggested_fee_recipient(&self, public_key: &ValidatorPubkey) -> Option<Address> {
         self.validators
-            .get(&(*public_key).into())
+            .get(public_key)
             .and_then(|v| v.suggested_fee_recipient)
     }
 
     /// Returns the `gas_limit` for a given public key specified in the
     /// `ValidatorDefinitions`.
-    pub fn gas_limit(&self, public_key: &PublicKeyBytes) -> Option<u64> {
-        self.validators
-            .get(&(*public_key).into())
-            .and_then(|v| v.gas_limit)
+    pub fn gas_limit(&self, public_key: &ValidatorPubkey) -> Option<u64> {
+        self.validators.get(public_key).and_then(|v| v.gas_limit)
     }
 
     /// Returns the `builder_proposals` for a given public key specified in the
     /// `ValidatorDefinitions`.
-    pub fn builder_proposals(&self, public_key: &PublicKeyBytes) -> Option<bool> {
+    pub fn builder_proposals(&self, public_key: &ValidatorPubkey) -> Option<bool> {
         self.validators
-            .get(&(*public_key).into())
+            .get(public_key)
             .and_then(|v| v.builder_proposals)
     }
 
     /// Returns the `builder_boost_factor` for a given public key specified in the
     /// `ValidatorDefinitions`.
-    pub fn builder_boost_factor(&self, public_key: &PublicKeyBytes) -> Option<u64> {
+    pub fn builder_boost_factor(&self, public_key: &ValidatorPubkey) -> Option<u64> {
         self.validators
-            .get(&(*public_key).into())
+            .get(public_key)
             .and_then(|v| v.builder_boost_factor)
     }
 
     /// Returns the `prefer_builder_proposals` for a given public key specified in the
     /// `ValidatorDefinitions`.
-    pub fn prefer_builder_proposals(&self, public_key: &PublicKeyBytes) -> Option<bool> {
+    pub fn prefer_builder_proposals(&self, public_key: &ValidatorPubkey) -> Option<bool> {
         self.validators
-            .get(&(*public_key).into())
+            .get(public_key)
             .and_then(|v| v.prefer_builder_proposals)
     }
 
     /// Returns an `Option` of a reference to an `InitializedValidator` for a given public key specified in the
     /// `ValidatorDefinitions`.
-    pub fn validator(&self, public_key: &PublicKeyBytes) -> Option<&InitializedValidator> {
-        self.validators.get(&(*public_key).into())
+    pub fn validator(&self, public_key: &ValidatorPubkey) -> Option<&InitializedValidator> {
+        self.validators.get(public_key)
     }
 
     /// Sets the `InitializedValidator` and `ValidatorDefinition` `enabled`, `gas_limit`,
@@ -1548,14 +1544,12 @@ impl InitializedValidators {
         Ok(())
     }
 
-    pub fn get_index(&self, pubkey: &PublicKeyBytes) -> Option<u64> {
-        self.validators
-            .get(&(*pubkey).into())
-            .and_then(|val| val.index)
+    pub fn get_index(&self, pubkey: &ValidatorPubkey) -> Option<u64> {
+        self.validators.get(pubkey).and_then(|val| val.index)
     }
 
-    pub fn set_index(&mut self, pubkey: &PublicKeyBytes, index: u64) {
-        if let Some(val) = self.validators.get_mut(&(*pubkey).into()) {
+    pub fn set_index(&mut self, pubkey: &ValidatorPubkey, index: u64) {
+        if let Some(val) = self.validators.get_mut(pubkey) {
             val.index = Some(index);
         }
     }

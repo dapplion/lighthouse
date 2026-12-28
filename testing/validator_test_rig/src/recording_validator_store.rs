@@ -7,7 +7,7 @@ use types::{
     PayloadAttestationMessage, ProposerPreferences, SelectionProof, SignedAggregateAndProof,
     SignedContributionAndProof, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
     SignedValidatorRegistrationData, SingleAttestation, Slot, SyncCommitteeMessage,
-    SyncSelectionProof, SyncSubnetId, ValidatorRegistrationData,
+    SyncSelectionProof, SyncSubnetId, ValidatorPubkey, ValidatorRegistrationData,
 };
 use validator_store::{
     AggregateToSign, AttestationToSign, ContributionToSign, DoppelgangerStatus,
@@ -18,7 +18,7 @@ use validator_store::{
 /// The arguments a service passed to `ValidatorStore::sign_block`.
 #[derive(Debug, Clone)]
 pub struct SignBlockCall {
-    pub validator_pubkey: PublicKeyBytes,
+    pub validator_pubkey: ValidatorPubkey,
     pub block_root: Hash256,
     pub local_payload_root: Option<Hash256>,
 }
@@ -63,19 +63,19 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
     type Error = S::Error;
     type E = S::E;
 
-    fn validator_index(&self, pubkey: &PublicKeyBytes) -> Option<u64> {
+    fn validator_index(&self, pubkey: &ValidatorPubkey) -> Option<u64> {
         self.inner.validator_index(pubkey)
     }
 
     fn voting_pubkeys<I, F>(&self, filter_func: F) -> I
     where
-        I: FromIterator<PublicKeyBytes>,
-        F: Fn(DoppelgangerStatus) -> Option<PublicKeyBytes>,
+        I: FromIterator<ValidatorPubkey>,
+        F: Fn(DoppelgangerStatus) -> Option<ValidatorPubkey>,
     {
         self.inner.voting_pubkeys(filter_func)
     }
 
-    fn doppelganger_protection_allows_signing(&self, validator_pubkey: PublicKeyBytes) -> bool {
+    fn doppelganger_protection_allows_signing(&self, validator_pubkey: ValidatorPubkey) -> bool {
         self.inner
             .doppelganger_protection_allows_signing(validator_pubkey)
     }
@@ -84,21 +84,21 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
         self.inner.num_voting_validators()
     }
 
-    fn graffiti(&self, validator_pubkey: &PublicKeyBytes) -> Option<Graffiti> {
+    fn graffiti(&self, validator_pubkey: &ValidatorPubkey) -> Option<Graffiti> {
         self.inner.graffiti(validator_pubkey)
     }
 
-    fn get_fee_recipient(&self, validator_pubkey: &PublicKeyBytes) -> Option<Address> {
+    fn get_fee_recipient(&self, validator_pubkey: &ValidatorPubkey) -> Option<Address> {
         self.inner.get_fee_recipient(validator_pubkey)
     }
 
-    fn determine_builder_boost_factor(&self, validator_pubkey: &PublicKeyBytes) -> Option<u64> {
+    fn determine_builder_boost_factor(&self, validator_pubkey: &ValidatorPubkey) -> Option<u64> {
         self.inner.determine_builder_boost_factor(validator_pubkey)
     }
 
     fn validator_definitions_builder_boost_factor(
         &self,
-        validator_pubkey: &PublicKeyBytes,
+        validator_pubkey: &ValidatorPubkey,
     ) -> Option<u64> {
         self.inner
             .validator_definitions_builder_boost_factor(validator_pubkey)
@@ -106,7 +106,7 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
 
     async fn randao_reveal(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         signing_epoch: Epoch,
     ) -> Result<Signature, StoreError<Self::Error>> {
         self.inner
@@ -114,13 +114,13 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
             .await
     }
 
-    fn set_validator_index(&self, validator_pubkey: &PublicKeyBytes, index: u64) {
+    fn set_validator_index(&self, validator_pubkey: &ValidatorPubkey, index: u64) {
         self.inner.set_validator_index(validator_pubkey, index)
     }
 
     async fn sign_block(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         block: UnsignedBlock<Self::E>,
         current_slot: Slot,
         local_payload_root: Option<Hash256>,
@@ -157,7 +157,7 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
 
     async fn produce_selection_proof(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         slot: Slot,
     ) -> Result<SelectionProof, StoreError<Self::Error>> {
         self.inner
@@ -207,7 +207,7 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
 
     async fn sign_execution_payload_envelope(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         envelope: ExecutionPayloadEnvelope<Self::E>,
     ) -> Result<SignedExecutionPayloadEnvelope<Self::E>, StoreError<Self::Error>> {
         self.signed_envelope_block_roots
@@ -221,7 +221,7 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
 
     async fn sign_payload_attestation(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         data: PayloadAttestationData,
     ) -> Result<PayloadAttestationMessage, StoreError<Self::Error>> {
         self.inner
@@ -231,7 +231,7 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
 
     async fn sign_proposer_preferences(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         preferences: ProposerPreferences,
     ) -> Result<SignedProposerPreferences, StoreError<Self::Error>> {
         self.inner
@@ -249,13 +249,13 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
             .await
     }
 
-    fn proposal_data(&self, pubkey: &PublicKeyBytes) -> Option<ProposalData> {
+    fn proposal_data(&self, pubkey: &ValidatorPubkey) -> Option<ProposalData> {
         self.inner.proposal_data(pubkey)
     }
 
     fn proposal_data_at_epoch(
         &self,
-        pubkey: &PublicKeyBytes,
+        pubkey: &ValidatorPubkey,
         epoch: Epoch,
     ) -> Option<ProposalData> {
         self.inner.proposal_data_at_epoch(pubkey, epoch)

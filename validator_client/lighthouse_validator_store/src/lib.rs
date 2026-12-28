@@ -28,8 +28,8 @@ use types::{
     SignedBeaconBlock, SignedContributionAndProof, SignedExecutionPayloadEnvelope,
     SignedProposerPreferences, SignedRoot, SignedValidatorRegistrationData, SignedVoluntaryExit,
     SingleAttestation, Slot, SyncAggregatorSelectionData, SyncCommitteeContribution,
-    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorRegistrationData,
-    VoluntaryExit, graffiti::GraffitiString,
+    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorPubkey,
+    ValidatorRegistrationData, VoluntaryExit, graffiti::GraffitiString,
 };
 use validator_store::{
     AggregateToSign, AttestationToSign, ContributionToSign, DoppelgangerStatus,
@@ -80,6 +80,13 @@ pub struct LighthouseValidatorStore<T, E> {
     _phantom: PhantomData<E>,
 }
 
+fn bls_key(pubkey: ValidatorPubkey) -> Result<PublicKeyBytes, Error> {
+    match pubkey {
+        ValidatorPubkey::Bls(pubkey) => Ok(pubkey),
+        ValidatorPubkey::Xmss(_) => Err(Error::WrongKeyType(pubkey)),
+    }
+}
+
 impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     // All arguments are different types. Making the fields `pub` is undesired. A builder seems
     // unnecessary.
@@ -120,11 +127,17 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     pub fn register_all_in_doppelganger_protection_if_enabled(&self) -> Result<(), String> {
         if let Some(doppelganger_service) = &self.doppelganger_service {
             for pubkey in self.validators.read().iter_voting_pubkeys() {
-                doppelganger_service.register_new_validator(
-                    *pubkey,
-                    &self.slot_clock,
-                    E::slots_per_epoch(),
-                )?
+                match pubkey {
+                    ValidatorPubkey::Bls(pubkey) => doppelganger_service.register_new_validator(
+                        *pubkey,
+                        &self.slot_clock,
+                        E::slots_per_epoch(),
+                    )?,
+                    ValidatorPubkey::Xmss(pubkey) => error!(
+                        %pubkey,
+                        "Doppelganger protection does not support XMSS keys, this key will not sign"
+                    ),
+                }
             }
         }
 
@@ -144,7 +157,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     pub fn has_validator(&self, voting_public_key: &PublicKeyBytes) -> bool {
         self.validators
             .read()
-            .validator(voting_public_key)
+            .validator(&(*voting_public_key).into())
             .is_some()
     }
 
@@ -233,14 +246,19 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
 
         pubkeys
             .into_iter()
-            .map(|pubkey| {
-                self.doppelganger_service
-                    .as_ref()
-                    .map(|doppelganger_service| doppelganger_service.validator_status(pubkey))
-                    // Allow signing on all pubkeys if doppelganger protection is disabled.
-                    .unwrap_or_else(|| DoppelgangerStatus::SigningEnabled(pubkey))
-            })
+            .map(|pubkey| self.doppelganger_status(pubkey))
             .collect()
+    }
+
+    /// The doppelganger service knows only BLS keys: an XMSS key does not sign while it runs.
+    fn doppelganger_status(&self, pubkey: ValidatorPubkey) -> DoppelgangerStatus {
+        match (&self.doppelganger_service, pubkey) {
+            // If there's no doppelganger service then we assume it is purposefully disabled and
+            // declare that all keys are safe with regard to it.
+            (None, pubkey) => DoppelgangerStatus::SigningEnabled(pubkey),
+            (Some(service), ValidatorPubkey::Bls(pubkey)) => service.validator_status(pubkey),
+            (Some(_), ValidatorPubkey::Xmss(_)) => DoppelgangerStatus::SigningDisabled(pubkey),
+        }
     }
 
     fn fork(&self, epoch: Epoch) -> Fork {
@@ -252,13 +270,10 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     #[instrument(skip_all, level = "debug")]
     fn doppelganger_checked_signing_method(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
     ) -> Result<Arc<SigningMethod>, Error> {
         if self.doppelganger_protection_allows_signing(validator_pubkey) {
-            self.validators
-                .read()
-                .signing_method(&validator_pubkey)
-                .ok_or(Error::UnknownPubkey(validator_pubkey))
+            self.doppelganger_bypassed_signing_method(validator_pubkey)
         } else {
             Err(Error::DoppelgangerProtected(validator_pubkey))
         }
@@ -272,11 +287,11 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     /// This method should only be used for signing non-slashable messages.
     fn doppelganger_bypassed_signing_method(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
     ) -> Result<Arc<SigningMethod>, Error> {
         self.validators
             .read()
-            .signing_method(&validator_pubkey)
+            .signing_method(&bls_key(validator_pubkey)?)
             .ok_or(Error::UnknownPubkey(validator_pubkey))
     }
 
@@ -319,7 +334,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
 
     /// Returns the suggested_fee_recipient from `validator_definitions.yml` if any.
     /// This has been pulled into a private function so the read lock is dropped easily
-    fn suggested_fee_recipient(&self, validator_pubkey: &PublicKeyBytes) -> Option<Address> {
+    fn suggested_fee_recipient(&self, validator_pubkey: &ValidatorPubkey) -> Option<Address> {
         self.validators
             .read()
             .suggested_fee_recipient(validator_pubkey)
@@ -334,7 +349,9 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     ///    from the Gloas fork, else `DEFAULT_GAS_LIMIT`
     pub fn get_gas_limit(&self, validator_pubkey: &PublicKeyBytes) -> u64 {
         self.get_gas_limit_defaulting(
-            self.validators.read().gas_limit(validator_pubkey),
+            self.validators
+                .read()
+                .gas_limit(&(*validator_pubkey).into()),
             self.current_epoch(),
         )
     }
@@ -358,7 +375,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
 
     fn proposal_data_with_epoch(
         &self,
-        pubkey: &PublicKeyBytes,
+        pubkey: &ValidatorPubkey,
         epoch: Option<Epoch>,
     ) -> Option<ProposalData> {
         self.validators
@@ -386,7 +403,9 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         // If there is a `suggested_fee_recipient` in the validator definitions yaml
         // file, use that value.
         self.get_builder_proposals_defaulting(
-            self.validators.read().builder_proposals(validator_pubkey),
+            self.validators
+                .read()
+                .builder_proposals(&(*validator_pubkey).into()),
         )
     }
 
@@ -409,7 +428,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     ) -> Option<u64> {
         self.validators
             .read()
-            .builder_boost_factor(validator_pubkey)
+            .builder_boost_factor(&(*validator_pubkey).into())
             .or(self.builder_boost_factor)
     }
 
@@ -427,7 +446,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     ) -> bool {
         self.validators
             .read()
-            .prefer_builder_proposals(validator_pubkey)
+            .prefer_builder_proposals(&(*validator_pubkey).into())
             .unwrap_or(self.prefer_builder_proposals)
     }
 
@@ -475,7 +494,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
 
     async fn sign_abstract_block<Payload: AbstractExecPayload<E>>(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         block: BeaconBlock<E, Payload>,
         current_slot: Slot,
     ) -> Result<SignedBeaconBlock<E, Payload>, Error> {
@@ -503,7 +522,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .requires_local_slashing_protection(self.enable_web3signer_slashing_protection)
         {
             self.slashing_protection.check_and_insert_block_proposal(
-                &validator_pubkey,
+                &bls_key(validator_pubkey)?,
                 &block.block_header(),
                 domain_hash,
             )
@@ -571,7 +590,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     ) -> Result<SignedVoluntaryExit, Error> {
         let signing_epoch = voluntary_exit.epoch;
         let signing_context = self.signing_context(Domain::VoluntaryExit, signing_epoch);
-        let signing_method = self.doppelganger_bypassed_signing_method(validator_pubkey)?;
+        let signing_method = self.doppelganger_bypassed_signing_method(validator_pubkey.into())?;
 
         let signature = signing_method
             .get_signature::<E, BlindedPayload<E>>(
@@ -602,7 +621,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     #[instrument(level = "debug", skip_all)]
     async fn sign_attestation_data_no_slashing_protection(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         data: &AttestationData,
     ) -> Result<AggregateSignature, Error> {
         // Get the signing method and check doppelganger protection.
@@ -635,7 +654,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     #[instrument(level = "debug", skip_all)]
     fn slashing_protect_attestations(
         &self,
-        attestations: Vec<(SingleAttestation, PublicKeyBytes)>,
+        attestations: Vec<(SingleAttestation, ValidatorPubkey)>,
     ) -> Result<Vec<SingleAttestation>, Error> {
         let mut safe_attestations = Vec::with_capacity(attestations.len());
         let mut attestations_to_check = Vec::with_capacity(attestations.len());
@@ -660,7 +679,9 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             };
             attestations_to_check.push((
                 &attestation.data,
-                validator_pubkey,
+                validator_pubkey
+                    .as_bls()
+                    .ok_or(Error::WrongKeyType(*validator_pubkey))?,
                 domain_hash,
                 check_slashability,
             ));
@@ -729,7 +750,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     /// modified by actors other than the signing validator.
     pub async fn produce_signed_aggregate_and_proof(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         aggregator_index: u64,
         aggregate: Attestation<E>,
         selection_proof: SelectionProof,
@@ -772,7 +793,8 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         let signing_context = self.signing_context(Domain::SyncCommittee, signing_epoch);
 
         // Bypass `with_validator_signing_method`: sync committee messages are not slashable.
-        let signing_method = self.doppelganger_bypassed_signing_method(*validator_pubkey)?;
+        let signing_method =
+            self.doppelganger_bypassed_signing_method((*validator_pubkey).into())?;
 
         let signature = signing_method
             .get_signature::<E, BlindedPayload<E>>(
@@ -811,7 +833,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         let signing_context = self.signing_context(Domain::ContributionAndProof, signing_epoch);
 
         // Bypass `with_validator_signing_method`: sync committee messages are not slashable.
-        let signing_method = self.doppelganger_bypassed_signing_method(aggregator_pubkey)?;
+        let signing_method = self.doppelganger_bypassed_signing_method(aggregator_pubkey.into())?;
 
         let message = ContributionAndProof {
             aggregator_index,
@@ -848,7 +870,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
     ///
     /// - Unknown.
     /// - Known, but with an unknown index.
-    fn validator_index(&self, pubkey: &PublicKeyBytes) -> Option<u64> {
+    fn validator_index(&self, pubkey: &ValidatorPubkey) -> Option<u64> {
         self.validators.read().get_index(pubkey)
     }
 
@@ -864,8 +886,8 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
     #[allow(clippy::needless_collect)] // Collect is required to avoid holding a lock.
     fn voting_pubkeys<I, F>(&self, filter_func: F) -> I
     where
-        I: FromIterator<PublicKeyBytes>,
-        F: Fn(DoppelgangerStatus) -> Option<PublicKeyBytes>,
+        I: FromIterator<ValidatorPubkey>,
+        F: Fn(DoppelgangerStatus) -> Option<ValidatorPubkey>,
     {
         // Collect all the pubkeys first to avoid interleaving locks on `self.validators` and
         // `self.doppelganger_service()`.
@@ -878,37 +900,24 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
         pubkeys
             .into_iter()
-            .map(|pubkey| {
-                self.doppelganger_service
-                    .as_ref()
-                    .map(|doppelganger_service| doppelganger_service.validator_status(pubkey))
-                    // Allow signing on all pubkeys if doppelganger protection is disabled.
-                    .unwrap_or_else(|| DoppelgangerStatus::SigningEnabled(pubkey))
-            })
+            .map(|pubkey| self.doppelganger_status(pubkey))
             .filter_map(filter_func)
             .collect()
     }
 
     /// Check if the `validator_pubkey` is permitted by the doppleganger protection to sign
     /// messages.
-    fn doppelganger_protection_allows_signing(&self, validator_pubkey: PublicKeyBytes) -> bool {
-        self.doppelganger_service
-            .as_ref()
-            // If there's no doppelganger service then we assume it is purposefully disabled and
-            // declare that all keys are safe with regard to it.
-            .is_none_or(|doppelganger_service| {
-                doppelganger_service
-                    .validator_status(validator_pubkey)
-                    .only_safe()
-                    .is_some()
-            })
+    fn doppelganger_protection_allows_signing(&self, validator_pubkey: ValidatorPubkey) -> bool {
+        self.doppelganger_status(validator_pubkey)
+            .only_safe()
+            .is_some()
     }
 
     fn num_voting_validators(&self) -> usize {
         self.validators.read().iter_voting_pubkeys().count()
     }
 
-    fn graffiti(&self, validator_pubkey: &PublicKeyBytes) -> Option<Graffiti> {
+    fn graffiti(&self, validator_pubkey: &ValidatorPubkey) -> Option<Graffiti> {
         self.validators.read().graffiti(validator_pubkey)
     }
 
@@ -916,7 +925,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
     /// the fee recipient is:
     /// 1. validator_definitions.yml
     /// 2. process level fee recipient
-    fn get_fee_recipient(&self, validator_pubkey: &PublicKeyBytes) -> Option<Address> {
+    fn get_fee_recipient(&self, validator_pubkey: &ValidatorPubkey) -> Option<Address> {
         // If there is a `suggested_fee_recipient` in the validator definitions yaml
         // file, use that value.
         self.get_fee_recipient_defaulting(self.suggested_fee_recipient(validator_pubkey))
@@ -934,7 +943,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
     /// - If `builder_proposals` is set to false, set boost factor to 0 to indicate a preference for
     ///   local payloads.
     /// - Else return `None` to indicate no preference between builder and local payloads.
-    fn determine_builder_boost_factor(&self, validator_pubkey: &PublicKeyBytes) -> Option<u64> {
+    fn determine_builder_boost_factor(&self, validator_pubkey: &ValidatorPubkey) -> Option<u64> {
         let validator_prefer_builder_proposals = self
             .validators
             .read()
@@ -978,7 +987,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
     fn validator_definitions_builder_boost_factor(
         &self,
-        validator_pubkey: &PublicKeyBytes,
+        validator_pubkey: &ValidatorPubkey,
     ) -> Option<u64> {
         let validators = self.validators.read();
         if matches!(
@@ -992,7 +1001,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
     async fn randao_reveal(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         signing_epoch: Epoch,
     ) -> Result<Signature, Error> {
         let signing_method = self.doppelganger_checked_signing_method(validator_pubkey)?;
@@ -1010,7 +1019,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         Ok(signature)
     }
 
-    fn set_validator_index(&self, validator_pubkey: &PublicKeyBytes, index: u64) {
+    fn set_validator_index(&self, validator_pubkey: &ValidatorPubkey, index: u64) {
         self.initialized_validators()
             .write()
             .set_index(validator_pubkey, index);
@@ -1018,7 +1027,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
     async fn sign_block(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         block: UnsignedBlock<E>,
         current_slot: Slot,
         _local_payload_root: Option<Hash256>,
@@ -1121,7 +1130,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         let signing_root = validator_registration_data.signing_root(domain_hash);
 
         let signing_method =
-            self.doppelganger_bypassed_signing_method(validator_registration_data.pubkey)?;
+            self.doppelganger_bypassed_signing_method(validator_registration_data.pubkey.into())?;
         let signature = signing_method
             .get_signature_from_root::<E, BlindedPayload<E>>(
                 SignableMessage::ValidatorRegistration(&validator_registration_data),
@@ -1146,7 +1155,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
     /// `validator_pubkey`.
     async fn produce_selection_proof(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         slot: Slot,
     ) -> Result<SelectionProof, Error> {
         let signing_epoch = slot.epoch(E::slots_per_epoch());
@@ -1191,7 +1200,8 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
             self.signing_context(Domain::SyncCommitteeSelectionProof, signing_epoch);
 
         // Bypass `with_validator_signing_method`: sync committee messages are not slashable.
-        let signing_method = self.doppelganger_bypassed_signing_method(*validator_pubkey)?;
+        let signing_method =
+            self.doppelganger_bypassed_signing_method((*validator_pubkey).into())?;
 
         validator_metrics::inc_counter_vec(
             &validator_metrics::SIGNED_SYNC_SELECTION_PROOFS_TOTAL,
@@ -1416,10 +1426,11 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         let new_min_slot = new_min_target_epoch.start_slot(E::slots_per_epoch());
 
         let all_pubkeys: Vec<_> = self.voting_pubkeys(DoppelgangerStatus::ignored);
+        let bls_pubkeys = all_pubkeys.iter().filter_map(ValidatorPubkey::as_bls);
 
         if let Err(e) = self
             .slashing_protection
-            .prune_all_signed_attestations(all_pubkeys.iter(), new_min_target_epoch)
+            .prune_all_signed_attestations(bls_pubkeys.clone(), new_min_target_epoch)
         {
             error!(
                 error = ?e,
@@ -1430,7 +1441,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
         if let Err(e) = self
             .slashing_protection
-            .prune_all_signed_blocks(all_pubkeys.iter(), new_min_slot)
+            .prune_all_signed_blocks(bls_pubkeys, new_min_slot)
         {
             error!(
                 error = ?e,
@@ -1447,13 +1458,13 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
     /// Returns `ProposalData` for the provided `pubkey` if it exists in `InitializedValidators`.
     /// `ProposalData` fields include defaulting logic described in `get_fee_recipient_defaulting`,
     /// `get_gas_limit_defaulting`, and `get_builder_proposals_defaulting`.
-    fn proposal_data(&self, pubkey: &PublicKeyBytes) -> Option<ProposalData> {
+    fn proposal_data(&self, pubkey: &ValidatorPubkey) -> Option<ProposalData> {
         self.proposal_data_with_epoch(pubkey, self.current_epoch())
     }
 
     fn proposal_data_at_epoch(
         &self,
-        pubkey: &PublicKeyBytes,
+        pubkey: &ValidatorPubkey,
         epoch: Epoch,
     ) -> Option<ProposalData> {
         self.proposal_data_with_epoch(pubkey, Some(epoch))
@@ -1461,7 +1472,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
     async fn sign_payload_attestation(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         data: PayloadAttestationData,
     ) -> Result<PayloadAttestationMessage, Error> {
         let signing_context =
@@ -1494,7 +1505,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
     /// The proposer acts as the builder and signs with the BeaconBuilder domain.
     async fn sign_execution_payload_envelope(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         envelope: ExecutionPayloadEnvelope<E>,
     ) -> Result<SignedExecutionPayloadEnvelope<E>, Error> {
         let signing_context = self.signing_context(
@@ -1523,7 +1534,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
     async fn sign_proposer_preferences(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         preferences: ProposerPreferences,
     ) -> Result<SignedProposerPreferences, Error> {
         let signing_context = self.signing_context(
@@ -1557,7 +1568,7 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         let domain_hash = self.spec.get_request_auth_domain();
         let signing_root = request_auth_v1.signing_root(domain_hash);
 
-        let signing_method = self.doppelganger_bypassed_signing_method(validator_pubkey)?;
+        let signing_method = self.doppelganger_bypassed_signing_method(validator_pubkey.into())?;
         let signature = signing_method
             .get_signature_from_root::<E, BlindedPayload<E>>(
                 SignableMessage::RequestAuth(&request_auth_v1),

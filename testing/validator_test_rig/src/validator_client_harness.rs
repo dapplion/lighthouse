@@ -1,6 +1,5 @@
 use account_utils::validator_definitions::{PasswordStorage, ValidatorDefinition};
 use beacon_node_fallback::{BeaconNodeFallback, CandidateBeaconNode, Config as BeaconNodeConfig};
-use bls::PublicKeyBytes;
 use eth2_keystore::json_keystore::{Kdf, Scrypt};
 use eth2_keystore::{DKLEN, KeystoreBuilder};
 use initialized_validators::InitializedValidators;
@@ -12,7 +11,8 @@ use std::time::Duration;
 use task_executor::test_utils::TestRuntime;
 use tempfile::{TempDir, tempdir};
 use types::{
-    ChainSpec, Epoch, EthSpec, Hash256, Slot, Spec, test_utils::generate_deterministic_keypair,
+    ChainSpec, Epoch, EthSpec, Hash256, Slot, Spec, ValidatorPubkey,
+    test_utils::generate_deterministic_keypair,
 };
 use validator_store::ValidatorStore;
 
@@ -27,7 +27,7 @@ pub struct ValidatorClientHarness {
     pub beacon_nodes: Arc<BeaconNodeFallback<ManualSlotClock>>,
     pub validator_store: Arc<S>,
     pub slot_clock: ManualSlotClock,
-    pub pubkeys: Vec<PublicKeyBytes>,
+    pub pubkeys: Vec<ValidatorPubkey>,
     pub spec: Arc<ChainSpec>,
     pub test_runtime: TestRuntime,
     pub _validator_dir: TempDir,
@@ -99,7 +99,7 @@ pub async fn create_validator_store(
     executor: task_executor::TaskExecutor,
     num_validators: usize,
     config: &ValidatorStoreConfig,
-) -> (Arc<S>, Vec<PublicKeyBytes>, TempDir) {
+) -> (Arc<S>, Vec<ValidatorPubkey>, TempDir) {
     let validator_dir = tempdir().unwrap();
     let password = b"test";
 
@@ -149,7 +149,7 @@ pub async fn create_validator_store(
     let slashing_db_path = validator_dir.path().join(SLASHING_PROTECTION_FILENAME);
     let slashing_protection = SlashingDatabase::open_or_create(&slashing_db_path).unwrap();
     slashing_protection
-        .register_validators(pubkeys.iter())
+        .register_validators(pubkeys.iter().filter_map(ValidatorPubkey::as_bls))
         .unwrap();
 
     let validator_store = Arc::new(LighthouseValidatorStore::<_, E>::new(

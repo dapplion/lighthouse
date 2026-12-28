@@ -9,11 +9,10 @@ name = "graffiti_file"
 path = "src/lib.rs"
 
 [dependencies]
-bls = { workspace = true }
 serde = { workspace = true }
 tracing = { workspace = true }
 types = { workspace = true }
 
 [dev-dependencies]
-hex = { workspace = true }
+bls = { workspace = true }
 tempfile = { workspace = true }

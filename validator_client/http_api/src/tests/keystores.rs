@@ -1105,7 +1105,7 @@ async fn generic_migration_test(
                 .validator_store
                 .sign_attestations(vec![AttestationToSign {
                     attester_index: 0,
-                    pubkey: public_key,
+                    pubkey: public_key.into(),
                     committee_index: 0,
                     data: attestation_data.clone(),
                 }]);
@@ -1193,7 +1193,7 @@ async fn generic_migration_test(
                 .validator_store
                 .sign_attestations(vec![AttestationToSign {
                     attester_index: 0,
-                    pubkey: public_key,
+                    pubkey: public_key.into(),
                     committee_index: 0,
                     data: attestation_data.clone(),
                 }]);
@@ -1337,7 +1337,7 @@ async fn delete_concurrent_with_signing() {
                 for (validator_index, public_key) in thread_pubkeys.iter().enumerate() {
                     let stream = validator_store.sign_attestations(vec![AttestationToSign {
                         attester_index: validator_index as u64,
-                        pubkey: *public_key,
+                        pubkey: (*public_key).into(),
                         committee_index: 0,
                         data: att.clone(),
                     }]);

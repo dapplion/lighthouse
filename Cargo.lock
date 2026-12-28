@@ -3611,6 +3611,7 @@ dependencies = [
  "superstruct",
  "tokio",
  "types",
+ "xmss",
  "zeroize",
 ]
 
@@ -4374,7 +4375,6 @@ name = "graffiti_file"
 version = "0.1.0"
 dependencies = [
  "bls",
- "hex",
  "serde",
  "tempfile",
  "tracing",

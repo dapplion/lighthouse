@@ -12,17 +12,23 @@ use types::{
     ProposerPreferences, SelectionProof, SignedAggregateAndProof, SignedBlindedBeaconBlock,
     SignedContributionAndProof, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
     SignedValidatorRegistrationData, SingleAttestation, Slot, SyncCommitteeContribution,
-    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorRegistrationData,
+    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorPubkey,
+    ValidatorRegistrationData,
 };
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum Error<T> {
-    DoppelgangerProtected(PublicKeyBytes),
-    UnknownToDoppelgangerService(PublicKeyBytes),
-    UnknownPubkey(PublicKeyBytes),
+    DoppelgangerProtected(ValidatorPubkey),
+    UnknownToDoppelgangerService(ValidatorPubkey),
+    UnknownPubkey(ValidatorPubkey),
+    /// The kind of the key is not the one that signs this message at its fork.
+    WrongKeyType(ValidatorPubkey),
     Slashable(NotSafe),
     SameData,
-    GreaterThanCurrentSlot { slot: Slot, current_slot: Slot },
+    GreaterThanCurrentSlot {
+        slot: Slot,
+        current_slot: Slot,
+    },
     SpecificError(T),
     ExecutorError,
     Middleware(String),
@@ -37,14 +43,14 @@ impl<T> From<T> for Error<T> {
 /// Input for batch attestation signing
 pub struct AttestationToSign {
     pub attester_index: u64,
-    pub pubkey: PublicKeyBytes,
+    pub pubkey: ValidatorPubkey,
     pub committee_index: u64,
     pub data: AttestationData,
 }
 
 /// Input for batch aggregate signing
 pub struct AggregateToSign<E: EthSpec> {
-    pub pubkey: PublicKeyBytes,
+    pub pubkey: ValidatorPubkey,
     pub aggregator_index: u64,
     pub aggregate: Attestation<E>,
     pub selection_proof: SelectionProof,
@@ -84,7 +90,7 @@ pub trait ValidatorStore: Send + Sync {
     ///
     /// - Unknown.
     /// - Known, but with an unknown index.
-    fn validator_index(&self, pubkey: &PublicKeyBytes) -> Option<u64>;
+    fn validator_index(&self, pubkey: &ValidatorPubkey) -> Option<u64>;
 
     /// Returns all voting pubkeys for all enabled validators.
     ///
@@ -97,21 +103,21 @@ pub trait ValidatorStore: Send + Sync {
     ///   undergoing protection. This is useful for collecting duties or other non-signing tasks.
     fn voting_pubkeys<I, F>(&self, filter_func: F) -> I
     where
-        I: FromIterator<PublicKeyBytes>,
-        F: Fn(DoppelgangerStatus) -> Option<PublicKeyBytes>;
+        I: FromIterator<ValidatorPubkey>,
+        F: Fn(DoppelgangerStatus) -> Option<ValidatorPubkey>;
 
     /// Check if the `validator_pubkey` is permitted by the doppleganger protection to sign
     /// messages.
-    fn doppelganger_protection_allows_signing(&self, validator_pubkey: PublicKeyBytes) -> bool;
+    fn doppelganger_protection_allows_signing(&self, validator_pubkey: ValidatorPubkey) -> bool;
 
     fn num_voting_validators(&self) -> usize;
-    fn graffiti(&self, validator_pubkey: &PublicKeyBytes) -> Option<Graffiti>;
+    fn graffiti(&self, validator_pubkey: &ValidatorPubkey) -> Option<Graffiti>;
 
     /// Returns the fee recipient for the given public key. The priority order for fetching
     /// the fee recipient is:
     /// 1. validator_definitions.yml
     /// 2. process level fee recipient
-    fn get_fee_recipient(&self, validator_pubkey: &PublicKeyBytes) -> Option<Address>;
+    fn get_fee_recipient(&self, validator_pubkey: &ValidatorPubkey) -> Option<Address>;
 
     /// Translate the `builder_proposals`, `builder_boost_factor` and
     /// `prefer_builder_proposals` to a boost factor, if available.
@@ -121,7 +127,7 @@ pub trait ValidatorStore: Send + Sync {
     /// - If `builder_proposals` is set to false, set boost factor to 0 to indicate a preference for
     ///   local payloads.
     /// - Else return `None` to indicate no preference between builder and local payloads.
-    fn determine_builder_boost_factor(&self, validator_pubkey: &PublicKeyBytes) -> Option<u64>;
+    fn determine_builder_boost_factor(&self, validator_pubkey: &ValidatorPubkey) -> Option<u64>;
 
     /// Return the boost factor set for this validator in `validator_definitions.yml`, if any.
     /// - If `prefer_builder_proposals` is true, return `u64::MAX`.
@@ -130,16 +136,16 @@ pub trait ValidatorStore: Send + Sync {
     /// Process-level flags are not used.
     fn validator_definitions_builder_boost_factor(
         &self,
-        validator_pubkey: &PublicKeyBytes,
+        validator_pubkey: &ValidatorPubkey,
     ) -> Option<u64>;
 
     fn randao_reveal(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         signing_epoch: Epoch,
     ) -> impl Future<Output = Result<Signature, Error<Self::Error>>> + Send;
 
-    fn set_validator_index(&self, validator_pubkey: &PublicKeyBytes, index: u64);
+    fn set_validator_index(&self, validator_pubkey: &ValidatorPubkey, index: u64);
 
     /// Sign `block` and apply slashing protection.
     ///
@@ -148,7 +154,7 @@ pub trait ValidatorStore: Send + Sync {
     /// ignores it; distributed validator stores commit to it before the block is published.
     fn sign_block(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         block: UnsignedBlock<Self::E>,
         current_slot: Slot,
         local_payload_root: Option<Hash256>,
@@ -172,7 +178,7 @@ pub trait ValidatorStore: Send + Sync {
     /// `validator_pubkey`.
     fn produce_selection_proof(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         slot: Slot,
     ) -> impl Future<Output = Result<SelectionProof, Error<Self::Error>>> + Send;
 
@@ -212,21 +218,21 @@ pub trait ValidatorStore: Send + Sync {
     /// Sign an `ExecutionPayloadEnvelope` for Gloas.
     fn sign_execution_payload_envelope(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         envelope: ExecutionPayloadEnvelope<Self::E>,
     ) -> impl Future<Output = Result<SignedExecutionPayloadEnvelope<Self::E>, Error<Self::Error>>> + Send;
 
     /// Sign a `PayloadAttestationData` for the PTC.
     fn sign_payload_attestation(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         data: PayloadAttestationData,
     ) -> impl Future<Output = Result<PayloadAttestationMessage, Error<Self::Error>>> + Send;
 
     /// Sign a `ProposerPreferences` message.
     fn sign_proposer_preferences(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         preferences: ProposerPreferences,
     ) -> impl Future<Output = Result<SignedProposerPreferences, Error<Self::Error>>> + Send;
 
@@ -239,11 +245,14 @@ pub trait ValidatorStore: Send + Sync {
     /// Returns `ProposalData` for the provided `pubkey` if it exists in `InitializedValidators`.
     /// `ProposalData` fields include defaulting logic described in `get_fee_recipient_defaulting`,
     /// `get_gas_limit_defaulting`, and `get_builder_proposals_defaulting`.
-    fn proposal_data(&self, pubkey: &PublicKeyBytes) -> Option<ProposalData>;
+    fn proposal_data(&self, pubkey: &ValidatorPubkey) -> Option<ProposalData>;
 
     /// Like `proposal_data`, with the gas limit schedule evaluated at `epoch`.
-    fn proposal_data_at_epoch(&self, pubkey: &PublicKeyBytes, epoch: Epoch)
-    -> Option<ProposalData>;
+    fn proposal_data_at_epoch(
+        &self,
+        pubkey: &ValidatorPubkey,
+        epoch: Epoch,
+    ) -> Option<ProposalData>;
 }
 
 #[derive(Debug)]
@@ -272,7 +281,7 @@ pub enum SignedBlock<E: EthSpec> {
     Blinded(Arc<SignedBlindedBeaconBlock<E>>),
 }
 
-/// A wrapper around `PublicKeyBytes` which encodes information about the status of a validator
+/// A wrapper around `ValidatorPubkey` which encodes information about the status of a validator
 /// pubkey with regards to doppelganger protection.
 #[derive(Debug, PartialEq)]
 pub enum DoppelgangerStatus {
@@ -280,19 +289,19 @@ pub enum DoppelgangerStatus {
     ///
     /// This is because the service has waited some period of time to
     /// detect other instances of this key on the network.
-    SigningEnabled(PublicKeyBytes),
+    SigningEnabled(ValidatorPubkey),
     /// Doppelganger protection is still waiting to detect other instances.
     ///
     /// Do not use this pubkey for signing slashable messages!!
     ///
     /// However, it can safely be used for other non-slashable operations (e.g., collecting duties
     /// or subscribing to subnets).
-    SigningDisabled(PublicKeyBytes),
+    SigningDisabled(ValidatorPubkey),
     /// This pubkey is unknown to the doppelganger service.
     ///
     /// This represents a serious internal error in the program. This validator will be permanently
     /// disabled!
-    UnknownToDoppelganger(PublicKeyBytes),
+    UnknownToDoppelganger(ValidatorPubkey),
 }
 
 impl DoppelgangerStatus {
@@ -304,7 +313,7 @@ impl DoppelgangerStatus {
     ///
     /// "Safe" is only best-effort by doppelganger. There is no guarantee that a doppelganger
     /// doesn't exist.
-    pub fn only_safe(self) -> Option<PublicKeyBytes> {
+    pub fn only_safe(self) -> Option<ValidatorPubkey> {
         match self {
             DoppelgangerStatus::SigningEnabled(pubkey) => Some(pubkey),
             DoppelgangerStatus::SigningDisabled(_) => None,
@@ -316,7 +325,7 @@ impl DoppelgangerStatus {
     /// used for signing non-slashable messages, duties collection or other activities.
     ///
     /// If the validator is unknown to doppelganger then `None` will be returned.
-    pub fn ignored(self) -> Option<PublicKeyBytes> {
+    pub fn ignored(self) -> Option<ValidatorPubkey> {
         match self {
             DoppelgangerStatus::SigningEnabled(pubkey) => Some(pubkey),
             DoppelgangerStatus::SigningDisabled(pubkey) => Some(pubkey),
@@ -325,7 +334,7 @@ impl DoppelgangerStatus {
     }
 
     /// Only return a pubkey if it will not be used for signing due to doppelganger detection.
-    pub fn only_unsafe(self) -> Option<PublicKeyBytes> {
+    pub fn only_unsafe(self) -> Option<ValidatorPubkey> {
         match self {
             DoppelgangerStatus::SigningEnabled(_) => None,
             DoppelgangerStatus::SigningDisabled(pubkey) => Some(pubkey),

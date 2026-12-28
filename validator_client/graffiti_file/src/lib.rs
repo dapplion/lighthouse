@@ -1,4 +1,3 @@
-use bls::PublicKeyBytes;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
@@ -6,7 +5,7 @@ use std::io::{BufReader, prelude::*};
 use std::path::PathBuf;
 use std::str::FromStr;
 use tracing::warn;
-use types::{Graffiti, graffiti::GraffitiString};
+use types::{Graffiti, ValidatorPubkey, graffiti::GraffitiString};
 
 #[derive(Debug)]
 #[allow(clippy::enum_variant_names)]
@@ -27,7 +26,7 @@ pub enum Error {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GraffitiFile {
     graffiti_path: PathBuf,
-    graffitis: HashMap<PublicKeyBytes, Graffiti>,
+    graffitis: HashMap<ValidatorPubkey, Graffiti>,
     default: Option<Graffiti>,
 }
 
@@ -47,7 +46,7 @@ impl GraffitiFile {
     /// Returns an error if loading from the graffiti file fails.
     pub fn load_graffiti(
         &mut self,
-        public_key: &PublicKeyBytes,
+        public_key: &ValidatorPubkey,
     ) -> Result<Option<Graffiti>, Error> {
         self.read_graffiti_file()?;
         Ok(self.graffitis.get(public_key).copied().or(self.default))
@@ -85,7 +84,7 @@ impl GraffitiFile {
 /// `Ok((None, graffiti))` represents the graffiti for the default key.
 /// `Ok((Some(pk), graffiti))` represents graffiti for the public key `pk`.
 /// Returns an error if the line is in the wrong format or does not contain a valid public key or graffiti.
-fn read_line(line: &str) -> Result<(Option<PublicKeyBytes>, Graffiti), Error> {
+fn read_line(line: &str) -> Result<(Option<ValidatorPubkey>, Graffiti), Error> {
     if let Some(i) = line.find(':') {
         let (key, value) = line.split_at(i);
         // Note: `value.len() >=1` so `value[1..]` is safe
@@ -95,7 +94,7 @@ fn read_line(line: &str) -> Result<(Option<PublicKeyBytes>, Graffiti), Error> {
         if key == "default" {
             Ok((None, graffiti))
         } else {
-            let pk = PublicKeyBytes::from_str(key).map_err(Error::InvalidPublicKey)?;
+            let pk = ValidatorPubkey::from_str(key).map_err(Error::InvalidPublicKey)?;
             Ok((Some(pk), graffiti))
         }
     } else {
@@ -106,7 +105,7 @@ fn read_line(line: &str) -> Result<(Option<PublicKeyBytes>, Graffiti), Error> {
 // Given the various graffiti control methods, determine the graffiti that will be used for
 // the next block produced by the validator with the given public key.
 pub fn determine_graffiti(
-    validator_pubkey: &PublicKeyBytes,
+    validator_pubkey: &ValidatorPubkey,
     graffiti_file: Option<GraffitiFile>,
     validator_definition_graffiti: Option<Graffiti>,
     graffiti_flag: Option<Graffiti>,
@@ -147,12 +146,12 @@ mod tests {
     // Create a graffiti file in the required format and return a path to the file.
     fn create_graffiti_file() -> PathBuf {
         let temp = TempDir::new().unwrap();
-        let pk1 = PublicKeyBytes::deserialize(&hex::decode(&PK1[2..]).unwrap()).unwrap();
-        let pk2 = PublicKeyBytes::deserialize(&hex::decode(&PK2[2..]).unwrap()).unwrap();
-        let pk3 = PublicKeyBytes::deserialize(&hex::decode(&PK3[2..]).unwrap()).unwrap();
-        let pk4 = PublicKeyBytes::deserialize(&hex::decode(&PK4[2..]).unwrap()).unwrap();
-        let pk5 = PublicKeyBytes::deserialize(&hex::decode(&PK5[2..]).unwrap()).unwrap();
-        let pk6 = PublicKeyBytes::deserialize(&hex::decode(&PK6[2..]).unwrap()).unwrap();
+        let pk1 = ValidatorPubkey::from_str(PK1).unwrap();
+        let pk2 = ValidatorPubkey::from_str(PK2).unwrap();
+        let pk3 = ValidatorPubkey::from_str(PK3).unwrap();
+        let pk4 = ValidatorPubkey::from_str(PK4).unwrap();
+        let pk5 = ValidatorPubkey::from_str(PK5).unwrap();
+        let pk6 = ValidatorPubkey::from_str(PK6).unwrap();
 
         let file_name = temp.keep().join("graffiti.txt");
 
@@ -162,20 +161,20 @@ mod tests {
             .write_all(format!("default: {}\n", DEFAULT_GRAFFITI).as_bytes())
             .unwrap();
         graffiti_file
-            .write_all(format!("{}: {}\n", pk1.as_hex_string(), CUSTOM_GRAFFITI1).as_bytes())
+            .write_all(format!("{}: {}\n", pk1, CUSTOM_GRAFFITI1).as_bytes())
             .unwrap();
         graffiti_file
-            .write_all(format!("{}: {}\n", pk2.as_hex_string(), CUSTOM_GRAFFITI2).as_bytes())
+            .write_all(format!("{}: {}\n", pk2, CUSTOM_GRAFFITI2).as_bytes())
             .unwrap();
         graffiti_file
-            .write_all(format!("{}:{}\n", pk3.as_hex_string(), EMPTY_GRAFFITI).as_bytes())
+            .write_all(format!("{}:{}\n", pk3, EMPTY_GRAFFITI).as_bytes())
             .unwrap();
 
         // Test Lines with leading newlines - these empty lines will be skipped
         graffiti_file.write_all(b"\n").unwrap();
         graffiti_file.write_all(b"   \n").unwrap();
         graffiti_file
-            .write_all(format!("{}: {}\n", pk4.as_hex_string(), CUSTOM_GRAFFITI4).as_bytes())
+            .write_all(format!("{}: {}\n", pk4, CUSTOM_GRAFFITI4).as_bytes())
             .unwrap();
 
         // Test Empty lines between entries - these will be skipped
@@ -183,12 +182,12 @@ mod tests {
         graffiti_file.write_all(b"   \n").unwrap();
         graffiti_file.write_all(b"\t\n").unwrap();
         graffiti_file
-            .write_all(format!("{}: {}\n", pk5.as_hex_string(), CUSTOM_GRAFFITI4).as_bytes())
+            .write_all(format!("{}: {}\n", pk5, CUSTOM_GRAFFITI4).as_bytes())
             .unwrap();
 
         // Test Trailing empty lines - these will be skipped
         graffiti_file
-            .write_all(format!("{}: {}\n", pk6.as_hex_string(), CUSTOM_GRAFFITI4).as_bytes())
+            .write_all(format!("{}: {}\n", pk6, CUSTOM_GRAFFITI4).as_bytes())
             .unwrap();
         graffiti_file.write_all(b"\n").unwrap();
         graffiti_file.write_all(b"   \n").unwrap();
@@ -202,12 +201,12 @@ mod tests {
         let graffiti_file_path = create_graffiti_file();
         let mut gf = GraffitiFile::new(graffiti_file_path);
 
-        let pk1 = PublicKeyBytes::deserialize(&hex::decode(&PK1[2..]).unwrap()).unwrap();
-        let pk2 = PublicKeyBytes::deserialize(&hex::decode(&PK2[2..]).unwrap()).unwrap();
-        let pk3 = PublicKeyBytes::deserialize(&hex::decode(&PK3[2..]).unwrap()).unwrap();
-        let pk4 = PublicKeyBytes::deserialize(&hex::decode(&PK4[2..]).unwrap()).unwrap();
-        let pk5 = PublicKeyBytes::deserialize(&hex::decode(&PK5[2..]).unwrap()).unwrap();
-        let pk6 = PublicKeyBytes::deserialize(&hex::decode(&PK6[2..]).unwrap()).unwrap();
+        let pk1 = ValidatorPubkey::from_str(PK1).unwrap();
+        let pk2 = ValidatorPubkey::from_str(PK2).unwrap();
+        let pk3 = ValidatorPubkey::from_str(PK3).unwrap();
+        let pk4 = ValidatorPubkey::from_str(PK4).unwrap();
+        let pk5 = ValidatorPubkey::from_str(PK5).unwrap();
+        let pk6 = ValidatorPubkey::from_str(PK6).unwrap();
 
         // Read once
         gf.read_graffiti_file().unwrap();
@@ -241,7 +240,7 @@ mod tests {
         );
 
         // Random pk should return the default graffiti
-        let random_pk = Keypair::random().pk.compress();
+        let random_pk = Keypair::random().pk.into();
         assert_eq!(
             gf.load_graffiti(&random_pk).unwrap().unwrap(),
             GraffitiString::from_str(DEFAULT_GRAFFITI).unwrap().into()

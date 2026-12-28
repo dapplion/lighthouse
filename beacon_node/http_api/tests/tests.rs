@@ -5106,7 +5106,7 @@ impl ApiTester {
                         .unwrap()
                     {
                         let expected = AttesterData {
-                            pubkey: state.validators().get(i as usize).unwrap().pubkey,
+                            pubkey: state.validators().get(i as usize).unwrap().pubkey.into(),
                             validator_index: i,
                             committees_at_slot: duty.committees_at_slot,
                             committee_index: duty.index,
@@ -5218,7 +5218,7 @@ impl ApiTester {
                     let pubkey = state.validators().get(index).unwrap().pubkey;
 
                     ProposerData {
-                        pubkey,
+                        pubkey: pubkey.into(),
                         validator_index: index as u64,
                         slot,
                     }
@@ -5305,7 +5305,7 @@ impl ApiTester {
                     let pubkey = state.validators().get(index).unwrap().pubkey;
 
                     ProposerData {
-                        pubkey,
+                        pubkey: pubkey.into(),
                         validator_index: index as u64,
                         slot,
                     }
@@ -5491,7 +5491,7 @@ impl ApiTester {
                             .get_ptc_assignment(validator_index as usize, epoch, &self.chain.spec)
                             .unwrap()?;
                         Some(PtcDuty {
-                            pubkey: validator.pubkey,
+                            pubkey: validator.pubkey.into(),
                             validator_index,
                             slot,
                         })
@@ -5530,7 +5530,11 @@ impl ApiTester {
                 .find(|duty| duty.slot == slot)
                 .map(|duty| duty.pubkey)
                 .unwrap();
-            let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+            let proposer_pubkey = proposer_pubkey_bytes
+                .as_bls()
+                .unwrap()
+                .decompress()
+                .unwrap();
 
             let sk = self
                 .validator_keypairs()
@@ -5598,7 +5602,11 @@ impl ApiTester {
                 .find(|duty| duty.slot == slot)
                 .map(|duty| duty.pubkey)
                 .unwrap();
-            let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+            let proposer_pubkey = proposer_pubkey_bytes
+                .as_bls()
+                .unwrap()
+                .decompress()
+                .unwrap();
 
             let sk = self
                 .validator_keypairs()
@@ -5695,7 +5703,11 @@ impl ApiTester {
                 .find(|duty| duty.slot == slot)
                 .map(|duty| duty.pubkey)
                 .unwrap();
-            let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+            let proposer_pubkey = proposer_pubkey_bytes
+                .as_bls()
+                .unwrap()
+                .decompress()
+                .unwrap();
 
             let sk = self
                 .validator_keypairs()
@@ -5790,7 +5802,11 @@ impl ApiTester {
             .find(|duty| duty.slot == slot)
             .map(|duty| duty.pubkey)
             .unwrap();
-        let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+        let proposer_pubkey = proposer_pubkey_bytes
+            .as_bls()
+            .unwrap()
+            .decompress()
+            .unwrap();
 
         let sk = self
             .validator_keypairs()
@@ -6870,7 +6886,11 @@ impl ApiTester {
                 .find(|duty| duty.slot == slot)
                 .map(|duty| duty.pubkey)
                 .unwrap();
-            let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+            let proposer_pubkey = proposer_pubkey_bytes
+                .as_bls()
+                .unwrap()
+                .decompress()
+                .unwrap();
 
             let sk = self
                 .validator_keypairs()
@@ -6931,7 +6951,11 @@ impl ApiTester {
                 .find(|duty| duty.slot == slot)
                 .map(|duty| duty.pubkey)
                 .unwrap();
-            let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+            let proposer_pubkey = proposer_pubkey_bytes
+                .as_bls()
+                .unwrap()
+                .decompress()
+                .unwrap();
 
             let sk = self
                 .validator_keypairs()
@@ -6997,7 +7021,11 @@ impl ApiTester {
                 .find(|duty| duty.slot == slot)
                 .map(|duty| duty.pubkey)
                 .unwrap();
-            let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+            let proposer_pubkey = proposer_pubkey_bytes
+                .as_bls()
+                .unwrap()
+                .decompress()
+                .unwrap();
 
             let sk = self
                 .validator_keypairs()
@@ -7093,7 +7121,11 @@ impl ApiTester {
                 .find(|duty| duty.slot == slot)
                 .map(|duty| duty.pubkey)
                 .unwrap();
-            let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+            let proposer_pubkey = proposer_pubkey_bytes
+                .as_bls()
+                .unwrap()
+                .decompress()
+                .unwrap();
 
             let sk = self
                 .validator_keypairs()
@@ -8031,7 +8063,11 @@ impl ApiTester {
             .find(|duty| duty.slot == slot)
             .map(|duty| (duty.pubkey, duty.validator_index))
             .unwrap();
-        let proposer_pubkey = (&proposer_pubkey_bytes).try_into().unwrap();
+        let proposer_pubkey = proposer_pubkey_bytes
+            .as_bls()
+            .unwrap()
+            .decompress()
+            .unwrap();
 
         let sk = self
             .validator_keypairs()

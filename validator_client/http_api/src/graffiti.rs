@@ -11,7 +11,7 @@ pub fn get_graffiti<T: 'static + SlotClock + Clone, E: EthSpec>(
 ) -> Result<Graffiti, warp::Rejection> {
     let initialized_validators_rw_lock = validator_store.initialized_validators();
     let initialized_validators = initialized_validators_rw_lock.read();
-    match initialized_validators.validator(&validator_pubkey.compress()) {
+    match initialized_validators.validator(&(&validator_pubkey).into()) {
         None => Err(warp_utils::reject::custom_not_found(
             "The key was not found on the server".to_string(),
         )),
@@ -33,7 +33,7 @@ pub fn set_graffiti<T: 'static + SlotClock + Clone, E: EthSpec>(
 ) -> Result<(), warp::Rejection> {
     let initialized_validators_rw_lock = validator_store.initialized_validators();
     let mut initialized_validators = initialized_validators_rw_lock.write();
-    match initialized_validators.validator(&validator_pubkey.compress()) {
+    match initialized_validators.validator(&(&validator_pubkey).into()) {
         None => Err(warp_utils::reject::custom_not_found(
             "The key was not found on the server, nothing to update".to_string(),
         )),
@@ -59,7 +59,7 @@ pub fn delete_graffiti<T: 'static + SlotClock + Clone, E: EthSpec>(
 ) -> Result<(), warp::Rejection> {
     let initialized_validators_rw_lock = validator_store.initialized_validators();
     let mut initialized_validators = initialized_validators_rw_lock.write();
-    match initialized_validators.validator(&validator_pubkey.compress()) {
+    match initialized_validators.validator(&(&validator_pubkey).into()) {
         None => Err(warp_utils::reject::custom_not_found(
             "The key was not found on the server, nothing to delete".to_string(),
         )),

@@ -1,8 +1,7 @@
 use crate::request_auth_cache::RequestAuthCache;
 use beacon_node_fallback::{ApiTopic, BeaconNodeFallback, Error as FallbackError, Errors};
-use bls::PublicKeyBytes;
 use builder_store::BuilderStore;
-use builder_types::SignedRequestAuth;
+use builder_types::{BuilderConfig, SignedRequestAuth};
 use eth2::BeaconNodeHttpClient;
 use eth2::types::{
     BlockAndEnvelope, GraffitiPolicy, ProduceBlockV4Response,
@@ -23,7 +22,7 @@ use tracing::{Instrument, debug, error, info, info_span, instrument, trace, warn
 use tree_hash::TreeHash;
 use types::{
     BeaconBlock, BlobsList, BlockType, ChainSpec, EthSpec, ExecutionPayloadEnvelope, ForkName,
-    Graffiti, Hash256, KzgProofs, Slot, consts::gloas::BUILDER_INDEX_SELF_BUILD,
+    Graffiti, Hash256, KzgProofs, Slot, ValidatorPubkey, consts::gloas::BUILDER_INDEX_SELF_BUILD,
 };
 use validator_store::{Error as ValidatorStoreError, SignedBlock, UnsignedBlock, ValidatorStore};
 
@@ -426,7 +425,7 @@ impl<S, T> Deref for BlockService<S, T> {
 /// Notification from the duties service that we should try to produce a block.
 pub struct BlockServiceNotification {
     pub slot: Slot,
-    pub block_proposers: Vec<PublicKeyBytes>,
+    pub block_proposers: Vec<ValidatorPubkey>,
 }
 
 impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
@@ -534,7 +533,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         proposer_fallback: &ProposerFallback<T>,
         slot: Slot,
         graffiti: Option<Graffiti>,
-        validator_pubkey: &PublicKeyBytes,
+        validator_pubkey: &ValidatorPubkey,
         unsigned_block: UnsignedBlock<S::E>,
         local_payload_root: Option<Hash256>,
         builder_url: Option<String>,
@@ -614,7 +613,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
     async fn get_validator_block_and_publish_block(
         self,
         slot: Slot,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         builder_boost_factor: Option<u64>,
     ) -> Result<(), BlockError> {
         let _timer = validator_metrics::start_timer_vec(
@@ -677,28 +676,39 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             // back to a local or p2p payload. Per-builder sign failures are logged and omitted
             // inside `builder_config`, and each sign runs under `REQUEST_AUTH_SIGN_TIMEOUT`, so
             // neither a failed nor a stalled signer ever fails (or stalls) the proposal.
-            let builder_config = self_ref
-                .configured_builders
-                .builder_config(
-                    &validator_pubkey,
+            let builder_config = match validator_pubkey {
+                ValidatorPubkey::Bls(validator_pubkey) => {
                     self_ref
-                        .validator_store
-                        .validator_definitions_builder_boost_factor(&validator_pubkey),
-                    |auth_data| async move {
-                        sign_request_auth_with_deadline(self_ref.request_auth_cache.get_or_sign(
-                            slot,
-                            validator_pubkey,
-                            auth_data,
-                            |request_auth_v1| {
-                                self_ref
-                                    .validator_store
-                                    .sign_request_auth_v1(validator_pubkey, request_auth_v1)
+                        .configured_builders
+                        .builder_config(
+                            &validator_pubkey,
+                            self_ref
+                                .validator_store
+                                .validator_definitions_builder_boost_factor(
+                                    &validator_pubkey.into(),
+                                ),
+                            |auth_data| async move {
+                                sign_request_auth_with_deadline(
+                                    self_ref.request_auth_cache.get_or_sign(
+                                        slot,
+                                        validator_pubkey,
+                                        auth_data,
+                                        |request_auth_v1| {
+                                            self_ref.validator_store.sign_request_auth_v1(
+                                                validator_pubkey,
+                                                request_auth_v1,
+                                            )
+                                        },
+                                    ),
+                                )
+                                .await
                             },
-                        ))
+                        )
                         .await
-                    },
-                )
-                .await;
+                }
+                // A request auth is a BLS message.
+                ValidatorPubkey::Xmss(_) => BuilderConfig::empty(),
+            };
             debug!(
                 slot = slot.as_u64(),
                 builders = builder_config.builders.len(),
@@ -950,7 +960,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         _proposer_fallback: &ProposerFallback<T>,
         slot: Slot,
         beacon_block_root: Hash256,
-        validator_pubkey: &PublicKeyBytes,
+        validator_pubkey: &ValidatorPubkey,
     ) -> Result<(), BlockError> {
         info!(
             slot = slot.as_u64(),
@@ -1041,7 +1051,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         slot: Slot,
         fork_name: ForkName,
         contents: LocalPayloadContents<S::E>,
-        validator_pubkey: &PublicKeyBytes,
+        validator_pubkey: &ValidatorPubkey,
     ) -> Result<(), BlockError> {
         let LocalPayloadContents {
             envelope,

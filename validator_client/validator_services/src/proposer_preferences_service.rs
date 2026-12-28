@@ -1,6 +1,5 @@
 use crate::duties_service::DutiesService;
 use beacon_node_fallback::BeaconNodeFallback;
-use bls::PublicKeyBytes;
 use eth2::types::ProposerData;
 use slot_clock::SlotClock;
 use std::collections::{HashMap, HashSet};
@@ -9,7 +8,9 @@ use std::sync::Arc;
 use task_executor::TaskExecutor;
 use tokio::time::sleep;
 use tracing::{debug, error, info, warn};
-use types::{ChainSpec, Epoch, EthSpec, ForkName, Hash256, ProposerPreferences, Slot};
+use types::{
+    ChainSpec, Epoch, EthSpec, ForkName, Hash256, ProposerPreferences, Slot, ValidatorPubkey,
+};
 use validator_store::{ProposalData, ValidatorStore};
 
 /// `(validator_index, proposal_slot)` duties already published, keyed by epoch and dependent
@@ -174,7 +175,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
         &self,
         epoch: Epoch,
         fork_name: ForkName,
-        preferences_to_sign: Vec<(PublicKeyBytes, ProposerPreferences)>,
+        preferences_to_sign: Vec<(ValidatorPubkey, ProposerPreferences)>,
     ) -> Vec<(u64, Slot)> {
         debug!(
             %epoch,
@@ -275,8 +276,8 @@ fn preferences_to_publish(
     duties: &[ProposerData],
     published: &HashSet<(u64, Slot)>,
     scheduled_gas_limit: Option<u64>,
-    proposal_data: impl Fn(&PublicKeyBytes) -> Option<ProposalData>,
-) -> Vec<(PublicKeyBytes, ProposerPreferences)> {
+    proposal_data: impl Fn(&ValidatorPubkey) -> Option<ProposalData>,
+) -> Vec<(ValidatorPubkey, ProposerPreferences)> {
     duties
         .iter()
         .filter(|duty| !published.contains(&(duty.validator_index, duty.slot)))
@@ -324,6 +325,7 @@ fn preferences_to_publish(
 mod tests {
     use super::*;
     use crate::duties_service::DutiesServiceBuilder;
+    use bls::PublicKeyBytes;
     use eth2::types::ProposerData;
     use futures::FutureExt;
     use slot_clock::ManualSlotClock;
@@ -336,8 +338,8 @@ mod tests {
     const FEE_RECIPIENT: Address = Address::repeat_byte(42);
     const GAS_LIMIT: u64 = 30_000_000;
 
-    fn pubkey(i: u8) -> PublicKeyBytes {
-        PublicKeyBytes::deserialize(&[i; 48]).unwrap()
+    fn pubkey(i: u8) -> ValidatorPubkey {
+        PublicKeyBytes::deserialize(&[i; 48]).unwrap().into()
     }
 
     fn duty(i: u8, slot: u64) -> ProposerData {
@@ -357,7 +359,7 @@ mod tests {
         }
     }
 
-    fn default_proposal_data(_: &PublicKeyBytes) -> Option<ProposalData> {
+    fn default_proposal_data(_: &ValidatorPubkey) -> Option<ProposalData> {
         Some(proposal_data(Some(FEE_RECIPIENT)))
     }
 

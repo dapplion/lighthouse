@@ -9,7 +9,7 @@ use types::{
     PayloadAttestationMessage, ProposerPreferences, SelectionProof, SignedAggregateAndProof,
     SignedContributionAndProof, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
     SignedValidatorRegistrationData, SingleAttestation, Slot, Spec, SyncCommitteeMessage,
-    SyncSelectionProof, SyncSubnetId, ValidatorRegistrationData,
+    SyncSelectionProof, SyncSubnetId, ValidatorPubkey, ValidatorRegistrationData,
 };
 use validator_store::{
     AggregateToSign, AttestationToSign, ContributionToSign, DoppelgangerStatus,
@@ -19,7 +19,7 @@ use validator_store::{
 
 type SignPayloadAttestationFn = Box<
     dyn Fn(
-            PublicKeyBytes,
+            ValidatorPubkey,
             PayloadAttestationData,
         ) -> BoxFuture<'static, Result<PayloadAttestationMessage, StoreError<()>>>
         + Send
@@ -36,7 +36,7 @@ pub struct MockValidatorStore {
 impl MockValidatorStore {
     pub fn with_sign_payload_attestation<F, Fut>(hook: F) -> Self
     where
-        F: Fn(PublicKeyBytes, PayloadAttestationData) -> Fut + Send + Sync + 'static,
+        F: Fn(ValidatorPubkey, PayloadAttestationData) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<PayloadAttestationMessage, StoreError<()>>> + Send + 'static,
     {
         Self {
@@ -51,25 +51,25 @@ impl ValidatorStore for MockValidatorStore {
 
     async fn sign_payload_attestation(
         &self,
-        validator_pubkey: PublicKeyBytes,
+        validator_pubkey: ValidatorPubkey,
         data: PayloadAttestationData,
     ) -> Result<PayloadAttestationMessage, StoreError<Self::Error>> {
         (self.sign_payload_attestation)(validator_pubkey, data).await
     }
 
-    fn validator_index(&self, _pubkey: &PublicKeyBytes) -> Option<u64> {
+    fn validator_index(&self, _pubkey: &ValidatorPubkey) -> Option<u64> {
         panic!("MockValidatorStore::validator_index called without a hook")
     }
 
     fn voting_pubkeys<I, F>(&self, _filter_func: F) -> I
     where
-        I: FromIterator<PublicKeyBytes>,
-        F: Fn(DoppelgangerStatus) -> Option<PublicKeyBytes>,
+        I: FromIterator<ValidatorPubkey>,
+        F: Fn(DoppelgangerStatus) -> Option<ValidatorPubkey>,
     {
         panic!("MockValidatorStore::voting_pubkeys called without a hook")
     }
 
-    fn doppelganger_protection_allows_signing(&self, _validator_pubkey: PublicKeyBytes) -> bool {
+    fn doppelganger_protection_allows_signing(&self, _validator_pubkey: ValidatorPubkey) -> bool {
         panic!("MockValidatorStore::doppelganger_protection_allows_signing called without a hook")
     }
 
@@ -77,21 +77,21 @@ impl ValidatorStore for MockValidatorStore {
         panic!("MockValidatorStore::num_voting_validators called without a hook")
     }
 
-    fn graffiti(&self, _validator_pubkey: &PublicKeyBytes) -> Option<Graffiti> {
+    fn graffiti(&self, _validator_pubkey: &ValidatorPubkey) -> Option<Graffiti> {
         panic!("MockValidatorStore::graffiti called without a hook")
     }
 
-    fn get_fee_recipient(&self, _validator_pubkey: &PublicKeyBytes) -> Option<Address> {
+    fn get_fee_recipient(&self, _validator_pubkey: &ValidatorPubkey) -> Option<Address> {
         panic!("MockValidatorStore::get_fee_recipient called without a hook")
     }
 
-    fn determine_builder_boost_factor(&self, _validator_pubkey: &PublicKeyBytes) -> Option<u64> {
+    fn determine_builder_boost_factor(&self, _validator_pubkey: &ValidatorPubkey) -> Option<u64> {
         panic!("MockValidatorStore::determine_builder_boost_factor called without a hook")
     }
 
     fn validator_definitions_builder_boost_factor(
         &self,
-        _validator_pubkey: &PublicKeyBytes,
+        _validator_pubkey: &ValidatorPubkey,
     ) -> Option<u64> {
         panic!(
             "MockValidatorStore::validator_definitions_builder_boost_factor called without a hook"
@@ -100,19 +100,19 @@ impl ValidatorStore for MockValidatorStore {
 
     async fn randao_reveal(
         &self,
-        _validator_pubkey: PublicKeyBytes,
+        _validator_pubkey: ValidatorPubkey,
         _signing_epoch: Epoch,
     ) -> Result<Signature, StoreError<Self::Error>> {
         panic!("MockValidatorStore::randao_reveal called without a hook")
     }
 
-    fn set_validator_index(&self, _validator_pubkey: &PublicKeyBytes, _index: u64) {
+    fn set_validator_index(&self, _validator_pubkey: &ValidatorPubkey, _index: u64) {
         panic!("MockValidatorStore::set_validator_index called without a hook")
     }
 
     async fn sign_block(
         &self,
-        _validator_pubkey: PublicKeyBytes,
+        _validator_pubkey: ValidatorPubkey,
         _block: UnsignedBlock<Self::E>,
         _current_slot: Slot,
         _local_payload_root: Option<Hash256>,
@@ -136,7 +136,7 @@ impl ValidatorStore for MockValidatorStore {
 
     async fn produce_selection_proof(
         &self,
-        _validator_pubkey: PublicKeyBytes,
+        _validator_pubkey: ValidatorPubkey,
         _slot: Slot,
     ) -> Result<SelectionProof, StoreError<Self::Error>> {
         panic!("MockValidatorStore::produce_selection_proof called without a hook")
@@ -181,7 +181,7 @@ impl ValidatorStore for MockValidatorStore {
 
     async fn sign_execution_payload_envelope(
         &self,
-        _validator_pubkey: PublicKeyBytes,
+        _validator_pubkey: ValidatorPubkey,
         _envelope: ExecutionPayloadEnvelope<Self::E>,
     ) -> Result<SignedExecutionPayloadEnvelope<Self::E>, StoreError<Self::Error>> {
         panic!("MockValidatorStore::sign_execution_payload_envelope called without a hook")
@@ -189,7 +189,7 @@ impl ValidatorStore for MockValidatorStore {
 
     async fn sign_proposer_preferences(
         &self,
-        _validator_pubkey: PublicKeyBytes,
+        _validator_pubkey: ValidatorPubkey,
         _preferences: ProposerPreferences,
     ) -> Result<SignedProposerPreferences, StoreError<Self::Error>> {
         panic!("MockValidatorStore::sign_proposer_preferences called without a hook")
@@ -203,13 +203,13 @@ impl ValidatorStore for MockValidatorStore {
         panic!("MockValidatorStore::sign_request_auth_v1 called without a hook")
     }
 
-    fn proposal_data(&self, _pubkey: &PublicKeyBytes) -> Option<ProposalData> {
+    fn proposal_data(&self, _pubkey: &ValidatorPubkey) -> Option<ProposalData> {
         panic!("MockValidatorStore::proposal_data called without a hook")
     }
 
     fn proposal_data_at_epoch(
         &self,
-        _pubkey: &PublicKeyBytes,
+        _pubkey: &ValidatorPubkey,
         _epoch: Epoch,
     ) -> Option<ProposalData> {
         panic!("MockValidatorStore::proposal_data_at_epoch called without a hook")

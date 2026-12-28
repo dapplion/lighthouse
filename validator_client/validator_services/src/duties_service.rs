@@ -10,10 +10,9 @@ use crate::block_service::BlockServiceNotification;
 use crate::sync::SyncDutiesMap;
 use crate::sync::poll_sync_committee_duties;
 use beacon_node_fallback::{ApiTopic, BeaconNodeFallback};
-use bls::PublicKeyBytes;
 use eth2::types::{
     AttesterData, BeaconCommitteeSelection, BeaconCommitteeSubscription, DutiesResponse,
-    ProposerData, PtcDuty, StateId, ValidatorId,
+    ProposerData, PtcDuty, StateId,
 };
 use futures::{
     StreamExt,
@@ -31,7 +30,7 @@ use std::time::Duration;
 use task_executor::TaskExecutor;
 use tokio::{sync::mpsc::Sender, time::sleep};
 use tracing::{debug, error, info, warn};
-use types::{ChainSpec, Epoch, EthSpec, Hash256, SelectionProof, Slot};
+use types::{ChainSpec, Epoch, EthSpec, Hash256, SelectionProof, Slot, ValidatorPubkey};
 use validator_metrics::{ATTESTATION_DUTY, get_int_gauge, set_int_gauge};
 use validator_store::{DoppelgangerStatus, Error as ValidatorStoreError, ValidatorStore};
 
@@ -291,7 +290,7 @@ trait LookaheadDuty: Serialize + DeserializeOwned {
     const CURRENT_EPOCH_METRIC: &'static str;
     const NEXT_EPOCH_METRIC: &'static str;
 
-    fn pubkey(&self) -> PublicKeyBytes;
+    fn pubkey(&self) -> ValidatorPubkey;
 }
 
 impl LookaheadDuty for PtcDuty {
@@ -301,7 +300,7 @@ impl LookaheadDuty for PtcDuty {
     const CURRENT_EPOCH_METRIC: &'static str = validator_metrics::UPDATE_PTC_CURRENT_EPOCH;
     const NEXT_EPOCH_METRIC: &'static str = validator_metrics::UPDATE_PTC_NEXT_EPOCH;
 
-    fn pubkey(&self) -> PublicKeyBytes {
+    fn pubkey(&self) -> ValidatorPubkey {
         self.pubkey
     }
 }
@@ -309,7 +308,7 @@ impl LookaheadDuty for PtcDuty {
 /// To assist with readability, the dependent root for attester/proposer duties.
 type DependentRoot = Hash256;
 
-type AttesterMap = HashMap<PublicKeyBytes, HashMap<Epoch, (DependentRoot, DutyAndProof)>>;
+type AttesterMap = HashMap<ValidatorPubkey, HashMap<Epoch, (DependentRoot, DutyAndProof)>>;
 type ProposerMap = HashMap<Epoch, (DependentRoot, Vec<ProposerData>)>;
 type PtcMap = HashMap<Epoch, (DependentRoot, Vec<PtcDuty>)>;
 
@@ -457,7 +456,7 @@ pub struct DutiesService<S, T> {
     /// Provides the canonical list of locally-managed validators.
     pub validator_store: Arc<S>,
     /// Maps unknown validator pubkeys to the next slot time when a poll should be conducted again.
-    pub unknown_validator_next_poll_slots: RwLock<HashMap<PublicKeyBytes, Slot>>,
+    pub unknown_validator_next_poll_slots: RwLock<HashMap<ValidatorPubkey, Slot>>,
     /// Tracks the current slot.
     pub slot_clock: T,
     /// Provides HTTP access to remote beacon nodes.
@@ -533,11 +532,22 @@ impl<S: ValidatorStore, T: SlotClock + 'static> DutiesService<S, T> {
             .len()
     }
 
+    /// The local keys of the kind that signs at `epoch`, even those undergoing doppelganger
+    /// protection.
+    fn local_pubkeys<I: FromIterator<ValidatorPubkey>>(&self, epoch: Epoch) -> I {
+        let fork_name = self.spec.fork_name_at_epoch(epoch);
+        self.validator_store.voting_pubkeys(|status| {
+            status
+                .ignored()
+                .filter(|pubkey| pubkey.signs_at_fork(fork_name))
+        })
+    }
+
     /// Returns the pubkeys of the validators which are assigned to propose in the given slot.
     ///
     /// It is possible that multiple validators have an identical proposal slot, however that is
     /// likely the result of heavy forking (lol) or inconsistent beacon node connections.
-    pub fn block_proposers(&self, slot: Slot) -> HashSet<PublicKeyBytes> {
+    pub fn block_proposers(&self, slot: Slot) -> HashSet<ValidatorPubkey> {
         let epoch = slot.epoch(S::E::slots_per_epoch());
 
         // Only collect validators that are considered safe in terms of doppelganger protection.
@@ -813,9 +823,11 @@ pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
     //
     // Since doppelganger protection queries rely on validator indices it is important to ensure we
     // collect those indices.
-    let all_pubkeys: Vec<_> = duties_service
-        .validator_store
-        .voting_pubkeys(DoppelgangerStatus::ignored);
+    let current_slot_opt = duties_service.slot_clock.now_or_genesis();
+    let current_epoch = current_slot_opt
+        .unwrap_or_default()
+        .epoch(S::E::slots_per_epoch());
+    let all_pubkeys: Vec<_> = duties_service.local_pubkeys(current_epoch);
 
     for pubkey in all_pubkeys {
         // This is on its own line to avoid some weirdness with locks and if statements.
@@ -825,8 +837,6 @@ pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
             .is_some();
 
         if !is_known {
-            let current_slot_opt = duties_service.slot_clock.now_or_genesis();
-
             if let Some(current_slot) = current_slot_opt {
                 let is_first_slot_of_epoch = current_slot % S::E::slots_per_epoch() == 0;
 
@@ -852,10 +862,7 @@ pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
                         &[validator_metrics::VALIDATOR_ID_HTTP_GET],
                     );
                     beacon_node
-                        .get_beacon_states_validator_id(
-                            StateId::Head,
-                            &ValidatorId::PublicKey(pubkey),
-                        )
+                        .get_beacon_states_validator_id(StateId::Head, &pubkey.into())
                         .await
                 })
                 .await;
@@ -940,9 +947,7 @@ async fn poll_beacon_attesters<S: ValidatorStore + 'static, T: SlotClock + 'stat
     //
     // We must know the duties for doppelganger validators so that we can subscribe to their subnets
     // and get more information about other running instances.
-    let local_pubkeys: HashSet<_> = duties_service
-        .validator_store
-        .voting_pubkeys(DoppelgangerStatus::ignored);
+    let local_pubkeys: HashSet<_> = duties_service.local_pubkeys(current_epoch);
 
     let local_indices = {
         let mut local_indices = Vec::with_capacity(local_pubkeys.len());
@@ -1114,7 +1119,7 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
     duties_service: &Arc<DutiesService<S, T>>,
     epoch: Epoch,
     local_indices: &[u64],
-    local_pubkeys: &HashSet<PublicKeyBytes>,
+    local_pubkeys: &HashSet<ValidatorPubkey>,
 ) -> Result<(), Error<S::Error>> {
     // No need to bother the BN if we don't have any validators.
     if local_indices.is_empty() {
@@ -1257,6 +1262,11 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
     }
     drop(attesters);
 
+    // There is no attestation aggregation in the forks with XMSS keys.
+    if duties_service.spec.fork_name_at_epoch(epoch).izar_enabled() {
+        return Ok(());
+    }
+
     // Spawn the background task to compute selection proofs.
     let subservice = duties_service.clone();
     duties_service.executor.spawn(
@@ -1283,7 +1293,7 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
 fn get_uninitialized_validators<S: ValidatorStore, T: SlotClock + 'static>(
     duties_service: &Arc<DutiesService<S, T>>,
     epoch: &Epoch,
-    local_pubkeys: &HashSet<PublicKeyBytes>,
+    local_pubkeys: &HashSet<ValidatorPubkey>,
 ) -> Vec<u64> {
     let attesters = duties_service.attesters.read();
     local_pubkeys
@@ -1747,9 +1757,7 @@ async fn poll_beacon_proposers<S: ValidatorStore + 'static, T: SlotClock + 'stat
     //
     // It is useful to keep the duties for all validators around, so they're on hand when
     // doppelganger finishes.
-    let local_pubkeys: HashSet<_> = duties_service
-        .validator_store
-        .voting_pubkeys(DoppelgangerStatus::ignored);
+    let local_pubkeys: HashSet<_> = duties_service.local_pubkeys(current_epoch);
 
     // Only download duties and push out additional block production events if we have some
     // validators.
@@ -1766,7 +1774,7 @@ async fn poll_beacon_proposers<S: ValidatorStore + 'static, T: SlotClock + 'stat
             .block_proposers(current_slot)
             .difference(&initial_block_proposers)
             .copied()
-            .collect::<HashSet<PublicKeyBytes>>();
+            .collect::<HashSet<ValidatorPubkey>>();
 
         // If there are any new proposers for this slot, send a notification so they produce a
         // block.
@@ -1816,7 +1824,7 @@ async fn poll_beacon_proposers<S: ValidatorStore + 'static, T: SlotClock + 'stat
 async fn fetch_and_store_proposer_duties<S: ValidatorStore, T: SlotClock + 'static>(
     duties_service: &DutiesService<S, T>,
     epoch: Epoch,
-    local_pubkeys: &HashSet<PublicKeyBytes>,
+    local_pubkeys: &HashSet<ValidatorPubkey>,
 ) {
     let use_v2 = !duties_service.disable_proposer_duties_v2;
     let download_result = duties_service
@@ -1880,7 +1888,7 @@ async fn fetch_and_store_proposer_duties<S: ValidatorStore, T: SlotClock + 'stat
 async fn poll_lookahead_duties_for_epoch<D, F, Fut, E>(
     epoch: Epoch,
     local_indices: &[u64],
-    local_pubkeys: &HashSet<PublicKeyBytes>,
+    local_pubkeys: &HashSet<ValidatorPubkey>,
     duties_map: &RwLock<HashMap<Epoch, (DependentRoot, Vec<D>)>>,
     fetch_duties: F,
 ) -> Result<(), E>
@@ -2006,9 +2014,7 @@ where
     let current_epoch = current_slot.epoch(S::E::slots_per_epoch());
 
     // Collect *all* pubkeys, even those undergoing doppelganger protection.
-    let local_pubkeys: HashSet<PublicKeyBytes> = duties_service
-        .validator_store
-        .voting_pubkeys(DoppelgangerStatus::ignored);
+    let local_pubkeys: HashSet<_> = duties_service.local_pubkeys(current_epoch);
     let local_indices = local_pubkeys
         .iter()
         .filter_map(|pubkey| duties_service.validator_store.validator_index(pubkey))
@@ -2070,7 +2076,7 @@ where
 
 async fn notify_block_production_service<S: ValidatorStore>(
     current_slot: Slot,
-    block_proposers: &HashSet<PublicKeyBytes>,
+    block_proposers: &HashSet<ValidatorPubkey>,
     block_service_tx: &mut Sender<BlockServiceNotification>,
     validator_store: &S,
 ) {
@@ -2188,16 +2194,16 @@ mod test {
     }
 
     /// Generate `n` local validators' details, containing their indices and their pubkeys.
-    fn local_validators(n: usize) -> (Vec<u64>, Vec<PublicKeyBytes>) {
+    fn local_validators(n: usize) -> (Vec<u64>, Vec<ValidatorPubkey>) {
         let indices = (0..n as u64).collect();
         let pubkeys = (0..n)
-            .map(|i| generate_deterministic_keypair(i).pk.compress())
+            .map(|i| generate_deterministic_keypair(i).pk.into())
             .collect();
         (indices, pubkeys)
     }
 
     /// One PTC duty per pubkey, with `validator_index` equal to its position.
-    fn ptc_duties(pubkeys: &[PublicKeyBytes]) -> Vec<PtcDuty> {
+    fn ptc_duties(pubkeys: &[ValidatorPubkey]) -> Vec<PtcDuty> {
         pubkeys
             .iter()
             .enumerate()
@@ -2239,7 +2245,7 @@ mod test {
     async fn poll_duties_for_epoch_with_no_indices_is_noop() {
         let epoch = Epoch::new(1);
         let (_, pubkeys) = local_validators(10);
-        let local_pubkeys: HashSet<PublicKeyBytes> = pubkeys.iter().copied().collect();
+        let local_pubkeys: HashSet<ValidatorPubkey> = pubkeys.iter().copied().collect();
         let duties_map = PtcDutiesMap::default();
 
         let dependent_root = Hash256::repeat_byte(1);
@@ -2266,7 +2272,7 @@ mod test {
     async fn poll_duties_for_epoch_populates_empty_duties_map() {
         let epoch = Epoch::new(1);
         let (local_indices, pubkeys) = local_validators(10);
-        let local_pubkeys: HashSet<PublicKeyBytes> = pubkeys.iter().copied().collect();
+        let local_pubkeys: HashSet<ValidatorPubkey> = pubkeys.iter().copied().collect();
         let duties_map = PtcDutiesMap::default();
 
         let expected_dependent_root = Hash256::repeat_byte(1);
@@ -2296,7 +2302,7 @@ mod test {
         let epoch = Epoch::new(1);
         let validators_count = 10;
         let (local_indices, pubkeys) = local_validators(validators_count);
-        let local_pubkeys: HashSet<PublicKeyBytes> = pubkeys.iter().copied().collect();
+        let local_pubkeys: HashSet<ValidatorPubkey> = pubkeys.iter().copied().collect();
         let dependent_root = Hash256::repeat_byte(1);
 
         // The map already holds duties for the epoch and `dependent_root`
@@ -2338,7 +2344,7 @@ mod test {
         let epoch = Epoch::new(1);
         let validators_count = 10;
         let (local_indices, pubkeys) = local_validators(validators_count);
-        let local_pubkeys: HashSet<PublicKeyBytes> = pubkeys.iter().copied().collect();
+        let local_pubkeys: HashSet<ValidatorPubkey> = pubkeys.iter().copied().collect();
         let first_dependent_root = Hash256::repeat_byte(1);
         let second_dependent_root = Hash256::repeat_byte(2);
 
@@ -2382,11 +2388,11 @@ mod test {
     async fn poll_duties_for_epoch_only_stores_local_validators_duties() {
         let epoch = Epoch::new(1);
         let (local_indices, pubkeys) = local_validators(10);
-        let local_pubkeys: HashSet<PublicKeyBytes> = pubkeys.iter().copied().collect();
-        let external_pubkeys: HashSet<PublicKeyBytes> = (10..15)
-            .map(|i| generate_deterministic_keypair(i).pk.compress())
+        let local_pubkeys: HashSet<ValidatorPubkey> = pubkeys.iter().copied().collect();
+        let external_pubkeys: HashSet<ValidatorPubkey> = (10..15)
+            .map(|i| generate_deterministic_keypair(i).pk.into())
             .collect();
-        let all_pubkeys: HashSet<PublicKeyBytes> =
+        let all_pubkeys: HashSet<ValidatorPubkey> =
             local_pubkeys.union(&external_pubkeys).copied().collect();
         let duties_map = PtcDutiesMap::default();
 
@@ -2413,7 +2419,7 @@ mod test {
     async fn poll_duties_for_epoch_fetch_error_leaves_map_unchanged() {
         let epoch = Epoch::new(1);
         let (local_indices, pubkeys) = local_validators(10);
-        let local_pubkeys: HashSet<PublicKeyBytes> = pubkeys.iter().copied().collect();
+        let local_pubkeys: HashSet<ValidatorPubkey> = pubkeys.iter().copied().collect();
         let dependent_root = Hash256::repeat_byte(1);
 
         let stored_duties = ptc_duties(&pubkeys);

@@ -162,7 +162,7 @@ fn compute_ptc_duties_from_shuffling_cache<T: BeaconChainTypes>(
             Some(PtcDuty {
                 validator_index,
                 slot: *slot,
-                pubkey,
+                pubkey: pubkey.into(),
             })
         })
         .collect();

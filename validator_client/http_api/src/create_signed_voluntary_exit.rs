@@ -29,7 +29,7 @@ pub async fn create_signed_voluntary_exit<T: 'static + SlotClock + Clone, E: Eth
     }
 
     let validator_index = validator_store
-        .validator_index(&pubkey_bytes)
+        .validator_index(&pubkey_bytes.into())
         .ok_or_else(|| {
             warp_utils::reject::custom_not_found(format!(
                 "The validator index for {} is not known. The validator client \

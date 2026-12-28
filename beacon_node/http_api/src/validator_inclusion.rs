@@ -73,6 +73,11 @@ pub fn validator_inclusion_data<T: BeaconChainTypes>(
 
     let validator_index = match validator_id {
         ValidatorId::Index(index) => *index as usize,
+        ValidatorId::XmssPublicKey(_) => {
+            return Err(warp_utils::reject::custom_bad_request(
+                "XMSS public keys are not supported yet".to_string(),
+            ));
+        }
         ValidatorId::PublicKey(pubkey) => {
             if let Some(index) = state
                 .get_validator_index(pubkey)

@@ -264,11 +264,11 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
         // Check validator registration with slashing protection, or auto-register all validators.
         if config.init_slashing_protection {
             slashing_protection
-                .register_validators(voting_pubkeys.iter().copied())
+                .register_validators(voting_pubkeys.iter().filter_map(|key| key.as_bls()))
                 .map_err(|e| format!("Error while registering slashing protection: {:?}", e))?;
         } else {
             slashing_protection
-                .check_validator_registrations(voting_pubkeys.iter().copied())
+                .check_validator_registrations(voting_pubkeys.iter().filter_map(|key| key.as_bls()))
                 .map_err(|e| {
                     format!(
                         "One or more validators not found in slashing protection database.\n\

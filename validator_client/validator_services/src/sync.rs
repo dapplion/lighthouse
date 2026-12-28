@@ -306,11 +306,9 @@ pub async fn poll_sync_committee_duties<S: ValidatorStore + 'static, T: SlotCloc
         .ok_or(Error::UnableToReadSlotClock)?;
     let current_epoch = current_slot.epoch(S::E::slots_per_epoch());
 
-    // If the Altair fork is yet to be activated, do not attempt to poll for duties.
-    if spec
-        .altair_fork_epoch
-        .is_none_or(|altair_epoch| current_epoch < altair_epoch)
-    {
+    // If there are no sync committees at this fork, do not attempt to poll for duties.
+    let fork_name = spec.fork_name_at_epoch(current_epoch);
+    if !fork_name.altair_enabled() || fork_name.izar_enabled() {
         return Ok(());
     }
 

@@ -83,8 +83,8 @@ async fn loads_bls_and_xmss_entries() {
     let dir = dir_with_validators(&bls, &tree_cache());
     let validators = load(&dir).await.unwrap();
 
-    let bls_keys: Vec<_> = validators.iter_voting_pubkeys().collect();
-    assert_eq!(bls_keys, [&bls.pk.compress()]);
+    let bls_keys = validators.iter_voting_pubkeys().filter_map(|k| k.as_bls());
+    assert_eq!(bls_keys.collect::<Vec<_>>(), [&bls.pk.compress()]);
     let xmss_keys = validators.iter_xmss_signing_methods();
     let xmss_keys: HashMap<_, _> = xmss_keys
         .map(|(key, method)| match method.as_ref() {

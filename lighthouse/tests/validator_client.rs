@@ -239,7 +239,7 @@ fn graffiti_file_flag() {
                     .graffiti_file
                     .clone()
                     .unwrap()
-                    .load_graffiti(&pubkeybytes)
+                    .load_graffiti(&pubkeybytes.into())
                     .unwrap()
                     .unwrap()
                     .to_string(),
@@ -268,7 +268,7 @@ fn graffiti_file_with_pk_flag() {
                     .graffiti_file
                     .clone()
                     .unwrap()
-                    .load_graffiti(&pubkeybytes)
+                    .load_graffiti(&pubkeybytes.into())
                     .unwrap()
                     .unwrap()
                     .to_string(),

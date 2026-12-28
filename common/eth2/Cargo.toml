@@ -38,6 +38,7 @@ serde_json = { workspace = true }
 ssz_types = { workspace = true }
 superstruct = { workspace = true }
 types = { workspace = true }
+xmss = { workspace = true }
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]

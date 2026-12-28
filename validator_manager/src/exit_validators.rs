@@ -445,9 +445,7 @@ mod test {
             // only assign the validator index after validator is imported to the VC
             for &index in &self.index_of_validators_to_exit {
                 initialized_validators.write().set_index(
-                    &self.beacon_node.harness.validator_keypairs[index]
-                        .pk
-                        .compress(),
+                    &(&self.beacon_node.harness.validator_keypairs[index].pk).into(),
                     index as u64,
                 );
             }

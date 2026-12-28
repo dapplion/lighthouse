@@ -785,6 +785,11 @@ pub fn get_beacon_state_validators_id<T: BeaconChainTypes>(
                                             "unable to access pubkey cache: {e:?}",
                                         ))
                                     })?,
+                                    ValidatorId::XmssPublicKey(_) => {
+                                        return Err(warp_utils::reject::custom_bad_request(
+                                            "XMSS public keys are not supported yet".to_string(),
+                                        ));
+                                    }
                                     ValidatorId::Index(index) => Some(*index as usize),
                                 };
 

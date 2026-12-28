@@ -234,7 +234,7 @@ fn convert_to_api_response<T: BeaconChainTypes>(
         .filter_map(|(duty_opt, &validator_index)| {
             let duty = duty_opt?;
             Some(api_types::AttesterData {
-                pubkey: *index_to_pubkey_map.get(&(validator_index as usize))?,
+                pubkey: (*index_to_pubkey_map.get(&(validator_index as usize))?).into(),
                 validator_index,
                 committees_at_slot: duty.committees_at_slot,
                 committee_index: duty.index,

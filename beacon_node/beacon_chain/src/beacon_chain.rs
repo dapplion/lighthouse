@@ -1663,7 +1663,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 pubkey_cache
                     .get_index(pubkey)
                     .map(|id| id as u64)
-                    .ok_or(Error::ValidatorPubkeyUnknown(*pubkey))
+                    .ok_or(Error::ValidatorPubkeyUnknown((*pubkey).into()))
             })
             .collect()
     }
@@ -1829,7 +1829,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 Ok(slot_opt.map(|slot| PtcDuty {
                     validator_index,
                     slot,
-                    pubkey,
+                    pubkey: pubkey.into(),
                 }))
             })
             .collect::<Result<Vec<_>, _>>()?;

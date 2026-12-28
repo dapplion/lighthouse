@@ -751,7 +751,7 @@ pub async fn serve<T: 'static + SlotClock + Clone, E: EthSpec>(
 
                     match (
                         initialized_validators.is_enabled(&validator_pubkey),
-                        initialized_validators.validator(&validator_pubkey.compress()),
+                        initialized_validators.validator(&(&validator_pubkey).into()),
                     ) {
                         (None, _) => Err(warp_utils::reject::custom_not_found(format!(
                             "no validator for {:?}",
@@ -954,7 +954,7 @@ pub async fn serve<T: 'static + SlotClock + Clone, E: EthSpec>(
                         )));
                     }
                     validator_store
-                        .get_fee_recipient(&PublicKeyBytes::from(&validator_pubkey))
+                        .get_fee_recipient(&(&validator_pubkey).into())
                         .map(|fee_recipient| {
                             GenericResponse::from(GetFeeRecipientResponse {
                                 pubkey: PublicKeyBytes::from(validator_pubkey.clone()),

@@ -325,7 +325,7 @@ fn convert_to_api_response<T: BeaconChainTypes>(
             let slot = epoch.start_slot(T::EthSpec::slots_per_epoch()) + Slot::from(i);
 
             Some(api_types::ProposerData {
-                pubkey: *index_to_pubkey_map.get(&validator_index)?,
+                pubkey: (*index_to_pubkey_map.get(&validator_index)?).into(),
                 validator_index: validator_index as u64,
                 slot,
             })

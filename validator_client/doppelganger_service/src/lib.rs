@@ -222,7 +222,8 @@ impl DoppelgangerService {
         V: ValidatorStore<E = E> + Send + Sync + 'static,
     {
         // Define the `get_index` function as one that uses the validator store.
-        let get_index = move |pubkey| validator_store.validator_index(&pubkey);
+        let get_index =
+            move |pubkey: PublicKeyBytes| validator_store.validator_index(&pubkey.into());
 
         // Define the `get_liveness` function as one that queries the beacon node API.
         let get_liveness = move |current_epoch, validator_indices| {
@@ -291,9 +292,9 @@ impl DoppelgangerService {
             .get(&validator)
             .map(|v| {
                 if v.requires_further_checks() {
-                    DoppelgangerStatus::SigningDisabled(validator)
+                    DoppelgangerStatus::SigningDisabled(validator.into())
                 } else {
-                    DoppelgangerStatus::SigningEnabled(validator)
+                    DoppelgangerStatus::SigningEnabled(validator.into())
                 }
             })
             .unwrap_or_else(|| {
@@ -302,7 +303,7 @@ impl DoppelgangerService {
                     pubkey = ?validator,
                     "Validator unknown to doppelganger service"
                 );
-                DoppelgangerStatus::UnknownToDoppelganger(validator)
+                DoppelgangerStatus::UnknownToDoppelganger(validator.into())
             })
     }
 
@@ -723,7 +724,7 @@ mod test {
             for validator in &self.validators {
                 assert_eq!(
                     self.doppelganger.validator_status(*validator),
-                    DoppelgangerStatus::SigningEnabled(*validator),
+                    DoppelgangerStatus::SigningEnabled((*validator).into()),
                     "all validators should be enabled"
                 );
             }
@@ -750,7 +751,7 @@ mod test {
             for validator in &self.validators {
                 assert_eq!(
                     self.doppelganger.validator_status(*validator),
-                    DoppelgangerStatus::SigningDisabled(*validator),
+                    DoppelgangerStatus::SigningDisabled((*validator).into()),
                     "all validators should be disabled"
                 );
             }
@@ -823,7 +824,7 @@ mod test {
 
             assert_eq!(
                 self.doppelganger.validator_status(pubkey),
-                DoppelgangerStatus::UnknownToDoppelganger(pubkey),
+                DoppelgangerStatus::UnknownToDoppelganger(pubkey.into()),
                 "validator status should be unknown"
             );
 
@@ -1355,12 +1356,12 @@ mod test {
                 if should_be_disabled {
                     assert_eq!(
                         scenario.doppelganger.validator_status(pubkey),
-                        DoppelgangerStatus::SigningDisabled(pubkey)
+                        DoppelgangerStatus::SigningDisabled(pubkey.into())
                     )
                 } else {
                     assert_eq!(
                         scenario.doppelganger.validator_status(pubkey),
-                        DoppelgangerStatus::SigningEnabled(pubkey)
+                        DoppelgangerStatus::SigningEnabled(pubkey.into())
                     )
                 }
             }

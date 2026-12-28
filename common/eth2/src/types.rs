@@ -28,6 +28,7 @@ use std::fmt::{self, Display};
 use std::str::FromStr;
 use std::sync::Arc;
 use superstruct::superstruct;
+use xmss::XmssPublicKey;
 
 // TODO(mac): Temporary module and re-export hack to expose old `consensus/types` via `eth2/types`.
 pub use crate::beacon_response::*;
@@ -261,6 +262,7 @@ pub struct FinalityCheckpointsData {
 #[serde(try_from = "std::borrow::Cow<str>")]
 pub enum ValidatorId {
     PublicKey(PublicKeyBytes),
+    XmssPublicKey(XmssPublicKey),
     Index(u64),
 }
 
@@ -277,8 +279,8 @@ impl FromStr for ValidatorId {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if s.starts_with("0x") {
-            PublicKeyBytes::from_str(s)
-                .map(ValidatorId::PublicKey)
+            ValidatorPubkey::from_str(s)
+                .map(ValidatorId::from)
                 .map_err(|e| format!("{} cannot be parsed as a public key: {}", s, e))
         } else {
             u64::from_str(s)
@@ -288,10 +290,20 @@ impl FromStr for ValidatorId {
     }
 }
 
+impl From<ValidatorPubkey> for ValidatorId {
+    fn from(pubkey: ValidatorPubkey) -> Self {
+        match pubkey {
+            ValidatorPubkey::Bls(pubkey) => ValidatorId::PublicKey(pubkey),
+            ValidatorPubkey::Xmss(pubkey) => ValidatorId::XmssPublicKey(pubkey),
+        }
+    }
+}
+
 impl fmt::Display for ValidatorId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ValidatorId::PublicKey(pubkey) => write!(f, "{:?}", pubkey),
+            ValidatorId::XmssPublicKey(pubkey) => write!(f, "{}", pubkey),
             ValidatorId::Index(index) => write!(f, "{}", index),
         }
     }
@@ -857,7 +869,7 @@ pub struct ValidatorIndexDataRef<'a>(
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AttesterData {
-    pub pubkey: PublicKeyBytes,
+    pub pubkey: ValidatorPubkey,
     #[serde(with = "serde_utils::quoted_u64")]
     pub validator_index: u64,
     #[serde(with = "serde_utils::quoted_u64")]
@@ -888,7 +900,7 @@ impl AttesterData {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProposerData {
-    pub pubkey: PublicKeyBytes,
+    pub pubkey: ValidatorPubkey,
     #[serde(with = "serde_utils::quoted_u64")]
     pub validator_index: u64,
     pub slot: Slot,
@@ -903,7 +915,7 @@ pub enum GraffitiPolicy {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PtcDuty {
-    pub pubkey: PublicKeyBytes,
+    pub pubkey: ValidatorPubkey,
     #[serde(with = "serde_utils::quoted_u64")]
     pub validator_index: u64,
     pub slot: Slot,
@@ -2809,6 +2821,23 @@ mod test {
         let pubkey_str = "\"0xb824b5ede33a7b05a378a84b183b4bc7e7db894ce48b659f150c97d359edca2f503081d6678d1200f582ec7cafa9caf2\"";
         let y: ValidatorId = serde_json::from_str(pubkey_str).unwrap();
         assert_eq!(serde_json::to_string(&y).unwrap(), pubkey_str);
+
+        let xmss_pubkey = XmssPublicKey::from([7; 40]);
+        let xmss_str = format!("\"{xmss_pubkey}\"");
+        let z: ValidatorId = serde_json::from_str(&xmss_str).unwrap();
+        assert_eq!(z, ValidatorId::XmssPublicKey(xmss_pubkey));
+        assert_eq!(serde_json::to_string(&z).unwrap(), xmss_str);
+    }
+
+    #[test]
+    fn duty_with_an_xmss_pubkey_serde() {
+        let duty = PtcDuty {
+            pubkey: ValidatorPubkey::Xmss(XmssPublicKey::from([7; 40])),
+            validator_index: 1,
+            slot: Slot::new(2),
+        };
+        let json = serde_json::to_string(&duty).unwrap();
+        assert_eq!(serde_json::from_str::<PtcDuty>(&json).unwrap(), duty);
     }
 
     #[test]

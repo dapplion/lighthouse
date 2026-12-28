@@ -748,7 +748,10 @@ impl<E: EthSpec> MockBuilder<E> {
                         head.slot,
                         head.block,
                         proposer_data.validator_index,
-                        proposer_data.pubkey,
+                        *proposer_data
+                            .pubkey
+                            .as_bls()
+                            .ok_or("the builder API has no XMSS keys")?,
                     )
                     .await?;
                 }

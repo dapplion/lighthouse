@@ -30,7 +30,7 @@ use store::consts::altair::{
 };
 use tracing::debug;
 use types::consts::altair::WEIGHT_DENOMINATOR;
-use types::{BeaconState, Epoch, EthSpec, RelativeEpoch};
+use types::{BeaconState, Epoch, EthSpec, RelativeEpoch, ValidatorPubkey};
 
 impl<T: BeaconChainTypes> BeaconChain<T> {
     pub fn compute_attestation_rewards(
@@ -367,7 +367,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 ValidatorId::Index(i) => Ok(i as usize),
                 ValidatorId::PublicKey(pubkey) => state
                     .get_validator_index(&pubkey)?
-                    .ok_or(BeaconChainError::ValidatorPubkeyUnknown(pubkey)),
+                    .ok_or(BeaconChainError::ValidatorPubkeyUnknown(pubkey.into())),
+                // The states do not hold XMSS keys yet.
+                ValidatorId::XmssPublicKey(pubkey) => Err(
+                    BeaconChainError::ValidatorPubkeyUnknown(ValidatorPubkey::Xmss(pubkey)),
+                ),
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(indices)

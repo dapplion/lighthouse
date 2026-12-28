@@ -16,7 +16,7 @@ pub fn get<T: 'static + SlotClock + Clone, E: EthSpec>(
 ) -> Result<api_types::BuilderConfig, warp::Rejection> {
     let validator_pubkey = require_validator(&validator_pubkey, &validator_store)?;
     let validator_definitions_boost_factor =
-        validator_store.validator_definitions_builder_boost_factor(&validator_pubkey);
+        validator_store.validator_definitions_builder_boost_factor(&validator_pubkey.into());
     into_api_builder_config(
         configured_builders
             .get_validator_config(&validator_pubkey, validator_definitions_boost_factor),

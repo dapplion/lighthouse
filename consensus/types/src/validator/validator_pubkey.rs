@@ -5,6 +5,8 @@ use bls::{PublicKey, PublicKeyBytes};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use xmss::{XMSS_PUBLIC_KEY_BYTES_LEN, XmssPublicKey};
 
+use crate::fork::ForkName;
+
 /// The public key of a validator: BLS before Izar, XMSS from Izar. In text, its length tells the
 /// kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -25,6 +27,14 @@ impl ValidatorPubkey {
         match self {
             Self::Bls(_) => None,
             Self::Xmss(pubkey) => Some(pubkey),
+        }
+    }
+
+    /// Whether the messages of `fork_name` are signed with this kind of key.
+    pub fn signs_at_fork(&self, fork_name: ForkName) -> bool {
+        match self {
+            Self::Bls(_) => !fork_name.izar_enabled(),
+            Self::Xmss(_) => fork_name.izar_enabled(),
         }
     }
 }

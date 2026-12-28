@@ -348,7 +348,7 @@ mod tests {
             let slashing_db_path = validator_dir.path().join(SLASHING_PROTECTION_FILENAME);
             let slashing_protection = SlashingDatabase::open_or_create(&slashing_db_path).unwrap();
             slashing_protection
-                .register_validators(voting_pubkeys.iter().copied())
+                .register_validators(voting_pubkeys.iter().filter_map(|key| key.as_bls()))
                 .unwrap();
 
             let slot_clock =
@@ -659,7 +659,7 @@ mod tests {
         .await
         .assert_signatures_match("randao_reveal", |pubkey, validator_store| async move {
             validator_store
-                .randao_reveal(pubkey, Epoch::new(0))
+                .randao_reveal(pubkey.into(), Epoch::new(0))
                 .await
                 .unwrap()
         })
@@ -671,7 +671,7 @@ mod tests {
                 let block_slot = block.slot();
                 let unsigned_block = UnsignedBlock::Full(FullBlockContents::Block(block));
                 validator_store
-                    .sign_block(pubkey, unsigned_block, block_slot, None)
+                    .sign_block(pubkey.into(), unsigned_block, block_slot, None)
                     .await
                     .unwrap()
             }
@@ -680,7 +680,7 @@ mod tests {
         .assert_signatures_match("attestation", |pubkey, validator_store| async move {
             let stream = validator_store.sign_attestations(vec![AttestationToSign {
                 attester_index: 0,
-                pubkey,
+                pubkey: pubkey.into(),
                 committee_index: 0,
                 data: get_attestation_data(),
             }]);
@@ -692,7 +692,7 @@ mod tests {
             let attestation = get_attestation();
             validator_store
                 .produce_signed_aggregate_and_proof(
-                    pubkey,
+                    pubkey.into(),
                     0,
                     attestation,
                     SelectionProof::from(Signature::empty()),
@@ -703,7 +703,7 @@ mod tests {
         .await
         .assert_signatures_match("selection_proof", |pubkey, validator_store| async move {
             validator_store
-                .produce_selection_proof(pubkey, Slot::new(0))
+                .produce_selection_proof(pubkey.into(), Slot::new(0))
                 .await
                 .unwrap()
         })
@@ -745,7 +745,7 @@ mod tests {
                 let unsigned_block =
                     UnsignedBlock::Full(FullBlockContents::Block(altair_block.into()));
                 validator_store
-                    .sign_block(pubkey, unsigned_block, altair_fork_slot, None)
+                    .sign_block(pubkey.into(), unsigned_block, altair_fork_slot, None)
                     .await
                     .unwrap()
             }
@@ -830,7 +830,7 @@ mod tests {
                 let unsigned_block =
                     UnsignedBlock::Full(FullBlockContents::Block(bellatrix_block.into()));
                 validator_store
-                    .sign_block(pubkey, unsigned_block, bellatrix_fork_slot, None)
+                    .sign_block(pubkey.into(), unsigned_block, bellatrix_fork_slot, None)
                     .await
                     .unwrap()
             }
@@ -905,7 +905,7 @@ mod tests {
         .assert_signatures_match("first_attestation", |pubkey, validator_store| async move {
             let stream = validator_store.sign_attestations(vec![AttestationToSign {
                 attester_index: 0,
-                pubkey,
+                pubkey: pubkey.into(),
                 committee_index: 0,
                 data: first_attestation(),
             }]);
@@ -918,7 +918,7 @@ mod tests {
             move |pubkey, validator_store| async move {
                 let stream = validator_store.sign_attestations(vec![AttestationToSign {
                     attester_index: 0,
-                    pubkey,
+                    pubkey: pubkey.into(),
                     committee_index: 0,
                     data: double_vote_attestation(),
                 }]);
@@ -933,7 +933,7 @@ mod tests {
             move |pubkey, validator_store| async move {
                 let stream = validator_store.sign_attestations(vec![AttestationToSign {
                     attester_index: 0,
-                    pubkey,
+                    pubkey: pubkey.into(),
                     committee_index: 0,
                     data: surrounding_attestation(),
                 }]);
@@ -948,7 +948,7 @@ mod tests {
             move |pubkey, validator_store| async move {
                 let stream = validator_store.sign_attestations(vec![AttestationToSign {
                     attester_index: 0,
-                    pubkey,
+                    pubkey: pubkey.into(),
                     committee_index: 0,
                     data: surrounded_attestation(),
                 }]);
@@ -963,7 +963,7 @@ mod tests {
             let slot = block.slot();
             let unsigned_block = UnsignedBlock::Full(FullBlockContents::Block(block));
             validator_store
-                .sign_block(pubkey, unsigned_block, slot, None)
+                .sign_block(pubkey.into(), unsigned_block, slot, None)
                 .await
                 .unwrap()
         })
@@ -975,7 +975,7 @@ mod tests {
                 let slot = block.slot();
                 let unsigned_block = UnsignedBlock::Full(FullBlockContents::Block(block));
                 validator_store
-                    .sign_block(pubkey, unsigned_block, slot, None)
+                    .sign_block(pubkey.into(), unsigned_block, slot, None)
                     .await
                     .map(|_| ())
             },
@@ -1007,7 +1007,7 @@ mod tests {
                 let mut envelope = ExecutionPayloadEnvelope::<E>::empty();
                 envelope.payload.slot_number = gloas_fork_slot;
                 validator_store
-                    .sign_execution_payload_envelope(pubkey, envelope)
+                    .sign_execution_payload_envelope(pubkey.into(), envelope)
                     .await
                     .unwrap()
                     .signature
@@ -1017,7 +1017,7 @@ mod tests {
         .assert_signatures_match(
             "payload_attestation_message_gloas",
             |pubkey, validator_store| async move {
-                validator_store.set_validator_index(&pubkey, 0);
+                validator_store.set_validator_index(&pubkey.into(), 0);
                 let data = PayloadAttestationData {
                     beacon_block_root: Hash256::zero(),
                     slot: gloas_fork_slot,
@@ -1025,7 +1025,7 @@ mod tests {
                     blob_data_available: true,
                 };
                 validator_store
-                    .sign_payload_attestation(pubkey, data)
+                    .sign_payload_attestation(pubkey.into(), data)
                     .await
                     .unwrap()
                     .signature
@@ -1043,7 +1043,7 @@ mod tests {
                     target_gas_limit: 30_000_000,
                 };
                 validator_store
-                    .sign_proposer_preferences(pubkey, preferences)
+                    .sign_proposer_preferences(pubkey.into(), preferences)
                     .await
                     .unwrap()
                     .signature

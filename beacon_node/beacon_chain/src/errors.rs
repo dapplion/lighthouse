@@ -9,7 +9,6 @@ use crate::observed_attesters::Error as ObservedAttestersError;
 use crate::observed_block_producers::Error as ObservedBlockProducersError;
 use crate::observed_data_sidecars::Error as ObservedDataSidecarsError;
 use crate::payload_envelope_streamer::Error as EnvelopeStreamerError;
-use bls::PublicKeyBytes;
 use execution_layer::PayloadStatus;
 use fork_choice::ExecutionVerdict;
 use futures::channel::mpsc::TrySendError;
@@ -99,7 +98,7 @@ pub enum BeaconChainError {
     DuplicateValidatorPublicKey,
     ValidatorPubkeyCacheError(String),
     ValidatorIndexUnknown(usize),
-    ValidatorPubkeyUnknown(PublicKeyBytes),
+    ValidatorPubkeyUnknown(ValidatorPubkey),
     OpPoolError(OpPoolError),
     NaiveAggregationError(NaiveAggregationError),
     ObservedAttestationsError(ObservedAttestationsError),

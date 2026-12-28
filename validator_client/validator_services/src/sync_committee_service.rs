@@ -94,18 +94,14 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> SyncCommitteeService<S
         }
     }
 
-    /// Check if the Altair fork has been activated and therefore sync duties should be performed.
+    /// Check if there are sync committees at the current fork: from Altair until Izar.
     ///
     /// Slot clock errors are mapped to `false`.
-    fn altair_fork_activated(&self) -> bool {
-        self.duties_service
-            .spec
-            .altair_fork_epoch
-            .and_then(|fork_epoch| {
-                let current_epoch = self.slot_clock.now()?.epoch(S::E::slots_per_epoch());
-                Some(current_epoch >= fork_epoch)
-            })
-            .unwrap_or(false)
+    fn sync_committees_active(&self) -> bool {
+        self.slot_clock.now().is_some_and(|slot| {
+            let fork_name = self.duties_service.spec.fork_name_at_slot::<S::E>(slot);
+            fork_name.altair_enabled() && !fork_name.izar_enabled()
+        })
     }
 
     pub fn start_update_service(self, spec: &ChainSpec) -> Result<(), String> {
@@ -165,8 +161,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> SyncCommitteeService<S
                     continue;
                 }
 
-                // Do nothing if the Altair fork has not yet occurred.
-                if !self.altair_fork_activated() {
+                if !self.sync_committees_active() {
                     continue;
                 }
 
@@ -746,7 +741,7 @@ mod tests {
         async fn insert_duties(&mut self) {
             tokio::time::resume();
             let duty = SyncDuty {
-                pubkey: self.harness.pubkeys[0],
+                pubkey: *self.harness.pubkeys[0].as_bls().unwrap(),
                 validator_index: 0,
                 validator_sync_committee_indices: vec![0],
             };
@@ -768,7 +763,11 @@ mod tests {
             let proof = self
                 .harness
                 .validator_store
-                .produce_sync_selection_proof(&self.harness.pubkeys[0], slot, subnet_id)
+                .produce_sync_selection_proof(
+                    self.harness.pubkeys[0].as_bls().unwrap(),
+                    slot,
+                    subnet_id,
+                )
                 .await
                 .unwrap();
             tokio::time::pause();
