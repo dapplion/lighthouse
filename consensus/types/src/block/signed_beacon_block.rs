@@ -303,6 +303,11 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
 
         // Read the first item as a `BeaconBlock`.
         let message = decoder.decode_next_with(block_decoder)?;
+        if is_xmss != message.to_ref().fork_name_unchecked().izar_enabled() {
+            return Err(ssz::DecodeError::BytesInvalid(
+                "the signature does not have the type of the fork".into(),
+            ));
+        }
         let signature = if is_xmss {
             BlockSignature::Xmss(decoder.decode_next()?)
         } else {
@@ -1119,6 +1124,25 @@ mod test {
             SignedBeaconBlock::<E>::from_ssz_bytes_by_fork(&bytes, ForkName::Heze).is_err(),
             "a Heze block must not take a signature of the XMSS length"
         );
+
+        // A valid message with a signature of the other scheme.
+        fn encode<E: EthSpec>(block: &BeaconBlock<E>, signature: &[u8]) -> Vec<u8> {
+            let offset = (BYTES_PER_LENGTH_OFFSET + signature.len()) as u32;
+            [&offset.to_le_bytes(), signature, &block.as_ssz_bytes()].concat()
+        }
+        let bls_bytes = Signature::empty().as_ssz_bytes();
+        let xmss_bytes = xmss_signature.as_ssz_bytes();
+        for (block, own, other) in [
+            (heze(), &bls_bytes, &xmss_bytes),
+            (izar(), &xmss_bytes, &bls_bytes),
+        ] {
+            let fork = block.to_ref().fork_name_unchecked();
+            let decode = |signature: &[u8]| {
+                SignedBeaconBlock::<E>::from_ssz_bytes_by_fork(&encode(&block, signature), fork)
+            };
+            assert!(decode(own).is_ok());
+            assert!(decode(other).is_err());
+        }
     }
 
     #[test]
