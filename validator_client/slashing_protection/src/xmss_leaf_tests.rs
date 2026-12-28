@@ -224,10 +224,14 @@ fn signs_each_block_at_a_new_leaf() {
     let sign_block = |slot: u8, root: u8| {
         // Restart before each block.
         let db = SlashingDatabase::open(&path).unwrap();
-        db.sign_with_xmss_key(&secret_key, Hash256::repeat_byte(root), |txn, root| {
-            let slot = Slot::new(slot.into());
-            db.check_and_insert_block_signing_root_txn(&pubkey(0), slot, root, txn)
-        })
+        db.sign_with_xmss_key(
+            &secret_key,
+            Hash256::repeat_byte(root),
+            |txn, signing_root| {
+                let slot = Slot::new(slot.into());
+                db.check_and_insert_block_signing_root_txn(&pubkey(0), slot, signing_root, txn)
+            },
+        )
     };
     for i in 1..4 {
         let signature = sign_block(i, i).unwrap();
