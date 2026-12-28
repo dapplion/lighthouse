@@ -9,7 +9,7 @@ use std::sync::{
 };
 use tree_hash::TreeHash as _;
 use tree_hash_derive::TreeHash;
-use types::{EthSpec, Hash256, IndexedAttestation};
+use types::{AttestationSignatureRef, EthSpec, Hash256, IndexedAttestation};
 
 #[derive(Debug, Clone, Copy)]
 pub struct AttesterRecord {
@@ -90,8 +90,8 @@ struct IndexedAttestationHeader<E: EthSpec> {
 impl<E: EthSpec> From<IndexedAttestation<E>> for AttesterRecord {
     fn from(indexed_attestation: IndexedAttestation<E>) -> AttesterRecord {
         let attestation_data_hash = indexed_attestation.data().tree_hash_root();
-        let indexed_attestation_hash = match indexed_attestation.signature_bls() {
-            Ok(signature) => IndexedAttestationHeader::<E> {
+        let indexed_attestation_hash = match indexed_attestation.signature() {
+            AttestationSignatureRef::Bls(signature) => IndexedAttestationHeader::<E> {
                 attesting_indices: VariableList::new(
                     indexed_attestation.attesting_indices_to_vec(),
                 )
@@ -101,7 +101,7 @@ impl<E: EthSpec> From<IndexedAttestation<E>> for AttesterRecord {
             }
             .tree_hash_root(),
             // The header is a shortcut for the BLS types.
-            Err(_) => indexed_attestation.tree_hash_root(),
+            AttestationSignatureRef::Xmss(_) => indexed_attestation.tree_hash_root(),
         };
         AttesterRecord {
             attestation_data_hash,

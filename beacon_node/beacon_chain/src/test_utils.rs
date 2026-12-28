@@ -2908,9 +2908,8 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                if let Ok(signature) = attestation.signature_bls_mut() {
-                    signature.add_assign(&sk.sign(message));
-                }
+                let signature = attestation.signature_bls_mut().unwrap();
+                signature.add_assign(&sk.sign(message));
             }
         }
 
@@ -3020,9 +3019,8 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                if let Ok(signature) = attestation.signature_bls_mut() {
-                    signature.add_assign(&sk.sign(message));
-                }
+                let signature = attestation.signature_bls_mut().unwrap();
+                signature.add_assign(&sk.sign(message));
             }
         }
 
