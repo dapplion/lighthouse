@@ -29,14 +29,14 @@ use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
 use types::{
     Address, Attestation, AttestationError, AttestationGloas, AttesterSlashing,
     AttesterSlashingGloas, BeaconBlock, BeaconBlockBodyGloas, BeaconBlockBodyHeze,
-    BeaconBlockBodyIzar, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockIzar, BeaconState,
-    BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec, ExecutionBlockHash,
-    ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequestsGloas, ExecutionRequestsRef,
-    FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs, PayloadAttestation,
-    ProposerSlashing, RelativeEpoch, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeSummary, SignedProposerPreferences, SignedVoluntaryExit, Slot,
-    SyncAggregate, Uint256, Withdrawal, Withdrawals,
+    BeaconBlockGloas, BeaconBlockHeze, BeaconState, BeaconStateError, BlobsList, BuilderIndex,
+    Deposit, Eth1Data, EthSpec, ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadEnvelope,
+    ExecutionRequestsGloas, ExecutionRequestsRef, FullPayload, Graffiti, Hash256,
+    IndexedAttestation, KzgProofs, PayloadAttestation, ProposerSlashing, RelativeEpoch,
+    SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBid,
+    SignedExecutionPayloadEnvelope, SignedExecutionPayloadEnvelopeSummary,
+    SignedProposerPreferences, SignedVoluntaryExit, Slot, SyncAggregate, Uint256, Withdrawal,
+    Withdrawals,
 };
 
 use builder_client::BidRequestContext;
@@ -117,6 +117,12 @@ pub struct LocalBuildResult<E: EthSpec> {
     pub should_override_builder: bool,
 }
 
+fn izar_not_implemented() -> BlockProductionError {
+    BlockProductionError::IzarNotImplemented(
+        "Izar blocks need a VRF reveal and an operation pool of XMSS messages".to_owned(),
+    )
+}
+
 impl<T: BeaconChainTypes> BeaconChain<T> {
     pub async fn produce_block_with_verification_gloas(
         self: &Arc<Self>,
@@ -182,6 +188,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         verification: ProduceBlockVerification,
         builder_config: BuilderConfig,
     ) -> Result<BlockProductionResult<T::EthSpec>, BlockProductionError> {
+        if self
+            .spec
+            .fork_name_at_slot::<T::EthSpec>(produce_at_slot)
+            .izar_enabled()
+        {
+            return Err(izar_not_implemented());
+        }
+
         debug!(
             slot = %produce_at_slot,
             direct_builders = builder_config.builders.len(),
@@ -798,40 +812,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     _phantom: PhantomData::<FullPayload<T::EthSpec>>,
                 },
             }),
-            BeaconState::Izar(_) => BeaconBlock::Izar(BeaconBlockIzar {
-                slot,
-                proposer_index,
-                parent_root,
-                state_root: Hash256::ZERO,
-                body: BeaconBlockBodyIzar {
-                    randao_reveal,
-                    eth1_data,
-                    graffiti,
-                    // The operation list lengths are bounded by the op pool packing limits above.
-                    proposer_slashings: ProgressiveVariableList::try_from_iter(proposer_slashings)
-                        .map_err(BlockProductionError::SszTypesError)?,
-                    attester_slashings: ProgressiveVariableList::try_from_iter(attester_slashings)
-                        .map_err(BlockProductionError::SszTypesError)?,
-                    attestations: ProgressiveVariableList::try_from_iter(attestations)
-                        .map_err(BlockProductionError::SszTypesError)?,
-                    deposits: ProgressiveVariableList::try_from_iter(deposits)
-                        .map_err(BlockProductionError::SszTypesError)?,
-                    voluntary_exits: ProgressiveVariableList::try_from_iter(voluntary_exits)
-                        .map_err(BlockProductionError::SszTypesError)?,
-                    sync_aggregate,
-                    bls_to_execution_changes: ProgressiveVariableList::try_from_iter(
-                        bls_to_execution_changes,
-                    )
-                    .map_err(BlockProductionError::SszTypesError)?,
-                    parent_execution_requests,
-                    signed_execution_payload_bid,
-                    payload_attestations: ProgressiveVariableList::try_from_iter(
-                        payload_attestations,
-                    )
-                    .map_err(BlockProductionError::SszTypesError)?,
-                    _phantom: PhantomData::<FullPayload<T::EthSpec>>,
-                },
-            }),
+            BeaconState::Izar(_) => return Err(izar_not_implemented()),
         };
 
         let signed_beacon_block = SignedBeaconBlock::from_block(

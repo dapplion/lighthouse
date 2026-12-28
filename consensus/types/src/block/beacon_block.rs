@@ -1,4 +1,4 @@
-use std::{fmt, marker::PhantomData};
+use std::{fmt, marker::PhantomData, sync::Arc};
 
 use bls::{AggregateSignature, PublicKeyBytes, SecretKey, Signature, SignatureBytes};
 use context_deserialize::ContextDeserialize;
@@ -14,7 +14,7 @@ use tree_hash_derive::TreeHash;
 use typenum::Unsigned;
 
 use crate::{
-    KzgCommitment, SignedExecutionPayloadBid,
+    KzgCommitment, SignedExecutionPayloadBid, SignedExecutionPayloadBidIzar,
     attestation::{AttestationBase, AttestationData, IndexedAttestationBase},
     block::{
         BeaconBlockBodyAltair, BeaconBlockBodyBase, BeaconBlockBodyBellatrix,
@@ -26,13 +26,14 @@ use crate::{
     deposit::{Deposit, DepositData},
     execution::{
         AbstractExecPayload, BlindedPayload, Eth1Data, ExecutionPayload, ExecutionRequestsElectra,
-        ExecutionRequestsGloas, FullPayload,
+        ExecutionRequestsGloas, ExecutionRequestsHeze, FullPayload,
     },
     exit::{SignedVoluntaryExit, VoluntaryExit},
     fork::{Fork, ForkName, InconsistentFork, map_fork_name},
     slashing::{AttesterSlashingBase, ProposerSlashing},
     state::BeaconStateError,
     sync_committee::SyncAggregate,
+    xmss_ext::VrfProof,
 };
 
 /// A block of the `BeaconChain`.
@@ -791,23 +792,13 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock for BeaconBlockIzar
             parent_root: Hash256::zero(),
             state_root: Hash256::zero(),
             body: BeaconBlockBodyIzar {
-                randao_reveal: Signature::empty(),
-                eth1_data: Eth1Data {
-                    deposit_root: Hash256::zero(),
-                    block_hash: Hash256::zero(),
-                    deposit_count: 0,
-                },
+                randao_reveal: VrfProof::default(),
                 graffiti: Graffiti::default(),
                 proposer_slashings: ProgressiveVariableList::empty(),
                 attester_slashings: ProgressiveVariableList::empty(),
                 attestations: ProgressiveVariableList::empty(),
-                deposits: ProgressiveVariableList::empty(),
-                voluntary_exits: ProgressiveVariableList::empty(),
-                sync_aggregate: SyncAggregate::empty(),
-                bls_to_execution_changes: ProgressiveVariableList::empty(),
-                parent_execution_requests: ExecutionRequestsGloas::default(),
-                signed_execution_payload_bid: SignedExecutionPayloadBid::empty(),
-                payload_attestations: ProgressiveVariableList::empty(),
+                parent_execution_requests: ExecutionRequestsHeze::default(),
+                signed_execution_payload_bid: Arc::new(SignedExecutionPayloadBidIzar::empty()),
                 _phantom: PhantomData,
             },
         }
@@ -1166,6 +1157,19 @@ mod tests {
 
         let inner_block = BeaconBlockHeze::arbitrary(&mut u).unwrap();
         let block = BeaconBlock::Heze(inner_block.clone());
+
+        test_ssz_tree_hash_pair_with(&block, &inner_block, |bytes| {
+            BeaconBlock::from_ssz_bytes(bytes, spec)
+        });
+    }
+
+    #[test]
+    fn roundtrip_izar_block() {
+        let mut u = crate::test_utils::test_unstructured();
+        let spec = &ForkName::Izar.make_genesis_spec(Spec::default_spec());
+
+        let inner_block = BeaconBlockIzar::arbitrary(&mut u).unwrap();
+        let block = BeaconBlock::Izar(inner_block.clone());
 
         test_ssz_tree_hash_pair_with(&block, &inner_block, |bytes| {
             BeaconBlock::from_ssz_bytes(bytes, spec)

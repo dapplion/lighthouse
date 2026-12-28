@@ -17,12 +17,14 @@ use beacon_chain::test_utils::{
     SyncCommitteeStrategy, fork_name_from_env, generate_data_column_indices_rand_order,
 };
 use beacon_chain::{
-    BeaconChain, BeaconChainError, BeaconChainTypes, BlockError, ChainConfig, ChainDumpSnapshot,
-    NotifyExecutionLayer, ServerSentEventHandler, WhenSlotSkipped,
+    BeaconChain, BeaconChainError, BeaconChainTypes, BlockError, BlockProductionError, ChainConfig,
+    ChainDumpSnapshot, NotifyExecutionLayer, ProduceBlockVerification, ServerSentEventHandler,
+    WhenSlotSkipped,
     beacon_proposer_cache::{
         compute_proposer_duties_from_head, ensure_state_can_determine_proposers_for_epoch,
     },
     custody_context::NodeCustodyType,
+    graffiti_calculator::GraffitiSettings,
     historical_blocks::HistoricalBlockError,
     kzg_utils::{min_columns_for_reconstruction, reconstruct_blob_sidecars},
     migrate::MigratorConfig,
@@ -2214,15 +2216,12 @@ async fn heze_block_production_across_boundary() {
     );
 }
 
-/// Ensure the harness can produce and import a chain across the Izar fork boundary
+/// The state has no VRF roots and no XMSS keys yet, so block production stops at the Izar fork with
+/// an explicit error.
 #[tokio::test]
-async fn izar_block_production_across_boundary() {
-    let gloas_fork_epoch = Epoch::new(1);
-    let heze_fork_epoch = Epoch::new(2);
-    let izar_fork_epoch = Epoch::new(3);
-    let mut spec = ForkName::Fulu.make_genesis_spec(E::default_spec());
-    spec.gloas_fork_epoch = Some(gloas_fork_epoch);
-    spec.heze_fork_epoch = Some(heze_fork_epoch);
+async fn izar_block_production_returns_not_implemented() {
+    let izar_fork_epoch = Epoch::new(1);
+    let mut spec = ForkName::Heze.make_genesis_spec(E::default_spec());
     spec.izar_fork_epoch = Some(izar_fork_epoch);
 
     let db_path = tempdir().unwrap();
@@ -2237,36 +2236,30 @@ async fn izar_block_production_across_boundary() {
         .build();
     let all_validators = harness.get_all_validators();
 
-    // Build through the first Izar epoch, ending at the first slot of the next epoch
-    let last_slot = (izar_fork_epoch + 1).start_slot(E::slots_per_epoch());
-    let slots: Vec<Slot> = (1..=last_slot.as_u64()).map(Into::into).collect();
+    // Build up to the last Heze slot.
+    let izar_slot = izar_fork_epoch.start_slot(E::slots_per_epoch());
+    let slots: Vec<Slot> = (1..izar_slot.as_u64()).map(Into::into).collect();
     let state = harness.get_current_state();
-    let (_, _, head_block_root, head_state) = harness
+    harness
         .add_attested_blocks_at_slots(state, &slots, &all_validators)
         .await;
+    harness.advance_slot();
+    assert_eq!(harness.get_current_slot(), izar_slot);
 
-    assert_eq!(head_state.current_epoch(), izar_fork_epoch + 1);
-    assert!(matches!(head_state, BeaconState::Izar(_)));
-
-    let head_block_root: Hash256 = head_block_root.into();
-    let head_block = harness
+    let result = harness
         .chain
-        .store
-        .get_blinded_block(&head_block_root)
-        .unwrap()
-        .expect("head block should be stored");
-    assert!(
-        matches!(head_block, SignedBeaconBlock::Izar(_)),
-        "the head block should be an Izar block"
-    );
-    assert!(
-        harness
-            .chain
-            .get_payload_envelope(&head_block_root)
-            .unwrap()
-            .is_some(),
-        "the Izar block's execution payload envelope should be stored"
-    );
+        .produce_block_with_verification_gloas(
+            Signature::empty(),
+            izar_slot,
+            GraffitiSettings::Unspecified,
+            ProduceBlockVerification::NoVerification,
+            eth2::types::BuilderConfig::empty(),
+        )
+        .await;
+    assert!(matches!(
+        result,
+        Err(BlockProductionError::IzarNotImplemented(_))
+    ));
 }
 
 // Ensure blocks from abandoned forks are pruned from the Hot DB

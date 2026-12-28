@@ -142,31 +142,30 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     HashMap::new();
                 for data_column in &historical_data_column_sidecar_list {
                     let block_root = data_column.block_root();
-                    let (_, columns) = match columns_by_block_root.entry(block_root) {
-                        Entry::Occupied(entry) => entry.into_mut(),
-                        Entry::Vacant(entry) => {
-                            let block = self
-                                .get_blinded_block(&block_root)
-                                .map_err(|e| {
-                                    HistoricalDataColumnError::BeaconChainError(Box::new(e))
-                                })?
-                                .ok_or_else(|| {
-                                    HistoricalDataColumnError::BeaconChainError(Box::new(
-                                        BeaconChainError::MissingBeaconBlock(block_root),
-                                    ))
-                                })?;
-                            let bid = block
-                                .message()
-                                .body()
-                                .signed_execution_payload_bid()
-                                .map_err(|e| {
-                                    HistoricalDataColumnError::BeaconChainError(Box::new(
-                                        BeaconChainError::BeaconStateError(e),
-                                    ))
-                                })?;
-                            entry.insert((bid.message.blob_kzg_commitments.to_vec(), vec![]))
-                        }
-                    };
+                    let (_, columns) =
+                        match columns_by_block_root.entry(block_root) {
+                            Entry::Occupied(entry) => entry.into_mut(),
+                            Entry::Vacant(entry) => {
+                                let block = self
+                                    .get_blinded_block(&block_root)
+                                    .map_err(|e| {
+                                        HistoricalDataColumnError::BeaconChainError(Box::new(e))
+                                    })?
+                                    .ok_or_else(|| {
+                                        HistoricalDataColumnError::BeaconChainError(Box::new(
+                                            BeaconChainError::MissingBeaconBlock(block_root),
+                                        ))
+                                    })?;
+                                let bid = block.message().body().execution_payload_bid().map_err(
+                                    |e| {
+                                        HistoricalDataColumnError::BeaconChainError(Box::new(
+                                            BeaconChainError::BeaconStateError(e),
+                                        ))
+                                    },
+                                )?;
+                                entry.insert((bid.blob_kzg_commitments.to_vec(), vec![]))
+                            }
+                        };
                     columns.push(data_column);
                 }
 

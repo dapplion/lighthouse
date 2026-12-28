@@ -60,6 +60,16 @@ impl<E: EthSpec> SignedExecutionPayloadBid<E> {
     }
 }
 
+impl<E: EthSpec> SignedExecutionPayloadBidIzar<E> {
+    /// An empty bid with the zero signature. A self-build bid also has this signature.
+    pub fn empty() -> Self {
+        Self {
+            message: ExecutionPayloadBid::default(),
+            signature: XmssSignature::empty(),
+        }
+    }
+}
+
 impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadBid<E> {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork_name: ForkName) -> Result<Self, ssz::DecodeError> {
         if !fork_name.gloas_enabled() {

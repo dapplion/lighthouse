@@ -133,6 +133,10 @@ pub fn per_block_processing<E: EthSpec, Payload: AbstractExecPayload<E>>(
         .fork_name(spec)
         .map_err(BlockProcessingError::InconsistentStateFork)?;
 
+    if fork_name.izar_enabled() {
+        return Err(BeaconStateError::MissingForIzar("validator XMSS keys and VRF roots").into());
+    }
+
     // Process deferred execution requests from the parent's envelope.
     if fork_name.gloas_enabled() {
         process_parent_execution_payload(state, block, spec)?;
@@ -210,7 +214,7 @@ pub fn per_block_processing<E: EthSpec, Payload: AbstractExecPayload<E>>(
     }
 
     process_randao(state, block, verify_randao, ctxt, spec)?;
-    process_eth1_data(state, block.body().eth1_data())?;
+    process_eth1_data(state, block.body().eth1_data()?)?;
     process_operations(
         state,
         block.body(),
@@ -349,7 +353,7 @@ pub fn process_randao<E: EthSpec, Payload: AbstractExecPayload<E>>(
     }
 
     // Update the current epoch RANDAO mix.
-    state.update_randao_mix(state.current_epoch(), block.body().randao_reveal())?;
+    state.update_randao_mix(state.current_epoch(), block.body().randao_reveal()?)?;
 
     Ok(())
 }
@@ -564,11 +568,7 @@ pub fn process_parent_execution_payload<E: EthSpec, Payload: AbstractExecPayload
     block: BeaconBlockRef<'_, E, Payload>,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    let bid_parent_block_hash = block
-        .body()
-        .signed_execution_payload_bid()?
-        .message
-        .parent_block_hash;
+    let bid_parent_block_hash = block.body().execution_payload_bid()?.parent_block_hash;
     let parent_bid = state.latest_execution_payload_bid()?;
     let requests = block.body().parent_execution_requests()?;
 

@@ -901,7 +901,7 @@ async fn invalid_signature_randao_reveal() {
             .as_ref()
             .clone()
             .deconstruct();
-        *block.body_mut().randao_reveal_mut() = junk_signature();
+        *block.body_mut().randao_reveal_mut().unwrap() = junk_signature();
         snapshots[block_index].beacon_block =
             Arc::new(SignedBeaconBlock::from_block(block, signature));
         update_envelope_block_root(&mut snapshots[block_index]);
@@ -1092,20 +1092,8 @@ async fn invalid_signature_attester_slashing() {
                     })
                     .unwrap();
             }
-            BeaconBlockBodyRefMut::Izar(blk) => {
-                // Convert the Electra slashing into the Gloas type (EIP-7688). The SSZ bytes are
-                // the same, only the hash tree root differs.
-                let slashing = attester_slashing.as_electra().unwrap().clone();
-                blk.attester_slashings
-                    .push(AttesterSlashingGloas {
-                        attestation_1: IndexedAttestation::Electra(slashing.attestation_1)
-                            .to_gloas()
-                            .unwrap(),
-                        attestation_2: IndexedAttestation::Electra(slashing.attestation_2)
-                            .to_gloas()
-                            .unwrap(),
-                    })
-                    .unwrap();
+            BeaconBlockBodyRefMut::Izar(_) => {
+                panic!("the harness cannot make Izar blocks");
             }
         }
         snapshots[block_index].beacon_block =

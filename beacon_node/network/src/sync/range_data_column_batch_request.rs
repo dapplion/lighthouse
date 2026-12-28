@@ -206,7 +206,7 @@ impl<T: BeaconChainTypes> RangeDataColumnBatchRequest<T> {
             };
 
             // A Gloas payload was revealed if the child's bid builds on it.
-            let payload_revealed = match block.message().body().signed_execution_payload_bid() {
+            let payload_revealed = match block.message().body().execution_payload_bid() {
                 Ok(bid) => {
                     // Custody backfill only starts once the epoch's last block has a finalized
                     // child, so every block should have one.
@@ -220,7 +220,7 @@ impl<T: BeaconChainTypes> RangeDataColumnBatchRequest<T> {
                             "No child block found for block {block_root:?}"
                         )));
                     };
-                    child.is_parent_block_full(bid.message.block_hash)
+                    child.is_parent_block_full(bid.block_hash)
                 }
                 // Pre-gloas
                 Err(_) => true,
