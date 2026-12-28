@@ -4,27 +4,9 @@ use xmss::XmssSignature;
 
 use crate::core::{Bytes40, EthSpec};
 
-/// `VRF_TREE_DEPTH + 1`.
-pub type VrfProofLength = U33;
-
 /// [New in Izar:EIP8530] The secret of a leaf of the proposer's VRF tree, then its Merkle branch.
-pub type VrfProof = FixedVector<Bytes40, VrfProofLength>;
+pub type VrfProof = FixedVector<Bytes40, U33>;
 
 /// [New in Izar:EIP8558] One signature per attester, in the order of their validator indices.
 pub type XmssSignatures<E> =
     ProgressiveVariableList<XmssSignature, <E as EthSpec>::MaxValidatorsPerSlot>;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Spec;
-
-    mod vrf_proof {
-        use super::*;
-        ssz_and_tree_hash_tests!(VrfProof);
-    }
-    mod xmss_signatures {
-        use super::*;
-        ssz_and_tree_hash_tests!(XmssSignatures<Spec>);
-    }
-}

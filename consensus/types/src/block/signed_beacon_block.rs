@@ -5,14 +5,14 @@ use context_deserialize::ContextDeserialize;
 use educe::Educe;
 use merkle_proof::MerkleTree;
 use serde::{Deserialize, Deserializer, Serialize};
-use ssz::{BYTES_PER_LENGTH_OFFSET, Decode as _, DecodeError};
+use ssz::{BYTES_PER_LENGTH_OFFSET, DecodeError};
 use ssz_derive::{Decode, Encode};
 use ssz_types::FixedVector;
 use superstruct::superstruct;
 use tracing::instrument;
 use tree_hash::TreeHash;
 use tree_hash_derive::TreeHash;
-use xmss::{LeafIndex, XmssSecretKey, XmssSignature};
+use xmss::{LeafIndex, XMSS_SIGNATURE_BYTES_LEN, XmssSecretKey, XmssSignature};
 
 use crate::{
     ExecutionBlockHash,
@@ -261,21 +261,27 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
     ) -> Result<Self, ssz::DecodeError> {
         // We need the customer decoder for `BeaconBlock`, which doesn't compose with the other
         // SSZ utils, so we duplicate some parts of `ssz_derive` here.
-        //
-        // The length of the signature depends on the fork, so read the message first. The offset
-        // of the message is also the end of the signature, and each signature type checks its own
-        // length.
-        let offset = ssz::read_offset(bytes)?;
-        let out_of_bounds = DecodeError::OffsetOutOfBounds(offset);
-        let signature_bytes = bytes
-            .get(BYTES_PER_LENGTH_OFFSET..offset)
-            .ok_or_else(|| out_of_bounds.clone())?;
-        let message = block_decoder(bytes.get(offset..).ok_or(out_of_bounds)?)?;
+        let mut builder = ssz::SszDecoderBuilder::new(bytes);
 
-        let signature = if message.to_ref().fork_name_unchecked().izar_enabled() {
-            BlockSignature::Xmss(Arc::from_ssz_bytes(signature_bytes)?)
+        // The first offset is the length of the fixed part, so it shows the type of the signature.
+        let is_xmss = ssz::read_offset(bytes)?.checked_sub(BYTES_PER_LENGTH_OFFSET)
+            == Some(XMSS_SIGNATURE_BYTES_LEN);
+
+        builder.register_anonymous_variable_length_item()?;
+        if is_xmss {
+            builder.register_type::<XmssSignature>()?;
         } else {
-            BlockSignature::Bls(Signature::from_ssz_bytes(signature_bytes)?)
+            builder.register_type::<Signature>()?;
+        }
+
+        let mut decoder = builder.build()?;
+
+        // Read the first item as a `BeaconBlock`.
+        let message = decoder.decode_next_with(block_decoder)?;
+        let signature = if is_xmss {
+            BlockSignature::Xmss(decoder.decode_next()?)
+        } else {
+            BlockSignature::Bls(decoder.decode_next()?)
         };
 
         Self::from_block(message, signature)
@@ -289,52 +295,16 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
         block: BeaconBlock<E, Payload>,
         signature: impl Into<BlockSignature>,
     ) -> Result<Self, BeaconStateError> {
-        let fork_name = block.to_ref().fork_name_unchecked();
-        Ok(match (block, signature.into()) {
-            (BeaconBlock::Base(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Base(SignedBeaconBlockBase { message, signature })
+        let mut signed_block = Self::with_empty_signature(block);
+        match (signed_block.signature_mut(), signature.into()) {
+            (BlockSignatureMut::Bls(old), BlockSignature::Bls(new)) => *old = new,
+            (BlockSignatureMut::Xmss(old), BlockSignature::Xmss(new)) => *old = new,
+            (BlockSignatureMut::Bls(_), BlockSignature::Xmss(_))
+            | (BlockSignatureMut::Xmss(_), BlockSignature::Bls(_)) => {
+                return Err(BeaconStateError::IncorrectStateVariant);
             }
-            (BeaconBlock::Altair(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Altair(SignedBeaconBlockAltair { message, signature })
-            }
-            (BeaconBlock::Bellatrix(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Bellatrix(SignedBeaconBlockBellatrix { message, signature })
-            }
-            (BeaconBlock::Capella(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Capella(SignedBeaconBlockCapella { message, signature })
-            }
-            (BeaconBlock::Deneb(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Deneb(SignedBeaconBlockDeneb { message, signature })
-            }
-            (BeaconBlock::Electra(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Electra(SignedBeaconBlockElectra { message, signature })
-            }
-            (BeaconBlock::Fulu(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Fulu(SignedBeaconBlockFulu { message, signature })
-            }
-            (BeaconBlock::Gloas(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Gloas(SignedBeaconBlockGloas { message, signature })
-            }
-            (BeaconBlock::Heze(message), BlockSignature::Bls(signature)) => {
-                SignedBeaconBlock::Heze(SignedBeaconBlockHeze { message, signature })
-            }
-            (BeaconBlock::Izar(message), BlockSignature::Xmss(signature)) => {
-                SignedBeaconBlock::Izar(SignedBeaconBlockIzar { message, signature })
-            }
-            (BeaconBlock::Izar(_), BlockSignature::Bls(_))
-            | (
-                BeaconBlock::Base(_)
-                | BeaconBlock::Altair(_)
-                | BeaconBlock::Bellatrix(_)
-                | BeaconBlock::Capella(_)
-                | BeaconBlock::Deneb(_)
-                | BeaconBlock::Electra(_)
-                | BeaconBlock::Fulu(_)
-                | BeaconBlock::Gloas(_)
-                | BeaconBlock::Heze(_),
-                BlockSignature::Xmss(_),
-            ) => return Err(BeaconStateError::WrongBlockSignatureType(fork_name)),
-        })
+        }
+        Ok(signed_block)
     }
 
     /// Create a new `SignedBeaconBlock` with an empty signature of the type of the block's fork.
@@ -1099,11 +1069,11 @@ mod test {
 
         assert_eq!(
             SignedBeaconBlock::from_block(izar(), Signature::empty()),
-            Err(BeaconStateError::WrongBlockSignatureType(ForkName::Izar))
+            Err(BeaconStateError::IncorrectStateVariant)
         );
         assert_eq!(
             SignedBeaconBlock::from_block(heze(), xmss_signature.clone()),
-            Err(BeaconStateError::WrongBlockSignatureType(ForkName::Heze))
+            Err(BeaconStateError::IncorrectStateVariant)
         );
 
         let block = SignedBeaconBlock::from_block(izar(), xmss_signature.clone()).unwrap();

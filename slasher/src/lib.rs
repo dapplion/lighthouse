@@ -30,8 +30,7 @@ pub use error::Error;
 
 use tracing::error;
 use types::{
-    AttestationError, AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra,
-    AttesterSlashingGloas,
+    AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas,
 };
 use types::{EthSpec, IndexedAttestation, ProposerSlashing};
 
@@ -72,13 +71,10 @@ impl<E: EthSpec> AttesterSlashingStatus<E> {
                             attestation_2: new.clone(),
                         }))
                     }
-                    // [New in Izar] The database holds BLS signatures only.
-                    (IndexedAttestation::Izar(_), _) | (_, IndexedAttestation::Izar(_)) => {
-                        return Err(AttestationError::NoBlsSignatureInIzar.into());
-                    }
                     // A slashing involving a gloas attestation type must return an
                     // `AttesterSlashingGloas` type.
-                    (IndexedAttestation::Gloas(_), _) | (_, IndexedAttestation::Gloas(_)) => {
+                    (IndexedAttestation::Gloas(_) | IndexedAttestation::Izar(_), _)
+                    | (_, IndexedAttestation::Gloas(_) | IndexedAttestation::Izar(_)) => {
                         Some(AttesterSlashing::Gloas(AttesterSlashingGloas {
                             attestation_1: existing.clone().to_gloas()?,
                             attestation_2: new_attestation.clone().to_gloas()?,
@@ -95,13 +91,10 @@ impl<E: EthSpec> AttesterSlashingStatus<E> {
                         attestation_2: existing_att.clone(),
                     }))
                 }
-                // [New in Izar] The database holds BLS signatures only.
-                (IndexedAttestation::Izar(_), _) | (_, IndexedAttestation::Izar(_)) => {
-                    return Err(AttestationError::NoBlsSignatureInIzar.into());
-                }
                 // A slashing involving a gloas attestation type must return an
                 // `AttesterSlashingGloas` type.
-                (IndexedAttestation::Gloas(_), _) | (_, IndexedAttestation::Gloas(_)) => {
+                (IndexedAttestation::Gloas(_) | IndexedAttestation::Izar(_), _)
+                | (_, IndexedAttestation::Gloas(_) | IndexedAttestation::Izar(_)) => {
                     Some(AttesterSlashing::Gloas(AttesterSlashingGloas {
                         attestation_1: new_attestation.clone().to_gloas()?,
                         attestation_2: existing.clone().to_gloas()?,

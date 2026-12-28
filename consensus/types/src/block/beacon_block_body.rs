@@ -64,12 +64,6 @@ pub const BLOB_KZG_COMMITMENTS_INDEX: usize = 11;
 /// Must match the `active_fields` attribute on the struct.
 pub const BEACON_BLOCK_BODY_ACTIVE_FIELDS: [bool; 13] = [true; 13];
 
-/// The `active_fields` of `BeaconBlockBodyIzar`. The removed fields stay as gaps, so that the other
-/// fields keep their generalized indices.
-pub const BEACON_BLOCK_BODY_ACTIVE_FIELDS_IZAR: [bool; 13] = [
-    true, false, true, true, true, true, false, false, false, false, true, false, true,
-];
-
 /// The body of a `BeaconChain` block, containing operations.
 ///
 /// This *superstruct* abstracts over the hard-fork.
@@ -438,17 +432,9 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
     /// the hash the light client can prove is the bid's `parent_block_hash`.
     fn gloas_execution_block_hash_proof(&self) -> Result<Vec<Hash256>, BeaconStateError> {
         let signed_bid = self.signed_execution_payload_bid()?;
+
         let bid = signed_bid.message();
-        let (signature_root, active_fields) = match signed_bid {
-            SignedExecutionPayloadBidRef::Base(bid) => (
-                bid.signature.tree_hash_root(),
-                BEACON_BLOCK_BODY_ACTIVE_FIELDS,
-            ),
-            SignedExecutionPayloadBidRef::Izar(bid) => (
-                bid.signature.tree_hash_root(),
-                BEACON_BLOCK_BODY_ACTIVE_FIELDS_IZAR,
-            ),
-        };
+        let signature = signed_bid.signature()?;
 
         let mut proof = merkle_proof::progressive_container_proof(
             &bid.field_roots(),
@@ -456,11 +442,11 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
             EXECUTION_PAYLOAD_BID_PARENT_BLOCK_HASH_FIELD_INDEX,
         )?;
 
-        proof.push(signature_root);
+        proof.push(signature.tree_hash_root());
 
         proof.extend(merkle_proof::progressive_container_proof(
             &self.body_merkle_leaves(),
-            &active_fields,
+            &BEACON_BLOCK_BODY_ACTIVE_FIELDS,
             SIGNED_EXECUTION_PAYLOAD_BID_FIELD_INDEX,
         )?);
 
@@ -557,17 +543,9 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
     pub fn proposer_slashings(
         &self,
     ) -> Result<ListRef<'a, ProposerSlashing, E::MaxProposerSlashings>, BeaconStateError> {
-        match self {
-            Self::Base(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Altair(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Bellatrix(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Capella(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Deneb(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Electra(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Fulu(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Gloas(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Heze(body) => Ok(ListRef::from(&body.proposer_slashings)),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        match self.proposer_slashings_basic() {
+            Ok(proposer_slashings) => Ok(ListRef::from(proposer_slashings)),
+            Err(_) => Ok(ListRef::from(self.proposer_slashings_progressive()?)),
         }
     }
 
@@ -576,17 +554,9 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
     /// This is a slice because the list's limit differs by fork: it is `MaxDeposits` pre-Gloas
     /// and zero from Gloas onwards.
     pub fn deposits(&self) -> Result<&'a [Deposit], BeaconStateError> {
-        match self {
-            Self::Base(body) => Ok(&body.deposits[..]),
-            Self::Altair(body) => Ok(&body.deposits[..]),
-            Self::Bellatrix(body) => Ok(&body.deposits[..]),
-            Self::Capella(body) => Ok(&body.deposits[..]),
-            Self::Deneb(body) => Ok(&body.deposits[..]),
-            Self::Electra(body) => Ok(&body.deposits[..]),
-            Self::Fulu(body) => Ok(&body.deposits[..]),
-            Self::Gloas(body) => Ok(&body.deposits[..]),
-            Self::Heze(body) => Ok(&body.deposits[..]),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        match self.deposits_basic() {
+            Ok(deposits) => Ok(&deposits[..]),
+            Err(_) => Ok(&self.deposits_progressive()?[..]),
         }
     }
 
@@ -594,17 +564,9 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
     pub fn voluntary_exits(
         &self,
     ) -> Result<ListRef<'a, SignedVoluntaryExit, E::MaxVoluntaryExits>, BeaconStateError> {
-        match self {
-            Self::Base(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Altair(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Bellatrix(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Capella(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Deneb(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Electra(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Fulu(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Gloas(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Heze(body) => Ok(ListRef::from(&body.voluntary_exits)),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        match self.voluntary_exits_basic() {
+            Ok(voluntary_exits) => Ok(ListRef::from(voluntary_exits)),
+            Err(_) => Ok(ListRef::from(self.voluntary_exits_progressive()?)),
         }
     }
 
@@ -1870,33 +1832,6 @@ mod tests {
                 body.tree_hash_root(),
                 tree_hash::mix_in_active_fields(&container_root, active_fields)
             );
-            assert_eq!(
-                merkle_proof::pack_active_fields(&BEACON_BLOCK_BODY_ACTIVE_FIELDS_IZAR).unwrap(),
-                Hash256::from(active_fields)
-            );
-        }
-
-        #[test]
-        fn izar_execution_block_hash_proof() {
-            let body = arbitrary_body();
-            let leaf = body
-                .signed_execution_payload_bid
-                .message
-                .parent_block_hash
-                .into_root();
-            let root = body.tree_hash_root();
-            let body = BeaconBlockBody::<Spec>::Izar(body);
-            let index = EXECUTION_BLOCK_HASH_INDEX_GLOAS;
-            let proof = body.to_ref().block_body_merkle_proof(index).unwrap();
-
-            let depth = index.ilog2() as usize;
-            assert!(merkle_proof::verify_merkle_proof(
-                leaf,
-                &proof,
-                depth,
-                index - (1 << depth),
-                root
-            ));
         }
     }
 }
