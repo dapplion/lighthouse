@@ -1100,8 +1100,20 @@ async fn invalid_signature_attester_slashing() {
                     })
                     .unwrap();
             }
-            BeaconBlockBodyRefMut::Izar(_) => {
-                panic!("the harness cannot make Izar blocks");
+            BeaconBlockBodyRefMut::Izar(blk) => {
+                // An Izar attestation has one signature per attester, so an empty list is invalid.
+                let slashing = attester_slashing.as_electra().unwrap().clone();
+                let attestation = IndexedAttestationIzar {
+                    attesting_indices: ssz_types::ProgressiveVariableList::new(vec![0]).unwrap(),
+                    data: slashing.attestation_1.data,
+                    signature: XmssSignatures::<E>::empty(),
+                };
+                blk.attester_slashings
+                    .push(AttesterSlashingIzar {
+                        attestation_1: attestation.clone(),
+                        attestation_2: attestation,
+                    })
+                    .unwrap();
             }
         }
         snapshots[block_index].beacon_block =
