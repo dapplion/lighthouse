@@ -30,6 +30,7 @@ xmss_leaf_counter = { workspace = true }
 [dev-dependencies]
 proptest = { workspace = true }
 rayon = { workspace = true }
+rusqlite = { workspace = true, features = ["hooks"] }
 
 [[test]]
 name = "slashing_protection_tests"

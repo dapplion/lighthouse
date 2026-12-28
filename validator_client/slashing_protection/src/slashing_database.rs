@@ -75,7 +75,7 @@ impl ValidatorKey for XmssPublicKey {
 
 #[derive(Debug, Clone)]
 pub struct SlashingDatabase {
-    conn_pool: Pool,
+    pub(crate) conn_pool: Pool,
 }
 
 /// Whether to check slashability of a message.
