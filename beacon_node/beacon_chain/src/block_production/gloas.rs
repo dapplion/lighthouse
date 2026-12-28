@@ -188,14 +188,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         verification: ProduceBlockVerification,
         builder_config: BuilderConfig,
     ) -> Result<BlockProductionResult<T::EthSpec>, BlockProductionError> {
-        if self
-            .spec
-            .fork_name_at_slot::<T::EthSpec>(produce_at_slot)
-            .izar_enabled()
-        {
-            return Err(izar_not_implemented());
-        }
-
         debug!(
             slot = %produce_at_slot,
             direct_builders = builder_config.builders.len(),
