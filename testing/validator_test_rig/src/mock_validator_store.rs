@@ -1,15 +1,17 @@
 use bls::{PublicKeyBytes, Signature};
-use eth2::types::{RequestAuth, SignedRequestAuth};
+use eth2::types::{PtcDuty, RequestAuth, SignedRequestAuth};
 use futures::future::{BoxFuture, FutureExt};
 use futures::{Stream, stream};
 use std::future::Future;
 use std::sync::Arc;
 use types::{
     Address, Epoch, ExecutionPayloadEnvelope, Graffiti, Hash256, PayloadAttestationData,
-    PayloadAttestationMessage, ProposerPreferences, SelectionProof, SignedAggregateAndProof,
-    SignedContributionAndProof, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
-    SignedValidatorRegistrationData, SingleAttestation, Slot, Spec, SyncCommitteeMessage,
-    SyncSelectionProof, SyncSubnetId, ValidatorPubkey, ValidatorRegistrationData,
+    PayloadAttestationMessage, PayloadAttestationMessageIzar, ProposerPreferences, SelectionProof,
+    SignedAggregateAndProof, SignedContributionAndProof, SignedExecutionPayloadEnvelope,
+    SignedExecutionPayloadEnvelopeIzar, SignedProposerPreferences, SignedProposerPreferencesIzar,
+    SignedValidatorRegistrationData, SingleAttestation, SingleAttestationIzar, Slot, Spec,
+    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorPubkey,
+    ValidatorRegistrationData, VrfProof,
 };
 use validator_store::{
     AggregateToSign, AttestationToSign, ContributionToSign, DoppelgangerStatus,
@@ -104,6 +106,44 @@ impl ValidatorStore for MockValidatorStore {
         _signing_epoch: Epoch,
     ) -> Result<Signature, StoreError<Self::Error>> {
         panic!("MockValidatorStore::randao_reveal called without a hook")
+    }
+
+    async fn vrf_reveal(
+        &self,
+        _validator_pubkey: ValidatorPubkey,
+        _slot: Slot,
+    ) -> Result<VrfProof, StoreError<Self::Error>> {
+        panic!("MockValidatorStore::vrf_reveal called without a hook")
+    }
+
+    async fn sign_attestations_izar(
+        &self,
+        _attestations: Vec<AttestationToSign>,
+    ) -> Result<Vec<SingleAttestationIzar>, StoreError<Self::Error>> {
+        panic!("MockValidatorStore::sign_attestations_izar called without a hook")
+    }
+
+    async fn sign_payload_attestations_izar(
+        &self,
+        _duties: Vec<PtcDuty>,
+        _data: PayloadAttestationData,
+    ) -> Result<Vec<PayloadAttestationMessageIzar>, StoreError<Self::Error>> {
+        panic!("MockValidatorStore::sign_payload_attestations_izar called without a hook")
+    }
+
+    async fn sign_execution_payload_envelope_izar(
+        &self,
+        _validator_pubkey: ValidatorPubkey,
+        _envelope: ExecutionPayloadEnvelope<Self::E>,
+    ) -> Result<SignedExecutionPayloadEnvelopeIzar<Self::E>, StoreError<Self::Error>> {
+        panic!("MockValidatorStore::sign_execution_payload_envelope_izar called without a hook")
+    }
+
+    async fn sign_proposer_preferences_izar(
+        &self,
+        _preferences: Vec<(ValidatorPubkey, ProposerPreferences)>,
+    ) -> Result<Vec<SignedProposerPreferencesIzar>, StoreError<Self::Error>> {
+        panic!("MockValidatorStore::sign_proposer_preferences_izar called without a hook")
     }
 
     fn set_validator_index(&self, _validator_pubkey: &ValidatorPubkey, _index: u64) {

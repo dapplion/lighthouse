@@ -2,14 +2,16 @@ use account_utils::validator_definitions::{PasswordStorage, ValidatorDefinition}
 use bls::{AggregateSignature, PublicKeyBytes, Signature};
 use builder_types::{RequestAuth, SignedRequestAuth};
 use doppelganger_service::DoppelgangerService;
-use eth2::types::PublishBlockRequest;
+use eth2::types::{PtcDuty, PublishBlockRequest};
 use futures::{Stream, future::join_all, stream};
 use initialized_validators::InitializedValidators;
 use logging::crit;
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use signing_method::Error as SigningError;
-use signing_method::{SignableMessage, SigningContext, SigningMethod};
+use signing_method::{
+    SignableMessage, SigningContext, SigningMethod, XmssMessage, XmssSigningMethod, sign_xmss_batch,
+};
 use slashing_protection::{
     CheckSlashability, InterchangeError, NotSafe, Safe, SlashingDatabase,
     interchange::InterchangeV5,
@@ -24,18 +26,21 @@ use types::{
     AbstractExecPayload, Address, AggregateAndProof, Attestation, AttestationData, BeaconBlock,
     BlindedPayload, ChainSpec, ContributionAndProof, Domain, Epoch, EthSpec,
     ExecutionPayloadEnvelope, Fork, FullPayload, Graffiti, Hash256, PayloadAttestationData,
-    PayloadAttestationMessage, ProposerPreferences, SelectionProof, SignedAggregateAndProof,
-    SignedBeaconBlock, SignedContributionAndProof, SignedExecutionPayloadEnvelope,
-    SignedProposerPreferences, SignedRoot, SignedValidatorRegistrationData, SignedVoluntaryExit,
-    SingleAttestation, Slot, SyncAggregatorSelectionData, SyncCommitteeContribution,
-    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorPubkey,
-    ValidatorRegistrationData, VoluntaryExit, graffiti::GraffitiString,
+    PayloadAttestationMessage, PayloadAttestationMessageIzar, ProposerPreferences, SelectionProof,
+    SignedAggregateAndProof, SignedBeaconBlock, SignedContributionAndProof,
+    SignedExecutionPayloadEnvelope, SignedExecutionPayloadEnvelopeIzar, SignedProposerPreferences,
+    SignedProposerPreferencesIzar, SignedRoot, SignedValidatorRegistrationData,
+    SignedVoluntaryExit, SingleAttestation, SingleAttestationIzar, Slot,
+    SyncAggregatorSelectionData, SyncCommitteeContribution, SyncCommitteeMessage,
+    SyncSelectionProof, SyncSubnetId, ValidatorPubkey, ValidatorRegistrationData, VoluntaryExit,
+    VrfProof, graffiti::GraffitiString,
 };
 use validator_store::{
     AggregateToSign, AttestationToSign, ContributionToSign, DoppelgangerStatus,
     Error as ValidatorStoreError, ProposalData, SignedBlock, SyncMessageToSign, UnsignedBlock,
     ValidatorStore,
 };
+use xmss::XmssSignature;
 
 pub type Error = ValidatorStoreError<SigningError>;
 
@@ -85,6 +90,38 @@ fn bls_key(pubkey: ValidatorPubkey) -> Result<PublicKeyBytes, Error> {
         ValidatorPubkey::Bls(pubkey) => Ok(pubkey),
         ValidatorPubkey::Xmss(_) => Err(Error::WrongKeyType(pubkey)),
     }
+}
+
+fn xmss_error(error: SigningError) -> Error {
+    match error {
+        SigningError::NotSafe(error) => Error::Slashable(error),
+        SigningError::SameData => Error::SameData,
+        error => Error::SpecificError(error),
+    }
+}
+
+/// Counts the result of an XMSS signature, with the labels of the BLS ones.
+fn count_xmss_signature(
+    counter: &validator_metrics::Result<validator_metrics::IntCounterVec>,
+    result: &Result<XmssSignature, Error>,
+) {
+    let label = match result {
+        Ok(_) => validator_metrics::SUCCESS,
+        Err(Error::SameData) => validator_metrics::SAME_DATA,
+        Err(Error::Slashable(NotSafe::UnregisteredXmssKey(_))) => validator_metrics::UNREGISTERED,
+        Err(Error::Slashable(_)) => validator_metrics::SLASHABLE,
+        Err(
+            Error::DoppelgangerProtected(_)
+            | Error::UnknownToDoppelgangerService(_)
+            | Error::UnknownPubkey(_)
+            | Error::WrongKeyType(_)
+            | Error::GreaterThanCurrentSlot { .. }
+            | Error::SpecificError(_)
+            | Error::ExecutorError
+            | Error::Middleware(_),
+        ) => return,
+    };
+    validator_metrics::inc_counter_vec(counter, &[label]);
 }
 
 impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
@@ -293,6 +330,85 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .read()
             .signing_method(&bls_key(validator_pubkey)?)
             .ok_or(Error::UnknownPubkey(validator_pubkey))
+    }
+
+    /// Returns how to sign with an XMSS key, if doppelganger protection considers it safe.
+    ///
+    /// Unlike for BLS, no message bypasses this check: another instance of the key could use the
+    /// same leaf.
+    fn xmss_signing_method(
+        &self,
+        validator_pubkey: ValidatorPubkey,
+    ) -> Result<Arc<XmssSigningMethod>, Error> {
+        let key = validator_pubkey
+            .as_xmss()
+            .ok_or(Error::WrongKeyType(validator_pubkey))?;
+        if !self.doppelganger_protection_allows_signing(validator_pubkey) {
+            return Err(Error::DoppelgangerProtected(validator_pubkey));
+        }
+        self.validators
+            .read()
+            .xmss_signing_method(key)
+            .ok_or(Error::UnknownPubkey(validator_pubkey))
+    }
+
+    /// Signs `messages` with XMSS keys as one batch, see `sign_xmss_batch`. The epoch of a message
+    /// picks its fork.
+    ///
+    /// Returns a result for each message, in order. Logs the messages that are not signed.
+    async fn sign_xmss_messages<Payload: AbstractExecPayload<E>>(
+        &self,
+        domain: Domain,
+        messages: Vec<(ValidatorPubkey, Epoch, SignableMessage<'_, E, Payload>)>,
+    ) -> Result<Vec<Result<XmssSignature, Error>>, Error> {
+        let mut batch = Vec::with_capacity(messages.len());
+        let mut results = Vec::with_capacity(messages.len());
+        for (pubkey, epoch, message) in messages {
+            let queued = self.xmss_signing_method(pubkey).map(|method| {
+                batch.push(XmssMessage {
+                    method,
+                    message,
+                    context: self.signing_context(domain, epoch),
+                })
+            });
+            results.push((pubkey, queued));
+        }
+        let mut signatures = sign_xmss_batch(
+            batch,
+            &self.slashing_protection,
+            self.enable_web3signer_slashing_protection,
+            &self.spec,
+            &self.task_executor,
+        )
+        .await
+        .map_err(xmss_error)?
+        .into_iter();
+
+        let results = results.into_iter().map(|(pubkey, queued)| {
+            let signature = queued.and_then(|()| {
+                let signature = signatures.next().ok_or(Error::ExecutorError)?;
+                signature.map_err(xmss_error)
+            });
+            if let Err(error) = &signature {
+                error!(?error, ?pubkey, ?domain, "Not signed with an XMSS key");
+            }
+            signature
+        });
+        Ok(results.collect())
+    }
+
+    /// As `sign_xmss_messages`, for one message.
+    async fn sign_xmss_message<Payload: AbstractExecPayload<E>>(
+        &self,
+        domain: Domain,
+        validator_pubkey: ValidatorPubkey,
+        epoch: Epoch,
+        message: SignableMessage<'_, E, Payload>,
+    ) -> Result<XmssSignature, Error> {
+        self.sign_xmss_messages(domain, vec![(validator_pubkey, epoch, message)])
+            .await?
+            .pop()
+            .ok_or(Error::ExecutorError)?
     }
 
     fn signing_context(&self, domain: Domain, signing_epoch: Epoch) -> SigningContext {
@@ -512,6 +628,24 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         }
 
         let signing_epoch = block.epoch();
+        if !validator_pubkey.signs_at_fork(self.spec.fork_name_at_epoch(signing_epoch)) {
+            return Err(Error::WrongKeyType(validator_pubkey));
+        }
+        let bls_pubkey = match validator_pubkey {
+            ValidatorPubkey::Bls(pubkey) => pubkey,
+            ValidatorPubkey::Xmss(_) => {
+                // This also checks for slashing conditions.
+                let message = SignableMessage::BeaconBlock(&block);
+                let domain = Domain::BeaconProposer;
+                let signature = self
+                    .sign_xmss_message(domain, validator_pubkey, signing_epoch, message)
+                    .await;
+                count_xmss_signature(&validator_metrics::SIGNED_BLOCKS_TOTAL, &signature);
+                return SignedBeaconBlock::from_block(block, Arc::new(signature?)).map_err(|e| {
+                    Error::Middleware(format!("Unable to build signed block: {e:?}"))
+                });
+            }
+        };
         let signing_context = self.signing_context(Domain::BeaconProposer, signing_epoch);
         let domain_hash = signing_context.domain_hash(&self.spec);
 
@@ -522,7 +656,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .requires_local_slashing_protection(self.enable_web3signer_slashing_protection)
         {
             self.slashing_protection.check_and_insert_block_proposal(
-                &bls_key(validator_pubkey)?,
+                &bls_pubkey,
                 &block.block_header(),
                 domain_hash,
             )
@@ -1019,6 +1153,22 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         Ok(signature)
     }
 
+    async fn vrf_reveal(
+        &self,
+        validator_pubkey: ValidatorPubkey,
+        slot: Slot,
+    ) -> Result<VrfProof, Error> {
+        let fork_name = self.spec.fork_name_at_slot::<E>(slot);
+        if !validator_pubkey.signs_at_fork(fork_name) {
+            return Err(Error::WrongKeyType(validator_pubkey));
+        }
+        let proof = self
+            .xmss_signing_method(validator_pubkey)?
+            .vrf_proof(slot, &self.task_executor)
+            .await?;
+        Ok(proof)
+    }
+
     fn set_validator_index(&self, validator_pubkey: &ValidatorPubkey, index: u64) {
         self.initialized_validators()
             .write()
@@ -1120,6 +1270,31 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
                 .map_err(|_| Error::ExecutorError)??;
             Ok(safe_attestations)
         })
+    }
+
+    async fn sign_attestations_izar(
+        &self,
+        attestations: Vec<AttestationToSign>,
+    ) -> Result<Vec<SingleAttestationIzar>, Error> {
+        let messages = attestations.iter().map(|attestation| {
+            let data = &attestation.data;
+            let message = SignableMessage::<E, BlindedPayload<E>>::AttestationData(data);
+            (attestation.pubkey, data.target.epoch, message)
+        });
+        let signatures = self
+            .sign_xmss_messages(Domain::BeaconAttester, messages.collect())
+            .await?;
+        let signed = attestations.into_iter().zip(signatures);
+        let signed = signed.filter_map(|(attestation, signature)| {
+            count_xmss_signature(&validator_metrics::SIGNED_ATTESTATIONS_TOTAL, &signature);
+            Some(SingleAttestationIzar {
+                committee_index: attestation.committee_index,
+                attester_index: attestation.attester_index,
+                data: attestation.data,
+                signature: signature.ok()?,
+            })
+        });
+        Ok(signed.collect())
     }
 
     async fn sign_validator_registration_data(
@@ -1510,6 +1685,30 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         })
     }
 
+    async fn sign_payload_attestations_izar(
+        &self,
+        duties: Vec<PtcDuty>,
+        data: PayloadAttestationData,
+    ) -> Result<Vec<PayloadAttestationMessageIzar>, Error> {
+        let epoch = data.slot.epoch(E::slots_per_epoch());
+        let messages = duties.iter().map(|duty| {
+            let message = SignableMessage::<E, BlindedPayload<E>>::PayloadAttestationData(&data);
+            (duty.pubkey, epoch, message)
+        });
+        let signatures = self
+            .sign_xmss_messages(Domain::PTCAttester, messages.collect())
+            .await?;
+        let signed = duties.into_iter().zip(signatures);
+        let signed = signed.filter_map(|(duty, signature)| {
+            Some(PayloadAttestationMessageIzar {
+                validator_index: duty.validator_index,
+                data: data.clone(),
+                signature: signature.ok()?,
+            })
+        });
+        Ok(signed.collect())
+    }
+
     /// Sign an `ExecutionPayloadEnvelope` for Gloas (local building).
     /// The proposer acts as the builder and signs with the BeaconBuilder domain.
     async fn sign_execution_payload_envelope(
@@ -1541,6 +1740,23 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         })
     }
 
+    /// The proposer signs the envelope of its own payload with its XMSS key.
+    async fn sign_execution_payload_envelope_izar(
+        &self,
+        validator_pubkey: ValidatorPubkey,
+        envelope: ExecutionPayloadEnvelope<E>,
+    ) -> Result<SignedExecutionPayloadEnvelopeIzar<E>, Error> {
+        let epoch = envelope.slot().epoch(E::slots_per_epoch());
+        let message = SignableMessage::<E, BlindedPayload<E>>::ExecutionPayloadEnvelope(&envelope);
+        let signature = self
+            .sign_xmss_message(Domain::BeaconBuilder, validator_pubkey, epoch, message)
+            .await?;
+        Ok(SignedExecutionPayloadEnvelopeIzar {
+            message: envelope,
+            signature,
+        })
+    }
+
     async fn sign_proposer_preferences(
         &self,
         validator_pubkey: ValidatorPubkey,
@@ -1567,6 +1783,28 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
             message: preferences,
             signature,
         })
+    }
+
+    async fn sign_proposer_preferences_izar(
+        &self,
+        preferences: Vec<(ValidatorPubkey, ProposerPreferences)>,
+    ) -> Result<Vec<SignedProposerPreferencesIzar>, Error> {
+        let messages = preferences.iter().map(|(pubkey, preferences)| {
+            let epoch = preferences.proposal_slot.epoch(E::slots_per_epoch());
+            let message = SignableMessage::<E, BlindedPayload<E>>::ProposerPreferences(preferences);
+            (*pubkey, epoch, message)
+        });
+        let signatures = self
+            .sign_xmss_messages(Domain::ProposerPreferences, messages.collect())
+            .await?;
+        let signed = preferences.into_iter().zip(signatures);
+        let signed = signed.filter_map(|((_, message), signature)| {
+            Some(SignedProposerPreferencesIzar {
+                message,
+                signature: signature.ok()?,
+            })
+        });
+        Ok(signed.collect())
     }
 
     async fn sign_request_auth_v1(
@@ -1675,6 +1913,19 @@ mod tests {
         );
         clock.set_slot(Epoch::new(epoch).start_slot(E::slots_per_epoch()).as_u64());
         clock
+    }
+
+    /// The doppelganger service does not watch XMSS keys, so it never clears one.
+    #[tokio::test]
+    async fn doppelganger_protection_stops_xmss_keys() {
+        let (mut store, _dir) = build_store(E::default_spec(), None, slot_clock_at_epoch(0)).await;
+        let key = ValidatorPubkey::Xmss(xmss::XmssPublicKey::from([1; 40]));
+        let error = store.xmss_signing_method(key).err();
+        assert_eq!(error, Some(Error::UnknownPubkey(key)));
+
+        store.doppelganger_service = Some(Arc::new(DoppelgangerService::default()));
+        let error = store.xmss_signing_method(key).err();
+        assert_eq!(error, Some(Error::DoppelgangerProtected(key)));
     }
 
     #[tokio::test]

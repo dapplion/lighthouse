@@ -1,13 +1,15 @@
 use bls::{PublicKeyBytes, Signature};
-use eth2::types::{RequestAuth, SignedRequestAuth};
+use eth2::types::{PtcDuty, RequestAuth, SignedRequestAuth};
 use futures::Stream;
 use std::sync::{Arc, Mutex};
 use types::{
     Address, Epoch, ExecutionPayloadEnvelope, Graffiti, Hash256, PayloadAttestationData,
-    PayloadAttestationMessage, ProposerPreferences, SelectionProof, SignedAggregateAndProof,
-    SignedContributionAndProof, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
-    SignedValidatorRegistrationData, SingleAttestation, Slot, SyncCommitteeMessage,
-    SyncSelectionProof, SyncSubnetId, ValidatorPubkey, ValidatorRegistrationData,
+    PayloadAttestationMessage, PayloadAttestationMessageIzar, ProposerPreferences, SelectionProof,
+    SignedAggregateAndProof, SignedContributionAndProof, SignedExecutionPayloadEnvelope,
+    SignedExecutionPayloadEnvelopeIzar, SignedProposerPreferences, SignedProposerPreferencesIzar,
+    SignedValidatorRegistrationData, SingleAttestation, SingleAttestationIzar, Slot,
+    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorPubkey,
+    ValidatorRegistrationData, VrfProof,
 };
 use validator_store::{
     AggregateToSign, AttestationToSign, ContributionToSign, DoppelgangerStatus,
@@ -112,6 +114,52 @@ impl<S: ValidatorStore + 'static> ValidatorStore for RecordingValidatorStore<S> 
         self.inner
             .randao_reveal(validator_pubkey, signing_epoch)
             .await
+    }
+
+    async fn vrf_reveal(
+        &self,
+        validator_pubkey: ValidatorPubkey,
+        slot: Slot,
+    ) -> Result<VrfProof, StoreError<Self::Error>> {
+        self.inner.vrf_reveal(validator_pubkey, slot).await
+    }
+
+    async fn sign_attestations_izar(
+        &self,
+        attestations: Vec<AttestationToSign>,
+    ) -> Result<Vec<SingleAttestationIzar>, StoreError<Self::Error>> {
+        self.inner.sign_attestations_izar(attestations).await
+    }
+
+    async fn sign_payload_attestations_izar(
+        &self,
+        duties: Vec<PtcDuty>,
+        data: PayloadAttestationData,
+    ) -> Result<Vec<PayloadAttestationMessageIzar>, StoreError<Self::Error>> {
+        self.inner
+            .sign_payload_attestations_izar(duties, data)
+            .await
+    }
+
+    async fn sign_execution_payload_envelope_izar(
+        &self,
+        validator_pubkey: ValidatorPubkey,
+        envelope: ExecutionPayloadEnvelope<Self::E>,
+    ) -> Result<SignedExecutionPayloadEnvelopeIzar<Self::E>, StoreError<Self::Error>> {
+        self.signed_envelope_block_roots
+            .lock()
+            .unwrap()
+            .push(envelope.beacon_block_root);
+        self.inner
+            .sign_execution_payload_envelope_izar(validator_pubkey, envelope)
+            .await
+    }
+
+    async fn sign_proposer_preferences_izar(
+        &self,
+        preferences: Vec<(ValidatorPubkey, ProposerPreferences)>,
+    ) -> Result<Vec<SignedProposerPreferencesIzar>, StoreError<Self::Error>> {
+        self.inner.sign_proposer_preferences_izar(preferences).await
     }
 
     fn set_validator_index(&self, validator_pubkey: &ValidatorPubkey, index: u64) {

@@ -1,6 +1,6 @@
 use bls::{PublicKeyBytes, Signature};
 use builder_types::{RequestAuth, SignedRequestAuth};
-use eth2::types::{FullBlockContents, PublishBlockRequest};
+use eth2::types::{FullBlockContents, PtcDuty, PublishBlockRequest};
 use futures::Stream;
 use slashing_protection::NotSafe;
 use std::fmt::Debug;
@@ -9,11 +9,12 @@ use std::sync::Arc;
 use types::{
     Address, Attestation, AttestationData, BlindedBeaconBlock, Epoch, EthSpec,
     ExecutionPayloadEnvelope, Graffiti, Hash256, PayloadAttestationData, PayloadAttestationMessage,
-    ProposerPreferences, SelectionProof, SignedAggregateAndProof, SignedBlindedBeaconBlock,
-    SignedContributionAndProof, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
-    SignedValidatorRegistrationData, SingleAttestation, Slot, SyncCommitteeContribution,
-    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorPubkey,
-    ValidatorRegistrationData,
+    PayloadAttestationMessageIzar, ProposerPreferences, SelectionProof, SignedAggregateAndProof,
+    SignedBlindedBeaconBlock, SignedContributionAndProof, SignedExecutionPayloadEnvelope,
+    SignedExecutionPayloadEnvelopeIzar, SignedProposerPreferences, SignedProposerPreferencesIzar,
+    SignedValidatorRegistrationData, SingleAttestation, SingleAttestationIzar, Slot,
+    SyncCommitteeContribution, SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId,
+    ValidatorPubkey, ValidatorRegistrationData, VrfProof,
 };
 
 #[derive(Debug, PartialEq, Clone)]
@@ -145,6 +146,13 @@ pub trait ValidatorStore: Send + Sync {
         signing_epoch: Epoch,
     ) -> impl Future<Output = Result<Signature, Error<Self::Error>>> + Send;
 
+    /// The RANDAO reveal of a block at `slot` from Izar: a VRF proof.
+    fn vrf_reveal(
+        &self,
+        validator_pubkey: ValidatorPubkey,
+        slot: Slot,
+    ) -> impl Future<Output = Result<VrfProof, Error<Self::Error>>> + Send;
+
     fn set_validator_index(&self, validator_pubkey: &ValidatorPubkey, index: u64);
 
     /// Sign `block` and apply slashing protection.
@@ -168,6 +176,13 @@ pub trait ValidatorStore: Send + Sync {
         self: &Arc<Self>,
         attestations: Vec<AttestationToSign>,
     ) -> impl Stream<Item = Result<Vec<SingleAttestation>, Error<Self::Error>>> + Send;
+
+    /// As `sign_attestations`, from Izar. The slashing checks and the XMSS leaves of the whole batch
+    /// take one database transaction, so pass all the attestations of a slot together.
+    fn sign_attestations_izar(
+        &self,
+        attestations: Vec<AttestationToSign>,
+    ) -> impl Future<Output = Result<Vec<SingleAttestationIzar>, Error<Self::Error>>> + Send;
 
     fn sign_validator_registration_data(
         &self,
@@ -222,6 +237,15 @@ pub trait ValidatorStore: Send + Sync {
         envelope: ExecutionPayloadEnvelope<Self::E>,
     ) -> impl Future<Output = Result<SignedExecutionPayloadEnvelope<Self::E>, Error<Self::Error>>> + Send;
 
+    /// As `sign_execution_payload_envelope`, from Izar.
+    fn sign_execution_payload_envelope_izar(
+        &self,
+        validator_pubkey: ValidatorPubkey,
+        envelope: ExecutionPayloadEnvelope<Self::E>,
+    ) -> impl Future<
+        Output = Result<SignedExecutionPayloadEnvelopeIzar<Self::E>, Error<Self::Error>>,
+    > + Send;
+
     /// Sign a `PayloadAttestationData` for the PTC.
     fn sign_payload_attestation(
         &self,
@@ -229,12 +253,25 @@ pub trait ValidatorStore: Send + Sync {
         data: PayloadAttestationData,
     ) -> impl Future<Output = Result<PayloadAttestationMessage, Error<Self::Error>>> + Send;
 
+    /// Sign `data` for each of the PTC `duties` of a slot, from Izar. Returns the signed messages.
+    fn sign_payload_attestations_izar(
+        &self,
+        duties: Vec<PtcDuty>,
+        data: PayloadAttestationData,
+    ) -> impl Future<Output = Result<Vec<PayloadAttestationMessageIzar>, Error<Self::Error>>> + Send;
+
     /// Sign a `ProposerPreferences` message.
     fn sign_proposer_preferences(
         &self,
         validator_pubkey: ValidatorPubkey,
         preferences: ProposerPreferences,
     ) -> impl Future<Output = Result<SignedProposerPreferences, Error<Self::Error>>> + Send;
+
+    /// Sign a batch of `ProposerPreferences` from Izar. Returns the signed ones.
+    fn sign_proposer_preferences_izar(
+        &self,
+        preferences: Vec<(ValidatorPubkey, ProposerPreferences)>,
+    ) -> impl Future<Output = Result<Vec<SignedProposerPreferencesIzar>, Error<Self::Error>>> + Send;
 
     fn sign_request_auth_v1(
         &self,
