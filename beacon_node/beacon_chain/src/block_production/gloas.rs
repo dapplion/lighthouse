@@ -8,6 +8,7 @@ use proto_array::PayloadStatus;
 use bls::Signature;
 use execution_layer::{BlockProposalContentsGloas, PayloadAttributes, PayloadParameters};
 use futures::future::OptionFuture;
+use itertools::{Either, Itertools};
 use operation_pool::CompactAttestationRef;
 use ssz::{Encode, ProgressiveBitList, TryFromIter};
 use ssz_types::ProgressiveVariableList;
@@ -27,17 +28,17 @@ use tracing::{Instrument, debug, debug_span, error, info, instrument, trace, war
 use tree_hash::TreeHash;
 use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
 use types::{
-    Address, Attestation, AttestationError, AttestationGloas, AttesterSlashing,
-    AttesterSlashingGloas, BeaconBlock, BeaconBlockBodyGloas, BeaconBlockBodyHeze,
-    BeaconBlockBodyIzar, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockIzar, BeaconState,
-    BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec, ExecutionBlockHash,
-    ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequestsGloas, ExecutionRequestsRef,
-    FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs, PayloadAttestation,
-    ProposerSlashingBase, RelativeEpoch, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBid, SignedExecutionPayloadBidBase, SignedExecutionPayloadBidIzar,
-    SignedExecutionPayloadEnvelope, SignedExecutionPayloadEnvelopeSummary,
-    SignedProposerPreferences, SignedVoluntaryExit, Slot, SyncAggregate, Uint256, VrfProof,
-    Withdrawal, Withdrawals,
+    Address, Attestation, AttestationError, AttestationGloas, AttestationIzar, AttesterSlashing,
+    AttesterSlashingGloas, AttesterSlashingIzar, BeaconBlock, BeaconBlockBodyGloas,
+    BeaconBlockBodyHeze, BeaconBlockBodyIzar, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockIzar,
+    BeaconState, BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec,
+    ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequestsGloas,
+    ExecutionRequestsRef, FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs,
+    PayloadAttestation, ProposerSlashingBase, RelativeEpoch, SignedBeaconBlock,
+    SignedBlsToExecutionChange, SignedExecutionPayloadBid, SignedExecutionPayloadBidBase,
+    SignedExecutionPayloadBidIzar, SignedExecutionPayloadEnvelope,
+    SignedExecutionPayloadEnvelopeSummary, SignedProposerPreferences, SignedVoluntaryExit, Slot,
+    SyncAggregate, Uint256, VrfProof, Withdrawal, Withdrawals,
 };
 
 use builder_client::BidRequestContext;
@@ -97,7 +98,9 @@ pub struct PartialBeaconBlock<E: EthSpec> {
     graffiti: Graffiti,
     proposer_slashings: Vec<ProposerSlashingBase>,
     attester_slashings: Vec<AttesterSlashingGloas<E>>,
+    attester_slashings_izar: Vec<AttesterSlashingIzar<E>>,
     attestations: Vec<AttestationGloas<E>>,
+    attestations_izar: Vec<AttestationIzar<E>>,
     payload_attestations: Vec<PayloadAttestation<E>>,
     deposits: Vec<Deposit>,
     voluntary_exits: Vec<SignedVoluntaryExit>,
@@ -574,6 +577,13 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         self.filter_invalid_payload_attestations(&ops_state, &mut payload_attestations);
 
+        let (attester_slashings_izar, attester_slashings): (Vec<_>, Vec<_>) =
+            attester_slashings.into_iter().partition_map(|a| match a {
+                AttesterSlashing::Izar(a) => Either::Left(a),
+                AttesterSlashing::Base(_)
+                | AttesterSlashing::Electra(_)
+                | AttesterSlashing::Gloas(_) => Either::Right(a),
+            });
         let attester_slashings = attester_slashings
             .into_iter()
             .map(|a| {
@@ -598,10 +608,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .collect::<Result<Vec<_>, AttestationError>>()
             .map_err(BlockProductionError::AttestationError)?;
 
+        let mut attestations_izar = vec![];
         let attestations = attestations
             .into_iter()
             .filter_map(|a| match a {
-                Attestation::Base(_) | Attestation::Izar(_) => None,
+                Attestation::Base(_) => None,
                 // Convert Electra attestations left over from before the fork into the Gloas
                 // type. The SSZ bytes are the same, only the hash tree root differs.
                 // TODO(post-gloas): remove this conversion once mainnet has forked to Gloas.
@@ -618,6 +629,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     committee_bits: a.committee_bits,
                 }),
                 Attestation::Gloas(a) => Some(a),
+                Attestation::Izar(a) => {
+                    attestations_izar.push(a);
+                    None
+                }
             })
             .collect::<Vec<_>>();
 
@@ -645,7 +660,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 graffiti,
                 proposer_slashings,
                 attester_slashings,
+                attester_slashings_izar,
                 attestations,
+                attestations_izar,
                 deposits,
                 voluntary_exits,
                 sync_aggregate,
@@ -740,7 +757,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             graffiti,
             proposer_slashings,
             attester_slashings,
+            attester_slashings_izar,
             attestations,
+            attestations_izar,
             deposits,
             voluntary_exits,
             sync_aggregate,
@@ -836,10 +855,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 body: BeaconBlockBodyIzar {
                     randao_reveal: randao_reveal.vrf()?,
                     graffiti,
-                    // TODO(izar): the op pool does not hold Izar operations yet.
+                    // TODO(izar): the op pool does not hold Izar proposer slashings yet.
                     proposer_slashings: <_>::default(),
-                    attester_slashings: <_>::default(),
-                    attestations: <_>::default(),
+                    attester_slashings: ProgressiveVariableList::try_from_iter(
+                        attester_slashings_izar,
+                    )
+                    .map_err(BlockProductionError::SszTypesError)?,
+                    attestations: ProgressiveVariableList::try_from_iter(attestations_izar)
+                        .map_err(BlockProductionError::SszTypesError)?,
                     parent_execution_requests: parent_execution_requests.into(),
                     signed_execution_payload_bid: Arc::new(signed_bid.as_izar()?.clone()),
                     _phantom: PhantomData::<FullPayload<T::EthSpec>>,
