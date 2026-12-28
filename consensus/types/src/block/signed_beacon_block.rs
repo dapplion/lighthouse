@@ -292,23 +292,42 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
 
         // Read the first item as a `BeaconBlock`.
         let message = decoder.decode_next_with(block_decoder)?;
-        if is_xmss != message.to_ref().fork_name_unchecked().izar_enabled() {
-            return Err(ssz::DecodeError::BytesInvalid(
-                "the signature does not have the type of the fork".into(),
-            ));
-        }
         let signature = if is_xmss {
             BlockSignature::Xmss(decoder.decode_next()?)
         } else {
             BlockSignature::Bls(decoder.decode_next()?)
         };
 
-        Ok(Self::from_block(message, signature))
+        Self::try_from_block(message, signature).map_err(|_| {
+            ssz::DecodeError::BytesInvalid(
+                "the signature does not have the type of the fork".into(),
+            )
+        })
+    }
+
+    /// Create a new `SignedBeaconBlock` from a `BeaconBlock` and its signature.
+    ///
+    /// Returns an error if the signature does not have the type of the block's fork.
+    pub fn try_from_block(
+        block: BeaconBlock<E, Payload>,
+        signature: impl Into<BlockSignature>,
+    ) -> Result<Self, BeaconStateError> {
+        let signature = signature.into();
+        let is_izar = block.to_ref().fork_name_unchecked().izar_enabled();
+        match (&signature, is_izar) {
+            (BlockSignature::Bls(_), false) | (BlockSignature::Xmss(_), true) => {
+                Ok(Self::from_block(block, signature))
+            }
+            (BlockSignature::Bls(_), true) | (BlockSignature::Xmss(_), false) => {
+                Err(BeaconStateError::IncorrectStateVariant)
+            }
+        }
     }
 
     /// Create a new `SignedBeaconBlock` from a `BeaconBlock` and `Signature`.
     ///
-    /// A signature of the other scheme leaves an empty signature.
+    /// A signature of the other scheme leaves an empty signature. Only use this for unsigned blocks
+    /// and tests, and `try_from_block` for a real signature.
     pub fn from_block(
         block: BeaconBlock<E, Payload>,
         signature: impl Into<BlockSignature>,
