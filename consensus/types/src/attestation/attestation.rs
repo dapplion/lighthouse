@@ -98,7 +98,7 @@ pub struct Attestation<E: EthSpec> {
     #[superstruct(only(Gloas, Izar), partial_getter(rename = "aggregation_bits_gloas"))]
     pub aggregation_bits: ProgressiveBitList,
     pub data: AttestationData,
-    #[superstruct(only(Base, Electra, Gloas))]
+    #[superstruct(only(Base, Electra, Gloas), partial_getter(rename = "signature_bls"))]
     pub signature: AggregateSignature,
     // [Modified in Izar:EIP8530:EIP8558]
     #[superstruct(only(Izar), partial_getter(rename = "signature_izar"))]
@@ -353,6 +353,17 @@ impl<E: EthSpec> Attestation<E> {
     }
 }
 
+impl<E: EthSpec> Attestation<E> {
+    /// The BLS signature. An error for Izar, see `signature_izar`.
+    pub fn signature(&self) -> Result<&AggregateSignature, Error> {
+        self.signature_bls()
+    }
+
+    pub fn signature_mut(&mut self) -> AttestationSignatureMut<'_, E> {
+        self.to_mut().into_signature_mut()
+    }
+}
+
 impl<'a, E: EthSpec> AttestationRefMut<'a, E> {
     /// Consuming variant of `data_mut` that ties the returned reference to the underlying
     /// attestation rather than to `self`, making it usable from closures.
@@ -363,18 +374,44 @@ impl<'a, E: EthSpec> AttestationRefMut<'a, E> {
         })
     }
 
-    /// Consuming variant of `signature_mut`, see [`Self::into_data_mut`].
-    pub fn into_signature_mut(self) -> Result<&'a mut AggregateSignature, Error> {
+    /// The signature of any fork, see [`Self::into_data_mut`].
+    pub fn into_signature_mut(self) -> AttestationSignatureMut<'a, E> {
         match self {
-            AttestationRefMut::Base(attestation) => Ok(&mut attestation.signature),
-            AttestationRefMut::Electra(attestation) => Ok(&mut attestation.signature),
-            AttestationRefMut::Gloas(attestation) => Ok(&mut attestation.signature),
-            AttestationRefMut::Izar(_) => Err(Error::NoBlsSignatureInIzar),
+            AttestationRefMut::Base(att) => AttestationSignatureMut::Bls(&mut att.signature),
+            AttestationRefMut::Electra(att) => AttestationSignatureMut::Bls(&mut att.signature),
+            AttestationRefMut::Gloas(att) => AttestationSignatureMut::Bls(&mut att.signature),
+            AttestationRefMut::Izar(att) => AttestationSignatureMut::Xmss(&mut att.signature),
+        }
+    }
+}
+
+/// A mutable reference to the signature of an attestation of any fork.
+pub enum AttestationSignatureMut<'a, E: EthSpec> {
+    Bls(&'a mut AggregateSignature),
+    Xmss(&'a mut XmssSignatures<E>),
+}
+
+impl<E: EthSpec> AttestationSignatureMut<'_, E> {
+    /// Replaces the signature. An Izar attestation cannot hold it and gets an empty list.
+    pub fn set(self, signature: AggregateSignature) {
+        match self {
+            Self::Bls(old) => *old = signature,
+            Self::Xmss(old) => *old = <_>::default(),
         }
     }
 }
 
 impl<'a, E: EthSpec> AttestationRef<'a, E> {
+    /// See [`Attestation::signature`].
+    pub fn signature(self) -> Result<&'a AggregateSignature, Error> {
+        match self {
+            AttestationRef::Base(att) => Ok(&att.signature),
+            AttestationRef::Electra(att) => Ok(&att.signature),
+            AttestationRef::Gloas(att) => Ok(&att.signature),
+            AttestationRef::Izar(_) => Err(Error::NoBlsSignatureInIzar),
+        }
+    }
+
     pub fn clone_as_attestation(self) -> Attestation<E> {
         map_attestation_ref!(&'a _, self, |attestation, cons| {
             cons(attestation);

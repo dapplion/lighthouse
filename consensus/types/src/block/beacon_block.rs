@@ -1,6 +1,6 @@
 use std::{fmt, marker::PhantomData, sync::Arc};
 
-use bls::{AggregateSignature, PublicKeyBytes, SecretKey, Signature, SignatureBytes};
+use bls::{AggregateSignature, PublicKeyBytes, Signature, SignatureBytes};
 use context_deserialize::ContextDeserialize;
 use educe::Educe;
 use fixed_bytes::FixedBytesExtended;
@@ -20,7 +20,8 @@ use crate::{
         BeaconBlockBodyAltair, BeaconBlockBodyBase, BeaconBlockBodyBellatrix,
         BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra, BeaconBlockBodyFulu,
         BeaconBlockBodyGloas, BeaconBlockBodyHeze, BeaconBlockBodyIzar, BeaconBlockBodyRef,
-        BeaconBlockBodyRefMut, BeaconBlockHeader, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
+        BeaconBlockBodyRefMut, BeaconBlockHeader, BlockSecretKey, SignedBeaconBlock,
+        SignedBeaconBlockHeaderBase,
     },
     core::{ChainSpec, Domain, Epoch, EthSpec, Graffiti, Hash256, SignedRoot, Slot},
     deposit::{Deposit, DepositData},
@@ -216,9 +217,9 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlock<E, Payload> {
     }
 
     /// Signs `self`, producing a `SignedBeaconBlock`.
-    pub fn sign(
+    pub fn sign<'a>(
         self,
-        secret_key: &SecretKey,
+        secret_key: impl Into<BlockSecretKey<'a>>,
         fork: &Fork,
         genesis_validators_root: Hash256,
         spec: &ChainSpec,
@@ -230,12 +231,9 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlock<E, Payload> {
             genesis_validators_root,
         );
         let message = self.signing_root(domain);
-        let signature = secret_key.sign(message);
+        let signature = secret_key.into().sign(message);
         let mut signed_block = SignedBeaconBlock::with_empty_signature(self);
-        // TODO(izar): sign with an XMSS key. Until then the signature of an Izar block stays empty.
-        if let Ok(block_signature) = signed_block.signature_mut() {
-            *block_signature = signature;
-        }
+        signed_block.signature_mut().set(signature);
         signed_block
     }
 }

@@ -24,7 +24,7 @@ pub use aggregate_and_proof::{
 pub use attestation::{
     Attestation, AttestationBase, AttestationElectra, AttestationGloas, AttestationIzar,
     AttestationOnDisk, AttestationRef, AttestationRefMut, AttestationRefOnDisk,
-    Error as AttestationError, SingleAttestation, SingleAttestationIzar,
+    AttestationSignatureMut, Error as AttestationError, SingleAttestation, SingleAttestationIzar,
 };
 pub use attestation_data::AttestationData;
 pub use attestation_duty::AttestationDuty;

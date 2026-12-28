@@ -1,6 +1,6 @@
 use std::{fmt, sync::Arc};
 
-use bls::{PublicKey, Signature};
+use bls::{PublicKey, SecretKey, Signature};
 use context_deserialize::ContextDeserialize;
 use educe::Educe;
 use merkle_proof::MerkleTree;
@@ -12,7 +12,7 @@ use superstruct::superstruct;
 use tracing::instrument;
 use tree_hash::TreeHash;
 use tree_hash_derive::TreeHash;
-use xmss::XmssSignature;
+use xmss::{LeafIndex, XmssSecretKey, XmssSignature};
 
 use crate::{
     ExecutionBlockHash,
@@ -84,6 +84,64 @@ impl From<Arc<XmssSignature>> for BlockSignature {
     }
 }
 
+/// A key that signs blocks: a BLS key, or an XMSS key and the leaf to use from Izar on.
+#[derive(Clone, Copy)]
+pub enum BlockSecretKey<'a> {
+    Bls(&'a SecretKey),
+    Xmss(&'a XmssSecretKey, LeafIndex),
+}
+
+impl<'a> From<&'a SecretKey> for BlockSecretKey<'a> {
+    fn from(secret_key: &'a SecretKey) -> Self {
+        BlockSecretKey::Bls(secret_key)
+    }
+}
+
+impl BlockSecretKey<'_> {
+    /// Signs `message`. If the XMSS key cannot use the leaf, the signature is empty.
+    pub fn sign(self, message: Hash256) -> BlockSignature {
+        match self {
+            BlockSecretKey::Bls(secret_key) => secret_key.sign(message).into(),
+            BlockSecretKey::Xmss(secret_key, leaf_index) => {
+                // The spec pads the signing root with zeros to the length of an XMSS message.
+                let message = std::array::from_fn(|i| message.get(i).copied().unwrap_or(0));
+                let signature = secret_key.sign(&message, leaf_index);
+                Arc::new(signature.unwrap_or_else(|_| XmssSignature::empty())).into()
+            }
+        }
+    }
+}
+
+/// A mutable reference to the signature of a block of any fork.
+pub enum BlockSignatureMut<'a> {
+    Bls(&'a mut Signature),
+    Xmss(&'a mut Arc<XmssSignature>),
+}
+
+impl BlockSignatureMut<'_> {
+    /// Replaces the signature. A signature of the other scheme leaves an empty signature.
+    pub fn set(self, signature: impl Into<BlockSignature>) {
+        match (self, signature.into()) {
+            (Self::Bls(old), BlockSignature::Bls(new)) => *old = new,
+            (Self::Bls(old), BlockSignature::Xmss(_)) => *old = Signature::empty(),
+            (Self::Xmss(old), BlockSignature::Xmss(new)) => *old = new,
+            (Self::Xmss(old), BlockSignature::Bls(_)) => *old = Arc::new(XmssSignature::empty()),
+        }
+    }
+}
+
+impl<'a> From<&'a mut Signature> for BlockSignatureMut<'a> {
+    fn from(signature: &'a mut Signature) -> Self {
+        Self::Bls(signature)
+    }
+}
+
+impl<'a> From<&'a mut Arc<XmssSignature>> for BlockSignatureMut<'a> {
+    fn from(signature: &'a mut Arc<XmssSignature>) -> Self {
+        Self::Xmss(signature)
+    }
+}
+
 /// A `BeaconBlock` and a signature from its proposer.
 #[superstruct(
     variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze, Izar),
@@ -146,7 +204,10 @@ pub struct SignedBeaconBlock<E: EthSpec, Payload: AbstractExecPayload<E> = FullP
     pub message: BeaconBlockHeze<E, Payload>,
     #[superstruct(only(Izar), partial_getter(rename = "message_izar"))]
     pub message: BeaconBlockIzar<E, Payload>,
-    #[superstruct(only(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze))]
+    #[superstruct(
+        only(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze),
+        partial_getter(rename = "signature_bls")
+    )]
     pub signature: Signature,
     /// [Modified in Izar:EIP8530]
     ///
@@ -340,6 +401,19 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             self.to_mut(),
             |inner, cons| cons(&mut inner.message)
         )
+    }
+
+    /// The BLS signature. An error for Izar, see `signature_izar`.
+    pub fn signature(&self) -> Result<&Signature, BeaconStateError> {
+        self.signature_bls()
+    }
+
+    /// Accessor for the block's `signature` as a mutable reference, for every fork.
+    pub fn signature_mut<'a>(&'a mut self) -> BlockSignatureMut<'a> {
+        map_signed_beacon_block_ref_mut!(&'a _, self.to_mut(), |inner, cons| {
+            let _: fn(_) -> SignedBeaconBlockRefMut<'a, E, Payload> = cons;
+            BlockSignatureMut::from(&mut inner.signature)
+        })
     }
 
     /// Verify `self.signature`.
@@ -1047,6 +1121,26 @@ mod test {
             SignedBeaconBlock::<E>::from_ssz_bytes_by_fork(&bytes, ForkName::Heze).is_err(),
             "a Heze block must not take a signature of the XMSS length"
         );
+    }
+
+    #[test]
+    fn sign_all_forks() {
+        let bls_key = SecretKey::random();
+        let xmss_key = XmssSecretKey::from_seed_pruned(&[1; _], 1).unwrap();
+        let root = Hash256::repeat_byte(1);
+
+        for fork_name in ForkName::list_all() {
+            let spec = &fork_name.make_genesis_spec(Spec::default_spec());
+            let block = BeaconBlock::<Spec>::empty(spec);
+            let empty = SignedBeaconBlock::with_empty_signature(block.clone());
+            let sign = |key: BlockSecretKey| block.clone().sign(key, &Fork::default(), root, spec);
+
+            let is_izar = fork_name.izar_enabled();
+            assert_eq!(sign((&bls_key).into()) == empty, is_izar);
+            assert_eq!(sign(BlockSecretKey::Xmss(&xmss_key, 0)) == empty, !is_izar);
+            // The key has no leaf 2.
+            assert!(sign(BlockSecretKey::Xmss(&xmss_key, 2)) == empty);
+        }
     }
 
     #[test]

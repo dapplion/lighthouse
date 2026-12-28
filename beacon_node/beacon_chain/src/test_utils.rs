@@ -2299,7 +2299,7 @@ where
 
                         attestation.set_aggregation_bit(i, true).unwrap();
 
-                        *attestation.signature_mut().unwrap() = {
+                        let signature = {
                             let domain = self.spec.get_domain(
                                 attestation.data().target.epoch,
                                 Domain::BeaconAttester,
@@ -2317,6 +2317,7 @@ where
 
                             agg_sig
                         };
+                        attestation.signature_mut().set(signature);
 
                         let subnet_id = SubnetId::compute_subnet_for_attestation::<E>(
                             attestation.to_ref(),
@@ -2934,10 +2935,9 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                attestation
-                    .signature_mut()
-                    .unwrap()
-                    .add_assign(&sk.sign(message));
+                if let Ok(signature) = attestation.signature_mut() {
+                    signature.add_assign(&sk.sign(message));
+                }
             }
         }
 
@@ -3047,10 +3047,9 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                attestation
-                    .signature_mut()
-                    .unwrap()
-                    .add_assign(&sk.sign(message));
+                if let Ok(signature) = attestation.signature_mut() {
+                    signature.add_assign(&sk.sign(message));
+                }
             }
         }
 
