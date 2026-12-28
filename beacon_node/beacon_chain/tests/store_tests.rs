@@ -29,7 +29,7 @@ use beacon_chain::{
     kzg_utils::{min_columns_for_reconstruction, reconstruct_blob_sidecars},
     migrate::MigratorConfig,
 };
-use bls::{Keypair, Signature, SignatureBytes};
+use bls::{AggregateSignature, Keypair, Signature, SignatureBytes};
 use fixed_bytes::FixedBytesExtended;
 use fork_choice::PayloadStatus;
 use fork_choice::PayloadVerificationStatus;
@@ -2216,10 +2216,10 @@ async fn heze_block_production_across_boundary() {
     );
 }
 
-/// The state has no VRF roots and no XMSS keys yet, so block production stops at the Izar fork with
-/// an explicit error.
+/// The state has no VRF roots and no XMSS keys yet, so from the Izar fork on the node gives explicit
+/// errors.
 #[tokio::test]
-async fn izar_block_production_returns_not_implemented() {
+async fn izar_is_refused_with_explicit_errors() {
     let izar_fork_epoch = Epoch::new(1);
     let mut spec = ForkName::Heze.make_genesis_spec(E::default_spec());
     spec.izar_fork_epoch = Some(izar_fork_epoch);
@@ -2256,10 +2256,48 @@ async fn izar_block_production_returns_not_implemented() {
             eth2::types::BuilderConfig::empty(),
         )
         .await;
-    assert!(matches!(
-        result,
-        Err(BlockProductionError::IzarNotImplemented(_))
-    ));
+    let Err(BlockProductionError::IzarNotImplemented(_)) = result else {
+        panic!("Izar block production must not succeed");
+    };
+
+    let mut block = BeaconBlockIzar::empty(&harness.spec);
+    block.slot = izar_slot;
+    let block = SignedBeaconBlock::with_empty_signature(BeaconBlock::Izar(block));
+    let block_error = harness
+        .chain
+        .verify_block_for_gossip(Arc::new(block))
+        .await
+        .err()
+        .unwrap()
+        .into_block_error();
+    let BlockError::BeaconChainError(block_error) = block_error else {
+        panic!("unexpected block error {block_error:?}");
+    };
+
+    // An attestation with a BLS signature, as before Izar.
+    let attestation = SingleAttestation {
+        committee_index: 0,
+        attester_index: 0,
+        data: AttestationData {
+            slot: izar_slot,
+            ..AttestationData::default()
+        },
+        signature: AggregateSignature::infinity(),
+    };
+    let attestation_error = harness
+        .chain
+        .verify_unaggregated_attestation_for_gossip(&attestation, None)
+        .err()
+        .unwrap();
+    let AttnError::BeaconChainError(attestation_error) = attestation_error else {
+        panic!("unexpected attestation error {attestation_error:?}");
+    };
+
+    for error in [block_error, attestation_error] {
+        let BeaconChainError::BeaconStateError(BeaconStateError::MissingForIzar(_)) = *error else {
+            panic!("unexpected error {error:?}");
+        };
+    }
 }
 
 // Ensure blocks from abandoned forks are pruned from the Hot DB

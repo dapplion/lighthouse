@@ -1,5 +1,5 @@
 use super::Error;
-use crate::beacon_chain::BeaconStore;
+use crate::beacon_chain::{BeaconStore, check_bls_message_slot};
 use crate::canonical_head::CanonicalHead;
 use crate::observed_attesters::ObservedPayloadAttesters;
 use crate::shuffling_cache::{ShufflingCache, with_cached_shuffling_id};
@@ -54,6 +54,7 @@ impl<T: BeaconChainTypes> VerifiedPayloadAttestationMessage<T> {
         {
             return Err(Error::PreGloasSlot { slot });
         }
+        check_bls_message_slot::<T::EthSpec>(slot, ctx.spec).map_err(BeaconChainError::from)?;
 
         // [IGNORE] `data.slot` is within the `MAXIMUM_GOSSIP_CLOCK_DISPARITY` allowance.
         verify_propagation_slot_range(ctx.slot_clock, slot, ctx.spec)?;

@@ -17,6 +17,7 @@ use types::{
 use crate::payload_envelope_verification::observed_payload_envelopes::ObservedPayloadEnvelopes;
 use crate::{
     BeaconChain, BeaconChainError, BeaconChainTypes, BeaconStore, ServerSentEventHandler,
+    beacon_chain::check_bls_message_slot,
     beacon_proposer_cache::{self, BeaconProposerCache},
     canonical_head::CanonicalHead,
     observed_execution_payloads::ObservedExecutionPayloads,
@@ -395,6 +396,7 @@ impl<T: BeaconChainTypes> GossipVerifiedEnvelope<T> {
         let envelope = &signed_envelope.message;
         let beacon_block_root = envelope.beacon_block_root;
         let builder_index = envelope.builder_index;
+        check_bls_message_slot::<T::EthSpec>(envelope.slot(), ctx.spec)?;
 
         // Check that we've seen the beacon block for this envelope and that it passes validation.
         // TODO(EIP-7732): We might need some type of status table in order to differentiate between:
