@@ -2286,22 +2286,19 @@ pub fn verify_header_signature<'a, T: BeaconChainTypes, Err: BlockBlobError>(
     chain: &BeaconChain<T>,
     header: impl Into<SignedBeaconBlockHeaderRef<'a>>,
 ) -> Result<(), Err> {
-    let header = match header.into() {
-        SignedBeaconBlockHeaderRef::Base(header) => header,
-        SignedBeaconBlockHeaderRef::Izar(_) => {
-            return Err(BeaconStateError::MissingForIzar("validator XMSS keys").into());
-        }
-    };
+    let header = header.into();
     let pubkeys = chain.head_pubkeys();
     let proposer_pubkey = pubkeys
-        .get(header.message.proposer_index as usize)
-        .ok_or(Err::unknown_validator_error(header.message.proposer_index))?;
+        .get(header.message().proposer_index as usize)
+        .ok_or(Err::unknown_validator_error(
+            header.message().proposer_index,
+        ))?;
     let fork = chain
         .spec
-        .fork_at_epoch(header.message.slot.epoch(T::EthSpec::slots_per_epoch()));
+        .fork_at_epoch(header.message().slot.epoch(T::EthSpec::slots_per_epoch()));
 
     if header.verify_signature::<T::EthSpec>(
-        &proposer_pubkey,
+        proposer_pubkey.as_ref(),
         &fork,
         chain.genesis_validators_root,
         &chain.spec,

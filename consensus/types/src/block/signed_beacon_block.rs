@@ -12,7 +12,10 @@ use superstruct::superstruct;
 use tracing::instrument;
 use tree_hash::TreeHash;
 use tree_hash_derive::TreeHash;
-use xmss::{LeafIndex, XMSS_SIGNATURE_BYTES_LEN, XmssSecretKey, XmssSignature};
+use xmss::{
+    LeafIndex, XMSS_MESSAGE_BYTES_LEN, XMSS_SIGNATURE_BYTES_LEN, XmssPublicKey, XmssSecretKey,
+    XmssSignature,
+};
 
 use crate::{
     ExecutionBlockHash,
@@ -84,6 +87,30 @@ impl From<Arc<XmssSignature>> for BlockSignature {
     }
 }
 
+/// A key that verifies block signatures: a BLS key, or an XMSS key from Izar on.
+#[derive(Debug, Clone, Copy)]
+pub enum BlockPublicKey<'a> {
+    Bls(&'a PublicKey),
+    Xmss(&'a XmssPublicKey),
+}
+
+impl<'a> From<&'a PublicKey> for BlockPublicKey<'a> {
+    fn from(public_key: &'a PublicKey) -> Self {
+        BlockPublicKey::Bls(public_key)
+    }
+}
+
+impl<'a> From<&'a XmssPublicKey> for BlockPublicKey<'a> {
+    fn from(public_key: &'a XmssPublicKey) -> Self {
+        BlockPublicKey::Xmss(public_key)
+    }
+}
+
+/// The spec pads the signing root with zeros to the length of an XMSS message.
+pub(super) fn xmss_message(signing_root: Hash256) -> [u8; XMSS_MESSAGE_BYTES_LEN] {
+    std::array::from_fn(|i| signing_root.get(i).copied().unwrap_or(0))
+}
+
 /// A key that signs blocks: a BLS key, or an XMSS key and the leaf to use from Izar on.
 #[derive(Clone, Copy)]
 pub enum BlockSecretKey<'a> {
@@ -103,9 +130,7 @@ impl BlockSecretKey<'_> {
         match self {
             BlockSecretKey::Bls(secret_key) => secret_key.sign(message).into(),
             BlockSecretKey::Xmss(secret_key, leaf_index) => {
-                // The spec pads the signing root with zeros to the length of an XMSS message.
-                let message = std::array::from_fn(|i| message.get(i).copied().unwrap_or(0));
-                let signature = secret_key.sign(&message, leaf_index);
+                let signature = secret_key.sign(&xmss_message(message), leaf_index);
                 Arc::new(signature.unwrap_or_else(|_| XmssSignature::empty())).into()
             }
         }
@@ -1110,6 +1135,21 @@ mod test {
             assert_eq!(sign(BlockSecretKey::Xmss(&xmss_key, 0)) == empty, !is_izar);
             // The key has no leaf 2.
             assert!(sign(BlockSecretKey::Xmss(&xmss_key, 2)) == empty);
+
+            // Only the key of the fork's scheme verifies the header.
+            let key = if is_izar {
+                BlockSecretKey::Xmss(&xmss_key, 0)
+            } else {
+                (&bls_key).into()
+            };
+            let header = sign(key).signed_block_header();
+            let verify = |key: BlockPublicKey| {
+                header
+                    .to_ref()
+                    .verify_signature::<Spec>(key, &Fork::default(), root, spec)
+            };
+            assert_eq!(verify((&bls_key.public_key()).into()), !is_izar);
+            assert_eq!(verify((&xmss_key.public_key()).into()), is_izar);
         }
     }
 

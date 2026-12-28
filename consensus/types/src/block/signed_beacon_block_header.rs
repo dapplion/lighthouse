@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use bls::{PublicKey, Signature};
+use bls::Signature;
 use context_deserialize::context_deserialize;
 use serde::{Deserialize, Serialize};
 use ssz_derive::{Decode, Encode};
@@ -9,7 +9,7 @@ use tree_hash_derive::TreeHash;
 use xmss::XmssSignature;
 
 use crate::{
-    block::BeaconBlockHeader,
+    block::{BeaconBlockHeader, BlockPublicKey, signed_beacon_block::xmss_message},
     core::{ChainSpec, Domain, EthSpec, Hash256, SignedRoot},
     fork::{Fork, ForkName},
     state::BeaconStateError,
@@ -61,25 +61,37 @@ pub struct SignedBeaconBlockHeader {
     pub signature: Arc<XmssSignature>,
 }
 
-impl SignedBeaconBlockHeaderBase {
+impl SignedBeaconBlockHeaderRef<'_> {
     /// Verify that this block header was signed by `pubkey`.
-    pub fn verify_signature<E: EthSpec>(
-        &self,
-        pubkey: &PublicKey,
+    ///
+    /// Returns `false` if the key does not have the type of the signature.
+    pub fn verify_signature<'k, E: EthSpec>(
+        self,
+        pubkey: impl Into<BlockPublicKey<'k>>,
         fork: &Fork,
         genesis_validators_root: Hash256,
         spec: &ChainSpec,
     ) -> bool {
         let domain = spec.get_domain(
-            self.message.slot.epoch(E::slots_per_epoch()),
+            self.message().slot.epoch(E::slots_per_epoch()),
             Domain::BeaconProposer,
             fork,
             genesis_validators_root,
         );
 
-        let message = self.message.signing_root(domain);
+        let message = self.message().signing_root(domain);
 
-        self.signature.verify(pubkey, message)
+        match (self, pubkey.into()) {
+            (Self::Base(header), BlockPublicKey::Bls(pubkey)) => {
+                header.signature.verify(pubkey, message)
+            }
+            (Self::Izar(header), BlockPublicKey::Xmss(pubkey)) => {
+                xmss::verify(pubkey, &xmss_message(message), &header.signature)
+            }
+            (Self::Base(_), BlockPublicKey::Xmss(_)) | (Self::Izar(_), BlockPublicKey::Bls(_)) => {
+                false
+            }
+        }
     }
 }
 

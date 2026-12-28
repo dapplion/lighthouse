@@ -31,8 +31,8 @@ use types::data::{
 };
 use types::{
     BeaconStateError, ChainSpec, DataColumnSidecar, DataColumnSubnetId, Epoch, EthSpec, Hash256,
-    KzgCommitment, PartialDataColumnView, SignedBeaconBlockHeaderBase, SignedExecutionPayloadBid,
-    Slot,
+    KzgCommitment, PartialDataColumnView, SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderRef,
+    SignedExecutionPayloadBid, Slot,
 };
 
 /// An error occurred while validating a gossip data column.
@@ -1864,8 +1864,8 @@ fn verify_proposer_and_signature<T: BeaconChainTypes>(
         let pubkey = pubkeys
             .get(proposer_index)
             .ok_or_else(|| GossipDataColumnError::UnknownValidator(proposer_index as u64))?;
-        signed_block_header.verify_signature::<T::EthSpec>(
-            &pubkey,
+        SignedBeaconBlockHeaderRef::from(signed_block_header).verify_signature::<T::EthSpec>(
+            pubkey.as_ref(),
             &fork,
             chain.genesis_validators_root,
             &chain.spec,
