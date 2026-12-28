@@ -3044,7 +3044,7 @@ where
         }
     }
 
-    pub fn make_proposer_slashing(&self, validator_index: u64) -> ProposerSlashingBase {
+    pub fn make_proposer_slashing(&self, validator_index: u64) -> ProposerSlashing {
         self.make_proposer_slashing_at_slot(validator_index, None)
     }
 
@@ -3052,7 +3052,7 @@ where
         &self,
         validator_index: u64,
         slot_override: Option<Slot>,
-    ) -> ProposerSlashingBase {
+    ) -> ProposerSlashing {
         let mut block_header_1 = self.chain.head_beacon_block().message().block_header();
         block_header_1.proposer_index = validator_index;
         if let Some(slot) = slot_override {
@@ -3077,6 +3077,7 @@ where
             signed_header_2: signed_block_headers.remove(1),
             signed_header_1: signed_block_headers.remove(0),
         }
+        .into()
     }
 
     pub fn make_voluntary_exit(&self, validator_index: u64, epoch: Epoch) -> SignedVoluntaryExit {

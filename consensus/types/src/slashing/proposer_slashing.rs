@@ -5,7 +5,10 @@ use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 
 use crate::{
-    block::{SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderIzar, SignedBeaconBlockHeaderRef},
+    block::{
+        SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderIzar, SignedBeaconBlockHeaderRef,
+        SignedBeaconBlockHeaderRefMut,
+    },
     fork::ForkName,
 };
 
@@ -75,6 +78,42 @@ impl ProposerSlashing {
     /// Get proposer index, assuming slashing validity has already been checked.
     pub fn proposer_index(&self) -> u64 {
         self.to_ref().proposer_index()
+    }
+
+    pub fn signed_header_1_mut(&mut self) -> SignedBeaconBlockHeaderRefMut<'_> {
+        match self {
+            Self::Base(slashing) => {
+                SignedBeaconBlockHeaderRefMut::Base(&mut slashing.signed_header_1)
+            }
+            Self::Izar(slashing) => {
+                SignedBeaconBlockHeaderRefMut::Izar(&mut slashing.signed_header_1)
+            }
+        }
+    }
+
+    pub fn signed_header_2_mut(&mut self) -> SignedBeaconBlockHeaderRefMut<'_> {
+        match self {
+            Self::Base(slashing) => {
+                SignedBeaconBlockHeaderRefMut::Base(&mut slashing.signed_header_2)
+            }
+            Self::Izar(slashing) => {
+                SignedBeaconBlockHeaderRefMut::Izar(&mut slashing.signed_header_2)
+            }
+        }
+    }
+
+    /// The same slashing with its two headers in the other order.
+    pub fn swap_headers(self) -> Self {
+        match self {
+            Self::Base(slashing) => Self::Base(ProposerSlashingBase {
+                signed_header_1: slashing.signed_header_2,
+                signed_header_2: slashing.signed_header_1,
+            }),
+            Self::Izar(slashing) => Self::Izar(ProposerSlashingIzar {
+                signed_header_1: slashing.signed_header_2,
+                signed_header_2: slashing.signed_header_1,
+            }),
+        }
     }
 }
 

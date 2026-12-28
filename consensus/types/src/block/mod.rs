@@ -27,5 +27,5 @@ pub use signed_beacon_block::{
 };
 pub use signed_beacon_block_header::{
     SignedBeaconBlockHeader, SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderIzar,
-    SignedBeaconBlockHeaderRef,
+    SignedBeaconBlockHeaderRef, SignedBeaconBlockHeaderRefMut,
 };

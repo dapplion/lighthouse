@@ -894,7 +894,12 @@ async fn invalid_proposer_slashing_proposals_identical() {
     let spec = harness.spec.clone();
 
     let mut proposer_slashing = harness.make_proposer_slashing(1);
-    proposer_slashing.signed_header_1.message = proposer_slashing.signed_header_2.message.clone();
+    let header_2 = proposer_slashing
+        .to_ref()
+        .signed_header_2()
+        .message()
+        .clone();
+    *proposer_slashing.signed_header_1_mut().message_mut() = header_2;
 
     let mut state = harness.get_current_state();
     let mut ctxt = ConsensusContext::new(state.slot());
@@ -922,8 +927,14 @@ async fn invalid_proposer_slashing_proposer_unknown() {
     let spec = harness.spec.clone();
 
     let mut proposer_slashing = harness.make_proposer_slashing(1);
-    proposer_slashing.signed_header_1.message.proposer_index = 3_141_592;
-    proposer_slashing.signed_header_2.message.proposer_index = 3_141_592;
+    proposer_slashing
+        .signed_header_1_mut()
+        .message_mut()
+        .proposer_index = 3_141_592;
+    proposer_slashing
+        .signed_header_2_mut()
+        .message_mut()
+        .proposer_index = 3_141_592;
 
     let mut state = harness.get_current_state();
     let mut ctxt = ConsensusContext::new(state.slot());
@@ -984,7 +995,10 @@ async fn invalid_bad_proposal_1_signature() {
     let harness = get_harness::<Spec>(EPOCH_OFFSET, VALIDATOR_COUNT).await;
     let spec = harness.spec.clone();
     let mut proposer_slashing = harness.make_proposer_slashing(1);
-    proposer_slashing.signed_header_1.signature = Signature::empty();
+    *proposer_slashing
+        .signed_header_1_mut()
+        .signature_mut()
+        .unwrap() = Signature::empty();
     let mut state = harness.get_current_state();
     let mut ctxt = ConsensusContext::new(state.slot());
     let result = process_operations::process_proposer_slashings(
@@ -1010,7 +1024,10 @@ async fn invalid_bad_proposal_2_signature() {
     let harness = get_harness::<Spec>(EPOCH_OFFSET, VALIDATOR_COUNT).await;
     let spec = harness.spec.clone();
     let mut proposer_slashing = harness.make_proposer_slashing(1);
-    proposer_slashing.signed_header_2.signature = Signature::empty();
+    *proposer_slashing
+        .signed_header_2_mut()
+        .signature_mut()
+        .unwrap() = Signature::empty();
     let mut state = harness.get_current_state();
     let mut ctxt = ConsensusContext::new(state.slot());
     let result = process_operations::process_proposer_slashings(
@@ -1036,8 +1053,8 @@ async fn invalid_proposer_slashing_proposal_epoch_mismatch() {
     let harness = get_harness::<Spec>(EPOCH_OFFSET, VALIDATOR_COUNT).await;
     let spec = harness.spec.clone();
     let mut proposer_slashing = harness.make_proposer_slashing(1);
-    proposer_slashing.signed_header_1.message.slot = Slot::new(0);
-    proposer_slashing.signed_header_2.message.slot = Slot::new(128);
+    proposer_slashing.signed_header_1_mut().message_mut().slot = Slot::new(0);
+    proposer_slashing.signed_header_2_mut().message_mut().slot = Slot::new(128);
     let mut state = harness.get_current_state();
     let mut ctxt = ConsensusContext::new(state.slot());
     let result = process_operations::process_proposer_slashings(

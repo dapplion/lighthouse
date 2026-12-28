@@ -46,9 +46,8 @@ use tokio::sync::mpsc;
 use types::{
     AttesterSlashing, ChainSpec, DataColumnSidecar, DataColumnSidecarList, DataColumnSubnetId,
     Domain, Epoch, EthSpec, Hash256, PayloadAttestationData, PayloadAttestationMessage,
-    ProposerSlashingBase, SignedAggregateAndProof, SignedBeaconBlock,
-    SignedExecutionPayloadEnvelope, SignedRoot, SignedVoluntaryExit, SingleAttestation, Slot, Spec,
-    SubnetId, data::BlobIdentifier,
+    ProposerSlashing, SignedAggregateAndProof, SignedBeaconBlock, SignedExecutionPayloadEnvelope,
+    SignedRoot, SignedVoluntaryExit, SingleAttestation, Slot, Spec, SubnetId, data::BlobIdentifier,
 };
 
 type E = Spec;
@@ -74,7 +73,7 @@ struct TestRig {
     next_block_attestations: Vec<(SingleAttestation, SubnetId)>,
     next_block_aggregate_attestations: Vec<SignedAggregateAndProof<E>>,
     attester_slashing: AttesterSlashing<E>,
-    proposer_slashing: ProposerSlashingBase,
+    proposer_slashing: ProposerSlashing,
     voluntary_exit: SignedVoluntaryExit,
     beacon_processor_tx: BeaconProcessorSend<E>,
     work_journal_rx: mpsc::Receiver<&'static str>,
@@ -703,7 +702,7 @@ impl TestRig {
             .send_gossip_proposer_slashing(
                 junk_message_id(),
                 junk_peer_id(),
-                Box::new(self.proposer_slashing.clone().into()),
+                Box::new(self.proposer_slashing.clone()),
             )
             .unwrap();
     }
