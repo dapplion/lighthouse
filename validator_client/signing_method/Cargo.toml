@@ -12,18 +12,24 @@ bls = { workspace = true }
 builder_types = { workspace = true }
 eth2_keystore = { workspace = true }
 ethereum_serde_utils = { workspace = true }
+futures = { workspace = true }
 lean_vrf = { workspace = true }
 lockfile = { workspace = true }
 parking_lot = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true }
+slashing_protection = { workspace = true }
 task_executor = { workspace = true }
 tracing = { workspace = true }
 types = { workspace = true }
 url = { workspace = true }
 validator_metrics = { workspace = true }
 xmss = { workspace = true }
+xmss_leaf_counter = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+mockito = { workspace = true }
 serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true }

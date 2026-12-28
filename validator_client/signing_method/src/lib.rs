@@ -9,6 +9,7 @@ use eth2_keystore::Keystore;
 use lockfile::Lockfile;
 use parking_lot::Mutex;
 use reqwest::Client;
+use slashing_protection::NotSafe;
 use std::path::PathBuf;
 use std::sync::Arc;
 use task_executor::{RayonPoolType, TaskExecutor};
@@ -19,7 +20,7 @@ use web3signer::{ForkInfo, MessageType, SigningRequest};
 
 pub use vrf_key::{VrfError, VrfKey};
 pub use web3signer::Web3SignerObject;
-pub use xmss_signing_method::XmssSigningMethod;
+pub use xmss_signing_method::{XmssMessage, XmssSigningKey, XmssSigningMethod, sign_xmss_batch};
 
 mod vrf_key;
 mod web3signer;
@@ -37,6 +38,22 @@ pub enum Error {
     TokioJoin(String),
     MergeForkNotSupported,
     GenesisForkVersionRequired,
+    /// The kind of the key is not the one that signs at this fork.
+    WrongKeyTypeAtFork(ForkName),
+    /// No validator signs this message with an XMSS key.
+    UnsupportedXmssMessage,
+    /// Slashing protection refused to sign with an XMSS key, or failed.
+    NotSafe(NotSafe),
+    /// The slashing protection database already has this message of an XMSS key.
+    SameData,
+    /// The reservation is not one of this key, or has no leaf.
+    NoXmssLeaf,
+    XmssSigningFailed(xmss::Error),
+    /// The remote signer returned a signature that is not one of the key for the message.
+    InvalidXmssSignature,
+    VrfProofFailed(String),
+    /// No remote signer API makes VRF proofs yet.
+    RemoteVrfProofNotSupported,
 }
 
 /// Enumerates all messages that can be signed by a validator.
@@ -154,6 +171,10 @@ impl SigningMethod {
         spec: &ChainSpec,
         executor: &TaskExecutor,
     ) -> Result<Signature, Error> {
+        let fork_name = spec.fork_name_at_epoch(signing_context.epoch);
+        if fork_name.izar_enabled() {
+            return Err(Error::WrongKeyTypeAtFork(fork_name));
+        }
         let domain_hash = signing_context.domain_hash(spec);
         let SigningContext {
             fork,
