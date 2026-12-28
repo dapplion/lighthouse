@@ -86,11 +86,14 @@ beacon_node_fallback = { workspace = true }
 beacon_processor = { workspace = true }
 eth2 = { workspace = true }
 initialized_validators = { workspace = true }
+lean_vrf = { workspace = true }
 lighthouse_network = { workspace = true }
 sensitive_url = { workspace = true }
+signing_method = { workspace = true }
 slashing_protection = { workspace = true }
 tempfile = { workspace = true }
 validator_dir = { workspace = true }
+xmss = { workspace = true }
 zeroize = { workspace = true }
 
 [[test]]

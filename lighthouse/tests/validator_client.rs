@@ -1,11 +1,17 @@
 use beacon_node_fallback::{ApiTopic, beacon_node_health::BeaconNodeSyncDistanceTiers};
 
 use crate::exec::CommandLineTestExec;
+use account_utils::{
+    eth2_keystore::{PqAccountSeed, PqKeystore},
+    validator_definitions::CONFIG_FILENAME,
+};
 use bls::{Keypair, PublicKeyBytes};
 use eth2::types::GraffitiPolicy;
 use initialized_validators::DEFAULT_WEB3SIGNER_KEEP_ALIVE;
 use sensitive_url::SensitiveUrl;
-use std::fs::File;
+use signing_method::VrfKey;
+use slashing_protection::{NotSafe, SLASHING_PROTECTION_FILENAME, SlashingDatabase};
+use std::fs::{self, File};
 use std::io::Write;
 use std::net::IpAddr;
 use std::path::PathBuf;
@@ -16,6 +22,7 @@ use std::time::Duration;
 use tempfile::TempDir;
 use types::{Address, Slot};
 use validator_client::Config;
+use xmss::XmssPublicKey;
 
 /// Returns the `lighthouse validator_client` command.
 fn base_cmd() -> Command {
@@ -151,6 +158,74 @@ fn init_slashing_protections_flag() {
         .flag("init-slashing-protection", None)
         .run()
         .with_config(|config| assert!(config.init_slashing_protection));
+}
+
+#[test]
+fn does_not_start_with_an_unknown_xmss_key() {
+    let dir = TempDir::new().unwrap();
+    let validators_dir = dir.path().join("validators");
+    fs::create_dir(&validators_dir).unwrap();
+
+    // The key of this seed over a tree with made-up nodes: the real ones take hours to compute.
+    let seed = PqAccountSeed::from_bytes([7; 32]);
+    let key = "0x339e9836c5d85a099cd0f35afe9e64f0831975cd172030509460728f82639384ff56355d3a579a1a";
+    let key = XmssPublicKey::from_str(key).unwrap();
+    let keystore = PqKeystore::encrypt(&seed, b"password", key.to_bytes(), String::new()).unwrap();
+    let mut tree_cache = vec![0; 2 + (20 << 22)];
+    tree_cache[..2].copy_from_slice(&[1, 10]);
+    let remote_key = XmssPublicKey::from([1; 40]);
+    let definitions = format!(
+        "
+- enabled: true
+  voting_public_key: \"{key}\"
+  suggested_fee_recipient: \"0x0101010101010101010101010101010101010101\"
+  type: local_keystore
+  voting_keystore_path: {}/xmss.json
+  voting_keystore_password: password
+- enabled: true
+  voting_public_key: \"{remote_key}\"
+  suggested_fee_recipient: \"0x0101010101010101010101010101010101010101\"
+  type: web3signer
+  url: http://localhost
+",
+        validators_dir.display()
+    );
+    let keystore = keystore.to_json_string().unwrap();
+    fs::write(validators_dir.join("xmss.json"), keystore).unwrap();
+    fs::write(validators_dir.join("xmss.treecache"), tree_cache).unwrap();
+    let vrf_key = lean_vrf::VrfKey::pruned(*seed.vrf_seed(), 0..=63).unwrap();
+    let vrf_cache = VrfKey::cache_file(&vrf_key);
+    fs::write(validators_dir.join("xmss.vrfcache"), vrf_cache).unwrap();
+    fs::write(validators_dir.join(CONFIG_FILENAME), definitions).unwrap();
+
+    // Returns the log. The missing certificate stops a start that passes the check.
+    let fail_to_start = |args: &[&str]| {
+        let output = base_cmd()
+            .arg("--datadir")
+            .arg(dir.path())
+            .args(args)
+            .args(["--beacon-nodes-tls-certs", "missing.pem"])
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        String::from_utf8(output.stdout).unwrap()
+    };
+    // The flag does not add a local key: its leaves may be used.
+    let init = "--init-slashing-protection";
+    let log = fail_to_start(&[init]);
+    let unknown = |key| format!("{:?}", NotSafe::UnregisteredXmssKey(key));
+    assert!(log.contains(&unknown(key)), "{log}");
+
+    SlashingDatabase::open(&validators_dir.join(SLASHING_PROTECTION_FILENAME))
+        .unwrap()
+        .register_xmss_key(&key, 1)
+        .unwrap();
+    let log = fail_to_start(&[]);
+    assert!(log.contains(&unknown(remote_key)), "{log}");
+    for args in [&[init][..], &[]] {
+        let log = fail_to_start(args);
+        assert!(log.contains("Unable to open certificate path"), "{log}");
+    }
 }
 
 #[test]

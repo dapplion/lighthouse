@@ -9,7 +9,8 @@ use initialized_validators::InitializedValidators;
 use metrics::set_gauge;
 use monitoring_api::{MonitoringHttpClient, ProcessType};
 use sensitive_url::SensitiveUrl;
-use slashing_protection::{SLASHING_PROTECTION_FILENAME, SlashingDatabase};
+use signing_method::XmssSigningMethod;
+use slashing_protection::{NotSafe, SLASHING_PROTECTION_FILENAME, SlashingDatabase};
 use tokio::sync::Mutex;
 
 use account_utils::validator_definitions::ValidatorDefinitions;
@@ -279,6 +280,38 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                     )
                 })?;
         }
+        slashing_protection
+            .with_transaction(|txn| {
+                for (key, method) in validators.iter_xmss_signing_methods() {
+                    match method.as_ref() {
+                        // Even `init_slashing_protection` does not add a local XMSS key: a new
+                        // counter could reuse leaves.
+                        XmssSigningMethod::LocalKeystore { .. } => {
+                            slashing_protection.get_xmss_leaf_counter_in_txn(txn, key)?;
+                        }
+                        // As for BLS: this adds no leaf counter.
+                        XmssSigningMethod::Web3Signer { .. } => {
+                            if config.init_slashing_protection {
+                                slashing_protection
+                                    .register_validators_in_txn(std::iter::once(key), txn)?;
+                            } else {
+                                slashing_protection.get_validator_id_in_txn(txn, key)?;
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            })
+            .map_err(|e: NotSafe| {
+                format!(
+                    "An XMSS key is not in the slashing protection database.\n\
+                     If its keystore is local, import the EIP-8559 history of the key with \
+                     `lighthouse account validator slashing-protection import`. If it is on a \
+                     remote signer, carefully consider running with --init-slashing-protection \
+                     (see --help). Error: {:?}",
+                    e
+                )
+            })?;
 
         let last_beacon_node_index = config
             .beacon_nodes

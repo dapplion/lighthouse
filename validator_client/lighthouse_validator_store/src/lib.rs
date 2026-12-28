@@ -1427,10 +1427,15 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
         let all_pubkeys: Vec<_> = self.voting_pubkeys(DoppelgangerStatus::ignored);
         let bls_pubkeys = all_pubkeys.iter().filter_map(ValidatorPubkey::as_bls);
+        let xmss_pubkeys = all_pubkeys.iter().filter_map(ValidatorPubkey::as_xmss);
 
         if let Err(e) = self
             .slashing_protection
             .prune_all_signed_attestations(bls_pubkeys.clone(), new_min_target_epoch)
+            .and_then(|()| {
+                self.slashing_protection
+                    .prune_all_signed_attestations(xmss_pubkeys.clone(), new_min_target_epoch)
+            })
         {
             error!(
                 error = ?e,
@@ -1442,6 +1447,10 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         if let Err(e) = self
             .slashing_protection
             .prune_all_signed_blocks(bls_pubkeys, new_min_slot)
+            .and_then(|()| {
+                self.slashing_protection
+                    .prune_all_signed_blocks(xmss_pubkeys, new_min_slot)
+            })
         {
             error!(
                 error = ?e,
