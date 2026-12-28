@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use ssz::Decode;
 use ssz_derive::{Decode, Encode};
 use tree_hash_derive::TreeHash;
+use xmss::XmssSignature;
 
 #[derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe)]
 #[cfg_attr(
@@ -21,6 +22,21 @@ use tree_hash_derive::TreeHash;
 pub struct SignedExecutionPayloadBid<E: EthSpec> {
     pub message: ExecutionPayloadBid<E>,
     pub signature: Signature,
+}
+
+/// [Modified in Izar:EIP8530]
+#[derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe)]
+#[cfg_attr(
+    feature = "arbitrary",
+    derive(arbitrary::Arbitrary),
+    arbitrary(bound = "E: EthSpec")
+)]
+#[educe(PartialEq, Hash)]
+#[serde(bound = "E: EthSpec")]
+#[context_deserialize(ForkName)]
+pub struct SignedExecutionPayloadBidIzar<E: EthSpec> {
+    pub message: ExecutionPayloadBid<E>,
+    pub signature: XmssSignature,
 }
 
 impl<E: EthSpec> SignedExecutionPayloadBid<E> {
@@ -61,4 +77,9 @@ mod tests {
     use crate::Spec;
 
     ssz_and_tree_hash_tests!(SignedExecutionPayloadBid<Spec>);
+
+    mod izar {
+        use super::*;
+        ssz_and_tree_hash_tests!(SignedExecutionPayloadBidIzar<Spec>);
+    }
 }

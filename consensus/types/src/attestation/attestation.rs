@@ -12,6 +12,7 @@ use ssz_derive::{Decode, Encode};
 use ssz_types::{BitList, BitVector};
 use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
+use xmss::XmssSignature;
 
 use crate::{
     attestation::{
@@ -793,6 +794,19 @@ pub struct SingleAttestation {
     pub signature: AggregateSignature,
 }
 
+/// [Modified in Izar:EIP8530]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[derive(Debug, Clone, Serialize, Deserialize, Decode, Encode, TreeHash, PartialEq)]
+#[context_deserialize(ForkName)]
+pub struct SingleAttestationIzar {
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub committee_index: u64,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub attester_index: u64,
+    pub data: AttestationData,
+    pub signature: XmssSignature,
+}
+
 impl SingleAttestation {
     pub fn to_indexed<E: EthSpec>(
         &self,
@@ -873,5 +887,9 @@ mod tests {
     mod electra {
         use super::*;
         ssz_and_tree_hash_tests!(AttestationElectra<Spec>);
+    }
+    mod single_izar {
+        use super::*;
+        ssz_and_tree_hash_tests!(SingleAttestationIzar);
     }
 }

@@ -12,6 +12,7 @@ use ssz::Encode;
 use ssz_derive::{Decode, Encode};
 use ssz_types::{FixedVector, VariableList};
 use tree_hash_derive::TreeHash;
+use xmss::XmssSignature;
 
 #[cfg_attr(
     feature = "arbitrary",
@@ -25,6 +26,21 @@ use tree_hash_derive::TreeHash;
 pub struct SignedExecutionPayloadEnvelope<E: EthSpec> {
     pub message: ExecutionPayloadEnvelope<E>,
     pub signature: Signature,
+}
+
+/// [Modified in Izar:EIP8530]
+#[cfg_attr(
+    feature = "arbitrary",
+    derive(arbitrary::Arbitrary),
+    arbitrary(bound = "E: EthSpec")
+)]
+#[derive(Debug, Clone, Serialize, Encode, Decode, Deserialize, TreeHash, Educe)]
+#[educe(PartialEq, Hash(bound(E: EthSpec)))]
+#[serde(bound = "E: EthSpec")]
+#[context_deserialize(ForkName)]
+pub struct SignedExecutionPayloadEnvelopeIzar<E: EthSpec> {
+    pub message: ExecutionPayloadEnvelope<E>,
+    pub signature: XmssSignature,
 }
 
 impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
@@ -300,4 +316,9 @@ mod tests {
     use crate::Spec;
 
     ssz_and_tree_hash_tests!(SignedExecutionPayloadEnvelope<Spec>);
+
+    mod izar {
+        use super::*;
+        ssz_and_tree_hash_tests!(SignedExecutionPayloadEnvelopeIzar<Spec>);
+    }
 }

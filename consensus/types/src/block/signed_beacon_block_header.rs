@@ -3,6 +3,7 @@ use context_deserialize::context_deserialize;
 use serde::{Deserialize, Serialize};
 use ssz_derive::{Decode, Encode};
 use tree_hash_derive::TreeHash;
+use xmss::XmssSignature;
 
 use crate::{
     block::BeaconBlockHeader,
@@ -19,6 +20,15 @@ use crate::{
 pub struct SignedBeaconBlockHeader {
     pub message: BeaconBlockHeader,
     pub signature: Signature,
+}
+
+/// [Modified in Izar:EIP8530]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Encode, Decode, TreeHash)]
+#[context_deserialize(ForkName)]
+pub struct SignedBeaconBlockHeaderIzar {
+    pub message: BeaconBlockHeader,
+    pub signature: XmssSignature,
 }
 
 impl SignedBeaconBlockHeader {
@@ -48,4 +58,9 @@ mod tests {
     use super::*;
 
     ssz_and_tree_hash_tests!(SignedBeaconBlockHeader);
+
+    mod izar {
+        use super::*;
+        ssz_and_tree_hash_tests!(SignedBeaconBlockHeaderIzar);
+    }
 }
