@@ -31,7 +31,7 @@ use crate::{
     },
     exit::{SignedVoluntaryExit, VoluntaryExit},
     fork::{Fork, ForkName, InconsistentFork, map_fork_name},
-    slashing::{AttesterSlashingBase, ProposerSlashing},
+    slashing::{AttesterSlashingBase, ProposerSlashingBase},
     state::BeaconStateError,
     sync_committee::SyncAggregate,
     xmss_ext::VrfProof,
@@ -427,7 +427,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBase<E, Payload> {
             amount: 0,
             signature: SignatureBytes::empty(),
         };
-        let proposer_slashing = ProposerSlashing {
+        let proposer_slashing = ProposerSlashingBase {
             signed_header_1: signed_header.clone(),
             signed_header_2: signed_header,
         };

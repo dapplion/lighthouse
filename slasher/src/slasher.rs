@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::{debug, error, info};
 use types::{
-    AttesterSlashing, ChainSpec, Epoch, EthSpec, IndexedAttestation, ProposerSlashing,
+    AttesterSlashing, ChainSpec, Epoch, EthSpec, IndexedAttestation, ProposerSlashingBase,
     SignedBeaconBlockHeader,
 };
 
@@ -23,7 +23,7 @@ pub struct Slasher<E: EthSpec> {
     attestation_queue: AttestationQueue<E>,
     block_queue: BlockQueue,
     attester_slashings: Mutex<HashSet<AttesterSlashing<E>>>,
-    proposer_slashings: Mutex<HashSet<ProposerSlashing>>,
+    proposer_slashings: Mutex<HashSet<ProposerSlashingBase>>,
     config: Arc<Config>,
 }
 
@@ -66,7 +66,7 @@ impl<E: EthSpec> Slasher<E> {
     }
 
     /// Harvest all proposer slashings found, removing them from the slasher.
-    pub fn get_proposer_slashings(&self) -> HashSet<ProposerSlashing> {
+    pub fn get_proposer_slashings(&self) -> HashSet<ProposerSlashingBase> {
         std::mem::take(&mut self.proposer_slashings.lock())
     }
 

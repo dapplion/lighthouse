@@ -10,7 +10,7 @@ use typenum::Unsigned;
 use types::{
     AbstractExecPayload, AttesterSlashingRef, BeaconBlockRef, BeaconState, BeaconStateError,
     BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256, InconsistentFork,
-    IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation, ProposerSlashing,
+    IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation, ProposerSlashingRef,
     SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
     SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBidRef,
     SignedProposerPreferences, SignedRoot, SignedVoluntaryExit, SigningData, Slot, SyncAggregate,
@@ -249,13 +249,19 @@ where
 pub fn proposer_slashing_signature_set<'a, E, F>(
     state: &'a BeaconState<E>,
     get_pubkey: F,
-    proposer_slashing: &'a ProposerSlashing,
+    proposer_slashing: ProposerSlashingRef<'a>,
     spec: &'a ChainSpec,
 ) -> Result<(SignatureSet<'a>, SignatureSet<'a>)>
 where
     E: EthSpec,
     F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
 {
+    let proposer_slashing = match proposer_slashing {
+        ProposerSlashingRef::Base(proposer_slashing) => proposer_slashing,
+        ProposerSlashingRef::Izar(_) => {
+            return Err(BeaconStateError::MissingForIzar("validator XMSS keys").into());
+        }
+    };
     let proposer_index = proposer_slashing.signed_header_1.message.proposer_index as usize;
 
     Ok((

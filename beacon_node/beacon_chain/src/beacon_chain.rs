@@ -357,7 +357,7 @@ struct PartialBeaconBlock<E: EthSpec> {
     randao_reveal: Signature,
     eth1_data: Eth1Data,
     graffiti: Graffiti,
-    proposer_slashings: Vec<ProposerSlashing>,
+    proposer_slashings: Vec<ProposerSlashingBase>,
     attester_slashings: Vec<AttesterSlashing<E>>,
     attestations: Vec<Attestation<E>>,
     deposits: Vec<Deposit>,
@@ -464,7 +464,7 @@ pub struct BeaconChain<T: BeaconChainTypes> {
     /// Maintains a record of which validators have submitted voluntary exits.
     pub observed_voluntary_exits: Mutex<ObservedOperations<SignedVoluntaryExit, T::EthSpec>>,
     /// Maintains a record of which validators we've seen proposer slashings for.
-    pub observed_proposer_slashings: Mutex<ObservedOperations<ProposerSlashing, T::EthSpec>>,
+    pub observed_proposer_slashings: Mutex<ObservedOperations<ProposerSlashingBase, T::EthSpec>>,
     /// Maintains a record of which validators we've seen attester slashings for.
     pub observed_attester_slashings:
         Mutex<ObservedOperations<AttesterSlashing<T::EthSpec>, T::EthSpec>>,
@@ -2991,8 +2991,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     /// Verify a proposer slashing before allowing it to propagate on the gossip network.
     pub fn verify_proposer_slashing_for_gossip(
         &self,
-        proposer_slashing: ProposerSlashing,
-    ) -> Result<ObservationOutcome<ProposerSlashing, T::EthSpec>, Error> {
+        proposer_slashing: ProposerSlashingBase,
+    ) -> Result<ObservationOutcome<ProposerSlashingBase, T::EthSpec>, Error> {
         let wall_clock_state = self.wall_clock_state()?;
 
         Ok(self.observed_proposer_slashings.lock().verify_and_observe(
@@ -3005,7 +3005,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     /// Accept some proposer slashing and queue it for inclusion in an appropriate block.
     pub fn import_proposer_slashing(
         &self,
-        proposer_slashing: SigVerifiedOp<ProposerSlashing, T::EthSpec>,
+        proposer_slashing: SigVerifiedOp<ProposerSlashingBase, T::EthSpec>,
     ) {
         if let Some(event_handler) = self.event_handler.as_ref()
             && event_handler.has_proposer_slashing_subscribers()
@@ -5136,10 +5136,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             validator_monitor.register_block_attester_slashing(slashing)
         }
 
-        if let Ok(slashings) = block.body().proposer_slashings() {
-            for slashing in slashings {
-                validator_monitor.register_block_proposer_slashing(slashing)
-            }
+        for slashing in block.body().proposer_slashings() {
+            validator_monitor.register_block_proposer_slashing(slashing)
         }
     }
 

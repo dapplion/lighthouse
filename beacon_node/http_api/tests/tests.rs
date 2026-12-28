@@ -92,7 +92,7 @@ struct ApiTester {
     single_attestations: Vec<SingleAttestation>,
     contribution_and_proofs: Vec<SignedContributionAndProof<E>>,
     attester_slashing: AttesterSlashing<E>,
-    proposer_slashing: ProposerSlashing,
+    proposer_slashing: ProposerSlashingBase,
     voluntary_exit: SignedVoluntaryExit,
     bls_to_execution_change: SignedBlsToExecutionChange,
     network_rx: NetworkReceivers<E>,

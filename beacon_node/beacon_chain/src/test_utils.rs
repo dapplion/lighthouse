@@ -3047,7 +3047,7 @@ where
         }
     }
 
-    pub fn make_proposer_slashing(&self, validator_index: u64) -> ProposerSlashing {
+    pub fn make_proposer_slashing(&self, validator_index: u64) -> ProposerSlashingBase {
         self.make_proposer_slashing_at_slot(validator_index, None)
     }
 
@@ -3055,7 +3055,7 @@ where
         &self,
         validator_index: u64,
         slot_override: Option<Slot>,
-    ) -> ProposerSlashing {
+    ) -> ProposerSlashingBase {
         let mut block_header_1 = self.chain.head_beacon_block().message().block_header();
         block_header_1.proposer_index = validator_index;
         if let Some(slot) = slot_override {
@@ -3076,7 +3076,7 @@ where
             })
             .collect::<Vec<_>>();
 
-        ProposerSlashing {
+        ProposerSlashingBase {
             signed_header_2: signed_block_headers.remove(1),
             signed_header_1: signed_block_headers.remove(0),
         }

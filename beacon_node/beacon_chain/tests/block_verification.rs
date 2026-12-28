@@ -935,7 +935,7 @@ async fn invalid_signature_proposer_slashing() {
             .as_ref()
             .clone()
             .deconstruct();
-        let proposer_slashing = ProposerSlashing {
+        let proposer_slashing = ProposerSlashingBase {
             signed_header_1: SignedBeaconBlockHeaderBase {
                 message: block.block_header(),
                 signature: junk_signature(),

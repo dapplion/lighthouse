@@ -43,7 +43,7 @@ fn operations_exit() {
 
 #[test]
 fn operations_proposer_slashing() {
-    OperationsHandler::<Spec, ProposerSlashing>::default().run();
+    OperationsHandler::<Spec, ProposerSlashingBase>::default().run();
 }
 
 #[test]
@@ -297,7 +297,7 @@ mod ssz_static {
     fn pending_attestation() {
         SszStaticHandler::<PendingAttestation<Spec>, Spec>::base_only().run();
     }
-    ssz_static_test!(proposer_slashing, ProposerSlashing);
+    ssz_static_test!(proposer_slashing, ProposerSlashingBase);
     ssz_static_test!(
         signed_beacon_block,
         SszStaticWithSpecHandler,

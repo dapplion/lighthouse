@@ -188,7 +188,7 @@ type_name!(PayloadAttestationMessage);
 type_name!(PendingConsolidation);
 type_name!(PendingPartialWithdrawal);
 type_name!(PendingDeposit);
-type_name!(ProposerSlashing);
+type_name!(ProposerSlashingBase, "ProposerSlashing");
 type_name!(ProposerPreferences);
 type_name!(SignedProposerPreferences);
 type_name_generic!(SignedAggregateAndProof);

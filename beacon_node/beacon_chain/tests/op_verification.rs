@@ -267,7 +267,7 @@ fn proposer_slashing() {
     ));
 
     // Different slashing for the same index should be rejected
-    let slashing2 = ProposerSlashing {
+    let slashing2 = ProposerSlashingBase {
         signed_header_1: slashing1.signed_header_2,
         signed_header_2: slashing1.signed_header_1,
     };
@@ -638,10 +638,7 @@ async fn eip_8560_block_import_gossip_and_production() {
         .make_block_with_envelope(enforcing.get_current_state(), enforcing.get_current_slot())
         .await;
     assert_eq!(block.message().body().attester_slashings_len(), 0);
-    assert_eq!(
-        block.message().body().proposer_slashings().unwrap().len(),
-        1
-    );
+    assert_eq!(block.message().body().proposer_slashings_len(), 1);
 
     // Restart the rejecting node with enforcement disabled. Its saved pool and the
     // previously rejected block must both be usable under the new policy.

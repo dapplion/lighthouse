@@ -42,7 +42,7 @@ use crate::{
     },
     slashing::{
         AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas, AttesterSlashingIzar,
-        AttesterSlashingRef, ProposerSlashing, ProposerSlashingIzar,
+        AttesterSlashingRef, ProposerSlashingBase, ProposerSlashingIzar, ProposerSlashingRef,
     },
     state::BeaconStateError,
     sync_committee::SyncAggregate,
@@ -154,12 +154,12 @@ pub struct BeaconBlockBody<E: EthSpec, Payload: AbstractExecPayload<E> = FullPay
         only(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
         partial_getter(rename = "proposer_slashings_basic")
     )]
-    pub proposer_slashings: VariableList<ProposerSlashing, E::MaxProposerSlashings>,
+    pub proposer_slashings: VariableList<ProposerSlashingBase, E::MaxProposerSlashings>,
     #[superstruct(
         only(Gloas, Heze),
         partial_getter(rename = "proposer_slashings_progressive")
     )]
-    pub proposer_slashings: ProgressiveVariableList<ProposerSlashing, E::MaxProposerSlashings>,
+    pub proposer_slashings: ProgressiveVariableList<ProposerSlashingBase, E::MaxProposerSlashings>,
     #[superstruct(only(Izar), partial_getter(rename = "proposer_slashings_izar"))]
     pub proposer_slashings: ProgressiveVariableList<ProposerSlashingIzar, E::MaxProposerSlashings>,
     #[superstruct(
@@ -273,12 +273,6 @@ pub struct BeaconBlockBody<E: EthSpec, Payload: AbstractExecPayload<E> = FullPay
 impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBody<E, Payload> {
     pub fn execution_payload(&self) -> Result<Payload::Ref<'_>, BeaconStateError> {
         self.to_ref().execution_payload()
-    }
-
-    pub fn proposer_slashings(
-        &self,
-    ) -> Result<ListRef<'_, ProposerSlashing, E::MaxProposerSlashings>, BeaconStateError> {
-        self.to_ref().proposer_slashings()
     }
 
     pub fn deposits(&self) -> Result<&[Deposit], BeaconStateError> {
@@ -539,14 +533,11 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
         })
     }
 
-    /// The proposer slashings with BLS signatures. An error for Izar, see `proposer_slashings_izar`.
-    pub fn proposer_slashings(
-        &self,
-    ) -> Result<ListRef<'a, ProposerSlashing, E::MaxProposerSlashings>, BeaconStateError> {
-        match self.proposer_slashings_basic() {
-            Ok(proposer_slashings) => Ok(ListRef::from(proposer_slashings)),
-            Err(_) => Ok(ListRef::from(self.proposer_slashings_progressive()?)),
-        }
+    pub fn proposer_slashings(&self) -> Box<dyn Iterator<Item = ProposerSlashingRef<'a>> + 'a> {
+        map_beacon_block_body_ref!(&'a _, self, |inner, cons| {
+            cons(inner);
+            Box::new(inner.proposer_slashings.iter().map(Into::into)) as Box<dyn Iterator<Item = _>>
+        })
     }
 
     /// The block's legacy deposits. An error for Izar, which has no such field.
@@ -687,7 +678,7 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
     /// Append a proposer slashing to the block body.
     pub fn proposer_slashings_push(
         &mut self,
-        slashing: ProposerSlashing,
+        slashing: ProposerSlashingBase,
     ) -> Result<(), BeaconStateError> {
         match self {
             Self::Base(body) => body

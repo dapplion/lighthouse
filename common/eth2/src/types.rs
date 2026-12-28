@@ -1400,7 +1400,7 @@ pub enum EventKind<E: EthSpec> {
     LightClientFinalityUpdate(Box<BeaconResponse<LightClientFinalityUpdate<E>>>),
     LightClientOptimisticUpdate(Box<BeaconResponse<LightClientOptimisticUpdate<E>>>),
     PayloadAttributes(VersionedSsePayloadAttributes),
-    ProposerSlashing(Box<ProposerSlashing>),
+    ProposerSlashing(Box<ProposerSlashingBase>),
     AttesterSlashing(Box<AttesterSlashing<E>>),
     BlsToExecutionChange(Box<SignedBlsToExecutionChange>),
     BlockGossip(Box<BlockGossip>),
