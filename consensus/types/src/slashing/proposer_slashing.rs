@@ -36,9 +36,8 @@ use crate::{
     ref_attributes(derive(Debug))
 )]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-#[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize, Deserialize, Encode, TreeHash)]
+#[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize, Deserialize, TreeHash)]
 #[serde(untagged)]
-#[ssz(enum_behaviour = "transparent")]
 #[tree_hash(enum_behaviour = "transparent")]
 pub struct ProposerSlashing {
     #[superstruct(flatten)]

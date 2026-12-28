@@ -46,13 +46,12 @@ use crate::{
     )
 )]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Encode, TreeHash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TreeHash)]
 #[serde(untagged)]
 #[tree_hash(enum_behaviour = "transparent")]
-#[ssz(enum_behaviour = "transparent")]
 pub struct SignedBeaconBlockHeader {
     pub message: BeaconBlockHeader,
-    #[superstruct(only(Base))]
+    #[superstruct(only(Base), partial_getter(rename = "signature_bls"))]
     pub signature: Signature,
     /// [Modified in Izar:EIP8530]
     ///

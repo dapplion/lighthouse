@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, sync::Arc};
+use std::marker::PhantomData;
 
 use bls::Signature;
 use context_deserialize::{ContextDeserialize, context_deserialize};
@@ -20,6 +20,7 @@ use crate::{
         AttestationBase, AttestationElectra, AttestationGloas, AttestationIzar, AttestationRef,
         AttestationRefMut, PayloadAttestation,
     },
+    block::BlockSignatureRef,
     complete_kzg_commitment_merkle_proof,
     core::{EthSpec, Graffiti, Hash256},
     deposit::Deposit,
@@ -254,7 +255,7 @@ pub struct BeaconBlockBody<E: EthSpec, Payload: AbstractExecPayload<E> = FullPay
     pub signed_execution_payload_bid: SignedExecutionPayloadBidBase<E>,
     // [Modified in Izar:EIP8530]
     #[superstruct(only(Izar), no_getter)]
-    pub signed_execution_payload_bid: Arc<SignedExecutionPayloadBidIzar<E>>,
+    pub signed_execution_payload_bid: SignedExecutionPayloadBidIzar<E>,
     #[superstruct(only(Gloas, Heze))]
     pub payload_attestations:
         ProgressiveVariableList<PayloadAttestation<E>, E::MaxPayloadAttestations>,
@@ -429,7 +430,7 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
         let signed_bid = self.signed_execution_payload_bid()?;
 
         let bid = signed_bid.message();
-        let signature = signed_bid.signature()?;
+        let signature = signed_bid.signature();
 
         let mut proof = merkle_proof::progressive_container_proof(
             &bid.field_roots(),
@@ -437,7 +438,10 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
             EXECUTION_PAYLOAD_BID_PARENT_BLOCK_HASH_FIELD_INDEX,
         )?;
 
-        proof.push(signature.tree_hash_root());
+        proof.push(match signature {
+            BlockSignatureRef::Bls(signature) => signature.tree_hash_root(),
+            BlockSignatureRef::Xmss(signature) => signature.tree_hash_root(),
+        });
 
         proof.extend(merkle_proof::progressive_container_proof(
             &self.body_merkle_leaves(),
@@ -553,7 +557,7 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
             | Self::Fulu(_) => Err(BeaconStateError::IncorrectStateVariant),
             Self::Gloas(body) => Ok((&body.signed_execution_payload_bid).into()),
             Self::Heze(body) => Ok((&body.signed_execution_payload_bid).into()),
-            Self::Izar(body) => Ok(body.signed_execution_payload_bid.as_ref().into()),
+            Self::Izar(body) => Ok((&body.signed_execution_payload_bid).into()),
         }
     }
 
@@ -847,9 +851,9 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
             Self::Heze(body) => Ok(SignedExecutionPayloadBidRefMut::Base(
                 &mut body.signed_execution_payload_bid,
             )),
-            Self::Izar(body) => Ok(SignedExecutionPayloadBidRefMut::Izar(Arc::make_mut(
+            Self::Izar(body) => Ok(SignedExecutionPayloadBidRefMut::Izar(
                 &mut body.signed_execution_payload_bid,
-            ))),
+            )),
         }
     }
 }

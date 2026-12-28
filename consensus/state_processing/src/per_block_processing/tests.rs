@@ -997,7 +997,7 @@ async fn invalid_bad_proposal_1_signature() {
     let mut proposer_slashing = harness.make_proposer_slashing(1);
     *proposer_slashing
         .signed_header_1_mut()
-        .signature_mut()
+        .signature_bls_mut()
         .unwrap() = Signature::empty();
     let mut state = harness.get_current_state();
     let mut ctxt = ConsensusContext::new(state.slot());
@@ -1026,7 +1026,7 @@ async fn invalid_bad_proposal_2_signature() {
     let mut proposer_slashing = harness.make_proposer_slashing(1);
     *proposer_slashing
         .signed_header_2_mut()
-        .signature_mut()
+        .signature_bls_mut()
         .unwrap() = Signature::empty();
     let mut state = harness.get_current_state();
     let mut ctxt = ConsensusContext::new(state.slot());

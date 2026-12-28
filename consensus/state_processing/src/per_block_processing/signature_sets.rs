@@ -9,12 +9,13 @@ use tree_hash::TreeHash;
 use typenum::Unsigned;
 use types::{
     AbstractExecPayload, AttestationSignatureRef, AttesterSlashingRef, BeaconBlockRef, BeaconState,
-    BeaconStateError, BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256,
-    InconsistentFork, IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation,
-    ProposerSlashingRef, SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderRef,
-    SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBidRef,
-    SignedProposerPreferences, SignedRoot, SignedVoluntaryExit, SigningData, Slot, SyncAggregate,
-    SyncAggregatorSelectionData, consts::gloas::BUILDER_INDEX_SELF_BUILD,
+    BeaconStateError, BlockSignatureRef, BuilderIndex, ChainSpec, DepositData, Domain, Epoch,
+    EthSpec, Fork, Hash256, InconsistentFork, IndexedAttestation, IndexedAttestationRef,
+    IndexedPayloadAttestation, ProposerSlashingRef, SignedAggregateAndProof, SignedBeaconBlock,
+    SignedBeaconBlockHeaderRef, SignedBlsToExecutionChange, SignedContributionAndProof,
+    SignedExecutionPayloadBidRef, SignedProposerPreferences, SignedRoot, SignedVoluntaryExit,
+    SigningData, Slot, SyncAggregate, SyncAggregatorSelectionData,
+    consts::gloas::BUILDER_INDEX_SELF_BUILD,
 };
 use xmss::XmssSignature;
 
@@ -185,12 +186,15 @@ where
         block.signing_root(domain)
     };
 
-    if let Ok(signature) = signed_block.signature_izar() {
-        return xmss_signature_set(&[proposer_index], std::slice::from_ref(signature), message);
-    }
+    let signature = match signed_block.signature() {
+        BlockSignatureRef::Bls(signature) => signature,
+        BlockSignatureRef::Xmss(signature) => {
+            return xmss_signature_set(&[proposer_index], std::slice::from_ref(signature), message);
+        }
+    };
 
     Ok(SignatureSet::single_pubkey(
-        signed_block.signature()?,
+        signature,
         get_pubkey(proposer_index as usize).ok_or(Error::ValidatorUnknown(proposer_index))?,
         message,
     ))

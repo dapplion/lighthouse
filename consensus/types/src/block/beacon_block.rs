@@ -1,4 +1,4 @@
-use std::{fmt, marker::PhantomData, sync::Arc};
+use std::{fmt, marker::PhantomData};
 
 use bls::{AggregateSignature, PublicKeyBytes, Signature, SignatureBytes};
 use context_deserialize::ContextDeserialize;
@@ -800,7 +800,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock for BeaconBlockIzar
                 attester_slashings: ProgressiveVariableList::empty(),
                 attestations: ProgressiveVariableList::empty(),
                 parent_execution_requests: ExecutionRequestsHeze::default(),
-                signed_execution_payload_bid: Arc::new(SignedExecutionPayloadBidIzar::empty()),
+                signed_execution_payload_bid: SignedExecutionPayloadBidIzar::empty(),
                 _phantom: PhantomData,
             },
         }

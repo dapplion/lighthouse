@@ -1,3 +1,4 @@
+use crate::block::BlockSignatureRef;
 use crate::execution::ExecutionPayloadBid;
 use crate::{BeaconStateError, EthSpec, ForkName, ForkVersionDecode};
 use bls::Signature;
@@ -46,7 +47,7 @@ use xmss::XmssSignature;
 // https://github.com/ethereum/consensus-specs/blob/master/specs/gloas/beacon-chain.md#signedexecutionpayloadbid
 pub struct SignedExecutionPayloadBid<E: EthSpec> {
     pub message: ExecutionPayloadBid<E>,
-    #[superstruct(only(Base))]
+    #[superstruct(only(Base), partial_getter(rename = "signature_bls"))]
     pub signature: Signature,
     /// [Modified in Izar:EIP8530]
     ///
@@ -69,7 +70,14 @@ impl<E: EthSpec> SignedExecutionPayloadBid<E> {
     }
 }
 
-impl<E: EthSpec> SignedExecutionPayloadBidRef<'_, E> {
+impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
+    pub fn signature(self) -> BlockSignatureRef<'a> {
+        match self {
+            Self::Base(bid) => BlockSignatureRef::Bls(&bid.signature),
+            Self::Izar(bid) => BlockSignatureRef::Xmss(&bid.signature),
+        }
+    }
+
     pub fn epoch(&self) -> crate::Epoch {
         self.message().slot.epoch(E::slots_per_epoch())
     }

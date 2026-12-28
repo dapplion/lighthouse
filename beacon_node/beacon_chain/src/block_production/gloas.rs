@@ -869,7 +869,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     attestations: ProgressiveVariableList::try_from_iter(attestations_izar)
                         .map_err(BlockProductionError::SszTypesError)?,
                     parent_execution_requests: parent_execution_requests.into(),
-                    signed_execution_payload_bid: Arc::new(signed_bid.as_izar()?.clone()),
+                    signed_execution_payload_bid: signed_bid.as_izar()?.clone(),
                     _phantom: PhantomData::<FullPayload<T::EthSpec>>,
                 },
             }),

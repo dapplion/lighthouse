@@ -749,7 +749,10 @@ impl<E: EthSpec> SlasherDB<E> {
             txn.put(
                 &self.databases.proposers_db,
                 ProposerKey::new(proposer_index, slot),
-                block_header.as_ssz_bytes(),
+                match block_header {
+                    SignedBeaconBlockHeader::Base(header) => header.as_ssz_bytes(),
+                    SignedBeaconBlockHeader::Izar(header) => header.as_ssz_bytes(),
+                },
             )?;
             Ok(ProposerSlashingStatus::NotSlashable)
         }
