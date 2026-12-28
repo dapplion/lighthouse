@@ -93,7 +93,12 @@ impl<E: EthSpec> Slasher<E> {
 
     /// Accept a block from the network and queue it for processing.
     pub fn accept_block_header(&self, block_header: SignedBeaconBlockHeader) {
-        self.block_queue.queue(block_header);
+        match block_header {
+            SignedBeaconBlockHeader::Base(block_header) => self.block_queue.queue(block_header),
+            SignedBeaconBlockHeader::Izar(_) => {
+                error!("The slasher does not store Izar block headers yet, block ignored")
+            }
+        }
     }
 
     /// Apply queued blocks and attestations to the on-disk database, and detect slashings!

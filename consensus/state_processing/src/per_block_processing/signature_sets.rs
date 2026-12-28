@@ -11,7 +11,7 @@ use types::{
     AbstractExecPayload, AttesterSlashingRef, BeaconBlockRef, BeaconState, BeaconStateError,
     BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256, InconsistentFork,
     IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation, ProposerSlashing,
-    SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeader,
+    SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
     SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBid,
     SignedProposerPreferences, SignedRoot, SignedVoluntaryExit, SigningData, Slot, SyncAggregate,
     SyncAggregatorSelectionData, consts::gloas::BUILDER_INDEX_SELF_BUILD,
@@ -277,7 +277,7 @@ where
 /// Returns a signature set that is valid if the given `pubkey` signed the `header`.
 fn block_header_signature_set<'a, E: EthSpec>(
     state: &'a BeaconState<E>,
-    signed_header: &'a SignedBeaconBlockHeader,
+    signed_header: &'a SignedBeaconBlockHeaderBase,
     pubkey: Cow<'a, PublicKey>,
     spec: &'a ChainSpec,
 ) -> SignatureSet<'a> {

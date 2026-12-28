@@ -31,7 +31,8 @@ use types::data::{
 };
 use types::{
     BeaconStateError, ChainSpec, DataColumnSidecar, DataColumnSubnetId, Epoch, EthSpec, Hash256,
-    KzgCommitment, PartialDataColumnView, SignedBeaconBlockHeader, SignedExecutionPayloadBid, Slot,
+    KzgCommitment, PartialDataColumnView, SignedBeaconBlockHeaderBase, SignedExecutionPayloadBid,
+    Slot,
 };
 
 /// An error occurred while validating a gossip data column.
@@ -393,7 +394,7 @@ impl<T: BeaconChainTypes, O: ObservationStrategy> GossipVerifiedDataColumn<T, O>
                 .map_err(|e| {
                     process_block_slash_info::<_, GossipDataColumnError>(
                         chain,
-                        BlockSlashInfo::from_early_error_data_column(header.clone(), e),
+                        BlockSlashInfo::from_early_error_data_column(header.clone().into(), e),
                     )
                 })?;
                 (data_column, ColumnBid::PreGloas)
@@ -1816,7 +1817,7 @@ fn verify_parent_block_and_finalized_descendant<T: BeaconChainTypes>(
 }
 
 fn verify_proposer_and_signature<T: BeaconChainTypes>(
-    signed_block_header: &SignedBeaconBlockHeader,
+    signed_block_header: &SignedBeaconBlockHeaderBase,
     parent_block: &ProtoBlock,
     chain: &BeaconChain<T>,
 ) -> Result<(), GossipDataColumnError> {
@@ -2365,7 +2366,7 @@ mod test {
                 column: vec![].try_into().unwrap(),
                 kzg_commitments: commitments.try_into().unwrap(),
                 kzg_proofs: vec![].try_into().unwrap(),
-                signed_block_header: block.signed_block_header().unwrap(),
+                signed_block_header: block.signed_block_header().as_base().unwrap().clone(),
                 kzg_commitments_inclusion_proof: block
                     .message()
                     .body()

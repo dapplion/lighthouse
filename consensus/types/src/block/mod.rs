@@ -25,4 +25,7 @@ pub use signed_beacon_block::{
     SignedBeaconBlockHeze, SignedBeaconBlockIzar, SignedBlindedBeaconBlock,
     ssz_tagged_signed_beacon_block, ssz_tagged_signed_beacon_block_arc,
 };
-pub use signed_beacon_block_header::{SignedBeaconBlockHeader, SignedBeaconBlockHeaderIzar};
+pub use signed_beacon_block_header::{
+    SignedBeaconBlockHeader, SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderIzar,
+    SignedBeaconBlockHeaderRef,
+};

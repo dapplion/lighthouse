@@ -1516,7 +1516,9 @@ fn build_data_columns_from_blobs<E: EthSpec>(
                 kzg_commitments_inclusion_proof,
                 block
                     .signed_block_header()
-                    .map_err(|e| format!("Failed to compute signed block header: {e:?}"))?,
+                    .as_base()
+                    .map_err(|e| format!("Failed to compute signed block header: {e:?}"))?
+                    .clone(),
                 blob_cells_and_proofs_vec,
                 spec,
             )

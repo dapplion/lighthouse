@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use bls::{PublicKey, Signature};
 use context_deserialize::context_deserialize;
 use serde::{Deserialize, Serialize};
 use ssz_derive::{Decode, Encode};
+use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 use xmss::XmssSignature;
 
@@ -9,29 +12,56 @@ use crate::{
     block::BeaconBlockHeader,
     core::{ChainSpec, Domain, EthSpec, Hash256, SignedRoot},
     fork::{Fork, ForkName},
+    state::BeaconStateError,
 };
 
 /// A signed header of a `BeaconBlock`.
 ///
 /// Spec v0.12.1
+#[superstruct(
+    variants(Base, Izar),
+    variant_attributes(
+        derive(
+            Debug,
+            Clone,
+            PartialEq,
+            Eq,
+            Hash,
+            Serialize,
+            Deserialize,
+            Encode,
+            Decode,
+            TreeHash,
+        ),
+        context_deserialize(ForkName),
+        cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary)),
+    ),
+    cast_error(
+        ty = "BeaconStateError",
+        expr = "BeaconStateError::IncorrectStateVariant"
+    ),
+    partial_getter_error(
+        ty = "BeaconStateError",
+        expr = "BeaconStateError::IncorrectStateVariant"
+    )
+)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Encode, Decode, TreeHash)]
-#[context_deserialize(ForkName)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Encode, TreeHash)]
+#[serde(untagged)]
+#[tree_hash(enum_behaviour = "transparent")]
+#[ssz(enum_behaviour = "transparent")]
 pub struct SignedBeaconBlockHeader {
     pub message: BeaconBlockHeader,
+    #[superstruct(only(Base))]
     pub signature: Signature,
+    /// [Modified in Izar:EIP8530]
+    ///
+    /// In an `Arc`, as in `SignedBeaconBlockIzar`.
+    #[superstruct(only(Izar), partial_getter(rename = "signature_izar"))]
+    pub signature: Arc<XmssSignature>,
 }
 
-/// [Modified in Izar:EIP8530]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Encode, Decode, TreeHash)]
-#[context_deserialize(ForkName)]
-pub struct SignedBeaconBlockHeaderIzar {
-    pub message: BeaconBlockHeader,
-    pub signature: XmssSignature,
-}
-
-impl SignedBeaconBlockHeader {
+impl SignedBeaconBlockHeaderBase {
     /// Verify that this block header was signed by `pubkey`.
     pub fn verify_signature<E: EthSpec>(
         &self,
@@ -57,7 +87,7 @@ impl SignedBeaconBlockHeader {
 mod tests {
     use super::*;
 
-    ssz_and_tree_hash_tests!(SignedBeaconBlockHeader);
+    ssz_and_tree_hash_tests!(SignedBeaconBlockHeaderBase);
 
     mod izar {
         use super::*;

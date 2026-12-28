@@ -4276,7 +4276,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 // TODO(gloas) different gossip checks in gloas
                 // https://github.com/ethereum/consensus-specs/blob/81458afc6aad6985c533785c8d2860d87a993241/specs/gloas/p2p-interface.md?plain=1#L385
                 if let DataColumnSidecar::Fulu(c) = data_column.as_data_column() {
-                    slasher.accept_block_header(c.signed_block_header.clone());
+                    slasher.accept_block_header(c.signed_block_header.clone().into());
                 }
             }
         }
@@ -4326,7 +4326,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 )
                 .map_err(|e| BlockError::BeaconChainError(Box::new(e.into())))?;
             if let Some(slasher) = self.slasher.as_ref() {
-                slasher.accept_block_header(header);
+                slasher.accept_block_header(header.into());
             }
         }
         Ok(())
@@ -4483,7 +4483,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 )
                 .map_err(|e| BlockError::BeaconChainError(Box::new(e.into())))?;
             if let Some(slasher) = self.slasher.as_ref() {
-                slasher.accept_block_header(header.clone());
+                slasher.accept_block_header(header.clone().into());
             }
         }
         Ok(())

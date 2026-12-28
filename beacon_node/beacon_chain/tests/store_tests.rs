@@ -60,8 +60,8 @@ use std::time::Duration;
 use store::database::interface::BeaconNodeBackend;
 use store::invariants::InvariantViolation;
 use store::metadata::{
-    BLOB_INFO_KEY, BlobInfo, CURRENT_SCHEMA_VERSION, DATA_COLUMN_INFO_KEY, DATA_INFO_KEY,
-    DataColumnInfo, DataInfo, STATE_UPPER_LIMIT_NO_RETAIN, SchemaVersion,
+    AnchorInfo, BLOB_INFO_KEY, BlobInfo, CURRENT_SCHEMA_VERSION, DATA_COLUMN_INFO_KEY,
+    DATA_INFO_KEY, DataColumnInfo, DataInfo, STATE_UPPER_LIMIT_NO_RETAIN, SchemaVersion,
 };
 use store::{
     DBColumn, HotColdDB, StoreConfig, StoreOp,
@@ -2260,19 +2260,64 @@ async fn izar_is_refused_with_explicit_errors() {
         panic!("Izar block production must not succeed");
     };
 
-    let mut block = BeaconBlockIzar::empty(&harness.spec);
-    block.slot = izar_slot;
-    let block = SignedBeaconBlock::with_empty_signature(BeaconBlock::Izar(block));
-    let block_error = harness
+    let block = harness.make_unsigned_izar_block();
+    let block_root = block.canonical_root();
+    let range_sync_block = RangeSyncBlock::new_gloas(block_root, block.clone(), None).unwrap();
+    let gossip_error = harness
         .chain
-        .verify_block_for_gossip(Arc::new(block))
+        .verify_block_for_gossip(block.clone())
         .await
         .err()
         .unwrap()
         .into_block_error();
-    let BlockError::BeaconChainError(block_error) = block_error else {
-        panic!("unexpected block error {block_error:?}");
-    };
+    let lookup_error = harness
+        .chain
+        .process_block(
+            block_root,
+            LookupBlock::new(block_root, block),
+            NotifyExecutionLayer::Yes,
+            BlockImportSource::Lookup,
+            || Ok(()),
+        )
+        .await
+        .unwrap_err();
+    let segment_error = harness
+        .chain
+        .process_chain_segment(vec![range_sync_block.clone()], NotifyExecutionLayer::Yes)
+        .await
+        .into_block_error()
+        .unwrap_err();
+    let missing_keys = "MissingForIzar(\"validator XMSS keys\")";
+    for error in [gossip_error, lookup_error, segment_error] {
+        // The variant for which a peer gets no penalty.
+        let BlockError::BeaconChainError(error) = error else {
+            panic!("unexpected block error {error:?}");
+        };
+        assert!(format!("{error:?}").contains(missing_keys), "{error:?}");
+    }
+
+    // Backfill, with the Izar block as the parent of the oldest known block.
+    let anchor_info = harness.chain.store.get_anchor_info();
+    harness
+        .chain
+        .store
+        .compare_and_set_anchor_info_with_write(
+            anchor_info.clone(),
+            AnchorInfo {
+                oldest_block_slot: izar_slot + 1,
+                oldest_block_parent: block_root,
+                ..anchor_info
+            },
+        )
+        .unwrap();
+    let backfill_error = harness
+        .chain
+        .import_historical_block_batch(vec![range_sync_block])
+        .unwrap_err();
+    assert!(
+        format!("{backfill_error:?}").contains(missing_keys),
+        "{backfill_error:?}"
+    );
 
     // An attestation with a BLS signature, as before Izar.
     let attestation = SingleAttestation {
@@ -2293,11 +2338,11 @@ async fn izar_is_refused_with_explicit_errors() {
         panic!("unexpected attestation error {attestation_error:?}");
     };
 
-    for error in [block_error, attestation_error] {
-        let BeaconChainError::BeaconStateError(BeaconStateError::MissingForIzar(_)) = *error else {
-            panic!("unexpected error {error:?}");
-        };
-    }
+    let BeaconChainError::BeaconStateError(BeaconStateError::MissingForIzar(_)) =
+        *attestation_error
+    else {
+        panic!("unexpected error {attestation_error:?}");
+    };
 }
 
 // Ensure blocks from abandoned forks are pruned from the Hot DB

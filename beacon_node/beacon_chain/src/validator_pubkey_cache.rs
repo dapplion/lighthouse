@@ -801,8 +801,7 @@ mod test {
             assert_eq!(cache_len(), num_initial);
 
             // The signed header is what gets verified for blob and data column sidecars.
-            verify_header_signature::<T, BlockError>(&chain, &block.signed_block_header().unwrap())
-                .unwrap();
+            verify_header_signature::<T, BlockError>(&chain, &block.signed_block_header()).unwrap();
             chain.verify_block_for_gossip(block).await.unwrap();
 
             // Importing the block updates the cache, because the block's state has finalized the

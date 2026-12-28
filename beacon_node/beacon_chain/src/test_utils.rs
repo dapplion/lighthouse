@@ -1806,6 +1806,30 @@ where
             .unwrap()
     }
 
+    /// Makes an Izar block for the current slot on top of the head. It is correct up to its proposer
+    /// signature, which is empty.
+    pub fn make_unsigned_izar_block(&self) -> Arc<SignedBeaconBlock<E>> {
+        let (mut state, state_root) = self.get_current_state_and_root();
+        let slot = self.get_current_slot();
+        complete_state_advance(&mut state, Some(state_root), slot, None, &self.spec)
+            .expect("should advance state");
+
+        let mut block = BeaconBlockIzar::empty(&self.spec);
+        block.slot = slot;
+        block.proposer_index = state.get_beacon_proposer_index(slot, &self.spec).unwrap() as u64;
+        block.parent_root = self.head_block_root();
+        let bid = &mut Arc::make_mut(&mut block.body.signed_execution_payload_bid).message;
+        bid.parent_block_root = block.parent_root;
+        bid.parent_block_hash = self
+            .chain
+            .head_beacon_block()
+            .payload_bid_block_hash()
+            .unwrap();
+        Arc::new(SignedBeaconBlock::with_empty_signature(BeaconBlock::Izar(
+            block,
+        )))
+    }
+
     /// Build a Bellatrix block with the given execution payload, compute the
     /// correct state root, sign it, and import it into the chain.
     ///
@@ -4561,7 +4585,7 @@ pub fn generate_rand_block_and_blobs<E: EthSpec>(
             blob: blob.clone(),
             kzg_commitment,
             kzg_proof,
-            signed_block_header: block.signed_block_header().unwrap(),
+            signed_block_header: block.signed_block_header().as_base().unwrap().clone(),
             kzg_commitment_inclusion_proof: block
                 .message()
                 .body()
@@ -4607,7 +4631,7 @@ pub fn generate_data_column_sidecars_from_block<E: EthSpec>(
             return vec![];
         }
         let num_blobs = kzg_commitments.len();
-        let signed_block_header = block.signed_block_header().unwrap();
+        let signed_block_header = block.signed_block_header().as_base().unwrap().clone();
         let template_data_columns =
             RuntimeVariableList::<DataColumnSidecarGloas<E>>::from_ssz_bytes(
                 TEST_DATA_COLUMN_SIDECARS_GLOAS_SSZ,
@@ -4650,7 +4674,7 @@ pub fn generate_data_column_sidecars_from_block<E: EthSpec>(
             .body()
             .kzg_commitments_merkle_proof()
             .unwrap();
-        let signed_block_header = block.signed_block_header().unwrap();
+        let signed_block_header = block.signed_block_header().as_base().unwrap().clone();
 
         // load the precomputed column sidecar to avoid computing them for every block in the tests.
         let template_data_columns =

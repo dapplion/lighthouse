@@ -303,7 +303,7 @@ mod ssz_static {
         SszStaticWithSpecHandler,
         SignedBeaconBlock<_>
     );
-    ssz_static_test!(signed_beacon_block_header, SignedBeaconBlockHeader);
+    ssz_static_test!(signed_beacon_block_header, SignedBeaconBlockHeaderBase);
     ssz_static_test!(signed_voluntary_exit, SignedVoluntaryExit);
     ssz_static_test!(signing_data, SigningData);
     ssz_static_test!(validator, Validator);

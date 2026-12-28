@@ -11,8 +11,8 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use types::data::BlobIdentifier;
 use types::{
-    BeaconBlockRef, BeaconState, BeaconStateError, BlindedPayload, Epoch, EthSpec, Hash256,
-    SignedBeaconBlock, SignedBeaconBlockHeader, Slot,
+    BeaconBlockRef, BeaconState, BlindedPayload, Epoch, EthSpec, Hash256, SignedBeaconBlock,
+    SignedBeaconBlockHeader, Slot,
 };
 
 /// A wrapper around a `SignedBeaconBlock`. This varaint is constructed
@@ -367,7 +367,7 @@ pub trait AsBlock<E: EthSpec> {
     fn epoch(&self) -> Epoch;
     fn parent_root(&self) -> Hash256;
     fn state_root(&self) -> Hash256;
-    fn signed_block_header(&self) -> Result<SignedBeaconBlockHeader, BeaconStateError>;
+    fn signed_block_header(&self) -> SignedBeaconBlockHeader;
     fn message(&self) -> BeaconBlockRef<'_, E>;
     fn as_block(&self) -> &SignedBeaconBlock<E>;
     fn block_cloned(&self) -> Arc<SignedBeaconBlock<E>>;
@@ -391,7 +391,7 @@ impl<E: EthSpec> AsBlock<E> for Arc<SignedBeaconBlock<E>> {
         SignedBeaconBlock::state_root(self)
     }
 
-    fn signed_block_header(&self) -> Result<SignedBeaconBlockHeader, BeaconStateError> {
+    fn signed_block_header(&self) -> SignedBeaconBlockHeader {
         SignedBeaconBlock::signed_block_header(self)
     }
 
@@ -425,7 +425,7 @@ impl<E: EthSpec> AsBlock<E> for MaybeAvailableBlock<E> {
     fn state_root(&self) -> Hash256 {
         self.as_block().state_root()
     }
-    fn signed_block_header(&self) -> Result<SignedBeaconBlockHeader, BeaconStateError> {
+    fn signed_block_header(&self) -> SignedBeaconBlockHeader {
         self.as_block().signed_block_header()
     }
     fn message(&self) -> BeaconBlockRef<'_, E> {
@@ -468,7 +468,7 @@ impl<E: EthSpec> AsBlock<E> for AvailableBlock<E> {
         self.block().state_root()
     }
 
-    fn signed_block_header(&self) -> Result<SignedBeaconBlockHeader, BeaconStateError> {
+    fn signed_block_header(&self) -> SignedBeaconBlockHeader {
         self.block().signed_block_header()
     }
 
@@ -502,7 +502,7 @@ impl<E: EthSpec> AsBlock<E> for RangeSyncBlock<E> {
     fn state_root(&self) -> Hash256 {
         self.as_block().state_root()
     }
-    fn signed_block_header(&self) -> Result<SignedBeaconBlockHeader, BeaconStateError> {
+    fn signed_block_header(&self) -> SignedBeaconBlockHeader {
         self.as_block().signed_block_header()
     }
     fn message(&self) -> BeaconBlockRef<'_, E> {
@@ -532,7 +532,7 @@ impl<E: EthSpec> AsBlock<E> for LookupBlock<E> {
     fn state_root(&self) -> Hash256 {
         self.block().state_root()
     }
-    fn signed_block_header(&self) -> Result<SignedBeaconBlockHeader, BeaconStateError> {
+    fn signed_block_header(&self) -> SignedBeaconBlockHeader {
         self.block().signed_block_header()
     }
     fn message(&self) -> BeaconBlockRef<'_, E> {

@@ -4,7 +4,7 @@ use ssz_derive::{Decode, Encode};
 use tree_hash_derive::TreeHash;
 
 use crate::{
-    block::{SignedBeaconBlockHeader, SignedBeaconBlockHeaderIzar},
+    block::{SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderIzar},
     fork::ForkName,
 };
 
@@ -15,8 +15,8 @@ use crate::{
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize, Deserialize, Encode, Decode, TreeHash)]
 #[context_deserialize(ForkName)]
 pub struct ProposerSlashing {
-    pub signed_header_1: SignedBeaconBlockHeader,
-    pub signed_header_2: SignedBeaconBlockHeader,
+    pub signed_header_1: SignedBeaconBlockHeaderBase,
+    pub signed_header_2: SignedBeaconBlockHeaderBase,
 }
 
 /// [Modified in Izar:EIP8530]

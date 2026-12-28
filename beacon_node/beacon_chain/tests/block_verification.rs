@@ -381,7 +381,11 @@ fn update_blob_signed_header<E: EthSpec>(
             blob: old_blob_sidecar.blob.clone(),
             kzg_commitment: old_blob_sidecar.kzg_commitment,
             kzg_proof: old_blob_sidecar.kzg_proof,
-            signed_block_header: signed_block.signed_block_header().unwrap(),
+            signed_block_header: signed_block
+                .signed_block_header()
+                .as_base()
+                .unwrap()
+                .clone(),
             kzg_commitment_inclusion_proof: signed_block
                 .message()
                 .body()
@@ -405,7 +409,11 @@ fn update_data_column_signed_header<E: EthSpec>(
                     column: old_sidecar.column.clone(),
                     kzg_commitments: old_sidecar.kzg_commitments.clone(),
                     kzg_proofs: old_sidecar.kzg_proofs.clone(),
-                    signed_block_header: signed_block.signed_block_header().unwrap(),
+                    signed_block_header: signed_block
+                        .signed_block_header()
+                        .as_base()
+                        .unwrap()
+                        .clone(),
                     kzg_commitments_inclusion_proof: signed_block
                         .message()
                         .body()
@@ -932,11 +940,11 @@ async fn invalid_signature_proposer_slashing() {
             .clone()
             .deconstruct();
         let proposer_slashing = ProposerSlashing {
-            signed_header_1: SignedBeaconBlockHeader {
+            signed_header_1: SignedBeaconBlockHeaderBase {
                 message: block.block_header(),
                 signature: junk_signature(),
             },
-            signed_header_2: SignedBeaconBlockHeader {
+            signed_header_2: SignedBeaconBlockHeaderBase {
                 message: block.block_header(),
                 signature: junk_signature(),
             },
