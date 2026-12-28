@@ -99,6 +99,8 @@ pub enum BeaconStateError {
     IncorrectStateVariant,
     /// [New in Izar] Izar is not supported here yet, because this part is missing.
     MissingForIzar(&'static str),
+    /// A block of this fork was given a BLS signature instead of XMSS, or the other way around.
+    WrongBlockSignatureType(ForkName),
     EpochOutOfBounds,
     SlotOutOfBounds,
     UnknownValidator(usize),

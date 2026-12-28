@@ -174,7 +174,9 @@ where
     };
 
     Ok(SignatureSet::single_pubkey(
-        signed_block.signature(),
+        signed_block
+            .signature()
+            .map_err(|_| Error::from(BeaconStateError::MissingForIzar("validator XMSS keys")))?,
         get_pubkey(proposer_index as usize).ok_or(Error::ValidatorUnknown(proposer_index))?,
         message,
     ))

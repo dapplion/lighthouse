@@ -1985,7 +1985,6 @@ mod test {
         AttestationStrategy, BeaconChainHarness, BlockStrategy, EphemeralHarnessType, NumBlobs,
         fork_name_from_env, generate_rand_block_and_data_columns, test_spec,
     };
-    use bls::Signature;
     use eth2::types::BlobsBundle;
     use execution_layer::test_utils::generate_blobs;
     use kzg::KzgProof;
@@ -2366,7 +2365,7 @@ mod test {
                 column: vec![].try_into().unwrap(),
                 kzg_commitments: commitments.try_into().unwrap(),
                 kzg_proofs: vec![].try_into().unwrap(),
-                signed_block_header: block.signed_block_header(),
+                signed_block_header: block.signed_block_header().unwrap(),
                 kzg_commitments_inclusion_proof: block
                     .message()
                     .body()
@@ -2842,7 +2841,7 @@ mod test {
         bid.blob_kzg_commitments = ProgressiveVariableList::new(commitments).unwrap();
         harness.chain.pending_payload_cache.insert_block(
             block_root,
-            Arc::new(SignedBeaconBlock::from_block(block, Signature::empty())),
+            Arc::new(SignedBeaconBlock::with_empty_signature(block)),
             BlockImportSource::Gossip,
         );
     }

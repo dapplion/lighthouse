@@ -165,6 +165,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlock<E, Payload> {
         // SSZ-identical, trying Heze first would mis-tag every Gloas block as Heze.
         BeaconBlockGloas::from_ssz_bytes(bytes)
             .map(BeaconBlock::Gloas)
+            .or_else(|_| BeaconBlockIzar::from_ssz_bytes(bytes).map(BeaconBlock::Izar))
             .or_else(|_| BeaconBlockFulu::from_ssz_bytes(bytes).map(BeaconBlock::Fulu))
             .or_else(|_| BeaconBlockElectra::from_ssz_bytes(bytes).map(BeaconBlock::Electra))
             .or_else(|_| BeaconBlockDeneb::from_ssz_bytes(bytes).map(BeaconBlock::Deneb))
@@ -215,13 +216,15 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlock<E, Payload> {
     }
 
     /// Signs `self`, producing a `SignedBeaconBlock`.
+    ///
+    /// Returns an error for an Izar block, which needs an XMSS signature.
     pub fn sign(
         self,
         secret_key: &SecretKey,
         fork: &Fork,
         genesis_validators_root: Hash256,
         spec: &ChainSpec,
-    ) -> SignedBeaconBlock<E, Payload> {
+    ) -> Result<SignedBeaconBlock<E, Payload>, BeaconStateError> {
         let domain = spec.get_domain(
             self.epoch(),
             Domain::BeaconProposer,

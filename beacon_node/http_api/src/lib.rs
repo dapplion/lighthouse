@@ -319,6 +319,18 @@ pub fn tracing_logging() -> warp::filters::log::Log<impl Fn(warp::filters::log::
     })
 }
 
+/// `BlockHeaderAndSignature` has a BLS signature, so it cannot hold the header of an Izar block yet.
+fn header_signature<E: EthSpec, Payload: types::AbstractExecPayload<E>>(
+    block: &types::SignedBeaconBlock<E, Payload>,
+) -> Result<bls::SignatureBytes, warp::Rejection> {
+    let signature = block.signature().map_err(|_| {
+        warp_utils::reject::custom_server_error(
+            "headers of Izar blocks need a response type with an XMSS signature".to_string(),
+        )
+    })?;
+    Ok(signature.clone().into())
+}
+
 /// Whether the node has nothing able to tell it a payload is valid.
 async fn is_el_offline<T: BeaconChainTypes>(chain: &BeaconChain<T>) -> bool {
     match &chain.execution_layer {
@@ -782,7 +794,7 @@ pub async fn serve<T: BeaconChainTypes>(
                         canonical: true,
                         header: api_types::BlockHeaderAndSignature {
                             message: block.message().block_header(),
-                            signature: block.signature().clone().into(),
+                            signature: header_signature(&block)?,
                         },
                     };
 
@@ -826,7 +838,7 @@ pub async fn serve<T: BeaconChainTypes>(
                         canonical,
                         header: api_types::BlockHeaderAndSignature {
                             message: block.message().block_header(),
-                            signature: block.signature().clone().into(),
+                            signature: header_signature(&block)?,
                         },
                     };
 
