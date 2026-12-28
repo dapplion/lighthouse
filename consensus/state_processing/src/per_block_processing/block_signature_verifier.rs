@@ -229,7 +229,7 @@ where
     ) -> Result<()> {
         self.sets
             .sets
-            .reserve(block.message().body().proposer_slashings_len() * 2);
+            .reserve(block.message().body().proposer_slashings().len() * 2);
 
         block
             .message()
@@ -298,9 +298,7 @@ where
                 self.sets.push(indexed_attestation_signature_set(
                     self.state,
                     self.get_pubkey.clone(),
-                    attestation
-                        .signature()
-                        .map_err(|_| BeaconStateError::MissingForIzar("validator XMSS keys"))?,
+                    attestation.signature(),
                     indexed_attestation,
                     self.spec,
                 )?);

@@ -1851,9 +1851,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         .committee_index()
                         .ok_or(Error::AttestationCommitteeIndexNotSet)?,
                 ),
-            AttestationRef::Izar(_) => {
-                Err(BeaconStateError::MissingForIzar("attesting sets").into())
-            }
+            // Izar has no aggregates.
+            AttestationRef::Izar(_) => Ok(None),
         }
     }
 
@@ -6603,8 +6602,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             }
         };
 
-        // The block is not signed here, that is the task of a validator client.
-        let block = SignedBeaconBlock::with_empty_signature(inner_block);
+        let block = SignedBeaconBlock::from_block(
+            inner_block,
+            // The block is not signed here, that is the task of a validator client.
+            Signature::empty(),
+        );
 
         let block_size = block.ssz_bytes_len();
         debug!(%block_size, "Produced block on state");

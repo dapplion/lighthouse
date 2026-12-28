@@ -350,7 +350,7 @@ fn update_parent_roots(snapshots: &mut [SegmentSnapshot], blobs: &mut [Option<Da
         if let (Some(child), Some(child_blobs)) = (snapshots.get_mut(i + 1), blobs.get_mut(i + 1)) {
             let (mut block, signature) = child.beacon_block.as_ref().clone().deconstruct();
             *block.parent_root_mut() = root;
-            let new_child = Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+            let new_child = Arc::new(SignedBeaconBlock::from_block(block, signature));
             if let Some(data_sidecars) = child_blobs {
                 match data_sidecars {
                     DataSidecars::Blobs(blobs) => {
@@ -554,7 +554,7 @@ async fn chain_segment_non_linear_parent_roots() {
     let (mut block, signature) = blocks[3].as_block().clone().deconstruct();
     *block.parent_root_mut() = Hash256::zero();
 
-    let mutated_block = Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+    let mutated_block = Arc::new(SignedBeaconBlock::from_block(block, signature));
     blocks[3] = if mutated_block.fork_name_unchecked().gloas_enabled() {
         // Fine to pass None to the envelope here because this is testing non linear parent roots and not envelope
         RangeSyncBlock::new_gloas(mutated_block.canonical_root(), mutated_block, None).unwrap()
@@ -600,7 +600,7 @@ async fn chain_segment_non_linear_slots() {
             .collect();
     let (mut block, signature) = blocks[3].as_block().clone().deconstruct();
     *block.slot_mut() = Slot::new(0);
-    let mutated_block = Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+    let mutated_block = Arc::new(SignedBeaconBlock::from_block(block, signature));
     blocks[3] = if mutated_block.fork_name_unchecked().gloas_enabled() {
         // Fine to pass None to the envelope here because this is testing non linear slots and not envelope
         RangeSyncBlock::new_gloas(mutated_block.canonical_root(), mutated_block, None).unwrap()
@@ -636,7 +636,7 @@ async fn chain_segment_non_linear_slots() {
             .collect();
     let (mut block, signature) = blocks[3].as_block().clone().deconstruct();
     *block.slot_mut() = blocks[2].slot();
-    let mutated_block = Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+    let mutated_block = Arc::new(SignedBeaconBlock::from_block(block, signature));
     blocks[3] = if mutated_block.fork_name_unchecked().gloas_enabled() {
         // Fine to pass None to the envelope here because this is testing non linear slots and not envelope
         RangeSyncBlock::new_gloas(mutated_block.canonical_root(), mutated_block, None).unwrap()
@@ -803,8 +803,10 @@ async fn invalid_signature_gossip_block() {
             .as_ref()
             .clone()
             .deconstruct();
-        snapshots[block_index].beacon_block =
-            Arc::new(SignedBeaconBlock::from_block(block.clone(), junk_signature()).unwrap());
+        snapshots[block_index].beacon_block = Arc::new(SignedBeaconBlock::from_block(
+            block.clone(),
+            junk_signature(),
+        ));
         // Import all the ancestors before the `block_index` block.
         let ancestor_blocks = chain_segment
             .iter()
@@ -825,7 +827,7 @@ async fn invalid_signature_gossip_block() {
             .await
             .into_block_error()
             .expect("should import all blocks prior to the one being tested");
-        let signed_block = SignedBeaconBlock::from_block(block, junk_signature()).unwrap();
+        let signed_block = SignedBeaconBlock::from_block(block, junk_signature());
         let block_root = signed_block.canonical_root();
         let lookup_block = LookupBlock::new(block_root, Arc::new(signed_block));
         let process_res = harness
@@ -862,8 +864,10 @@ async fn invalid_signature_block_proposal() {
             .as_ref()
             .clone()
             .deconstruct();
-        snapshots[block_index].beacon_block =
-            Arc::new(SignedBeaconBlock::from_block(block.clone(), junk_signature()).unwrap());
+        snapshots[block_index].beacon_block = Arc::new(SignedBeaconBlock::from_block(
+            block.clone(),
+            junk_signature(),
+        ));
         let blocks: Vec<RangeSyncBlock<E>> = snapshots
             .iter()
             .zip(chain_segment_blobs.iter())
@@ -907,7 +911,7 @@ async fn invalid_signature_randao_reveal() {
             .deconstruct();
         *block.body_mut().randao_reveal_mut().unwrap() = junk_signature();
         snapshots[block_index].beacon_block =
-            Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+            Arc::new(SignedBeaconBlock::from_block(block, signature));
         update_envelope_block_root(&mut snapshots[block_index]);
         update_parent_roots(&mut snapshots, &mut chain_segment_blobs);
         update_proposal_signatures(&mut snapshots, &harness);
@@ -950,7 +954,7 @@ async fn invalid_signature_proposer_slashing() {
             .proposer_slashings_push(proposer_slashing.into())
             .expect("should update proposer slashing");
         snapshots[block_index].beacon_block =
-            Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+            Arc::new(SignedBeaconBlock::from_block(block, signature));
         update_envelope_block_root(&mut snapshots[block_index]);
         update_parent_roots(&mut snapshots, &mut chain_segment_blobs);
         update_proposal_signatures(&mut snapshots, &harness);
@@ -1101,7 +1105,7 @@ async fn invalid_signature_attester_slashing() {
             }
         }
         snapshots[block_index].beacon_block =
-            Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+            Arc::new(SignedBeaconBlock::from_block(block, signature));
         update_envelope_block_root(&mut snapshots[block_index]);
         update_parent_roots(&mut snapshots, &mut chain_segment_blobs);
         update_proposal_signatures(&mut snapshots, &harness);
@@ -1137,7 +1141,7 @@ async fn invalid_signature_attestation() {
 
         if block.body().attestations_len() > 0 {
             snapshots[block_index].beacon_block =
-                Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+                Arc::new(SignedBeaconBlock::from_block(block, signature));
             update_envelope_block_root(&mut snapshots[block_index]);
             update_parent_roots(&mut snapshots, &mut chain_segment_blobs);
             update_proposal_signatures(&mut snapshots, &harness);
@@ -1198,7 +1202,7 @@ async fn invalid_signature_deposit() {
             .deposits_push(deposit)
             .expect("should update deposit");
         snapshots[block_index].beacon_block =
-            Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+            Arc::new(SignedBeaconBlock::from_block(block, signature));
         update_envelope_block_root(&mut snapshots[block_index]);
         update_parent_roots(&mut snapshots, &mut chain_segment_blobs);
         update_proposal_signatures(&mut snapshots, &harness);
@@ -1252,7 +1256,7 @@ async fn invalid_signature_exit() {
             })
             .expect("should update deposit");
         snapshots[block_index].beacon_block =
-            Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap());
+            Arc::new(SignedBeaconBlock::from_block(block, signature));
         update_envelope_block_root(&mut snapshots[block_index]);
         update_parent_roots(&mut snapshots, &mut chain_segment_blobs);
         update_proposal_signatures(&mut snapshots, &harness);
@@ -1370,7 +1374,7 @@ async fn block_gossip_verification() {
     *block.slot_mut() = expected_block_slot;
     assert!(
         matches!(
-            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap())).await).into_block_error(),
+            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature))).await).into_block_error(),
             BlockError::FutureSlot {
                 present_slot,
                 block_slot,
@@ -1404,7 +1408,7 @@ async fn block_gossip_verification() {
     *block.slot_mut() = expected_finalized_slot;
     assert!(
         matches!(
-            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap())).await).into_block_error(),
+            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature))).await).into_block_error(),
             BlockError::WouldRevertFinalizedSlot {
                 block_slot,
                 finalized_slot,
@@ -1434,9 +1438,10 @@ async fn block_gossip_verification() {
             unwrap_err(
                 harness
                     .chain
-                    .verify_block_for_gossip(Arc::new(
-                        SignedBeaconBlock::from_block(block, junk_signature()).unwrap()
-                    ),)
+                    .verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(
+                        block,
+                        junk_signature()
+                    )),)
                     .await
             )
             .into_block_error(),
@@ -1462,7 +1467,7 @@ async fn block_gossip_verification() {
     *block.parent_root_mut() = parent_root;
     assert!(
         matches!(
-            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap())).await).into_block_error(),
+            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature))).await).into_block_error(),
             BlockError::ParentUnknown {parent_root: p, ..}
             if p == parent_root
         ),
@@ -1488,7 +1493,7 @@ async fn block_gossip_verification() {
     *block.parent_root_mut() = parent_root;
     assert!(
         matches!(
-            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap())).await).into_block_error(),
+            unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature))).await).into_block_error(),
             BlockError::NotFinalizedDescendant { block_parent_root }
             if block_parent_root == parent_root
         ),
@@ -1603,7 +1608,7 @@ async fn block_gossip_verification() {
             .unwrap();
         assert!(
             matches!(
-                unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature).unwrap())).await).into_block_error(),
+                unwrap_err(harness.chain.verify_block_for_gossip(Arc::new(SignedBeaconBlock::from_block(block, signature))).await).into_block_error(),
                 BlockError::InvalidBlobCount {
                     max_blobs_at_epoch,
                     block,
@@ -2819,8 +2824,7 @@ async fn filter_chain_segment_keeps_checkpoint_gloas_block_by_split_root() {
 
     let (mut block_message, signature) = block.deconstruct();
     *block_message.parent_root_mut() = Hash256::repeat_byte(0x42);
-    let checkpoint_block =
-        Arc::new(SignedBeaconBlock::from_block(block_message, signature).unwrap());
+    let checkpoint_block = Arc::new(SignedBeaconBlock::from_block(block_message, signature));
     let checkpoint_root = checkpoint_block.canonical_root();
 
     assert!(checkpoint_block.slot() <= finalized_slot);

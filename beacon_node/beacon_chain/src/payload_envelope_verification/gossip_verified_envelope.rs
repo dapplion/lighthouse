@@ -750,7 +750,7 @@ mod tests {
                 _phantom: PhantomData,
             },
         });
-        SignedBeaconBlock::with_empty_signature(block)
+        SignedBeaconBlock::from_block(block, Signature::empty())
     }
 
     fn make_bid(builder_index: u64, block_hash: ExecutionBlockHash) -> ExecutionPayloadBid<E> {

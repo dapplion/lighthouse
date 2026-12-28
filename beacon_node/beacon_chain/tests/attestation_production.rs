@@ -357,7 +357,7 @@ async fn produces_attestations() {
             let data = attestation.data();
 
             assert_eq!(
-                attestation.signature().unwrap(),
+                attestation.signature_bls().unwrap(),
                 &AggregateSignature::infinity(),
                 "bad signature"
             );

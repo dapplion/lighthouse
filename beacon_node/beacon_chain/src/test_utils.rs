@@ -2909,7 +2909,7 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                if let Ok(signature) = attestation.signature_mut() {
+                if let Ok(signature) = attestation.signature_bls_mut() {
                     signature.add_assign(&sk.sign(message));
                 }
             }
@@ -3021,7 +3021,7 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                if let Ok(signature) = attestation.signature_mut() {
+                if let Ok(signature) = attestation.signature_bls_mut() {
                     signature.add_assign(&sk.sign(message));
                 }
             }
@@ -4484,7 +4484,7 @@ pub fn generate_rand_block_and_blobs<E: EthSpec>(
 ) -> arbitrary::Result<(SignedBeaconBlock<E, FullPayload<E>>, Vec<BlobSidecar<E>>)> {
     let inner = map_fork_name!(fork_name, BeaconBlock, <_>::arbitrary(&mut *u)?);
 
-    let mut block = SignedBeaconBlock::from_block(inner, Signature::arbitrary(&mut *u)?).unwrap();
+    let mut block = SignedBeaconBlock::from_block(inner, Signature::arbitrary(&mut *u)?);
     let mut blob_sidecars = vec![];
 
     let bundle = match block {

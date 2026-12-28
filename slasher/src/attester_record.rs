@@ -90,7 +90,7 @@ struct IndexedAttestationHeader<E: EthSpec> {
 impl<E: EthSpec> From<IndexedAttestation<E>> for AttesterRecord {
     fn from(indexed_attestation: IndexedAttestation<E>) -> AttesterRecord {
         let attestation_data_hash = indexed_attestation.data().tree_hash_root();
-        let indexed_attestation_hash = match indexed_attestation.signature() {
+        let indexed_attestation_hash = match indexed_attestation.signature_bls() {
             Ok(signature) => IndexedAttestationHeader::<E> {
                 attesting_indices: VariableList::new(
                     indexed_attestation.attesting_indices_to_vec(),

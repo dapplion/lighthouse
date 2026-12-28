@@ -8,10 +8,10 @@ use std::borrow::Cow;
 use tree_hash::TreeHash;
 use typenum::Unsigned;
 use types::{
-    AbstractExecPayload, AttesterSlashingRef, BeaconBlockRef, BeaconState, BeaconStateError,
-    BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256, InconsistentFork,
-    IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation, ProposerSlashingRef,
-    SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
+    AbstractExecPayload, AttestationSignatureRef, AttesterSlashingRef, BeaconBlockRef, BeaconState,
+    BeaconStateError, BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256,
+    InconsistentFork, IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation,
+    ProposerSlashingRef, SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
     SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBidRef,
     SignedProposerPreferences, SignedRoot, SignedVoluntaryExit, SigningData, Slot, SyncAggregate,
     SyncAggregatorSelectionData, consts::gloas::BUILDER_INDEX_SELF_BUILD,
@@ -299,11 +299,22 @@ fn block_header_signature_set<'a, E: EthSpec>(
     SignatureSet::single_pubkey(&signed_header.signature, pubkey, message)
 }
 
+fn bls_signature<E: EthSpec>(
+    signature: AttestationSignatureRef<'_, E>,
+) -> Result<&AggregateSignature> {
+    match signature {
+        AttestationSignatureRef::Bls(signature) => Ok(signature),
+        AttestationSignatureRef::Xmss(_) => {
+            Err(BeaconStateError::MissingForIzar("validator XMSS keys").into())
+        }
+    }
+}
+
 /// Returns the signature set for the given `indexed_attestation`.
 pub fn indexed_attestation_signature_set<'a, 'b, E, F>(
     state: &'a BeaconState<E>,
     get_pubkey: F,
-    signature: &'a AggregateSignature,
+    signature: AttestationSignatureRef<'a, E>,
     indexed_attestation: IndexedAttestationRef<'b, E>,
     spec: &'a ChainSpec,
 ) -> Result<SignatureSet<'a>>
@@ -311,6 +322,7 @@ where
     E: EthSpec,
     F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
 {
+    let signature = bls_signature(signature)?;
     let mut pubkeys = Vec::with_capacity(indexed_attestation.attesting_indices_len());
     for &validator_idx in indexed_attestation.attesting_indices_iter() {
         pubkeys.push(
@@ -334,7 +346,7 @@ where
 /// instead of from the state.
 pub fn indexed_attestation_signature_set_from_pubkeys<'a, 'b, E, F>(
     get_pubkey: F,
-    signature: &'a AggregateSignature,
+    signature: AttestationSignatureRef<'a, E>,
     indexed_attestation: &'b IndexedAttestation<E>,
     fork: &Fork,
     genesis_validators_root: Hash256,
@@ -344,6 +356,7 @@ where
     E: EthSpec,
     F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
 {
+    let signature = bls_signature(signature)?;
     let mut pubkeys = Vec::with_capacity(indexed_attestation.attesting_indices_len());
     for &validator_idx in indexed_attestation.attesting_indices_iter() {
         pubkeys.push(
@@ -502,25 +515,18 @@ where
     E: EthSpec,
     F: Fn(usize) -> Option<Cow<'a, PublicKey>> + Clone,
 {
-    let missing_keys = |_| BeaconStateError::MissingForIzar("validator XMSS keys");
     Ok((
         indexed_attestation_signature_set(
             state,
             get_pubkey.clone(),
-            attester_slashing
-                .attestation_1()
-                .signature()
-                .map_err(missing_keys)?,
+            attester_slashing.attestation_1().signature(),
             attester_slashing.attestation_1(),
             spec,
         )?,
         indexed_attestation_signature_set(
             state,
             get_pubkey,
-            attester_slashing
-                .attestation_2()
-                .signature()
-                .map_err(missing_keys)?,
+            attester_slashing.attestation_2().signature(),
             attester_slashing.attestation_2(),
             spec,
         )?,

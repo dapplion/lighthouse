@@ -524,8 +524,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                         &self.task_executor,
                     )
                     .await?;
-                SignedBeaconBlock::from_block(block, signature)
-                    .map_err(|e| Error::Middleware(format!("Unable to build signed block: {e:?}")))
+                Ok(SignedBeaconBlock::from_block(block, signature))
             }
             Ok(Safe::SameData) => {
                 warn!("Skipping signing of previously signed block");

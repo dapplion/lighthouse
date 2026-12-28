@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use superstruct::superstruct;
 use typenum::Unsigned;
 use types::{
-    Attestation, AttestationData, BeaconState, BeaconStateError, Checkpoint, Epoch, EthSpec,
-    Hash256, Slot,
-    attestation::{AttestationBase, AttestationElectra, AttestationGloas},
+    Attestation, AttestationData, BeaconState, Checkpoint, Epoch, EthSpec, Hash256, Slot,
+    attestation::{AttestationBase, AttestationElectra, AttestationGloas, AttestationIzar},
+    xmss_ext::XmssSignatures,
 };
 
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
@@ -26,7 +26,7 @@ pub struct CompactAttestationData {
 }
 
 #[superstruct(
-    variants(Base, Electra, Gloas),
+    variants(Base, Electra, Gloas, Izar),
     variant_attributes(derive(Debug, PartialEq,))
 )]
 #[derive(Debug, PartialEq)]
@@ -36,10 +36,13 @@ pub struct CompactIndexedAttestation<E: EthSpec> {
     pub aggregation_bits: BitList<E::MaxValidatorsPerCommittee>,
     #[superstruct(only(Electra), partial_getter(rename = "aggregation_bits_electra"))]
     pub aggregation_bits: BitList<E::MaxValidatorsPerSlot>,
-    #[superstruct(only(Gloas), partial_getter(rename = "aggregation_bits_gloas"))]
+    #[superstruct(only(Gloas, Izar), partial_getter(rename = "aggregation_bits_gloas"))]
     pub aggregation_bits: ProgressiveBitList,
+    #[superstruct(only(Base, Electra, Gloas), partial_getter(rename = "signature_bls"))]
     pub signature: AggregateSignature,
-    #[superstruct(only(Electra, Gloas))]
+    #[superstruct(only(Izar), partial_getter(rename = "signature_izar"))]
+    pub signature: XmssSignatures<E>,
+    #[superstruct(only(Electra, Gloas, Izar))]
     pub committee_bits: BitVector<E::MaxCommitteesPerSlot>,
 }
 
@@ -68,10 +71,7 @@ pub struct AttestationDataMap<E: EthSpec> {
 }
 
 impl<E: EthSpec> SplitAttestation<E> {
-    pub fn new(
-        attestation: Attestation<E>,
-        attesting_indices: Vec<u64>,
-    ) -> Result<Self, BeaconStateError> {
+    pub fn new(attestation: Attestation<E>, attesting_indices: Vec<u64>) -> Self {
         let checkpoint = CheckpointKey {
             source: attestation.data().source,
             target_epoch: attestation.data().target.epoch,
@@ -107,17 +107,21 @@ impl<E: EthSpec> SplitAttestation<E> {
                     committee_bits: attn.committee_bits,
                 })
             }
-            // Izar blocks are packed from single attestations, not from this pool.
-            Attestation::Izar(_) => {
-                return Err(BeaconStateError::MissingForIzar("single attestation pool"));
+            Attestation::Izar(attn) => {
+                CompactIndexedAttestation::Izar(CompactIndexedAttestationIzar {
+                    attesting_indices,
+                    aggregation_bits: attn.aggregation_bits,
+                    signature: attn.signature,
+                    committee_bits: attn.committee_bits,
+                })
             }
         };
 
-        Ok(Self {
+        Self {
             checkpoint,
             data,
             indexed,
-        })
+        }
     }
 
     pub fn as_ref(&self) -> CompactAttestationRef<'_, E> {
@@ -158,6 +162,12 @@ impl<E: EthSpec> CompactAttestationRef<'_, E> {
                 .enumerate()
                 .filter_map(|(index, bit)| if bit { Some(index as u64) } else { None })
                 .collect(),
+            CompactIndexedAttestation::Izar(indexed_att) => indexed_att
+                .committee_bits
+                .iter()
+                .enumerate()
+                .filter_map(|(index, bit)| if bit { Some(index as u64) } else { None })
+                .collect(),
         }
     }
 
@@ -177,6 +187,12 @@ impl<E: EthSpec> CompactAttestationRef<'_, E> {
                 })
             }
             CompactIndexedAttestation::Gloas(indexed_att) => Attestation::Gloas(AttestationGloas {
+                aggregation_bits: indexed_att.aggregation_bits.clone(),
+                data: self.attestation_data(),
+                signature: indexed_att.signature.clone(),
+                committee_bits: indexed_att.committee_bits.clone(),
+            }),
+            CompactIndexedAttestation::Izar(indexed_att) => Attestation::Izar(AttestationIzar {
                 aggregation_bits: indexed_att.aggregation_bits.clone(),
                 data: self.attestation_data(),
                 signature: indexed_att.signature.clone(),
@@ -462,16 +478,12 @@ fn progressive_bitlist_extend(
 }
 
 impl<E: EthSpec> AttestationMap<E> {
-    pub fn insert(
-        &mut self,
-        attestation: Attestation<E>,
-        attesting_indices: Vec<u64>,
-    ) -> Result<(), BeaconStateError> {
+    pub fn insert(&mut self, attestation: Attestation<E>, attesting_indices: Vec<u64>) {
         let SplitAttestation {
             checkpoint,
             data,
             indexed,
-        } = SplitAttestation::new(attestation.clone(), attesting_indices)?;
+        } = SplitAttestation::new(attestation.clone(), attesting_indices);
 
         let attestation_map = self.checkpoint_map.entry(checkpoint).or_default();
         let attestations = attestation_map.attestations.entry(data).or_default();
@@ -492,7 +504,6 @@ impl<E: EthSpec> AttestationMap<E> {
         if !aggregated {
             attestations.push(indexed);
         }
-        Ok(())
     }
 
     /// Aggregate Electra/Gloas attestations for the same attestation data signed by different

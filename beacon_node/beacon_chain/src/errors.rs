@@ -335,7 +335,6 @@ pub enum BlockProductionError {
     FailedToBuildBlobSidecars(String),
     MissingExecutionRequests,
     SszTypesError(ssz_types::Error),
-    AttestationError(AttestationError),
     EnvelopeProcessingError(EnvelopeProcessingError),
     BlsError(bls::Error),
     MissingParentExecutionPayload,

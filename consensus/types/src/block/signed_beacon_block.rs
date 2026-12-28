@@ -309,32 +309,20 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             BlockSignature::Bls(decoder.decode_next()?)
         };
 
-        Self::from_block(message, signature)
-            .map_err(|e| DecodeError::BytesInvalid(format!("Invalid block signature: {e:?}")))
+        Ok(Self::from_block(message, signature))
     }
 
-    /// Create a new `SignedBeaconBlock` from a `BeaconBlock` and its signature.
+    /// Create a new `SignedBeaconBlock` from a `BeaconBlock` and `Signature`.
     ///
-    /// Returns an error if the signature does not have the type of the block's fork.
+    /// A signature of the other scheme leaves an empty signature.
     pub fn from_block(
         block: BeaconBlock<E, Payload>,
         signature: impl Into<BlockSignature>,
-    ) -> Result<Self, BeaconStateError> {
-        let mut signed_block = Self::with_empty_signature(block);
-        match (signed_block.signature_mut(), signature.into()) {
-            (BlockSignatureMut::Bls(old), BlockSignature::Bls(new)) => *old = new,
-            (BlockSignatureMut::Xmss(old), BlockSignature::Xmss(new)) => *old = new,
-            (BlockSignatureMut::Bls(_), BlockSignature::Xmss(_))
-            | (BlockSignatureMut::Xmss(_), BlockSignature::Bls(_)) => {
-                return Err(BeaconStateError::IncorrectStateVariant);
-            }
-        }
-        Ok(signed_block)
-    }
-
-    /// Create a new `SignedBeaconBlock` with an empty signature of the type of the block's fork.
-    pub fn with_empty_signature(block: BeaconBlock<E, Payload>) -> Self {
-        let signature = Signature::empty();
+    ) -> Self {
+        let (signature, xmss_signature) = match signature.into() {
+            BlockSignature::Bls(signature) => (signature, Arc::new(XmssSignature::empty())),
+            BlockSignature::Xmss(signature) => (Signature::empty(), signature),
+        };
         match block {
             BeaconBlock::Base(message) => {
                 SignedBeaconBlock::Base(SignedBeaconBlockBase { message, signature })
@@ -365,7 +353,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             }
             BeaconBlock::Izar(message) => SignedBeaconBlock::Izar(SignedBeaconBlockIzar {
                 message,
-                signature: Arc::new(XmssSignature::empty()),
+                signature: xmss_signature,
             }),
         }
     }
@@ -984,16 +972,20 @@ mod test {
         type E = Spec;
 
         let spec = &ForkName::Bellatrix.make_genesis_spec(E::default_spec());
+        let sig = Signature::empty();
         let blocks = vec![
-            SignedBeaconBlock::<E>::with_empty_signature(BeaconBlock::Base(
-                BeaconBlockBase::empty(spec),
-            )),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Altair(BeaconBlockAltair::empty(
-                spec,
-            ))),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Bellatrix(
-                BeaconBlockBellatrix::empty(spec),
-            )),
+            SignedBeaconBlock::<E>::from_block(
+                BeaconBlock::Base(BeaconBlockBase::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Altair(BeaconBlockAltair::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Bellatrix(BeaconBlockBellatrix::empty(spec)),
+                sig,
+            ),
         ];
 
         for block in blocks {
@@ -1038,37 +1030,45 @@ mod test {
         type E = Spec;
 
         let spec = &spec_with_all_forks_enabled::<E>();
+        let sig = Signature::empty();
         let blocks = vec![
-            SignedBeaconBlock::<E>::with_empty_signature(BeaconBlock::Base(
-                BeaconBlockBase::empty(spec),
-            )),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Altair(BeaconBlockAltair::empty(
-                spec,
-            ))),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Bellatrix(
-                BeaconBlockBellatrix::empty(spec),
-            )),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Capella(
-                BeaconBlockCapella::empty(spec),
-            )),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Deneb(BeaconBlockDeneb::empty(
-                spec,
-            ))),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Electra(
-                BeaconBlockElectra::empty(spec),
-            )),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Fulu(BeaconBlockFulu::empty(
-                spec,
-            ))),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Gloas(BeaconBlockGloas::empty(
-                spec,
-            ))),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Heze(BeaconBlockHeze::empty(
-                spec,
-            ))),
-            SignedBeaconBlock::with_empty_signature(BeaconBlock::Izar(BeaconBlockIzar::empty(
-                spec,
-            ))),
+            SignedBeaconBlock::<E>::from_block(
+                BeaconBlock::Base(BeaconBlockBase::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Altair(BeaconBlockAltair::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Bellatrix(BeaconBlockBellatrix::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Capella(BeaconBlockCapella::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Deneb(BeaconBlockDeneb::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Electra(BeaconBlockElectra::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Fulu(BeaconBlockFulu::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Gloas(BeaconBlockGloas::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(
+                BeaconBlock::Heze(BeaconBlockHeze::empty(spec)),
+                sig.clone(),
+            ),
+            SignedBeaconBlock::from_block(BeaconBlock::Izar(BeaconBlockIzar::empty(spec)), sig),
         ];
 
         for block in blocks {
@@ -1092,16 +1092,16 @@ mod test {
         };
         let heze = || BeaconBlock::<E>::Heze(BeaconBlockHeze::empty(spec));
 
+        // A signature of the other scheme leaves an empty signature.
+        let block = SignedBeaconBlock::from_block(izar(), test_arbitrary_instance::<Signature>());
         assert_eq!(
-            SignedBeaconBlock::from_block(izar(), Signature::empty()),
-            Err(BeaconStateError::IncorrectStateVariant)
+            block.signature_izar(),
+            Ok(&Arc::new(XmssSignature::empty()))
         );
-        assert_eq!(
-            SignedBeaconBlock::from_block(heze(), xmss_signature.clone()),
-            Err(BeaconStateError::IncorrectStateVariant)
-        );
+        let block = SignedBeaconBlock::from_block(heze(), xmss_signature.clone());
+        assert_eq!(block.signature_bls(), Ok(&Signature::empty()));
 
-        let block = SignedBeaconBlock::from_block(izar(), xmss_signature.clone()).unwrap();
+        let block = SignedBeaconBlock::from_block(izar(), xmss_signature.clone());
         assert_eq!(block.signature_izar(), Ok(&xmss_signature));
 
         let bytes = block.as_ssz_bytes();
@@ -1127,7 +1127,7 @@ mod test {
         for fork_name in ForkName::list_all() {
             let spec = &fork_name.make_genesis_spec(Spec::default_spec());
             let block = BeaconBlock::<Spec>::empty(spec);
-            let empty = SignedBeaconBlock::with_empty_signature(block.clone());
+            let empty = SignedBeaconBlock::from_block(block.clone(), Signature::empty());
             let sign = |key: BlockSecretKey| block.clone().sign(key, &Fork::default(), root, spec);
 
             let is_izar = fork_name.izar_enabled();
@@ -1177,8 +1177,7 @@ mod test {
                 BlockSignature::Bls(test_arbitrary_instance())
             };
             let block =
-                SignedBeaconBlock::<Spec>::from_block(BeaconBlock::empty(&spec), signature.clone())
-                    .unwrap();
+                SignedBeaconBlock::<Spec>::from_block(BeaconBlock::empty(&spec), signature.clone());
 
             let header = block.signed_block_header();
             assert_eq!(header.message().canonical_root(), block.canonical_root());
@@ -1200,9 +1199,10 @@ mod test {
         type E = Spec;
 
         let spec = &spec_with_all_forks_enabled::<E>();
-        let block = SignedBeaconBlock::<E>::with_empty_signature(BeaconBlock::Heze(
-            BeaconBlockHeze::empty(spec),
-        ));
+        let block = SignedBeaconBlock::<E>::from_block(
+            BeaconBlock::Heze(BeaconBlockHeze::empty(spec)),
+            Signature::empty(),
+        );
         let bytes = block.as_ssz_bytes();
         let offset = ssz::read_offset(&bytes).unwrap();
 

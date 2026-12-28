@@ -526,7 +526,7 @@ mod payload_hash_tests {
                 _phantom: PhantomData,
             },
         });
-        SignedBeaconBlock::with_empty_signature(block)
+        SignedBeaconBlock::from_block(block, Signature::empty())
     }
 
     /// Envelope whose payload's `block_hash` is the genuinely recomputed execution block hash.

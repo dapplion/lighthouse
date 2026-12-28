@@ -522,7 +522,7 @@ impl ForkChoiceTest {
             attester_index: validator_index as u64,
             committee_index,
             data: attestation.data().clone(),
-            signature: attestation.signature().unwrap().clone(),
+            signature: attestation.signature_bls().unwrap().clone(),
         };
 
         let mut verified_attestation = self

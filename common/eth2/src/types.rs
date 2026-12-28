@@ -3059,8 +3059,9 @@ mod tests {
         type E = Spec;
         let spec = ForkName::Capella.make_genesis_spec(E::default_spec());
 
-        let block: PublishBlockRequest<E> = Arc::new(SignedBeaconBlock::with_empty_signature(
+        let block: PublishBlockRequest<E> = Arc::new(SignedBeaconBlock::from_block(
             BeaconBlock::<E>::Capella(BeaconBlockCapella::empty(&spec)),
+            Signature::empty(),
         ))
         .try_into()
         .expect("should convert into signed block contents");
@@ -3076,9 +3077,10 @@ mod tests {
         type E = Spec;
         let spec = ForkName::Deneb.make_genesis_spec(E::default_spec());
 
-        let block = SignedBeaconBlock::with_empty_signature(BeaconBlock::<E>::Deneb(
-            BeaconBlockDeneb::empty(&spec),
-        ));
+        let block = SignedBeaconBlock::from_block(
+            BeaconBlock::<E>::Deneb(BeaconBlockDeneb::empty(&spec)),
+            Signature::empty(),
+        );
         let blobs = BlobsList::<E>::try_from(vec![Blob::<E>::default()]).unwrap();
         let kzg_proofs = KzgProofs::<E>::try_from(vec![KzgProof::empty()]).unwrap();
         let signed_block_contents =

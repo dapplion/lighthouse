@@ -14,7 +14,7 @@ use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 
 use crate::{
-    attestation::{AttestationData, AttestationError},
+    attestation::{AttestationData, AttestationSignatureRef},
     core::EthSpec,
     fork::ForkName,
     xmss_ext::XmssSignatures,
@@ -50,10 +50,6 @@ use crate::{
     specific_variant_attributes(
         Gloas(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1))),
         Izar(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1)))
-    ),
-    partial_getter_error(
-        ty = "AttestationError",
-        expr = "AttestationError::IncorrectStateVariant"
     )
 )]
 #[cfg_attr(
@@ -80,7 +76,7 @@ pub struct IndexedAttestation<E: EthSpec> {
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     pub attesting_indices: ProgressiveVariableList<u64, E::MaxValidatorsPerSlot>,
     pub data: AttestationData,
-    #[superstruct(only(Base, Electra, Gloas))]
+    #[superstruct(only(Base, Electra, Gloas), partial_getter(rename = "signature_bls"))]
     pub signature: AggregateSignature,
     // [Modified in Izar:EIP8530:EIP8558]
     #[superstruct(only(Izar), partial_getter(rename = "signature_izar"))]
@@ -124,7 +120,11 @@ impl<E: EthSpec> IndexedAttestation<E> {
         self.to_ref().attesting_indices_first()
     }
 
-    pub fn to_electra(self) -> Result<IndexedAttestationElectra<E>, AttestationError> {
+    pub fn signature(&self) -> AttestationSignatureRef<'_, E> {
+        self.to_ref().signature()
+    }
+
+    pub fn to_electra(self) -> Result<IndexedAttestationElectra<E>, ssz_types::Error> {
         match self {
             Self::Base(att) => {
                 let extended_attesting_indices: VariableList<u64, E::MaxValidatorsPerSlot> =
@@ -150,17 +150,19 @@ impl<E: EthSpec> IndexedAttestation<E> {
                     signature: att.signature,
                 })
             }
-            Self::Izar(_) => Err(AttestationError::NoBlsSignatureInIzar),
+            // Never called for Izar: its signatures cannot be converted.
+            Self::Izar(_) => Err(ssz_types::Error::OutOfBounds { i: 0, len: 0 }),
         }
     }
 
-    pub fn to_gloas(self) -> Result<IndexedAttestationGloas<E>, AttestationError> {
+    pub fn to_gloas(self) -> Result<IndexedAttestationGloas<E>, ssz_types::Error> {
         let attesting_indices = ProgressiveVariableList::new(self.attesting_indices_to_vec())?;
         let (data, signature) = match self {
             Self::Base(att) => (att.data, att.signature),
             Self::Electra(att) => (att.data, att.signature),
             Self::Gloas(att) => return Ok(att),
-            Self::Izar(_) => return Err(AttestationError::NoBlsSignatureInIzar),
+            // Never called for Izar: its signatures cannot be converted.
+            Self::Izar(_) => return Err(ssz_types::Error::OutOfBounds { i: 0, len: 0 }),
         };
         Ok(IndexedAttestationGloas {
             attesting_indices,
@@ -171,6 +173,15 @@ impl<E: EthSpec> IndexedAttestation<E> {
 }
 
 impl<'a, E: EthSpec> IndexedAttestationRef<'a, E> {
+    pub fn signature(self) -> AttestationSignatureRef<'a, E> {
+        match self {
+            Self::Base(att) => AttestationSignatureRef::Bls(&att.signature),
+            Self::Electra(att) => AttestationSignatureRef::Bls(&att.signature),
+            Self::Gloas(att) => AttestationSignatureRef::Bls(&att.signature),
+            Self::Izar(att) => AttestationSignatureRef::Xmss(&att.signature),
+        }
+    }
+
     pub fn is_double_vote(&self, other: Self) -> bool {
         self.data().target.epoch == other.data().target.epoch && self.data() != other.data()
     }
@@ -237,12 +248,10 @@ impl<E: EthSpec> Hash for IndexedAttestation<E> {
             IndexedAttestation::Izar(att) => att.attesting_indices.hash(state),
         };
         self.data().hash(state);
-        match self {
-            IndexedAttestation::Base(att) => att.signature.as_ssz_bytes().hash(state),
-            IndexedAttestation::Electra(att) => att.signature.as_ssz_bytes().hash(state),
-            IndexedAttestation::Gloas(att) => att.signature.as_ssz_bytes().hash(state),
-            IndexedAttestation::Izar(att) => att.signature.as_ssz_bytes().hash(state),
-        };
+        match self.signature() {
+            AttestationSignatureRef::Bls(signature) => signature.as_ssz_bytes().hash(state),
+            AttestationSignatureRef::Xmss(signatures) => signatures.as_ssz_bytes().hash(state),
+        }
     }
 }
 

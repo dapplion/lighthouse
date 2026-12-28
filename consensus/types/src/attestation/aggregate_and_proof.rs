@@ -136,7 +136,7 @@ impl<E: EthSpec> AggregateAndProof<E> {
                 selection_proof: selection_proof.into(),
             }),
             // Izar has no aggregates.
-            Attestation::Izar(_) => return Err(AttestationError::NoBlsSignatureInIzar),
+            Attestation::Izar(_) => return Err(AttestationError::IncorrectStateVariant),
         })
     }
 

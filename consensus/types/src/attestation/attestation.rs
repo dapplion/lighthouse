@@ -32,8 +32,6 @@ pub enum Error {
     IncorrectStateVariant,
     InvalidCommitteeLength,
     InvalidCommitteeIndex,
-    /// [New in Izar:EIP8530] An Izar attestation holds one XMSS signature per attester.
-    NoBlsSignatureInIzar,
 }
 
 impl From<ssz_types::Error> for Error {
@@ -273,21 +271,7 @@ impl<E: EthSpec> Attestation<E> {
                 genesis_validators_root,
                 spec,
             ),
-            Attestation::Izar(_) => Err(Error::NoBlsSignatureInIzar),
-        }
-    }
-
-    /// Returns an `AlreadySigned` error if the `committee_position`'th bit is already `true`.
-    pub fn add_signature(
-        &mut self,
-        signature: &Signature,
-        committee_position: usize,
-    ) -> Result<(), Error> {
-        match self {
-            Attestation::Base(att) => att.add_signature(signature, committee_position),
-            Attestation::Electra(att) => att.add_signature(signature, committee_position),
-            Attestation::Gloas(att) => att.add_signature(signature, committee_position),
-            Attestation::Izar(_) => Err(Error::NoBlsSignatureInIzar),
+            Attestation::Izar(_) => Err(Error::IncorrectStateVariant),
         }
     }
 
@@ -347,7 +331,7 @@ impl<E: EthSpec> Attestation<E> {
             Self::Base(attn) => attn.to_single_attestation_with_attester_index(attester_index),
             Self::Electra(attn) => attn.to_single_attestation_with_attester_index(attester_index),
             Self::Gloas(attn) => attn.to_single_attestation_with_attester_index(attester_index),
-            Self::Izar(_) => Err(Error::NoBlsSignatureInIzar),
+            Self::Izar(_) => Err(Error::IncorrectStateVariant),
         }
     }
 
@@ -360,9 +344,8 @@ impl<E: EthSpec> Attestation<E> {
 }
 
 impl<E: EthSpec> Attestation<E> {
-    /// The BLS signature. An error for Izar, see `signature_izar`.
-    pub fn signature(&self) -> Result<&AggregateSignature, Error> {
-        self.signature_bls()
+    pub fn signature(&self) -> AttestationSignatureRef<'_, E> {
+        self.to_ref().signature()
     }
 
     pub fn signature_mut(&mut self) -> AttestationSignatureMut<'_, E> {
@@ -391,6 +374,12 @@ impl<'a, E: EthSpec> AttestationRefMut<'a, E> {
     }
 }
 
+/// The signature of an attestation of any fork.
+pub enum AttestationSignatureRef<'a, E: EthSpec> {
+    Bls(&'a AggregateSignature),
+    Xmss(&'a XmssSignatures<E>),
+}
+
 /// A mutable reference to the signature of an attestation of any fork.
 pub enum AttestationSignatureMut<'a, E: EthSpec> {
     Bls(&'a mut AggregateSignature),
@@ -408,13 +397,12 @@ impl<E: EthSpec> AttestationSignatureMut<'_, E> {
 }
 
 impl<'a, E: EthSpec> AttestationRef<'a, E> {
-    /// See [`Attestation::signature`].
-    pub fn signature(self) -> Result<&'a AggregateSignature, Error> {
+    pub fn signature(self) -> AttestationSignatureRef<'a, E> {
         match self {
-            AttestationRef::Base(att) => Ok(&att.signature),
-            AttestationRef::Electra(att) => Ok(&att.signature),
-            AttestationRef::Gloas(att) => Ok(&att.signature),
-            AttestationRef::Izar(_) => Err(Error::NoBlsSignatureInIzar),
+            AttestationRef::Base(att) => AttestationSignatureRef::Bls(&att.signature),
+            AttestationRef::Electra(att) => AttestationSignatureRef::Bls(&att.signature),
+            AttestationRef::Gloas(att) => AttestationSignatureRef::Bls(&att.signature),
+            AttestationRef::Izar(att) => AttestationSignatureRef::Xmss(&att.signature),
         }
     }
 

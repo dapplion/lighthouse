@@ -86,7 +86,7 @@ impl<E: EthSpec> Slasher<E> {
             | IndexedAttestation::Electra(_)
             | IndexedAttestation::Gloas(_) => self.attestation_queue.queue(attestation),
             IndexedAttestation::Izar(_) => {
-                error!("The slasher does not store Izar attestations yet, attestation ignored")
+                debug!("The slasher does not store Izar attestations yet, attestation ignored")
             }
         }
     }
@@ -96,7 +96,7 @@ impl<E: EthSpec> Slasher<E> {
         match block_header.into() {
             SignedBeaconBlockHeader::Base(block_header) => self.block_queue.queue(block_header),
             SignedBeaconBlockHeader::Izar(_) => {
-                error!("The slasher does not store Izar block headers yet, block ignored")
+                debug!("The slasher does not store Izar block headers yet, block ignored")
             }
         }
     }

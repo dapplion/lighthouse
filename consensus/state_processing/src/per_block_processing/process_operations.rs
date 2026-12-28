@@ -99,7 +99,7 @@ pub fn verify_operation_list_lengths<E: EthSpec, Payload: AbstractExecPayload<E>
     let checks: [(&str, usize, usize); 7] = [
         (
             "proposer_slashings",
-            block_body.proposer_slashings_len(),
+            block_body.proposer_slashings().len(),
             E::MaxProposerSlashings::to_usize(),
         ),
         (

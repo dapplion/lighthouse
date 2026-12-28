@@ -509,6 +509,36 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
         })
     }
 
+    pub fn proposer_slashings(
+        &self,
+    ) -> Box<dyn ExactSizeIterator<Item = ProposerSlashingRef<'a>> + 'a> {
+        map_beacon_block_body_ref!(&'a _, self, |inner, cons| {
+            cons(inner);
+            Box::new(inner.proposer_slashings.iter().map(Into::into))
+                as Box<dyn ExactSizeIterator<Item = _>>
+        })
+    }
+
+    /// The block's legacy deposits.
+    ///
+    /// This is a slice because the list's limit differs by fork: it is `MaxDeposits` pre-Gloas
+    /// and zero from Gloas onwards.
+    pub fn deposits(&self) -> Result<&'a [Deposit], BeaconStateError> {
+        match self.deposits_basic() {
+            Ok(deposits) => Ok(&deposits[..]),
+            Err(_) => Ok(&self.deposits_progressive()?[..]),
+        }
+    }
+
+    pub fn voluntary_exits(
+        &self,
+    ) -> Result<ListRef<'a, SignedVoluntaryExit, E::MaxVoluntaryExits>, BeaconStateError> {
+        match self.voluntary_exits_basic() {
+            Ok(voluntary_exits) => Ok(ListRef::from(voluntary_exits)),
+            Err(_) => Ok(ListRef::from(self.voluntary_exits_progressive()?)),
+        }
+    }
+
     /// The bid of a Gloas or later block.
     pub fn signed_execution_payload_bid(
         &self,
@@ -524,41 +554,6 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
             Self::Gloas(body) => Ok((&body.signed_execution_payload_bid).into()),
             Self::Heze(body) => Ok((&body.signed_execution_payload_bid).into()),
             Self::Izar(body) => Ok(body.signed_execution_payload_bid.as_ref().into()),
-        }
-    }
-
-    pub fn proposer_slashings_len(&self) -> usize {
-        map_beacon_block_body_ref!(&'a _, self, |inner, cons| {
-            cons(inner);
-            inner.proposer_slashings.len()
-        })
-    }
-
-    pub fn proposer_slashings(&self) -> Box<dyn Iterator<Item = ProposerSlashingRef<'a>> + 'a> {
-        map_beacon_block_body_ref!(&'a _, self, |inner, cons| {
-            cons(inner);
-            Box::new(inner.proposer_slashings.iter().map(Into::into)) as Box<dyn Iterator<Item = _>>
-        })
-    }
-
-    /// The block's legacy deposits. An error for Izar, which has no such field.
-    ///
-    /// This is a slice because the list's limit differs by fork: it is `MaxDeposits` pre-Gloas
-    /// and zero from Gloas onwards.
-    pub fn deposits(&self) -> Result<&'a [Deposit], BeaconStateError> {
-        match self.deposits_basic() {
-            Ok(deposits) => Ok(&deposits[..]),
-            Err(_) => Ok(&self.deposits_progressive()?[..]),
-        }
-    }
-
-    /// The voluntary exits. An error for Izar, which has no such field.
-    pub fn voluntary_exits(
-        &self,
-    ) -> Result<ListRef<'a, SignedVoluntaryExit, E::MaxVoluntaryExits>, BeaconStateError> {
-        match self.voluntary_exits_basic() {
-            Ok(voluntary_exits) => Ok(ListRef::from(voluntary_exits)),
-            Err(_) => Ok(ListRef::from(self.voluntary_exits_progressive()?)),
         }
     }
 
@@ -681,56 +676,50 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
         &mut self,
         slashing: ProposerSlashing,
     ) -> Result<(), BeaconStateError> {
-        let slashing = match slashing {
-            ProposerSlashing::Base(slashing) => slashing,
-            ProposerSlashing::Izar(slashing) => {
-                let Self::Izar(body) = self else {
-                    return Err(BeaconStateError::IncorrectStateVariant);
-                };
-                return body
-                    .proposer_slashings
-                    .push(slashing)
-                    .map_err(BeaconStateError::SszTypesError);
+        match (self, slashing) {
+            (Self::Base(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Altair(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Bellatrix(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Capella(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Deneb(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Electra(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Fulu(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Gloas(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Heze(body), ProposerSlashing::Base(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Izar(body), ProposerSlashing::Izar(slashing)) => body
+                .proposer_slashings
+                .push(slashing)
+                .map_err(BeaconStateError::SszTypesError),
+            (Self::Izar(_), ProposerSlashing::Base(_)) | (_, ProposerSlashing::Izar(_)) => {
+                Err(BeaconStateError::IncorrectStateVariant)
             }
-        };
-        match self {
-            Self::Base(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Altair(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Bellatrix(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Capella(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Deneb(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Electra(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Fulu(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Gloas(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Heze(body) => body
-                .proposer_slashings
-                .push(slashing)
-                .map_err(BeaconStateError::SszTypesError),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
 
@@ -824,8 +813,7 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
         Ok(())
     }
 
-    /// Mutable slice over the block body's voluntary exits. An error for Izar, which has no such
-    /// field.
+    /// Mutable slice over the block body's voluntary exits.
     pub fn voluntary_exits_mut(&mut self) -> Result<&mut [SignedVoluntaryExit], BeaconStateError> {
         match self {
             Self::Base(body) => Ok(&mut body.voluntary_exits[..]),

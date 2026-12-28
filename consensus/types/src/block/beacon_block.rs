@@ -232,9 +232,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlock<E, Payload> {
         );
         let message = self.signing_root(domain);
         let signature = secret_key.into().sign(message);
-        let mut signed_block = SignedBeaconBlock::with_empty_signature(self);
-        signed_block.signature_mut().set(signature);
-        signed_block
+        SignedBeaconBlock::from_block(self, signature)
     }
 }
 

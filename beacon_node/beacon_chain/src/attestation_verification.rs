@@ -1419,9 +1419,7 @@ pub fn verify_attestation_signature<T: BeaconChainTypes>(
 
     let signature_set = indexed_attestation_signature_set_from_pubkeys(
         |validator_index| pubkeys.get(validator_index),
-        indexed_attestation
-            .signature()
-            .map_err(BeaconChainError::from)?,
+        indexed_attestation.signature(),
         indexed_attestation,
         &fork,
         chain.genesis_validators_root,
@@ -1538,9 +1536,7 @@ pub fn verify_signed_aggregate_signatures<T: BeaconChainTypes>(
         .map_err(BeaconChainError::SignatureSetError)?,
         indexed_attestation_signature_set_from_pubkeys(
             |validator_index| pubkeys.get(validator_index),
-            indexed_attestation
-                .signature()
-                .map_err(BeaconChainError::from)?,
+            indexed_attestation.signature(),
             indexed_attestation,
             &fork,
             chain.genesis_validators_root,

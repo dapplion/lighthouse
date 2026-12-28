@@ -163,7 +163,7 @@ fn get_valid_unaggregated_attestation<T: BeaconChainTypes>(
         committee_index: valid_attestation.committee_index().unwrap(),
         attester_index: validator_index as u64,
         data: valid_attestation.data().clone(),
-        signature: valid_attestation.signature().unwrap().clone(),
+        signature: valid_attestation.signature_bls().unwrap().clone(),
     };
 
     let subnet_id = SubnetId::compute_subnet_for_single_attestation::<T::EthSpec>(
