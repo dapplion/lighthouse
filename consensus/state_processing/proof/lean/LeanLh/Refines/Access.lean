@@ -171,9 +171,9 @@ theorem builders_state_fulu (v : View .fulu) : types.state.beacon_state.BeaconSt
 
 @[simp] theorem deposit_requests_start_index_state (v : View f) : types.state.beacon_state.BeaconState.deposit_requests_start_index v.state = ok (.Ok (v.deposit_requests_start_index)) := by cases f <;> rfl
 
-@[simp] theorem eth1_deposit_index_state (v : View f) : types.state.beacon_state.BeaconState.eth1_deposit_index v.state = ok (v.eth1_deposit_index) := by cases f <;> rfl
+@[simp] theorem eth1_deposit_index_state (v : View f) : types.state.beacon_state.BeaconState.eth1_deposit_index v.state = ok (.Ok (v.eth1_deposit_index)) := by cases f <;> rfl
 
-@[simp] theorem eth1_data_state (v : View f) : types.state.beacon_state.BeaconState.eth1_data v.state = ok (v.eth1_data) := by cases f <;> rfl
+@[simp] theorem eth1_data_state (v : View f) : types.state.beacon_state.BeaconState.eth1_data v.state = ok (.Ok (v.eth1_data)) := by cases f <;> rfl
 
 @[simp] theorem slashings_cache_state (v : View f) : types.state.beacon_state.BeaconState.slashings_cache v.state = ok (v.slashings_cache) := by cases f <;> rfl
 
@@ -205,7 +205,7 @@ theorem latest_block_hash_state_fulu (v : View .fulu) : types.state.beacon_state
 
 @[simp] theorem genesis_time_state (v : View f) : types.state.beacon_state.BeaconState.genesis_time v.state = ok (v.genesis_time) := by cases f <;> rfl
 
-@[simp] theorem eth1_data_votes_state (v : View f) : types.state.beacon_state.BeaconState.eth1_data_votes v.state = ok (v.eth1_data_votes) := by cases f <;> rfl
+@[simp] theorem eth1_data_votes_state (v : View f) : types.state.beacon_state.BeaconState.eth1_data_votes v.state = ok (.Ok (v.eth1_data_votes)) := by cases f <;> rfl
 
 @[simp] theorem justification_bits_state (v : View f) : types.state.beacon_state.BeaconState.justification_bits v.state = ok (v.justification_bits) := by cases f <;> rfl
 
@@ -288,7 +288,7 @@ theorem builder_pending_payments_mut_state_fulu (v : View .fulu) : types.state.b
     types.state.beacon_state.BeaconState.previous_epoch_participation_mut v.state = ok (.Ok (mutOf1099511627776 v.previous_epoch_participation), fun x => ({ v with previous_epoch_participation := ofMut1099511627776 v.previous_epoch_participation (okOr x (mutOf1099511627776 v.previous_epoch_participation)) } : View f).state) := by cases f <;> first | rfl | (simp only [types.state.beacon_state.BeaconState.previous_epoch_participation_mut, state, toFulu, toGloas, milhouse.any_list.AnyListMut.Basic.U1099511627776, milhouse.any_list.AnyListMut.Progressive.U1099511627776, bind_ok, bind_tc_ok]; exact ok_back fun x => by rcases x with (_ | _) | _ <;> rfl)
 
 @[simp] theorem eth1_deposit_index_mut_state (v : View f) :
-    types.state.beacon_state.BeaconState.eth1_deposit_index_mut v.state = ok (v.eth1_deposit_index, fun x => ({ v with eth1_deposit_index := x } : View f).state) := by cases f <;> first | rfl | exact ok_back fun x => by cases x <;> rfl
+    types.state.beacon_state.BeaconState.eth1_deposit_index_mut v.state = ok (.Ok (v.eth1_deposit_index), fun x => ({ v with eth1_deposit_index := okOr x v.eth1_deposit_index } : View f).state) := by cases f <;> first | rfl | exact ok_back fun x => by cases x <;> rfl
 
 @[simp] theorem builders_mut_state (v : View .gloas) :
     types.state.beacon_state.BeaconState.builders_mut v.state = ok (.Ok (v.extra.builders), fun x => ({ v with extra := { v.extra with builders := okOr x v.extra.builders } } : View .gloas).state) := by first | rfl | exact ok_back fun x => by cases x <;> rfl
@@ -332,10 +332,10 @@ theorem latest_block_hash_mut_state_fulu (v : View .fulu) : types.state.beacon_s
 theorem execution_payload_availability_mut_state_fulu (v : View .fulu) : types.state.beacon_state.BeaconState.execution_payload_availability_mut v.state = ok (.Err .IncorrectStateVariant, fun _ => v.state) := rfl
 
 @[simp] theorem eth1_data_votes_mut_state (v : View f) :
-    types.state.beacon_state.BeaconState.eth1_data_votes_mut v.state = ok (v.eth1_data_votes, fun x => ({ v with eth1_data_votes := x } : View f).state) := by cases f <;> first | rfl | exact ok_back fun x => by cases x <;> rfl
+    types.state.beacon_state.BeaconState.eth1_data_votes_mut v.state = ok (.Ok (v.eth1_data_votes), fun x => ({ v with eth1_data_votes := okOr x v.eth1_data_votes } : View f).state) := by cases f <;> first | rfl | exact ok_back fun x => by cases x <;> rfl
 
 @[simp] theorem eth1_data_mut_state (v : View f) :
-    types.state.beacon_state.BeaconState.eth1_data_mut v.state = ok (v.eth1_data, fun x => ({ v with eth1_data := x } : View f).state) := by cases f <;> first | rfl | exact ok_back fun x => by cases x <;> rfl
+    types.state.beacon_state.BeaconState.eth1_data_mut v.state = ok (.Ok (v.eth1_data), fun x => ({ v with eth1_data := okOr x v.eth1_data } : View f).state) := by cases f <;> first | rfl | exact ok_back fun x => by cases x <;> rfl
 
 @[simp] theorem randao_mixes_mut_state (v : View f) :
     types.state.beacon_state.BeaconState.randao_mixes_mut v.state = ok (v.randao_mixes, fun x => ({ v with randao_mixes := x } : View f).state) := by cases f <;> first | rfl | exact ok_back fun x => by cases x <;> rfl

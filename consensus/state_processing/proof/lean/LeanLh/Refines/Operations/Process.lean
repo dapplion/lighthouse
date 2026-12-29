@@ -114,9 +114,9 @@ theorem shared_corr (setting : Setting spec config) (v : View f) (ready : BlockR
   swap
   · rw [ite_eq_right none] at deposits
     obtain ⟨e, deposits⟩ := deposits
-    exact .inr ⟨e, c.state, ctxt3, by simp only [deposits, lh], fun h => absurd h none⟩
+    exact .inr ⟨e, c.state, ctxt3, by simp only [Operations.depositsCode_eq, deposits, lh], fun h => absurd h none⟩
   rw [ite_eq_left none] at deposits
-  simp only [deposits, lh]
+  simp only [Operations.depositsCode_eq, deposits, lh]
   /- The exits. -/
   rcases process_exits_corr setting fit.delay c readyC.registry (partialsSum_congr partials fit.sums) body.exits with
     ⟨_, _, run, run', _, d, rfl, rfl, ⟨_, _, _, _, shapeD⟩, readyD⟩ | ⟨⟨_, s⟩, err, run, run', e, rfl⟩

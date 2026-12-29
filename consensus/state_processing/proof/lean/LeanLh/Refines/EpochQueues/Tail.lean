@@ -78,7 +78,7 @@ theorem afterLoop_ok (setting : Setting spec config) {v : View f} {s : BeaconSta
     ∃ (w : View f) (cache' : PreEpochCache), queuePasses config .bls s = .ok w.abs ∧
       (∀ k, afterLoop k v.state spec conf ctxt context.fork_name context.current_epoch context.next_epoch
         context.finalized_checkpoint context.is_in_inactivity_leak context.total_active_balance context.churn_limit
-        cache band set = k w.state cache') ∧
+        cache band set = k spec w.state cache') ∧
       QueuesKeep v w ∧ cache'.epoch_key = cache.epoch_key ∧
       NextCacheOk w.abs.validators.data.toList (getCurrentEpoch v.abs + 1) cache' ∧
       CurrentTotalsOk w.abs.validators.data.toList (w.abs.currentEpochParticipation f.altair').data.toList

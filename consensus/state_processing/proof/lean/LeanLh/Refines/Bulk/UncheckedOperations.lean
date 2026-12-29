@@ -97,9 +97,9 @@ theorem shared_skipped (setting : Setting spec config) (v : View f) (ready : Blo
   swap
   · rw [ite_eq_right none] at deposits
     obtain ⟨e, deposits⟩ := deposits
-    simp only [deposits, lh]
+    simp only [Operations.depositsCode_eq, deposits, lh]
   rw [ite_eq_left none] at deposits
-  simp only [deposits, lh]
+  simp only [Operations.depositsCode_eq, deposits, lh]
   /- The exits. -/
   have sums := partialsSum_congr partials fit.sums
   rw [process_exits_skipped setting fit.delay c readyC.registry sums block signedC]

@@ -74,7 +74,7 @@ theorem toNat_min' (a b : UInt64) : (min a b).toNat = min a.toNat b.toNat := by
 
 local macro "fork_compare" : tactic => `(tactic| (
   simp only [types.fork.fork_name.ForkName.electra_enabled, types.fork.fork_name.ForkName.gloas_enabled,
-    types.fork.fork_name.ForkName.altair_enabled,
+    types.fork.fork_name.ForkName.altair_enabled, types.fork.fork_name.ForkName.heze_enabled,
     core.cmp.PartialOrd.ge.trait_default, core.cmp.PartialOrd.ge.default, core.cmp.PartialOrd.ge_body,
     types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName,
     types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName.partial_cmp,
@@ -95,6 +95,9 @@ local macro "fork_compare" : tactic => `(tactic| (
   cases f
   · rw [decide_eq_false (show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide)]; fork_compare
   · rw [decide_eq_true (show Fork.glamsterdam ≤ Live.gloas.fork by decide)]; fork_compare
+
+@[lh] theorem heze_enabled_eq : types.fork.fork_name.ForkName.heze_enabled f.forkName = ok false := by
+  cases f <;> fork_compare
 
 /-! ## Bytes and keys -/
 

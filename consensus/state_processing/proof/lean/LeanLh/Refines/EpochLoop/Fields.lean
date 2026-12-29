@@ -75,7 +75,7 @@ abbrev Flags := types.attestation.participation_flags.ParticipationFlags
 def itemsFrom (f : Live) (i n : Usize) (previous current : List Flags) :
     core.iter.adapters.map.Map (core.iter.adapters.zip.Zip (core.iter.adapters.zip.Zip (core.ops.range.Range Usize)
       (milhouse.any_list.AnyListIter Flags U)) (milhouse.any_list.AnyListIter Flags U))
-      process_epoch_single_pass.closure_2 :=
+      process_epoch_single_pass.closure_3 :=
   ⟨⟨⟨⟨i, n⟩, iterOf f previous⟩, iterOf f current⟩, ()⟩
 
 local macro "items" : tactic => `(tactic|
@@ -93,17 +93,17 @@ abbrev itemsInst := core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorItera
 theorem items_next {i n : Usize} (more : i.val < n.val) (p c : Flags) (ps cs : List Flags) :
     ∃ i' : Usize, i'.val = i.val + 1 ∧
       core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next (itemsInst (U := U))
-        process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+        process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
         (itemsFrom f i n (p :: ps) (c :: cs)) = ok (some (i, p, c), itemsFrom f i' n ps cs) := by
   obtain ⟨⟨i', n'⟩, step, rfl, run⟩ := Hashing.next_lt_usize ⟨i, n⟩ more
   refine ⟨i', step, ?_⟩
   items
   simp only [run, bind_ok, bind_tc_ok, uncurry_apply_pair, iterOf_next_cons,
-    process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut]
+    process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut]
 
 theorem items_end {i n : Usize} (last : n.val ≤ i.val) (ps cs : List Flags) :
     core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next (itemsInst (U := U))
-        process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+        process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
         (itemsFrom f i n ps cs) = ok (none, itemsFrom f i n ps cs) := by
   have run := Hashing.next_ge_usize ⟨i, n⟩ last
   items

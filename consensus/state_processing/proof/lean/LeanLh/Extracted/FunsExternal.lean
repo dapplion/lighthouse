@@ -3674,7 +3674,7 @@ opaque types.deposit.deposit_message.DepositMessage.Insts.Tree_hashTreeHash.tree
 opaque types.deposit.deposit_message.DepositMessage.Insts.Tree_hashTreeHash.tree_hash_packed_encoding : types.deposit.deposit_message.DepositMessage → Result (smallvec.SmallVec (Array Std.U8 32#usize) Std.U8)
 
 /-- [state_processing::per_block_processing::process_operations::base::process_attestations]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 157:4-165:50
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 159:4-167:50
     Name pattern: [state_processing::per_block_processing::process_operations::base::process_attestations]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::base::process_attestations"]
@@ -3697,7 +3697,7 @@ def typenum.uint.Unsigned.to_usize.U2_U0 : Result Std.Usize := ok (Std.Usize.ofN
 def typenum.uint.Unsigned.to_usize.U0_U1 : Result Std.Usize := ok (Std.Usize.ofNat (2 * 0 + 1))
 
 /-- [state_processing::per_block_processing::process_operations::process_validator_pq_registration_requests]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1288:0-1292:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1290:0-1294:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_validator_pq_registration_requests]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_validator_pq_registration_requests"]
@@ -3707,7 +3707,7 @@ opaque state_processing.per_block_processing.process_operations.process_validato
     state_processing.per_block_processing.errors.BlockProcessingError) × types.state.beacon_state.BeaconState)
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_pq_registration_requests]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1455:0-1459:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1457:0-1461:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_pq_registration_requests]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_pq_registration_requests"]
@@ -3720,14 +3720,14 @@ opaque state_processing.per_block_processing.process_operations.process_builder_
 def typenum.uint.Unsigned.to_usize.U8192_U0 : Result Std.Usize := ok (Std.Usize.ofNat (2 * 8192 + 0))
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyIzar]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyIzar]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyIzar"]
 opaque types.block.beacon_block_body.TreeHash.tree_hash_root.BeaconBlockBodyIzar : types.block.beacon_block_body.BeaconBlockBodyIzar → Result (alloy_primitives.bits.fixed.FixedBytes 32#usize)
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyHeze]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyHeze]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyHeze"]
@@ -3742,42 +3742,42 @@ def types.block.beacon_block_body.TreeHash.tree_hash_root.BeaconBlockBodyFulu : 
   fun b => StateAbs.treeRoot (StateAbs.bodyFulu b)
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyElectra]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyElectra]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyElectra"]
 opaque types.block.beacon_block_body.TreeHash.tree_hash_root.BeaconBlockBodyElectra : types.block.beacon_block_body.BeaconBlockBodyElectra → Result (alloy_primitives.bits.fixed.FixedBytes 32#usize)
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyDeneb]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyDeneb]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyDeneb"]
 opaque types.block.beacon_block_body.TreeHash.tree_hash_root.BeaconBlockBodyDeneb : types.block.beacon_block_body.BeaconBlockBodyDeneb → Result (alloy_primitives.bits.fixed.FixedBytes 32#usize)
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyCapella]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyCapella]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyCapella"]
 opaque types.block.beacon_block_body.TreeHash.tree_hash_root.BeaconBlockBodyCapella : types.block.beacon_block_body.BeaconBlockBodyCapella → Result (alloy_primitives.bits.fixed.FixedBytes 32#usize)
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyBellatrix]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyBellatrix]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyBellatrix"]
 opaque types.block.beacon_block_body.TreeHash.tree_hash_root.BeaconBlockBodyBellatrix : types.block.beacon_block_body.BeaconBlockBodyBellatrix → Result (alloy_primitives.bits.fixed.FixedBytes 32#usize)
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyBase]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyBase]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyBase"]
 opaque types.block.beacon_block_body.TreeHash.tree_hash_root.BeaconBlockBodyBase : types.block.beacon_block_body.BeaconBlockBodyBase → Result (alloy_primitives.bits.fixed.FixedBytes 32#usize)
 
 /-- [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyAltair]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 78:12-78:20
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 81:12-81:20
     Name pattern: [types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyAltair]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::TreeHash::tree_hash_root::BeaconBlockBodyAltair"]

@@ -29,7 +29,7 @@ theorem loopRest_ok (spec : types.core.chain_spec.ChainSpec) (summary : Summary)
     (band : EffectiveBalancesContext) (ctx : StateContext) (named : ctx.fork_name = f.forkName) (x : View f)
     (cache : state_processing.epoch_cache.PreEpochCache) (e : types.core.slot_epoch.Epoch) (l : U64) :
     loopRest spec summary (some deposits) members band ctx (x.state, allOn, cache, some e, some l, none, none) =
-      afterLoop (closing spec allOn summary f.forkName ctx.next_epoch none) (settle x e l).state spec allOn deposits ctx.fork_name
+      afterLoop (fun spec => closing spec allOn summary f.forkName ctx.next_epoch none) (settle x e l).state spec allOn deposits ctx.fork_name
         ctx.current_epoch ctx.next_epoch ctx.finalized_checkpoint ctx.is_in_inactivity_leak ctx.total_active_balance ctx.churn_limit
         cache band members := by
   obtain ⟨current, next, finalized, leak, total, churn, fork⟩ := ctx
@@ -136,7 +136,7 @@ theorem queues_ok (setting : Setting spec config) (constants : ConfigReady confi
     ∃ (y : View f) (cache' : state_processing.epoch_cache.PreEpochCache), queuePasses config .bls s4 = .ok y.abs ∧
       (∀ k, afterLoop k (settle x e l).state spec allOn env.deposits env.ctx.fork_name env.ctx.current_epoch env.ctx.next_epoch
         env.ctx.finalized_checkpoint env.ctx.is_in_inactivity_leak env.ctx.total_active_balance env.ctx.churn_limit
-        cache env.band env.members = k y.state cache') ∧
+        cache env.band env.members = k spec y.state cache') ∧
       QueuesKeep (settle x e l) y ∧ (AvailabilityShaped (settle x e l) → AvailabilityShaped y) ∧ cache'.epoch_key = key ∧
       NextCacheOk y.abs.validators.data.toList (env.now + 1) cache' ∧
       CurrentTotalsOk y.abs.validators.data.toList (y.abs.currentEpochParticipation f.altair').data.toList env.now

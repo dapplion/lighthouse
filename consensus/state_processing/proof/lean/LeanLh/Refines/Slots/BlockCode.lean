@@ -68,25 +68,46 @@ noncomputable def codeTail (state8 : types.state.beacon_state.BeaconState) (bloc
   let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
   match cf8 with
   | core.ops.control_flow.ControlFlow.Continue _ =>
-    let ed ← types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data bbbr
-    let (r11, state10) ← state_processing.per_block_processing.process_eth1_data state9 ed
-    let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
-    match cf9 with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      let (r12, state11, ctxt5) ← state_processing.per_block_processing.process_operations.process_operations state10 bbbr verify_signatures parent_slot ctxt4 spec
-      let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r12
-      match cf10 with
+    let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state9
+    let b3 ← types.fork.fork_name.ForkName.heze_enabled fn
+    let (state10, ctxt5, ret4) ←
+      if b3
+      then ok (state9, ctxt4, none)
+      else
+        do
+        let r11 ← types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data bbbr
+        let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
+        match cf9 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let (r12, state11) ← state_processing.per_block_processing.process_eth1_data state9 val2
+          let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r12
+          let ret5 ←
+            match cf10 with
+            | core.ops.control_flow.ControlFlow.Continue _ => ok none
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              do
+              let r13 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit
+                  state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+              ok (some r13)
+          ok (state11, ctxt4, ret5)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r12 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
+              residual
+          ok (state9, ctxt4, some r12)
+    match ret4 with
+    | none =>
+      let (r11, state11, ctxt6) ← state_processing.per_block_processing.process_operations.process_operations state10 bbbr verify_signatures parent_slot ctxt5 spec
+      let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
+      match cf9 with
       | core.ops.control_flow.ControlFlow.Continue _ =>
-        codeSync state11 bbbr val1 verify_signatures ctxt5 spec
+        codeSync state11 bbbr val1 verify_signatures ctxt6 spec
       | core.ops.control_flow.ControlFlow.Break residual =>
-        let r13 ←
+        let r12 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-        ok (r13, state11, ctxt5)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r12 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-          residual
-      ok (r12, state10, ctxt4)
+        ok (r12, state11, ctxt6)
+    | some r11 => ok (r11, state10, ctxt5)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r11 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
     ok (r11, state9, ctxt4)

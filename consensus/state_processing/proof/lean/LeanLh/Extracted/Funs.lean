@@ -1520,7 +1520,7 @@ def state_processing.common.altair.BaseRewardPerIncrement.as_u64 (self : state_p
   ok self
 
 /-- [types::state::beacon_state::{impl core::convert::From<safe_arith::ArithError> for types::state::beacon_state::BeaconStateError}::from]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4112:4-4112:46
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4141:4-4141:46
     Name pattern: [types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, safe_arith::ArithError>}::from]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, safe_arith::ArithError>}::from"]
@@ -1528,7 +1528,7 @@ def types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError.fr
   ok (types.state.beacon_state.BeaconStateError.ArithError e)
 
 /-- Trait implementation: [types::state::beacon_state::{impl core::convert::From<safe_arith::ArithError> for types::state::beacon_state::BeaconStateError}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4111:0-4111:42
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4140:0-4140:42
     Name pattern: [core::convert::From<types::state::beacon_state::BeaconStateError, safe_arith::ArithError>] -/
 @[reducible, rust_trait_impl "core::convert::From<types::state::beacon_state::BeaconStateError, safe_arith::ArithError>"]
 def types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError : core.convert.From types.state.beacon_state.BeaconStateError safe_arith.ArithError := {
@@ -1718,7 +1718,7 @@ impl_def types.core.slot_epoch.Slot.Insts.CoreCmpPartialOrdSlot : core.cmp.Parti
 }
 
 /-- [types::state::beacon_state::BeaconState::get_latest_block_roots_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1883:4-1883:89
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1894:4-1894:89
     Name pattern: [types::state::beacon_state::BeaconState::get_latest_block_roots_index] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_latest_block_roots_index"]
 def types.state.beacon_state.BeaconState.get_latest_block_roots_index
@@ -1751,7 +1751,7 @@ def types.state.beacon_state.BeaconState.get_latest_block_roots_index
   else ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.SlotOutOfBounds)
 
 /-- [types::state::beacon_state::BeaconState::get_block_root]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1899:4-1899:82
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1910:4-1910:82
     Name pattern: [types::state::beacon_state::BeaconState::get_block_root]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_block_root"]
@@ -1795,7 +1795,7 @@ def types.core.slot_epoch.Slot.Insts.CoreCmpPartialEqU64.eq (self : types.core.s
   ok (i = other)
 
 /-- [types::state::beacon_state::BeaconState::is_attestation_same_slot]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2638:4-2641:39
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2649:4-2652:39
     Name pattern: [types::state::beacon_state::BeaconState::is_attestation_same_slot]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::is_attestation_same_slot"]
@@ -1852,7 +1852,7 @@ def types.core.slot_epoch.Epoch.start_slot (self : types.core.slot_epoch.Epoch) 
                                                                 typenum.uint.Unsigned.to_u64.U16_U0
 
 /-- [types::state::beacon_state::BeaconState::get_block_root_at_epoch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1909:4-1909:93
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1920:4-1920:93
     Name pattern: [types::state::beacon_state::BeaconState::get_block_root_at_epoch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_block_root_at_epoch"]
@@ -1907,7 +1907,7 @@ def types.core.slot_epoch.Slot.epoch (self : types.core.slot_epoch.Slot) (slots_
   core.result.Result.expect safe_arith.ArithError.Insts.CoreFmtDebug r (toStr "slots_per_epoch is not 0")
 
 /-- [types::state::beacon_state::BeaconState::current_epoch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1147:4-1147:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1158:4-1158:40
     Name pattern: [types::state::beacon_state::BeaconState::current_epoch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::current_epoch"]
@@ -1917,7 +1917,7 @@ def types.state.beacon_state.BeaconState.current_epoch (self : types.state.beaco
   types.core.slot_epoch.Slot.epoch s i
 
 /-- [types::state::beacon_state::BeaconState::fork_name_unchecked]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1104:4-1104:49
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1115:4-1115:49
     Name pattern: [types::state::beacon_state::BeaconState::fork_name_unchecked]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::fork_name_unchecked"]
@@ -2927,7 +2927,7 @@ def types.state.committee_cache.CommitteeCache.get_beacon_committees_at_slot
       (core.result.Result.Insts.CoreIterTraitsCollectFromIteratorResult types.state.beacon_state.BeaconStateError (core.iter.traits.collect.FromIteratorVec types.attestation.beacon_committee.BeaconCommittee)) m
 
 /-- [types::state::beacon_state::{impl core::convert::From<types::core::relative_epoch::Error> for types::state::beacon_state::BeaconStateError}::from]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4082:4-4082:54
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4111:4-4111:54
     Name pattern: [types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, types::core::relative_epoch::Error>}::from]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, types::core::relative_epoch::Error>}::from"]
@@ -2935,7 +2935,7 @@ def BeaconStateError.From_types_core_relative_epoch_Error.BeaconStateError.From_
   ok (types.state.beacon_state.BeaconStateError.RelativeEpochError e)
 
 /-- Trait implementation: [types::state::beacon_state::{impl core::convert::From<types::core::relative_epoch::Error> for types::state::beacon_state::BeaconStateError}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4081:0-4081:50
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4110:0-4110:50
     Name pattern: [core::convert::From<types::state::beacon_state::BeaconStateError, types::core::relative_epoch::Error>] -/
 @[reducible, rust_trait_impl "core::convert::From<types::state::beacon_state::BeaconStateError, types::core::relative_epoch::Error>"]
 def BeaconStateError.From_types_core_relative_epoch_Error : core.convert.From types.state.beacon_state.BeaconStateError types.core.relative_epoch.Error := {
@@ -2961,7 +2961,7 @@ def types.state.beacon_state.BeaconState.committee_caches (self : types.state.be
   | types.state.beacon_state.BeaconState.Izar inner => ok inner.committee_caches
 
 /-- [types::state::beacon_state::BeaconState::committee_cache_at_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2921:4-2924:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2932:4-2935:55
     Name pattern: [types::state::beacon_state::BeaconState::committee_cache_at_index] -/
 @[rust_fun "types::state::beacon_state::BeaconState::committee_cache_at_index"]
 def types.state.beacon_state.BeaconState.committee_cache_at_index
@@ -2972,7 +2972,7 @@ def types.state.beacon_state.BeaconState.committee_cache_at_index
   core.option.Option.ok_or o (types.state.beacon_state.BeaconStateError.CommitteeCachesOutOfBounds index)
 
 /-- [types::state::beacon_state::BeaconState::committee_cache_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2900:4-2900:79
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2911:4-2911:79
     Name pattern: [types::state::beacon_state::BeaconState::committee_cache_index] -/
 @[rust_fun "types::state::beacon_state::BeaconState::committee_cache_index"]
 def types.state.beacon_state.BeaconState.committee_cache_index (relative_epoch : types.core.relative_epoch.RelativeEpoch) : Result Std.Usize := do
@@ -3042,7 +3042,7 @@ def types.core.relative_epoch.RelativeEpoch.into_epoch (self : types.core.relati
   | types.core.relative_epoch.RelativeEpoch.Next => types.core.slot_epoch.Epoch.saturating_add (core.convert.IntoFrom types.core.slot_epoch.Epoch.Insts.CoreConvertFromU64) base 1#u64
 
 /-- [types::state::beacon_state::BeaconState::committee_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2953:4-2956:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2964:4-2967:55
     Name pattern: [types::state::beacon_state::BeaconState::committee_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::committee_cache"]
@@ -3156,7 +3156,7 @@ def types.core.relative_epoch.RelativeEpoch.from_epoch
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual types.core.relative_epoch.RelativeEpoch types.core.relative_epoch.Error.Insts.CoreConvertFromArithError residual
 
 /-- [types::state::beacon_state::BeaconState::committee_cache_at_slot]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2911:4-2914:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2922:4-2925:55
     Name pattern: [types::state::beacon_state::BeaconState::committee_cache_at_slot] -/
 @[rust_fun "types::state::beacon_state::BeaconState::committee_cache_at_slot"]
 def types.state.beacon_state.BeaconState.committee_cache_at_slot
@@ -3174,7 +3174,7 @@ def types.state.beacon_state.BeaconState.committee_cache_at_slot
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (alloc.rcs.arc.Arc types.state.committee_cache.CommitteeCache) BeaconStateError.From_types_core_relative_epoch_Error residual
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_committees_at_slot]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1258:4-1261:59
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1269:4-1272:59
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_committees_at_slot]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_committees_at_slot"]
@@ -3296,7 +3296,7 @@ def types.attestation.payload_attestation_data.PayloadAttestationData.Insts.Core
   ok { beacon_block_root := fb, slot := s, payload_present := b, blob_data_available := b1 }
 
 /-- [types::state::beacon_state::{impl core::convert::From<ssz_types::Error> for types::state::beacon_state::BeaconStateError}::from]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4088:4-4088:52
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4117:4-4117:52
     Name pattern: [types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, ssz_types::Error>}::from]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, ssz_types::Error>}::from"]
@@ -3304,7 +3304,7 @@ def BeaconStateError.From_ssz_types_Error.BeaconStateError.From_ssz_types_Error.
   ok (types.state.beacon_state.BeaconStateError.SszTypesError e)
 
 /-- Trait implementation: [types::state::beacon_state::{impl core::convert::From<ssz_types::Error> for types::state::beacon_state::BeaconStateError}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4087:0-4087:48
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4116:0-4116:48
     Name pattern: [core::convert::From<types::state::beacon_state::BeaconStateError, ssz_types::Error>] -/
 @[reducible, rust_trait_impl "core::convert::From<types::state::beacon_state::BeaconStateError, ssz_types::Error>"]
 def BeaconStateError.From_ssz_types_Error : core.convert.From types.state.beacon_state.BeaconStateError ssz_types.Error := {
@@ -3312,7 +3312,7 @@ def BeaconStateError.From_ssz_types_Error : core.convert.From types.state.beacon
 }
 
 /-- [types::state::beacon_state::BeaconState::get_ptc::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3646:51-3646:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3657:51-3657:55
     Name pattern: [types::state::beacon_state::BeaconState::get_ptc::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_ptc::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunctionFnMutTupleU64Usize.call_mut
@@ -3321,7 +3321,7 @@ def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunction
   ok (i, c)
 
 /-- [types::state::beacon_state::BeaconState::get_ptc::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3646:51-3646:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3657:51-3657:55
     Name pattern: [types::state::beacon_state::BeaconState::get_ptc::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_ptc::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunctionFnOnceTupleU64Usize.call_once (c : types.state.beacon_state.BeaconState.get_ptc.closure_1) (i : Std.U64) : Result Std.Usize := do
@@ -3329,7 +3329,7 @@ def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunction
   ok i1
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_ptc::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3646:51-3646:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3657:51-3657:55
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_ptc::closure#1, (u64), usize>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_ptc::closure#1, (u64), usize>"]
 def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunctionFnOnceTupleU64Usize : core.ops.function.FnOnce types.state.beacon_state.BeaconState.get_ptc.closure_1 Std.U64 Std.Usize := {
@@ -3337,7 +3337,7 @@ def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunction
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_ptc::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3646:51-3646:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3657:51-3657:55
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_ptc::closure#1, (u64), usize>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_ptc::closure#1, (u64), usize>"]
 def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunctionFnMutTupleU64Usize : core.ops.function.FnMut types.state.beacon_state.BeaconState.get_ptc.closure_1 Std.U64 Std.Usize := {
@@ -3346,7 +3346,7 @@ def types.state.beacon_state.BeaconState.get_ptc.closure_1.Insts.CoreOpsFunction
 }
 
 /-- [types::state::beacon_state::BeaconState::get_ptc::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3616:24-3616:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3627:24-3627:36
     Name pattern: [types::state::beacon_state::BeaconState::get_ptc::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_ptc::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_ptc.closure.Insts.CoreOpsFunctionFnOnceTupleEpochBool.call_once
@@ -3354,7 +3354,7 @@ def types.state.beacon_state.BeaconState.get_ptc.closure.Insts.CoreOpsFunctionFn
   core.cmp.PartialOrd.lt.trait_default types.core.slot_epoch.Epoch.Insts.CoreCmpPartialOrdEpoch c tupled_args
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_ptc::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3616:24-3616:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3627:24-3627:36
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_ptc::closure, (types::core::slot_epoch::Epoch), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_ptc::closure, (types::core::slot_epoch::Epoch), bool>"]
 def types.state.beacon_state.BeaconState.get_ptc.closure.Insts.CoreOpsFunctionFnOnceTupleEpochBool : core.ops.function.FnOnce types.state.beacon_state.BeaconState.get_ptc.closure types.core.slot_epoch.Epoch Bool := {
@@ -3430,7 +3430,7 @@ def types.core.slot_epoch.Epoch.Insts.Safe_arithSafeArithEpoch.safe_add
                                                                                     ok (UScalar.cast .Usize self)
 
 /-- [types::state::beacon_state::BeaconState::get_ptc]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3611:4-3611:91
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3622:4-3622:91
     Name pattern: [types::state::beacon_state::BeaconState::get_ptc]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_ptc"]
@@ -3736,7 +3736,7 @@ def types.state.beacon_state.BeaconState.total_active_balance (self : types.stat
   | types.state.beacon_state.BeaconState.Izar inner => ok inner.total_active_balance
 
 /-- [types::state::beacon_state::BeaconState::get_total_active_balance_at_epoch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2687:4-2687:98
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2698:4-2698:98
     Name pattern: [types::state::beacon_state::BeaconState::get_total_active_balance_at_epoch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_total_active_balance_at_epoch"]
@@ -3755,7 +3755,7 @@ def types.state.beacon_state.BeaconState.get_total_active_balance_at_epoch
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_total_active_balance]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2682:4-2682:75
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2693:4-2693:75
     Name pattern: [types::state::beacon_state::BeaconState::get_total_active_balance]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_total_active_balance"]
@@ -3764,7 +3764,7 @@ def types.state.beacon_state.BeaconState.get_total_active_balance (self : types.
   types.state.beacon_state.BeaconState.get_total_active_balance_at_epoch self e
 
 /-- [types::state::beacon_state::BeaconState::get_balance_churn_limit]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3189:4-3189:92
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3200:4-3200:92
     Name pattern: [types::state::beacon_state::BeaconState::get_balance_churn_limit]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_balance_churn_limit"]
@@ -3801,7 +3801,7 @@ def types.state.beacon_state.BeaconState.get_balance_churn_limit
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_exit_churn_limit]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3226:4-3226:89
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3237:4-3237:89
     Name pattern: [types::state::beacon_state::BeaconState::get_exit_churn_limit]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_exit_churn_limit"]
@@ -3810,7 +3810,7 @@ def types.state.beacon_state.BeaconState.get_exit_churn_limit
   types.state.beacon_state.BeaconState.get_balance_churn_limit self spec
 
 /-- [types::state::beacon_state::BeaconState::get_activation_exit_churn_limit]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3208:4-3211:38
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3219:4-3222:38
     Name pattern: [types::state::beacon_state::BeaconState::get_activation_exit_churn_limit]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_activation_exit_churn_limit"]
@@ -3842,7 +3842,7 @@ def types.core.chain_spec.ChainSpec.compute_activation_exit_epoch
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual types.core.slot_epoch.Epoch (core.convert.FromSame safe_arith.ArithError) residual
 
 /-- [types::state::beacon_state::BeaconState::compute_activation_exit_epoch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2576:4-2580:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2587:4-2591:40
     Name pattern: [types::state::beacon_state::BeaconState::compute_activation_exit_epoch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_activation_exit_epoch"]
@@ -4123,7 +4123,7 @@ def types.core.slot_epoch.Epoch.Insts.CoreCmpOrd : core.cmp.Ord types.core.slot_
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_exit_epoch_and_update_churn]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3324:4-3328:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3335:4-3339:40
     Name pattern: [types::state::beacon_state::BeaconState::compute_exit_epoch_and_update_churn]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_exit_epoch_and_update_churn"]
@@ -5767,7 +5767,7 @@ def types.state.exit_cache.ExitCache.new
   types.state.exit_cache.ExitCache.new_loop coreitertraitsiteratorIteratorIValidatorInst iter spec { initialized := true, max_exit_epoch := e, max_exit_epoch_churn := 0#u64 }
 
 /-- [types::state::beacon_state::BeaconState::validators]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 903:8-903:39; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 943:4-950:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 914:8-914:39; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 954:4-961:5
     Name pattern: [types::state::beacon_state::BeaconState::validators]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::validators"]
@@ -5835,7 +5835,7 @@ def types.state.beacon_state.BeaconState.exit_cache (self : types.state.beacon_s
   | types.state.beacon_state.BeaconState.Izar inner => ok inner.exit_cache
 
 /-- [types::state::beacon_state::BeaconState::build_exit_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2782:4-2782:88
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2793:4-2793:88
     Name pattern: [types::state::beacon_state::BeaconState::build_exit_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::build_exit_cache"]
@@ -5871,7 +5871,7 @@ def types.state.committee_cache.CommitteeCache.active_validator_count (self : ty
   ok (alloc.vec.Vec.len self.shuffling)
 
 /-- [types::state::beacon_state::BeaconState::get_validator_churn_limit]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2587:4-2587:94
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2598:4-2598:94
     Name pattern: [types::state::beacon_state::BeaconState::get_validator_churn_limit]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_validator_churn_limit"]
@@ -5894,7 +5894,7 @@ def types.state.beacon_state.BeaconState.get_validator_churn_limit
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_effective_balance::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2544:17-2544:20
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2555:17-2555:20
     Name pattern: [types::state::beacon_state::BeaconState::get_effective_balance::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_effective_balance::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_effective_balance.closure.Insts.CoreOpsFunctionFnOnceTupleValidatorU64.call_once
@@ -5902,7 +5902,7 @@ def types.state.beacon_state.BeaconState.get_effective_balance.closure.Insts.Cor
   ok tupled_args.effective_balance
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_effective_balance::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2544:17-2544:20
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2555:17-2555:20
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_effective_balance::closure, (types::validator::validator::Validator), u64>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_effective_balance::closure, (types::validator::validator::Validator), u64>"]
 def types.state.beacon_state.BeaconState.get_effective_balance.closure.Insts.CoreOpsFunctionFnOnceTupleValidatorU64 : core.ops.function.FnOnce types.state.beacon_state.BeaconState.get_effective_balance.closure
@@ -5911,7 +5911,7 @@ def types.state.beacon_state.BeaconState.get_effective_balance.closure.Insts.Cor
 }
 
 /-- [types::state::beacon_state::BeaconState::get_validator]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2412:4-2412:95
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2423:4-2423:95
     Name pattern: [types::state::beacon_state::BeaconState::get_validator]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_validator"]
@@ -5922,7 +5922,7 @@ def types.state.beacon_state.BeaconState.get_validator
   core.option.Option.ok_or o (types.state.beacon_state.BeaconStateError.UnknownValidator validator_index)
 
 /-- [types::state::beacon_state::BeaconState::get_effective_balance]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2542:4-2542:96
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2553:4-2553:96
     Name pattern: [types::state::beacon_state::BeaconState::get_effective_balance]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_effective_balance"]
@@ -5932,7 +5932,7 @@ def types.state.beacon_state.BeaconState.get_effective_balance
   core.result.Result.map types.state.beacon_state.BeaconState.get_effective_balance.closure.Insts.CoreOpsFunctionFnOnceTupleValidatorU64 r ()
 
 /-- [types::state::beacon_state::BeaconState::validators_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 910:8-910:47; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 943:4-950:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 921:8-921:47; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 954:4-961:5
     Name pattern: [types::state::beacon_state::BeaconState::validators_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::validators_mut"]
@@ -5995,7 +5995,7 @@ def types.state.beacon_state.BeaconState.validators_mut
     ok (u, back)
 
 /-- [types::state::beacon_state::BeaconState::get_validator_cow]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2532:4-2535:63
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2543:4-2546:63
     Name pattern: [types::state::beacon_state::BeaconState::get_validator_cow]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_validator_cow"]
@@ -6013,7 +6013,7 @@ def types.state.beacon_state.BeaconState.get_validator_cow
   ok (r, back)
 
 /-- [types::state::beacon_state::BeaconState::get_validator_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2419:4-2422:49
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2430:4-2433:49
     Name pattern: [types::state::beacon_state::BeaconState::get_validator_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_validator_mut"]
@@ -6217,7 +6217,7 @@ def state_processing.common.initiate_validator_exit.initiate_validator_exit
     ok (r1, state1)
 
 /-- [types::state::beacon_state::BeaconState::balances_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 910:8-910:47; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 952:4-959:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 921:8-921:47; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 963:4-970:5
     Name pattern: [types::state::beacon_state::BeaconState::balances_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::balances_mut"]
@@ -6279,7 +6279,7 @@ def types.state.beacon_state.BeaconState.balances_mut
     ok (u, back)
 
 /-- [types::state::beacon_state::BeaconState::get_balance_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2367:4-2370:43
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2378:4-2381:43
     Name pattern: [types::state::beacon_state::BeaconState::get_balance_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_balance_mut"]
@@ -6408,7 +6408,7 @@ def types.fork.fork_name.ForkName.electra_enabled (self : types.fork.fork_name.F
   core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName self types.fork.fork_name.ForkName.Electra
 
 /-- [types::state::beacon_state::BeaconState::get_whistleblower_reward_quotient]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3177:4-3177:76
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3188:4-3188:76
     Name pattern: [types::state::beacon_state::BeaconState::get_whistleblower_reward_quotient]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_whistleblower_reward_quotient"]
@@ -6420,7 +6420,7 @@ def types.state.beacon_state.BeaconState.get_whistleblower_reward_quotient (self
   else ok spec.whistleblower_reward_quotient
 
 /-- [types::state::beacon_state::BeaconState::get_min_slashing_penalty_quotient]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3163:4-3163:76
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3174:4-3174:76
     Name pattern: [types::state::beacon_state::BeaconState::get_min_slashing_penalty_quotient]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_min_slashing_penalty_quotient"]
@@ -6456,7 +6456,7 @@ def types.state.beacon_state.AllowNextEpoch.upper_bound_of
   | types.state.beacon_state.AllowNextEpoch.False => ok (core.result.Result.Ok current_epoch)
 
 /-- [types::state::beacon_state::BeaconState::get_slashings_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2057:4-2061:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2068:4-2072:40
     Name pattern: [types::state::beacon_state::BeaconState::get_slashings_index] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_slashings_index"]
 def types.state.beacon_state.BeaconState.get_slashings_index
@@ -6526,7 +6526,7 @@ def types.state.beacon_state.BeaconState.slashings_mut
                                                        ok (inner.slashings, back)
 
 /-- [types::state::beacon_state::BeaconState::set_slashings]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2091:4-2091:93
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2102:4-2102:93
     Name pattern: [types::state::beacon_state::BeaconState::set_slashings]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::set_slashings"]
@@ -6575,7 +6575,7 @@ def types.state.beacon_state.BeaconState.slashings (self : types.state.beacon_st
   | types.state.beacon_state.BeaconState.Izar inner => ok inner.slashings
 
 /-- [types::state::beacon_state::BeaconState::get_slashings]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2082:4-2082:78
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2093:4-2093:78
     Name pattern: [types::state::beacon_state::BeaconState::get_slashings]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_slashings"]
@@ -6802,17 +6802,17 @@ def state_processing.consensus_context.ConsensusContext.check_slot
   else ok (core.result.Result.Err (state_processing.consensus_context.ContextError.SlotMismatch slot self.slot))
 
 /-- [types::state::beacon_state::BeaconState::get_seed::NUM_EPOCH_BYTES]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2399:8-2399:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2410:8-2410:36
     Name pattern: [types::state::beacon_state::BeaconState::get_seed::NUM_EPOCH_BYTES] -/
 @[global_simps, irreducible, rust_const "types::state::beacon_state::BeaconState::get_seed::NUM_EPOCH_BYTES"] def types.state.beacon_state.BeaconState.get_seed.NUM_EPOCH_BYTES : Std.Usize := 8#usize
 
 /-- [types::state::beacon_state::BeaconState::get_seed::NUM_DOMAIN_BYTES]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2398:8-2398:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2409:8-2409:37
     Name pattern: [types::state::beacon_state::BeaconState::get_seed::NUM_DOMAIN_BYTES] -/
 @[global_simps, irreducible, rust_const "types::state::beacon_state::BeaconState::get_seed::NUM_DOMAIN_BYTES"] def types.state.beacon_state.BeaconState.get_seed.NUM_DOMAIN_BYTES : Std.Usize := 4#usize
 
 /-- [types::state::beacon_state::BeaconState::get_seed::MIX_OFFSET]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2400:8-2400:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2411:8-2411:31
     Name pattern: [types::state::beacon_state::BeaconState::get_seed::MIX_OFFSET] -/
 @[global_simps, irreducible, rust_const "types::state::beacon_state::BeaconState::get_seed::MIX_OFFSET"]
 def types.state.beacon_state.BeaconState.get_seed.MIX_OFFSET : Result Std.Usize := types.state.beacon_state.BeaconState.get_seed.NUM_DOMAIN_BYTES + types.state.beacon_state.BeaconState.get_seed.NUM_EPOCH_BYTES
@@ -6886,7 +6886,7 @@ def types.core.chain_spec.ChainSpec.get_domain_constant (self : types.core.chain
   | types.core.chain_spec.Domain.ApplicationMask application_domain => types.core.application_domain.ApplicationDomain.get_domain_constant application_domain
 
 /-- [types::state::beacon_state::BeaconState::get_seed]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2377:4-2382:42
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2388:4-2393:42
     Name pattern: [types::state::beacon_state::BeaconState::get_seed]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_seed"]
@@ -6958,7 +6958,7 @@ def types.state.beacon_state.BeaconState.get_seed
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (alloy_primitives.bits.fixed.FixedBytes 32#usize) types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_seed]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1703:4-1707:42
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1714:4-1718:42
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_seed]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_seed"]
@@ -6984,7 +6984,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_seed
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (alloc.vec.Vec Std.U8) (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_index::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1648:21-1648:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1659:21-1659:28
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_index::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_index::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_index.closure.Insts.CoreOpsFunctionFnOnceTupleU64Usize.call_once
@@ -6992,7 +6992,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_index.closure.Insts
   ok (UScalar.cast .Usize tupled_args)
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_beacon_proposer_index::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1648:21-1648:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1659:21-1659:28
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_beacon_proposer_index::closure, (u64), usize>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_beacon_proposer_index::closure, (u64), usize>"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_index.closure.Insts.CoreOpsFunctionFnOnceTupleU64Usize : core.ops.function.FnOnce types.state.beacon_state.BeaconState.get_beacon_proposer_index.closure
@@ -7001,7 +7001,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_index.closure.Insts
 }
 
 /-- [types::state::beacon_state::BeaconState::shuffling_random_u16_electra::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1538:21-1538:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1549:21-1549:24
     Name pattern: [types::state::beacon_state::BeaconState::shuffling_random_u16_electra::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::shuffling_random_u16_electra::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.shuffling_random_u16_electra.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorBeaconStateError.call_once
@@ -7009,7 +7009,7 @@ def types.state.beacon_state.BeaconState.shuffling_random_u16_electra.closure.In
   ok (types.state.beacon_state.BeaconStateError.ShuffleIndexOutOfBounds c)
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::shuffling_random_u16_electra::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1538:21-1538:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1549:21-1549:24
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::shuffling_random_u16_electra::closure, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::shuffling_random_u16_electra::closure, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>"]
 def types.state.beacon_state.BeaconState.shuffling_random_u16_electra.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorBeaconStateError : core.ops.function.FnOnce
@@ -7018,7 +7018,7 @@ def types.state.beacon_state.BeaconState.shuffling_random_u16_electra.closure.In
 }
 
 /-- [types::state::beacon_state::BeaconState::shuffling_random_u16_electra]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1529:4-1529:91
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1540:4-1540:91
     Name pattern: [types::state::beacon_state::BeaconState::shuffling_random_u16_electra] -/
 @[rust_fun "types::state::beacon_state::BeaconState::shuffling_random_u16_electra"]
 def types.state.beacon_state.BeaconState.shuffling_random_u16_electra (i : Std.Usize) (seed : Slice Std.U8) : Result (core.result.Result Std.U16 types.state.beacon_state.BeaconStateError) := do
@@ -7066,7 +7066,7 @@ def types.state.beacon_state.BeaconState.shuffling_random_u16_electra (i : Std.U
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U16 types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
 
 /-- [types::state::beacon_state::BeaconState::shuffling_random_byte]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1516:4-1516:83
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1527:4-1527:83
     Name pattern: [types::state::beacon_state::BeaconState::shuffling_random_byte] -/
 @[rust_fun "types::state::beacon_state::BeaconState::shuffling_random_byte"]
 def types.state.beacon_state.BeaconState.shuffling_random_byte (i : Std.Usize) (seed : Slice Std.U8) : Result (core.result.Result Std.U8 types.state.beacon_state.BeaconStateError) := do
@@ -7093,7 +7093,7 @@ def types.state.beacon_state.BeaconState.shuffling_random_byte (i : Std.Usize) (
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U8 types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
 
 /-- [types::state::beacon_state::BeaconState::shuffling_random_value]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1505:4-1505:92
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1516:4-1516:92
     Name pattern: [types::state::beacon_state::BeaconState::shuffling_random_value] -/
 @[rust_fun "types::state::beacon_state::BeaconState::shuffling_random_value"]
 def types.state.beacon_state.BeaconState.shuffling_random_value
@@ -7245,7 +7245,7 @@ def swap_or_not_shuffle.compute_shuffled_index.compute_shuffled_index (index : S
              ok (some index1)
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_index]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1390:8-1410:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1401:8-1421:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_index]
     Visibility: public -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::compute_proposer_index"]
@@ -7318,7 +7318,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_index_loop.body
     ok (done r1)
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_index]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1390:8-1410:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1401:8-1421:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_index]
     Visibility: public -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::compute_proposer_index"]
@@ -7331,7 +7331,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_index_loop
     i
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1372:4-1377:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1383:4-1388:40
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_index]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_proposer_index"]
@@ -7415,7 +7415,7 @@ def types.state.committee_cache.get_active_validator_indices
   types.state.committee_cache.get_active_validator_indices_loop coreitertraitsiteratorIteratorIValidatorInst iter1 epoch active
 
 /-- [types::state::beacon_state::BeaconState::get_active_validator_indices]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1208:4-1212:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1219:4-1223:45
     Name pattern: [types::state::beacon_state::BeaconState::get_active_validator_indices]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_active_validator_indices"]
@@ -7462,7 +7462,7 @@ def types.state.beacon_state.BeaconState.proposer_lookahead
   | types.state.beacon_state.BeaconState.Izar inner => ok (core.result.Result.Ok inner.proposer_lookahead)
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1629:4-1633:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1640:4-1644:40
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_index]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_index"]
@@ -7732,7 +7732,7 @@ def types.state.progressive_balances_cache.ProgressiveBalancesCache.on_slashing
     ok (r1, self1)
 
 /-- [types::state::beacon_state::BeaconState::current_epoch_participation]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 921:8-921:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 971:4-979:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 932:8-932:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 982:4-990:5
     Name pattern: [types::state::beacon_state::BeaconState::current_epoch_participation]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::current_epoch_participation"]
@@ -7754,7 +7754,7 @@ def types.state.beacon_state.BeaconState.current_epoch_participation
   | types.state.beacon_state.BeaconState.Izar state => ok (core.result.Result.Ok (milhouse.any_list.AnyListRef.U1099511627776.Progressive state.current_epoch_participation))
 
 /-- [types::state::beacon_state::BeaconState::previous_epoch_participation]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 921:8-921:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 961:4-969:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 932:8-932:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 972:4-980:5
     Name pattern: [types::state::beacon_state::BeaconState::previous_epoch_participation]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::previous_epoch_participation"]
@@ -8355,7 +8355,7 @@ def types.state.progressive_balances_cache.EpochTotalBalances.new (spec : types.
   ok { total_flag_balances := a }
 
 /-- [types::state::beacon_state::BeaconState::previous_epoch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1154:4-1154:41
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1165:4-1165:41
     Name pattern: [types::state::beacon_state::BeaconState::previous_epoch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::previous_epoch"]
@@ -9041,7 +9041,7 @@ def state_processing.consensus_context.ConsensusContext.get_current_block_root
     ok (r1, self)
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_committee]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1239:4-1243:54
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1250:4-1254:54
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_committee]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_committee"]
@@ -9299,7 +9299,7 @@ def types.block.beacon_block_header.BeaconBlockHeader.Insts.CoreCloneClone.clone
   ok { slot := s, proposer_index := i, parent_root := fb, state_root := fb1, body_root := fb2 }
 
 /-- [types::state::beacon_state::BeaconState::get_latest_block_root]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1870:4-1870:79
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1881:4-1881:79
     Name pattern: [types::state::beacon_state::BeaconState::get_latest_block_root]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_latest_block_root"]
@@ -9314,7 +9314,7 @@ def types.state.beacon_state.BeaconState.get_latest_block_root
   else types.block.beacon_block_header.BeaconBlockHeader.canonical_root bbh
 
 /-- [types::state::beacon_state::BeaconState::next_epoch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1166:4-1166:63
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1177:4-1177:63
     Name pattern: [types::state::beacon_state::BeaconState::next_epoch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::next_epoch"]
@@ -10493,7 +10493,7 @@ def types.core.slot_epoch.Slot.saturating_sub
   types.core.slot_epoch.Slot.new i2
 
 /-- [types::state::beacon_state::BeaconState::attester_shuffling_decision_slot]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1361:4-1361:85
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1372:4-1372:85
     Name pattern: [types::state::beacon_state::BeaconState::attester_shuffling_decision_slot] -/
 @[rust_fun "types::state::beacon_state::BeaconState::attester_shuffling_decision_slot"]
 def types.state.beacon_state.BeaconState.attester_shuffling_decision_slot
@@ -10511,7 +10511,7 @@ def types.state.beacon_state.BeaconState.attester_shuffling_decision_slot
   types.core.slot_epoch.Slot.saturating_sub (core.convert.IntoFrom types.core.slot_epoch.Slot.Insts.CoreConvertFromU64) s 1#u64
 
 /-- [types::state::beacon_state::BeaconState::attester_shuffling_decision_root]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1346:4-1350:42
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1357:4-1361:42
     Name pattern: [types::state::beacon_state::BeaconState::attester_shuffling_decision_root]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::attester_shuffling_decision_root"]
@@ -10528,7 +10528,7 @@ def types.state.beacon_state.BeaconState.attester_shuffling_decision_root
        core.result.ResultShared0TE.copied (alloy_primitives.bits.fixed.FixedBytes.Insts.CoreMarkerCopy 32#usize) r
 
 /-- [types::state::beacon_state::BeaconState::epoch_cache_decision_root]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1330:4-1333:42
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1341:4-1344:42
     Name pattern: [types::state::beacon_state::BeaconState::epoch_cache_decision_root]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::epoch_cache_decision_root"]
@@ -10575,7 +10575,7 @@ def state_processing.epoch_cache.is_epoch_cache_initialized (state : types.state
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Bool (core.convert.FromSame types.state.epoch_cache.EpochCacheError) residual
 
 /-- [types::state::beacon_state::BeaconState::compute_total_active_balance_slow]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2665:8-2674:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2676:8-2685:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_total_active_balance_slow]
     Visibility: public -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::compute_total_active_balance_slow"]
@@ -10603,7 +10603,7 @@ def types.state.beacon_state.BeaconState.compute_total_active_balance_slow_loop.
     else ok (cont (iter1, total_active_balance))
 
 /-- [types::state::beacon_state::BeaconState::compute_total_active_balance_slow]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2665:8-2674:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2676:8-2685:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_total_active_balance_slow]
     Visibility: public -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::compute_total_active_balance_slow"]
@@ -10617,7 +10617,7 @@ def types.state.beacon_state.BeaconState.compute_total_active_balance_slow_loop
     (iter, total_active_balance)
 
 /-- [types::state::beacon_state::BeaconState::compute_total_active_balance_slow]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2657:4-2660:38
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2668:4-2671:38
     Name pattern: [types::state::beacon_state::BeaconState::compute_total_active_balance_slow]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_total_active_balance_slow"]
@@ -10658,7 +10658,7 @@ def types.state.beacon_state.BeaconState.total_active_balance_mut
                                                        ok (inner.total_active_balance, back)
 
 /-- [types::state::beacon_state::BeaconState::force_build_total_active_balance_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2729:4-2732:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2740:4-2743:37
     Name pattern: [types::state::beacon_state::BeaconState::force_build_total_active_balance_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::force_build_total_active_balance_cache"]
@@ -10677,7 +10677,7 @@ def types.state.beacon_state.BeaconState.force_build_total_active_balance_cache
     ok (r1, self)
 
 /-- [types::state::beacon_state::BeaconState::build_total_active_balance_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2715:4-2718:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2726:4-2729:37
     Name pattern: [types::state::beacon_state::BeaconState::build_total_active_balance_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::build_total_active_balance_cache"]
@@ -10916,7 +10916,7 @@ def types.state.pubkey_cache.PubkeyCache.Insts.CoreDefaultDefault : core.default
 }
 
 /-- [types::state::beacon_state::{impl core::convert::From<milhouse::error::Error> for types::state::beacon_state::BeaconStateError}::from]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4118:4-4118:51
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4147:4-4147:51
     Name pattern: [types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, milhouse::error::Error>}::from]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, milhouse::error::Error>}::from"]
@@ -10924,7 +10924,7 @@ def BeaconStateError.From_milhouse_error_Error.BeaconStateError.From_milhouse_er
   ok (types.state.beacon_state.BeaconStateError.MilhouseError e)
 
 /-- Trait implementation: [types::state::beacon_state::{impl core::convert::From<milhouse::error::Error> for types::state::beacon_state::BeaconStateError}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4117:0-4117:47
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4146:0-4146:47
     Name pattern: [core::convert::From<types::state::beacon_state::BeaconStateError, milhouse::error::Error>] -/
 @[reducible, rust_trait_impl "core::convert::From<types::state::beacon_state::BeaconStateError, milhouse::error::Error>"]
 def BeaconStateError.From_milhouse_error_Error : core.convert.From types.state.beacon_state.BeaconStateError milhouse.error.Error := {
@@ -10961,7 +10961,7 @@ def types.state.beacon_state.BeaconState.pubkey_cache_mut
                                                        ok (inner.pubkey_cache, back)
 
 /-- [types::state::beacon_state::BeaconState::update_pubkey_cache]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2988:8-2998:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2999:8-3009:5
     Name pattern: [types::state::beacon_state::BeaconState::update_pubkey_cache]
     Visibility: public -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::update_pubkey_cache"]
@@ -10994,7 +10994,7 @@ def types.state.beacon_state.BeaconState.update_pubkey_cache_loop.body
       ok (done (r1, self))
 
 /-- [types::state::beacon_state::BeaconState::update_pubkey_cache]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2988:8-2998:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2999:8-3009:5
     Name pattern: [types::state::beacon_state::BeaconState::update_pubkey_cache]
     Visibility: public -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::update_pubkey_cache"]
@@ -11008,7 +11008,7 @@ def types.state.beacon_state.BeaconState.update_pubkey_cache_loop
     (iter, pubkey_cache)
 
 /-- [types::state::beacon_state::BeaconState::update_pubkey_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2984:4-2984:73
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2995:4-2995:73
     Name pattern: [types::state::beacon_state::BeaconState::update_pubkey_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::update_pubkey_cache"]
@@ -11058,7 +11058,7 @@ def types.state.beacon_state.BeaconState.pubkey_cache (self : types.state.beacon
   | types.state.beacon_state.BeaconState.Izar inner => ok inner.pubkey_cache
 
 /-- [types::state::beacon_state::BeaconState::get_sync_committee_indices::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1748:17-1748:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1759:17-1759:25
     Name pattern: [types::state::beacon_state::BeaconState::get_sync_committee_indices::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_sync_committee_indices::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_sync_committee_indices.closure.Insts.CoreOpsFunctionFnMutTupleGenericPublicKeyBytesPublicKeyResultUsizeBeaconStateError.call_mut
@@ -11071,7 +11071,7 @@ def types.state.beacon_state.BeaconState.get_sync_committee_indices.closure.Inst
   ok (r, c)
 
 /-- [types::state::beacon_state::BeaconState::get_sync_committee_indices::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1748:17-1748:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1759:17-1759:25
     Name pattern: [types::state::beacon_state::BeaconState::get_sync_committee_indices::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_sync_committee_indices::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_sync_committee_indices.closure.Insts.CoreOpsFunctionFnOnceTupleGenericPublicKeyBytesPublicKeyResultUsizeBeaconStateError.call_once
@@ -11082,7 +11082,7 @@ def types.state.beacon_state.BeaconState.get_sync_committee_indices.closure.Inst
   ok r
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_sync_committee_indices::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1748:17-1748:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1759:17-1759:25
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_sync_committee_indices::closure, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_sync_committee_indices::closure, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>"]
@@ -11093,7 +11093,7 @@ def types.state.beacon_state.BeaconState.get_sync_committee_indices.closure.Inst
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_sync_committee_indices::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1748:17-1748:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1759:17-1759:25
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_sync_committee_indices::closure, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_sync_committee_indices::closure, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>"]
@@ -11105,7 +11105,7 @@ def types.state.beacon_state.BeaconState.get_sync_committee_indices.closure.Inst
 }
 
 /-- [types::state::beacon_state::BeaconState::get_sync_committee_indices]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1740:4-1743:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1751:4-1754:45
     Name pattern: [types::state::beacon_state::BeaconState::get_sync_committee_indices]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_sync_committee_indices"]
@@ -11133,7 +11133,7 @@ def types.state.beacon_state.BeaconState.get_sync_committee_indices
     ok (r1, self1)
 
 /-- [types::state::beacon_state::BeaconState::balances]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 903:8-903:39; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 952:4-959:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 914:8-914:39; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 963:4-970:5
     Name pattern: [types::state::beacon_state::BeaconState::balances]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::balances"]
@@ -11233,7 +11233,7 @@ def types.core.slot_epoch.Epoch.sync_committee_period (self : types.core.slot_ep
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame safe_arith.ArithError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_built_sync_committee]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1718:4-1722:57
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1729:4-1733:57
     Name pattern: [types::state::beacon_state::BeaconState::get_built_sync_committee]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_built_sync_committee"]
@@ -12452,7 +12452,7 @@ def state_processing.per_block_processing.block_signature_verifier.BlockSignatur
     ok (r1, self)
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::signed_execution_payload_bid]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::signed_execution_payload_bid]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::signed_execution_payload_bid"]
@@ -12908,7 +12908,7 @@ def types.core.list_ref.IntoIterator.into_iter.U16 {T0 : Type _} (self : types.c
   types.core.list_ref.ListRef.iter.U16 self
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::bls_to_execution_changes]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 525:4-530:5
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 547:4-552:5
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::bls_to_execution_changes]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::bls_to_execution_changes"]
@@ -13090,7 +13090,7 @@ def types.block.signed_beacon_block.SignedBeaconBlock.parent_root (self : types.
   types.block.beacon_block.BeaconBlockRef.parent_root bbr
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::sync_aggregate]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::sync_aggregate]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::sync_aggregate"]
@@ -13363,7 +13363,7 @@ def types.core.list_ref.From.from.U16.ListRef_U16_VariableList_U16 {T0 : Type _}
   ok (types.core.list_ref.ListRef.U16.Basic list)
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::voluntary_exits]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 518:4-518:91
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 540:4-540:91
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::voluntary_exits]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::voluntary_exits"]
@@ -13518,7 +13518,7 @@ def state_processing.per_block_processing.block_signature_verifier.BlockSignatur
   ok (r, { self with sets := pss })
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::payload_attestations]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::payload_attestations]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::payload_attestations"]
@@ -13802,7 +13802,7 @@ def types.attestation.attestation.AttestationRef.Insts.CoreConvertFromAttestatio
 }
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::attestations]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 545:4-545:75
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 567:4-567:75
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::attestations]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::attestations"]
@@ -13920,7 +13920,7 @@ def types.block.beacon_block_body.BeaconBlockBodyRef.attestations (self : types.
     alloc.vec.IntoIteratorVec.into_iter attestations
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::attestations_len]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 486:4-486:43
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 501:4-501:43
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::attestations_len]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::attestations_len"]
@@ -14234,7 +14234,7 @@ def types.slashing.attester_slashing.AttesterSlashingRef.Insts.CoreConvertFromAt
 }
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::attester_slashings]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 553:4-553:86
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 575:4-575:86
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::attester_slashings]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::attester_slashings"]
@@ -14363,7 +14363,7 @@ def types.block.beacon_block_body.BeaconBlockBodyRef.attester_slashings
     alloc.vec.IntoIteratorVec.into_iter slashings
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::attester_slashings_len]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 493:4-493:49
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 508:4-508:49
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::attester_slashings_len]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::attester_slashings_len"]
@@ -14561,7 +14561,7 @@ def state_processing.per_block_processing.block_signature_verifier.BlockSignatur
   ok (r, { self with sets := pss })
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::proposer_slashings]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 500:4-500:94
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 515:4-515:94
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::proposer_slashings]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::proposer_slashings"]
@@ -14757,7 +14757,7 @@ def types.core.slot_epoch.Epoch.Insts.TypesCoreSigning_dataSignedRoot : types.co
 }
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::randao_reveal]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::randao_reveal]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::randao_reveal"]
@@ -16172,6 +16172,14 @@ def types.slashing.proposer_slashing.ProposerSlashing.Insts.CoreCloneClone : cor
   clone := types.slashing.proposer_slashing.ProposerSlashing.Insts.CoreCloneClone.clone
 }
 
+/-- [types::fork::fork_name::{types::fork::fork_name::ForkName}::heze_enabled]:
+    Source: 'consensus/types/src/fork/fork_name.rs', lines 264:4-264:37
+    Name pattern: [types::fork::fork_name::{types::fork::fork_name::ForkName}::heze_enabled]
+    Visibility: public -/
+@[rust_fun "types::fork::fork_name::{types::fork::fork_name::ForkName}::heze_enabled"]
+def types.fork.fork_name.ForkName.heze_enabled (self : types.fork.fork_name.ForkName) : Result Bool := do
+  core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName self types.fork.fork_name.ForkName.Heze
+
 /-- [types::exit::voluntary_exit::{impl core::clone::Clone for types::exit::voluntary_exit::VoluntaryExit}::clone]:
     Source: 'consensus/types/src/exit/voluntary_exit.rs', lines 17:33-17:38
     Name pattern: [types::exit::voluntary_exit::{core::clone::Clone<types::exit::voluntary_exit::VoluntaryExit>}::clone]
@@ -16241,25 +16249,25 @@ def types.core.list_ref.ListRef.to_cow_slice.U16 {T0 : Type _} (corecloneCloneIn
   ok (alloc.borrow.Cow.Borrowed s)
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::deposits]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 511:4-511:43
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 526:4-526:43
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::deposits]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::deposits"]
 def types.block.beacon_block_body.BeaconBlockBodyRef.deposits (self : types.block.beacon_block_body.BeaconBlockBodyRef) : Result (Slice types.deposit.deposit.Deposit) := do
   match self with
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Base inner => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Altair inner => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Bellatrix inner => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Capella inner => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Deneb inner => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Electra inner => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Fulu inner => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Gloas inner => ssz_types.progressive_variable_list.Index.index.U0 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Heze inner => ssz_types.progressive_variable_list.Index.index.U0 (Slice types.deposit.deposit.Deposit) inner.deposits ()
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Izar inner => ssz_types.progressive_variable_list.Index.index.U0 (Slice types.deposit.deposit.Deposit) inner.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Base body => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Altair body => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Bellatrix body => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Capella body => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Deneb body => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Electra body => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Fulu body => ssz_types.variable_list.Index.index.U16 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Gloas body => ssz_types.progressive_variable_list.Index.index.U0 (Slice types.deposit.deposit.Deposit) body.deposits ()
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Heze _ => ok (Array.to_slice (Std.Array.empty types.deposit.deposit.Deposit))
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Izar _ => ok (Array.to_slice (Std.Array.empty types.deposit.deposit.Deposit))
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::execution_requests]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::execution_requests]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::execution_requests"]
@@ -16309,7 +16317,7 @@ def types.state.beacon_state.BeaconState.committee_caches_mut
                                                        ok (inner.committee_caches, back)
 
 /-- [types::state::beacon_state::BeaconState::committee_cache_at_index_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2931:4-2934:59
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2942:4-2945:59
     Name pattern: [types::state::beacon_state::BeaconState::committee_cache_at_index_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::committee_cache_at_index_mut"]
 def types.state.beacon_state.BeaconState.committee_cache_at_index_mut
@@ -16832,7 +16840,7 @@ def types.state.committee_cache.CommitteeCache.initialized_unchecked
             residual
 
 /-- [types::state::beacon_state::BeaconState::min_randao_epoch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1954:4-1954:43
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1965:4-1965:43
     Name pattern: [types::state::beacon_state::BeaconState::min_randao_epoch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::min_randao_epoch"]
@@ -16872,7 +16880,7 @@ def types.state.committee_cache.CommitteeCache.initialized
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (alloc.rcs.arc.Arc types.state.committee_cache.CommitteeCache) (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::initialize_committee_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2866:4-2870:54
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2877:4-2881:54
     Name pattern: [types::state::beacon_state::BeaconState::initialize_committee_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::initialize_committee_cache"]
@@ -16883,7 +16891,7 @@ def types.state.beacon_state.BeaconState.initialize_committee_cache
   types.state.committee_cache.CommitteeCache.initialized self epoch spec
 
 /-- [types::state::beacon_state::BeaconState::force_build_committee_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2850:4-2854:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2861:4-2865:37
     Name pattern: [types::state::beacon_state::BeaconState::force_build_committee_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::force_build_committee_cache"]
@@ -16924,7 +16932,7 @@ def types.core.relative_epoch.RelativeEpoch.Insts.CoreCmpPartialEqRelativeEpoch.
   ok (self1 = other1)
 
 /-- [types::state::beacon_state::BeaconState::build_committee_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2829:4-2833:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2840:4-2844:37
     Name pattern: [types::state::beacon_state::BeaconState::build_committee_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::build_committee_cache"]
@@ -17045,7 +17053,7 @@ def state_processing.per_block_processing.verify_payload_attestation.verify_payl
     ok (core.result.Result.Err boe, ctxt, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_payload_attestation::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1544:17-1544:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1546:17-1546:20
     Name pattern: [state_processing::per_block_processing::process_operations::process_payload_attestation::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_payload_attestation::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_payload_attestation.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorPayloadAttestationInvalidBlockProcessingError.call_once
@@ -17056,7 +17064,7 @@ def state_processing.per_block_processing.process_operations.process_payload_att
   state_processing.per_block_processing.errors.BlockOperationErrorPayloadAttestationInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_payload_attestation::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1544:17-1544:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1546:17-1546:20
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_payload_attestation::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::PayloadAttestationInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_payload_attestation::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::PayloadAttestationInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -17067,7 +17075,7 @@ def state_processing.per_block_processing.process_operations.process_payload_att
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_payload_attestation]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1535:0-1542:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1537:0-1544:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_payload_attestation]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_payload_attestation"]
@@ -17083,7 +17091,7 @@ def state_processing.per_block_processing.process_operations.process_payload_att
   ok (r1, state1, ctxt1)
 
 /-- [state_processing::per_block_processing::process_operations::process_payload_attestations]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1563:4-1567:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1565:4-1569:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_payload_attestations]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_payload_attestations"]
@@ -17108,7 +17116,7 @@ def state_processing.per_block_processing.process_operations.process_payload_att
       ok (done (r1, state1, ctxt1))
 
 /-- [state_processing::per_block_processing::process_operations::process_payload_attestations]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1563:4-1567:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1565:4-1569:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_payload_attestations]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_payload_attestations"]
@@ -17124,7 +17132,7 @@ def state_processing.per_block_processing.process_operations.process_payload_att
     (iter, state, ctxt)
 
 /-- [state_processing::per_block_processing::process_operations::process_payload_attestations]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1547:0-1555:50
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1549:0-1557:50
     Name pattern: [state_processing::per_block_processing::process_operations::process_payload_attestations]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_payload_attestations"]
@@ -17261,7 +17269,7 @@ def types.validator.validator.Validator.get_execution_withdrawal_address
   core.option.OptionOption.flatten o
 
 /-- [types::state::beacon_state::BeaconState::get_consolidation_churn_limit]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3230:4-3230:98
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3241:4-3241:98
     Name pattern: [types::state::beacon_state::BeaconState::get_consolidation_churn_limit]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_consolidation_churn_limit"]
@@ -17455,7 +17463,7 @@ def types.state.beacon_state.BeaconState.consolidation_balance_to_consume (self 
   | types.state.beacon_state.BeaconState.Izar inner => ok (core.result.Result.Ok inner.consolidation_balance_to_consume)
 
 /-- [types::state::beacon_state::BeaconState::compute_consolidation_epoch_and_update_churn]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3377:4-3381:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3388:4-3392:40
     Name pattern: [types::state::beacon_state::BeaconState::compute_consolidation_epoch_and_update_churn]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_consolidation_epoch_and_update_churn"]
@@ -18264,7 +18272,7 @@ def types.validator.validator.Validator.Insts.CoreCloneClone.clone (self : types
   ok { pubkey := gpkb, withdrawal_credentials := fb, effective_balance := i, slashed := b, activation_eligibility_epoch := e, activation_epoch := e1, exit_epoch := e2, withdrawable_epoch := e3 }
 
 /-- [types::state::beacon_state::{impl core::convert::From<bls::Error> for types::state::beacon_state::BeaconStateError}::from]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4094:4-4094:46
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4123:4-4123:46
     Name pattern: [types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, bls::Error>}::from]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::{core::convert::From<types::state::beacon_state::BeaconStateError, bls::Error>}::from"]
@@ -18272,7 +18280,7 @@ def BeaconStateError.From_bls_Error.BeaconStateError.From_bls_Error.from (e : bl
   ok (types.state.beacon_state.BeaconStateError.BlsError e)
 
 /-- Trait implementation: [types::state::beacon_state::{impl core::convert::From<bls::Error> for types::state::beacon_state::BeaconStateError}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 4093:0-4093:42
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 4122:0-4122:42
     Name pattern: [core::convert::From<types::state::beacon_state::BeaconStateError, bls::Error>] -/
 @[reducible, rust_trait_impl "core::convert::From<types::state::beacon_state::BeaconStateError, bls::Error>"]
 def BeaconStateError.From_bls_Error : core.convert.From types.state.beacon_state.BeaconStateError bls.Error := {
@@ -18280,7 +18288,7 @@ def BeaconStateError.From_bls_Error : core.convert.From types.state.beacon_state
 }
 
 /-- [types::state::beacon_state::BeaconState::pending_deposits_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 929:8-929:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 991:4-999:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 940:8-940:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1002:4-1010:5
     Name pattern: [types::state::beacon_state::BeaconState::pending_deposits_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::pending_deposits_mut"]
@@ -18343,7 +18351,7 @@ def types.state.beacon_state.BeaconState.pending_deposits_mut
     ok (core.result.Result.Ok u, back)
 
 /-- [types::state::beacon_state::BeaconState::queue_excess_active_balance]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3283:4-3287:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3294:4-3298:37
     Name pattern: [types::state::beacon_state::BeaconState::queue_excess_active_balance]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::queue_excess_active_balance"]
@@ -18425,7 +18433,7 @@ def types.state.beacon_state.BeaconState.queue_excess_active_balance
     ok (r1, self1)
 
 /-- [types::state::beacon_state::BeaconState::switch_to_compounding_validator]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3308:4-3312:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3319:4-3323:37
     Name pattern: [types::state::beacon_state::BeaconState::switch_to_compounding_validator]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::switch_to_compounding_validator"]
@@ -18459,7 +18467,7 @@ def types.state.beacon_state.BeaconState.switch_to_compounding_validator
     ok (r1, self1)
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3250:20-3250:32
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3261:20-3261:32
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw.closure.Insts.CoreOpsFunctionFnMutTuplePendingPartialWithdrawalBool.call_mut
@@ -18470,7 +18478,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw.closure
   ok (i = c, c)
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3250:20-3250:32
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3261:20-3261:32
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw.closure.Insts.CoreOpsFunctionFnOnceTuplePendingPartialWithdrawalBool.call_once
@@ -18479,7 +18487,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw.closure
   ok b
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3250:20-3250:32
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3261:20-3261:32
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::closure, (types::withdrawal::pending_partial_withdrawal::PendingPartialWithdrawal), bool>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::closure, (types::withdrawal::pending_partial_withdrawal::PendingPartialWithdrawal), bool>"]
@@ -18489,7 +18497,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw.closure
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3250:20-3250:32
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3261:20-3261:32
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::closure, (types::withdrawal::pending_partial_withdrawal::PendingPartialWithdrawal), bool>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::closure, (types::withdrawal::pending_partial_withdrawal::PendingPartialWithdrawal), bool>"]
@@ -18500,7 +18508,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw.closure
 }
 
 /-- [types::state::beacon_state::BeaconState::pending_partial_withdrawals]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 921:8-921:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1001:4-1009:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 932:8-932:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1012:4-1020:5
     Name pattern: [types::state::beacon_state::BeaconState::pending_partial_withdrawals]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::pending_partial_withdrawals"]
@@ -18522,7 +18530,7 @@ def types.state.beacon_state.BeaconState.pending_partial_withdrawals
   | types.state.beacon_state.BeaconState.Izar state => ok (core.result.Result.Ok (milhouse.any_list.AnyListRef.U134217728.Progressive state.pending_partial_withdrawals))
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3247:8-3255:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3258:8-3266:5
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw]
     Visibility: public -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw"]
@@ -18549,7 +18557,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_loop.bo
       ok (done r1)
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3247:8-3255:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3258:8-3266:5
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw]
     Visibility: public -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw"]
@@ -18563,7 +18571,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_loop
     (iter, pending_balance)
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3242:4-3245:38
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3253:4-3256:38
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw"]
@@ -18582,7 +18590,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::pending_consolidations_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 929:8-929:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1011:4-1019:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 940:8-940:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1022:4-1030:5
     Name pattern: [types::state::beacon_state::BeaconState::pending_consolidations_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::pending_consolidations_mut"]
@@ -18646,7 +18654,7 @@ def types.state.beacon_state.BeaconState.pending_consolidations_mut
     ok (core.result.Result.Ok u, back)
 
 /-- [types::state::beacon_state::BeaconState::pending_consolidations]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 921:8-921:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1011:4-1019:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 932:8-932:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1022:4-1030:5
     Name pattern: [types::state::beacon_state::BeaconState::pending_consolidations]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::pending_consolidations"]
@@ -18668,7 +18676,7 @@ def types.state.beacon_state.BeaconState.pending_consolidations
   | types.state.beacon_state.BeaconState.Izar state => ok (core.result.Result.Ok (milhouse.any_list.AnyListRef.U262144.Progressive state.pending_consolidations))
 
 /-- [state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1059:14-1059:16
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1061:14-1061:16
     Name pattern: [state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.is_valid_switch_to_compounding_request.closure.Insts.CoreOpsFunctionFnOnceTupleOptionAddress.call_once
@@ -18678,7 +18686,7 @@ def state_processing.per_block_processing.process_operations.is_valid_switch_to_
   core.option.Option.map alloy_primitives.bits.address.Address.from_slice.as_FnOnce o (alloy_primitives.bits.address.Address.from_slice)
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1059:14-1059:16
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1061:14-1061:16
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::closure, (), core::option::Option<alloy_primitives::bits::address::Address>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::closure, (), core::option::Option<alloy_primitives::bits::address::Address>>"]
@@ -18688,7 +18696,7 @@ def state_processing.per_block_processing.process_operations.is_valid_switch_to_
 }
 
 /-- [state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1034:0-1038:39
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1036:0-1040:39
     Name pattern: [state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request"]
 def state_processing.per_block_processing.process_operations.is_valid_switch_to_compounding_request
@@ -18733,7 +18741,7 @@ def state_processing.per_block_processing.process_operations.is_valid_switch_to_
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Bool state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
 
 /-- [state_processing::per_block_processing::process_operations::process_consolidation_request]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1089:0-1093:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1091:0-1095:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_consolidation_request]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_consolidation_request"]
@@ -18926,7 +18934,7 @@ def state_processing.per_block_processing.process_operations.process_consolidati
     ok (r1, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_consolidation_requests]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1027:4-1032:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1029:4-1034:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_consolidation_requests]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_consolidation_requests"]
@@ -18948,7 +18956,7 @@ def state_processing.per_block_processing.process_operations.process_consolidati
       ok (done (r1, state1))
 
 /-- [state_processing::per_block_processing::process_operations::process_consolidation_requests]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1027:4-1032:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1029:4-1034:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_consolidation_requests]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_consolidation_requests"]
@@ -18961,7 +18969,7 @@ def state_processing.per_block_processing.process_operations.process_consolidati
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_consolidation_requests]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1022:0-1026:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1024:0-1028:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_consolidation_requests]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_consolidation_requests"]
@@ -19010,18 +19018,10 @@ def types.state.beacon_state.BeaconState.deposit_requests_start_index_mut
                                   | _ => inner.deposit_requests_start_index
                          types.state.beacon_state.BeaconState.Gloas { inner with deposit_requests_start_index := i }
     ok (core.result.Result.Ok inner.deposit_requests_start_index, back)
-  | types.state.beacon_state.BeaconState.Heze inner =>
-    let back := fun r => let i := match r with
-                                  | core.result.Result.Ok i1 => i1
-                                  | _ => inner.deposit_requests_start_index
-                         types.state.beacon_state.BeaconState.Heze { inner with deposit_requests_start_index := i }
-    ok (core.result.Result.Ok inner.deposit_requests_start_index, back)
-  | types.state.beacon_state.BeaconState.Izar inner =>
-    let back := fun r => let i := match r with
-                                  | core.result.Result.Ok i1 => i1
-                                  | _ => inner.deposit_requests_start_index
-                         types.state.beacon_state.BeaconState.Izar { inner with deposit_requests_start_index := i }
-    ok (core.result.Result.Ok inner.deposit_requests_start_index, back)
+  | types.state.beacon_state.BeaconState.Heze _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
+  | types.state.beacon_state.BeaconState.Izar _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
 
 /-- [types::state::beacon_state::BeaconState::deposit_requests_start_index]:
     Source: 'consensus/types/src/state/beacon_state.rs', lines 299:0-501:2
@@ -19038,8 +19038,8 @@ def types.state.beacon_state.BeaconState.deposit_requests_start_index (self : ty
   | types.state.beacon_state.BeaconState.Electra inner => ok (core.result.Result.Ok inner.deposit_requests_start_index)
   | types.state.beacon_state.BeaconState.Fulu inner => ok (core.result.Result.Ok inner.deposit_requests_start_index)
   | types.state.beacon_state.BeaconState.Gloas inner => ok (core.result.Result.Ok inner.deposit_requests_start_index)
-  | types.state.beacon_state.BeaconState.Heze inner => ok (core.result.Result.Ok inner.deposit_requests_start_index)
-  | types.state.beacon_state.BeaconState.Izar inner => ok (core.result.Result.Ok inner.deposit_requests_start_index)
+  | types.state.beacon_state.BeaconState.Heze _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
+  | types.state.beacon_state.BeaconState.Izar _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
 
 /-- [types::fork::fork_name::{types::fork::fork_name::ForkName}::fulu_enabled]:
     Source: 'consensus/types/src/fork/fork_name.rs', lines 256:4-256:37
@@ -19050,7 +19050,7 @@ def types.fork.fork_name.ForkName.fulu_enabled (self : types.fork.fork_name.Fork
   core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName self types.fork.fork_name.ForkName.Fulu
 
 /-- [state_processing::per_block_processing::process_operations::process_deposit_requests]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 892:4-915:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 894:4-917:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposit_requests]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_deposit_requests"]
@@ -19144,7 +19144,7 @@ def state_processing.per_block_processing.process_operations.process_deposit_req
         ok (done (r1, state))
 
 /-- [state_processing::per_block_processing::process_operations::process_deposit_requests]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 892:4-915:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 894:4-917:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposit_requests]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_deposit_requests"]
@@ -19157,7 +19157,7 @@ def state_processing.per_block_processing.process_operations.process_deposit_req
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_deposit_requests]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 887:0-891:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 889:0-893:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposit_requests]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_deposit_requests"]
@@ -19169,7 +19169,7 @@ def state_processing.per_block_processing.process_operations.process_deposit_req
   state_processing.per_block_processing.process_operations.process_deposit_requests_loop iter state spec
 
 /-- [types::state::beacon_state::BeaconState::get_balance]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2359:4-2359:86
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2370:4-2370:86
     Name pattern: [types::state::beacon_state::BeaconState::get_balance]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_balance"]
@@ -19180,7 +19180,7 @@ def types.state.beacon_state.BeaconState.get_balance (self : types.state.beacon_
   core.result.ResultShared0TE.copied core.marker.CopyU64 r
 
 /-- [types::state::beacon_state::BeaconState::pending_partial_withdrawals_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 929:8-929:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1001:4-1009:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 940:8-940:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1012:4-1020:5
     Name pattern: [types::state::beacon_state::BeaconState::pending_partial_withdrawals_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::pending_partial_withdrawals_mut"]
@@ -19251,7 +19251,7 @@ def types.state.beacon_state.BeaconState.pending_partial_withdrawals_mut
                                                                                   typenum.uint.Unsigned.to_usize.U67108864_U0
 
 /-- [state_processing::per_block_processing::process_operations::process_withdrawal_requests::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 818:17-818:23
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 820:17-820:23
     Name pattern: [state_processing::per_block_processing::process_operations::process_withdrawal_requests::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_withdrawal_requests::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_withdrawal_requests.closure.Insts.CoreOpsFunctionFnOnceTupleAddressBool.call_once
@@ -19259,7 +19259,7 @@ def state_processing.per_block_processing.process_operations.process_withdrawal_
   alloy_primitives.bits.address.Address.Insts.CoreCmpPartialEqAddress.eq tupled_args c.source_address
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_withdrawal_requests::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 818:17-818:23
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 820:17-820:23
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_withdrawal_requests::closure, (alloy_primitives::bits::address::Address), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_withdrawal_requests::closure, (alloy_primitives::bits::address::Address), bool>"]
 def state_processing.per_block_processing.process_operations.process_withdrawal_requests.closure.Insts.CoreOpsFunctionFnOnceTupleAddressBool : core.ops.function.FnOnce
@@ -19268,7 +19268,7 @@ def state_processing.per_block_processing.process_operations.process_withdrawal_
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_withdrawal_requests]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 797:4-885:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 799:4-887:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_withdrawal_requests]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_withdrawal_requests"]
@@ -19611,7 +19611,7 @@ def state_processing.per_block_processing.process_operations.process_withdrawal_
       ok (done (r1, state))
 
 /-- [state_processing::per_block_processing::process_operations::process_withdrawal_requests]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 797:4-885:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 799:4-887:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_withdrawal_requests]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_withdrawal_requests"]
@@ -19624,7 +19624,7 @@ def state_processing.per_block_processing.process_operations.process_withdrawal_
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_withdrawal_requests]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 792:0-796:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 794:0-798:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_withdrawal_requests]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_withdrawal_requests"]
@@ -19640,36 +19640,36 @@ def state_processing.per_block_processing.process_operations.process_withdrawal_
     Name pattern: [types::state::beacon_state::BeaconState::eth1_deposit_index]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::eth1_deposit_index"]
-def types.state.beacon_state.BeaconState.eth1_deposit_index (self : types.state.beacon_state.BeaconState) : Result Std.U64 := do
+def types.state.beacon_state.BeaconState.eth1_deposit_index (self : types.state.beacon_state.BeaconState) : Result (core.result.Result Std.U64 types.state.beacon_state.BeaconStateError) := do
   match self with
-  | types.state.beacon_state.BeaconState.Base inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Altair inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Bellatrix inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Capella inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Deneb inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Electra inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Fulu inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Gloas inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Heze inner => ok inner.eth1_deposit_index
-  | types.state.beacon_state.BeaconState.Izar inner => ok inner.eth1_deposit_index
+  | types.state.beacon_state.BeaconState.Base inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Altair inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Bellatrix inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Capella inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Deneb inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Electra inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Fulu inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Gloas inner => ok (core.result.Result.Ok inner.eth1_deposit_index)
+  | types.state.beacon_state.BeaconState.Heze _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
+  | types.state.beacon_state.BeaconState.Izar _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
 
 /-- [types::state::beacon_state::BeaconState::eth1_data]:
     Source: 'consensus/types/src/state/beacon_state.rs', lines 299:0-501:2
     Name pattern: [types::state::beacon_state::BeaconState::eth1_data]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::eth1_data"]
-def types.state.beacon_state.BeaconState.eth1_data (self : types.state.beacon_state.BeaconState) : Result types.execution.eth1_data.Eth1Data := do
+def types.state.beacon_state.BeaconState.eth1_data (self : types.state.beacon_state.BeaconState) : Result (core.result.Result types.execution.eth1_data.Eth1Data types.state.beacon_state.BeaconStateError) := do
   match self with
-  | types.state.beacon_state.BeaconState.Base inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Altair inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Bellatrix inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Capella inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Deneb inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Electra inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Fulu inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Gloas inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Heze inner => ok inner.eth1_data
-  | types.state.beacon_state.BeaconState.Izar inner => ok inner.eth1_data
+  | types.state.beacon_state.BeaconState.Base inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Altair inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Bellatrix inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Capella inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Deneb inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Electra inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Fulu inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Gloas inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.state.beacon_state.BeaconState.Heze _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
+  | types.state.beacon_state.BeaconState.Izar _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
 
 /-- [types::deposit::deposit_data::{impl core::clone::Clone for types::deposit::deposit_data::DepositData}::clone]:
     Source: 'consensus/types/src/deposit/deposit_data.rs', lines 17:33-17:38
@@ -19736,7 +19736,7 @@ def types.validator.validator.Validator.from_deposit
     }
 
 /-- [types::state::beacon_state::BeaconState::inactivity_scores_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 929:8-929:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 981:4-989:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 940:8-940:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 992:4-1000:5
     Name pattern: [types::state::beacon_state::BeaconState::inactivity_scores_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::inactivity_scores_mut"]
@@ -19822,7 +19822,7 @@ def types.state.beacon_state.BeaconState.inactivity_scores_mut
     ok (core.result.Result.Ok u, back)
 
 /-- [types::state::beacon_state::BeaconState::current_epoch_participation_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 929:8-929:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 971:4-979:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 940:8-940:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 982:4-990:5
     Name pattern: [types::state::beacon_state::BeaconState::current_epoch_participation_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::current_epoch_participation_mut"]
@@ -19910,7 +19910,7 @@ def types.state.beacon_state.BeaconState.current_epoch_participation_mut
     ok (core.result.Result.Ok u, back)
 
 /-- [types::state::beacon_state::BeaconState::previous_epoch_participation_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 929:8-929:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 961:4-969:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 940:8-940:73; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 972:4-980:5
     Name pattern: [types::state::beacon_state::BeaconState::previous_epoch_participation_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::previous_epoch_participation_mut"]
@@ -20006,7 +20006,7 @@ def types.attestation.participation_flags.ParticipationFlags.Insts.CoreDefaultDe
   ok { bits := (core.default.DefaultU8.default) }
 
 /-- [types::state::beacon_state::BeaconState::add_validator_to_registry]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2438:4-2444:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2449:4-2455:40
     Name pattern: [types::state::beacon_state::BeaconState::add_validator_to_registry]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::add_validator_to_registry"]
@@ -20241,28 +20241,63 @@ def types.state.beacon_state.BeaconState.add_validator_to_registry
     Name pattern: [types::state::beacon_state::BeaconState::eth1_deposit_index_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::eth1_deposit_index_mut"]
-def types.state.beacon_state.BeaconState.eth1_deposit_index_mut (self : types.state.beacon_state.BeaconState) : Result (Std.U64 × (Std.U64 → types.state.beacon_state.BeaconState)) := do
+def types.state.beacon_state.BeaconState.eth1_deposit_index_mut
+  (self : types.state.beacon_state.BeaconState) :
+  Result ((core.result.Result Std.U64 types.state.beacon_state.BeaconStateError) × (core.result.Result Std.U64 types.state.beacon_state.BeaconStateError → types.state.beacon_state.BeaconState))
+  := do
   match self with
-  | types.state.beacon_state.BeaconState.Base inner => let back := fun i => types.state.beacon_state.BeaconState.Base { inner with eth1_deposit_index := i }
-                                                       ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Altair inner => let back := fun i => types.state.beacon_state.BeaconState.Altair { inner with eth1_deposit_index := i }
-                                                         ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Bellatrix inner => let back := fun i => types.state.beacon_state.BeaconState.Bellatrix { inner with eth1_deposit_index := i }
-                                                            ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Capella inner => let back := fun i => types.state.beacon_state.BeaconState.Capella { inner with eth1_deposit_index := i }
-                                                          ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Deneb inner => let back := fun i => types.state.beacon_state.BeaconState.Deneb { inner with eth1_deposit_index := i }
-                                                        ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Electra inner => let back := fun i => types.state.beacon_state.BeaconState.Electra { inner with eth1_deposit_index := i }
-                                                          ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Fulu inner => let back := fun i => types.state.beacon_state.BeaconState.Fulu { inner with eth1_deposit_index := i }
-                                                       ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Gloas inner => let back := fun i => types.state.beacon_state.BeaconState.Gloas { inner with eth1_deposit_index := i }
-                                                        ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Heze inner => let back := fun i => types.state.beacon_state.BeaconState.Heze { inner with eth1_deposit_index := i }
-                                                       ok (inner.eth1_deposit_index, back)
-  | types.state.beacon_state.BeaconState.Izar inner => let back := fun i => types.state.beacon_state.BeaconState.Izar { inner with eth1_deposit_index := i }
-                                                       ok (inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Base inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Base { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Altair inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Altair { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Bellatrix inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Bellatrix { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Capella inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Capella { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Deneb inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Deneb { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Electra inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Electra { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Fulu inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Fulu { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Gloas inner =>
+    let back := fun r => let i := match r with
+                                  | core.result.Result.Ok i1 => i1
+                                  | _ => inner.eth1_deposit_index
+                         types.state.beacon_state.BeaconState.Gloas { inner with eth1_deposit_index := i }
+    ok (core.result.Result.Ok inner.eth1_deposit_index, back)
+  | types.state.beacon_state.BeaconState.Heze _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
+  | types.state.beacon_state.BeaconState.Izar _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
 
 /-- [state_processing::per_block_processing::verify_deposit::verify_deposit_merkle_proof]:
     Source: 'consensus/state_processing/src/per_block_processing/verify_deposit.rs', lines 53:0-58:15
@@ -20281,18 +20316,24 @@ def state_processing.per_block_processing.verify_deposit.verify_deposit_merkle_p
   | core.ops.control_flow.ControlFlow.Continue val =>
     let i ← lift (UScalar.cast .Usize val)
     let i1 ← lift (UScalar.cast .Usize deposit_index)
-    let ed ← types.state.beacon_state.BeaconState.eth1_data state
-    let b ← merkle_proof.verify_merkle_proof leaf s i i1 ed.deposit_root
-    if b
-    then ok (core.result.Result.Ok ())
-    else let boe ← state_processing.per_block_processing.errors.BlockOperationError.invalid state_processing.per_block_processing.errors.DepositInvalid.BadMerkleProof
-         ok (core.result.Result.Err boe)
+    let r1 ← types.state.beacon_state.BeaconState.eth1_data state
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let b ← merkle_proof.verify_merkle_proof leaf s i i1 val1.deposit_root
+      if b
+      then ok (core.result.Result.Ok ())
+      else let boe ← state_processing.per_block_processing.errors.BlockOperationError.invalid state_processing.per_block_processing.errors.DepositInvalid.BadMerkleProof
+           ok (core.result.Result.Err boe)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (state_processing.per_block_processing.errors.BlockOperationError.Insts.CoreConvertFromBeaconStateError
+        state_processing.per_block_processing.errors.DepositInvalid) residual
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (state_processing.per_block_processing.errors.BlockOperationError.Insts.CoreConvertFromArithError
       state_processing.per_block_processing.errors.DepositInvalid) residual
 
 /-- [types::state::beacon_state::BeaconState::get_validator_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1138:4-1141:48
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1149:4-1152:48
     Name pattern: [types::state::beacon_state::BeaconState::get_validator_index]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_validator_index"]
@@ -20473,7 +20514,7 @@ def state_processing.per_block_processing.verify_deposit.is_valid_deposit_signat
       state_processing.per_block_processing.errors.DepositInvalid)) residual
 
 /-- [state_processing::per_block_processing::process_operations::apply_deposit::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 738:17-738:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 740:17-740:20
     Name pattern: [state_processing::per_block_processing::process_operations::apply_deposit::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::apply_deposit::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError.call_once
@@ -20484,7 +20525,7 @@ def state_processing.per_block_processing.process_operations.apply_deposit.closu
   state_processing.per_block_processing.errors.BlockOperationErrorDepositInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::apply_deposit::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 738:17-738:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 740:17-740:20
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::apply_deposit::closure#1, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::DepositInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::apply_deposit::closure#1, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::DepositInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -20495,7 +20536,7 @@ def state_processing.per_block_processing.process_operations.apply_deposit.closu
 }
 
 /-- [state_processing::per_block_processing::process_operations::apply_deposit::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 728:21-728:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 730:21-730:24
     Name pattern: [state_processing::per_block_processing::process_operations::apply_deposit::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::apply_deposit::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.apply_deposit.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError.call_once
@@ -20506,7 +20547,7 @@ def state_processing.per_block_processing.process_operations.apply_deposit.closu
   state_processing.per_block_processing.errors.BlockOperationErrorDepositInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::apply_deposit::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 728:21-728:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 730:21-730:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::apply_deposit::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::DepositInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::apply_deposit::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::DepositInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -20517,7 +20558,7 @@ def state_processing.per_block_processing.process_operations.apply_deposit.closu
 }
 
 /-- [state_processing::per_block_processing::process_operations::apply_deposit]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 714:0-720:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 716:0-722:37
     Name pattern: [state_processing::per_block_processing::process_operations::apply_deposit]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::apply_deposit"]
@@ -20526,272 +20567,121 @@ def state_processing.per_block_processing.process_operations.apply_deposit
   (increment_eth1_deposit_index : Bool) (spec : types.core.chain_spec.ChainSpec) :
   Result ((core.result.Result Unit state_processing.per_block_processing.errors.BlockProcessingError) × types.state.beacon_state.BeaconState)
   := do
-  let i ← types.state.beacon_state.BeaconState.eth1_deposit_index state
-  let deposit_index ← lift (UScalar.cast .Usize i)
-  match proof with
-  | none =>
-    if increment_eth1_deposit_index
-    then
-      let (i1, eth1_deposit_index_mut_back) ← types.state.beacon_state.BeaconState.eth1_deposit_index_mut state
-      let (r, i2) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 i1 1#u64
-      let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue _ =>
-        let state1 := eth1_deposit_index_mut_back i2
-        let (r1, state2) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state1 deposit_data.pubkey
+  let r ← types.state.beacon_state.BeaconState.eth1_deposit_index state
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let deposit_index ← lift (UScalar.cast .Usize val)
+    match proof with
+    | none =>
+      if increment_eth1_deposit_index
+      then
+        let (r1, eth1_deposit_index_mut_back) ← types.state.beacon_state.BeaconState.eth1_deposit_index_mut state
+        let (cf1, branch_back) ← core.result.Try.branch.branch_at_mut r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let (r2, val2) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 val1 1#u64
+          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            let r3 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
+            let state1 := eth1_deposit_index_mut_back r3
+            let (r4, state2) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state1 deposit_data.pubkey
+            let r5 ←
+              core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r4
+                deposit_index
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              match val3 with
+              | none =>
+                let r6 ← state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature deposit_data spec
+                let b ← core.result.Result.is_err r6
+                if b
+                then ok (core.result.Result.Ok (), state2)
+                else
+                  let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state2
+                  let b1 ← core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName fn types.fork.fork_name.ForkName.Electra
+                  let amount ← if b1
+                                 then ok 0#u64
+                                 else ok deposit_data.amount
+                  let (r7, state3) ← types.state.beacon_state.BeaconState.add_validator_to_registry state2 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue _ =>
+                    let (r8, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state3
+                    match r8 with
+                    | core.result.Result.Ok pending_deposits =>
+                      let (r9, pending_deposits1) ←
+                        milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
+                          ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot }
+                          : types.deposit.pending_deposit.PendingDeposit)
+                      let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
+                      match cf5 with
+                      | core.ops.control_flow.ControlFlow.Continue _ => let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                                                                        ok (core.result.Result.Ok (), state4)
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r10 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                        let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                        ok (r10, state4)
+                    | core.result.Result.Err _ => let state4 := pending_deposits_mut_back r8
+                                                  ok (core.result.Result.Ok (), state4)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r8 ←
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                    ok (r8, state3)
+              | some index =>
+                let (r6, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
+                match r6 with
+                | core.result.Result.Ok pending_deposits =>
+                  let (r7, pending_deposits1) ←
+                    milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
+                      ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
+                      types.deposit.pending_deposit.PendingDeposit)
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue _ => let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                                                                    ok (core.result.Result.Ok (), state3)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r8 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                    let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                    ok (r8, state3)
+                | core.result.Result.Err _ =>
+                  let state3 := pending_deposits_mut_back r6
+                  let i ← lift (UScalar.cast .Usize index)
+                  let (r7, state4) ← state_processing.common.increase_balance state3 i deposit_data.amount
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state4)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r8 ←
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                    ok (r8, state4)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r6 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+              ok (r6, state2)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
+            let r4 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
+            let state1 := eth1_deposit_index_mut_back r4
+            ok (r3, state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+          let r3 := branch_back cf1
+          let state1 := eth1_deposit_index_mut_back r3
+          ok (r2, state1)
+      else
+        let (r1, state1) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state deposit_data.pubkey
         let r2 ←
           core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r1
             deposit_index
         let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
         match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          match val with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          match val1 with
           | none =>
             let r3 ← state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature deposit_data spec
             let b ← core.result.Result.is_err r3
-            if b
-            then ok (core.result.Result.Ok (), state2)
-            else
-              let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state2
-              let b1 ← core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName fn types.fork.fork_name.ForkName.Electra
-              let amount ← if b1
-                             then ok 0#u64
-                             else ok deposit_data.amount
-              let (r4, state3) ← types.state.beacon_state.BeaconState.add_validator_to_registry state2 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
-              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
-              match cf2 with
-              | core.ops.control_flow.ControlFlow.Continue _ =>
-                let (r5, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state3
-                match r5 with
-                | core.result.Result.Ok pending_deposits =>
-                  let (r6, pending_deposits1) ←
-                    milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
-                      ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
-                      types.deposit.pending_deposit.PendingDeposit)
-                  let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
-                  match cf3 with
-                  | core.ops.control_flow.ControlFlow.Continue _ => let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                                                                    ok (core.result.Result.Ok (), state4)
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    let r7 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
-                    let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                    ok (r7, state4)
-                | core.result.Result.Err _ => let state4 := pending_deposits_mut_back r5
-                                              ok (core.result.Result.Ok (), state4)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                ok (r5, state3)
-          | some index =>
-            let (r3, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
-            match r3 with
-            | core.result.Result.Ok pending_deposits =>
-              let (r4, pending_deposits1) ←
-                milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
-                  ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
-                  types.deposit.pending_deposit.PendingDeposit)
-              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
-              match cf2 with
-              | core.ops.control_flow.ControlFlow.Continue _ => let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                                                                ok (core.result.Result.Ok (), state3)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
-                let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                ok (r5, state3)
-            | core.result.Result.Err _ =>
-              let state3 := pending_deposits_mut_back r3
-              let i3 ← lift (UScalar.cast .Usize index)
-              let (r4, state4) ← state_processing.common.increase_balance state3 i3 deposit_data.amount
-              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
-              match cf2 with
-              | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state4)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                ok (r5, state4)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-          ok (r3, state2)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
-        let state1 := eth1_deposit_index_mut_back i2
-        ok (r1, state1)
-    else
-      let (r, state1) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state deposit_data.pubkey
-      let r1 ←
-        core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r deposit_index
-      let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        match val with
-        | none =>
-          let r2 ← state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature deposit_data spec
-          let b ← core.result.Result.is_err r2
-          if b
-          then ok (core.result.Result.Ok (), state1)
-          else
-            let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state1
-            let b1 ← core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName fn types.fork.fork_name.ForkName.Electra
-            let amount ← if b1
-                           then ok 0#u64
-                           else ok deposit_data.amount
-            let (r3, state2) ← types.state.beacon_state.BeaconState.add_validator_to_registry state1 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
-            let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-            match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              let (r4, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
-              match r4 with
-              | core.result.Result.Ok pending_deposits =>
-                let (r5, pending_deposits1) ←
-                  milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
-                    ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
-                    types.deposit.pending_deposit.PendingDeposit)
-                let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
-                match cf2 with
-                | core.ops.control_flow.ControlFlow.Continue _ => let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                                                                  ok (core.result.Result.Ok (), state3)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let r6 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
-                  let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                  ok (r6, state3)
-              | core.result.Result.Err _ => let state3 := pending_deposits_mut_back r4
-                                            ok (core.result.Result.Ok (), state3)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-              ok (r4, state2)
-        | some index =>
-          let (r2, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state1
-          match r2 with
-          | core.result.Result.Ok pending_deposits =>
-            let (r3, pending_deposits1) ←
-              milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
-                ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
-                types.deposit.pending_deposit.PendingDeposit)
-            let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-            match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue _ => let state2 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                                                              ok (core.result.Result.Ok (), state2)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
-              let state2 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-              ok (r4, state2)
-          | core.result.Result.Err _ =>
-            let state2 := pending_deposits_mut_back r2
-            let i1 ← lift (UScalar.cast .Usize index)
-            let (r3, state3) ← state_processing.common.increase_balance state2 i1 deposit_data.amount
-            let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-            match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state3)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-              ok (r4, state3)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-        ok (r2, state1)
-  | some proof1 =>
-    let dd ← types.deposit.deposit_data.DepositData.Insts.CoreCloneClone.clone deposit_data
-    let r ← state_processing.per_block_processing.verify_deposit.verify_deposit_merkle_proof state { proof := proof1, data := dd } i spec
-    let r1 ←
-      core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r deposit_index
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      if increment_eth1_deposit_index
-      then
-        let (i1, eth1_deposit_index_mut_back) ← types.state.beacon_state.BeaconState.eth1_deposit_index_mut state
-        let (r2, i2) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 i1 1#u64
-        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          let state1 := eth1_deposit_index_mut_back i2
-          let (r3, state2) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state1 deposit_data.pubkey
-          let r4 ←
-            core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r3
-              deposit_index
-          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
-          match cf2 with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            match val with
-            | none =>
-              let r5 ← state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature deposit_data spec
-              let b ← core.result.Result.is_err r5
-              if b
-              then ok (core.result.Result.Ok (), state2)
-              else
-                let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state2
-                let b1 ← core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName fn types.fork.fork_name.ForkName.Electra
-                let amount ← if b1
-                               then ok 0#u64
-                               else ok deposit_data.amount
-                let (r6, state3) ← types.state.beacon_state.BeaconState.add_validator_to_registry state2 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
-                let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue _ =>
-                  let (r7, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state3
-                  match r7 with
-                  | core.result.Result.Ok pending_deposits =>
-                    let (r8, pending_deposits1) ←
-                      milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
-                        ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
-                        types.deposit.pending_deposit.PendingDeposit)
-                    let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                    match cf4 with
-                    | core.ops.control_flow.ControlFlow.Continue _ => let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                                                                      ok (core.result.Result.Ok (), state4)
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r9 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
-                      let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                      ok (r9, state4)
-                  | core.result.Result.Err _ => let state4 := pending_deposits_mut_back r7
-                                                ok (core.result.Result.Ok (), state4)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let r7 ←
-                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                  ok (r7, state3)
-            | some index =>
-              let (r5, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
-              match r5 with
-              | core.result.Result.Ok pending_deposits =>
-                let (r6, pending_deposits1) ←
-                  milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
-                    ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
-                    types.deposit.pending_deposit.PendingDeposit)
-                let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue _ => let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                                                                  ok (core.result.Result.Ok (), state3)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let r7 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
-                  let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                  ok (r7, state3)
-              | core.result.Result.Err _ =>
-                let state3 := pending_deposits_mut_back r5
-                let i3 ← lift (UScalar.cast .Usize index)
-                let (r6, state4) ← state_processing.common.increase_balance state3 i3 deposit_data.amount
-                let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state4)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let r7 ←
-                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                  ok (r7, state4)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-            ok (r5, state2)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
-          let state1 := eth1_deposit_index_mut_back i2
-          ok (r3, state1)
-      else
-        let (r2, state1) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state deposit_data.pubkey
-        let r3 ←
-          core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r2
-            deposit_index
-        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          match val with
-          | none =>
-            let r4 ← state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature deposit_data spec
-            let b ← core.result.Result.is_err r4
             if b
             then ok (core.result.Result.Ok (), state1)
             else
@@ -20800,65 +20690,258 @@ def state_processing.per_block_processing.process_operations.apply_deposit
               let amount ← if b1
                              then ok 0#u64
                              else ok deposit_data.amount
-              let (r5, state2) ← types.state.beacon_state.BeaconState.add_validator_to_registry state1 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
-              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+              let (r4, state2) ← types.state.beacon_state.BeaconState.add_validator_to_registry state1 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
+              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
               match cf2 with
               | core.ops.control_flow.ControlFlow.Continue _ =>
-                let (r6, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
-                match r6 with
+                let (r5, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
+                match r5 with
                 | core.result.Result.Ok pending_deposits =>
-                  let (r7, pending_deposits1) ←
+                  let (r6, pending_deposits1) ←
                     milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
                       ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
                       types.deposit.pending_deposit.PendingDeposit)
-                  let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
+                  let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
                   match cf3 with
                   | core.ops.control_flow.ControlFlow.Continue _ => let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
                                                                     ok (core.result.Result.Ok (), state3)
                   | core.ops.control_flow.ControlFlow.Break residual =>
-                    let r8 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                    let r7 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
                     let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                    ok (r8, state3)
-                | core.result.Result.Err _ => let state3 := pending_deposits_mut_back r6
+                    ok (r7, state3)
+                | core.result.Result.Err _ => let state3 := pending_deposits_mut_back r5
                                               ok (core.result.Result.Ok (), state3)
               | core.ops.control_flow.ControlFlow.Break residual =>
-                let r6 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                ok (r6, state2)
+                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                ok (r5, state2)
           | some index =>
-            let (r4, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state1
-            match r4 with
+            let (r3, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state1
+            match r3 with
             | core.result.Result.Ok pending_deposits =>
-              let (r5, pending_deposits1) ←
+              let (r4, pending_deposits1) ←
                 milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
                   ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
                   types.deposit.pending_deposit.PendingDeposit)
-              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
               match cf2 with
               | core.ops.control_flow.ControlFlow.Continue _ => let state2 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
                                                                 ok (core.result.Result.Ok (), state2)
               | core.ops.control_flow.ControlFlow.Break residual =>
-                let r6 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
                 let state2 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
-                ok (r6, state2)
+                ok (r5, state2)
             | core.result.Result.Err _ =>
-              let state2 := pending_deposits_mut_back r4
-              let i1 ← lift (UScalar.cast .Usize index)
-              let (r5, state3) ← state_processing.common.increase_balance state2 i1 deposit_data.amount
-              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+              let state2 := pending_deposits_mut_back r3
+              let i ← lift (UScalar.cast .Usize index)
+              let (r4, state3) ← state_processing.common.increase_balance state2 i deposit_data.amount
+              let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
               match cf2 with
               | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state3)
               | core.ops.control_flow.ControlFlow.Break residual =>
-                let r6 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                ok (r6, state3)
+                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                ok (r5, state3)
         | core.ops.control_flow.ControlFlow.Break residual =>
-          let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-          ok (r4, state1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-      ok (r2, state)
+          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+          ok (r3, state1)
+    | some proof1 =>
+      let dd ← types.deposit.deposit_data.DepositData.Insts.CoreCloneClone.clone deposit_data
+      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r1 ← state_processing.per_block_processing.verify_deposit.verify_deposit_merkle_proof state { proof := proof1, data := dd } val1 spec
+        let r2 ←
+          core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r1 deposit_index
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ =>
+          if increment_eth1_deposit_index
+          then
+            let (r3, eth1_deposit_index_mut_back) ← types.state.beacon_state.BeaconState.eth1_deposit_index_mut state
+            let (cf3, branch_back) ← core.result.Try.branch.branch_at_mut r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let (r4, val3) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 val2 1#u64
+              let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue _ =>
+                let r5 := branch_back (core.ops.control_flow.ControlFlow.Continue val3)
+                let state1 := eth1_deposit_index_mut_back r5
+                let (r6, state2) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state1 deposit_data.pubkey
+                let r7 ←
+                  core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r6
+                    deposit_index
+                let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  match val4 with
+                  | none =>
+                    let r8 ← state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature deposit_data spec
+                    let b ← core.result.Result.is_err r8
+                    if b
+                    then ok (core.result.Result.Ok (), state2)
+                    else
+                      let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state2
+                      let b1 ← core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName fn types.fork.fork_name.ForkName.Electra
+                      let amount ← if b1
+                                     then ok 0#u64
+                                     else ok deposit_data.amount
+                      let (r9, state3) ← types.state.beacon_state.BeaconState.add_validator_to_registry state2 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue _ =>
+                        let (r10, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state3
+                        match r10 with
+                        | core.result.Result.Ok pending_deposits =>
+                          let (r11, pending_deposits1) ←
+                            milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
+                              ({
+                                 pubkey := deposit_data.pubkey,
+                                 withdrawal_credentials := deposit_data.withdrawal_credentials,
+                                 amount := deposit_data.amount,
+                                 signature := deposit_data.signature,
+                                 slot := spec.genesis_slot
+                               } : types.deposit.pending_deposit.PendingDeposit)
+                          let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
+                          match cf7 with
+                          | core.ops.control_flow.ControlFlow.Continue _ => let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                                                                            ok (core.result.Result.Ok (), state4)
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            let r12 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                            let state4 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                            ok (r12, state4)
+                        | core.result.Result.Err _ => let state4 := pending_deposits_mut_back r10
+                                                      ok (core.result.Result.Ok (), state4)
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r10 ←
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                        ok (r10, state3)
+                  | some index =>
+                    let (r8, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
+                    match r8 with
+                    | core.result.Result.Ok pending_deposits =>
+                      let (r9, pending_deposits1) ←
+                        milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
+                          ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot }
+                          : types.deposit.pending_deposit.PendingDeposit)
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue _ => let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                                                                        ok (core.result.Result.Ok (), state3)
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r10 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                        let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                        ok (r10, state3)
+                    | core.result.Result.Err _ =>
+                      let state3 := pending_deposits_mut_back r8
+                      let i ← lift (UScalar.cast .Usize index)
+                      let (r9, state4) ← state_processing.common.increase_balance state3 i deposit_data.amount
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state4)
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r10 ←
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                        ok (r10, state4)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r8 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                  ok (r8, state2)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
+                let r6 := branch_back (core.ops.control_flow.ControlFlow.Continue val3)
+                let state1 := eth1_deposit_index_mut_back r6
+                ok (r5, state1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+              let r5 := branch_back cf3
+              let state1 := eth1_deposit_index_mut_back r5
+              ok (r4, state1)
+          else
+            let (r3, state1) ← state_processing.per_block_processing.verify_deposit.get_existing_validator_index state deposit_data.pubkey
+            let r4 ←
+              core.result.Result.map_err state_processing.per_block_processing.process_operations.apply_deposit.closure_1.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r3
+                deposit_index
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              match val2 with
+              | none =>
+                let r5 ← state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature deposit_data spec
+                let b ← core.result.Result.is_err r5
+                if b
+                then ok (core.result.Result.Ok (), state1)
+                else
+                  let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state1
+                  let b1 ← core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName fn types.fork.fork_name.ForkName.Electra
+                  let amount ← if b1
+                                 then ok 0#u64
+                                 else ok deposit_data.amount
+                  let (r6, state2) ← types.state.beacon_state.BeaconState.add_validator_to_registry state1 deposit_data.pubkey deposit_data.withdrawal_credentials amount spec
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue _ =>
+                    let (r7, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state2
+                    match r7 with
+                    | core.result.Result.Ok pending_deposits =>
+                      let (r8, pending_deposits1) ←
+                        milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
+                          ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot }
+                          : types.deposit.pending_deposit.PendingDeposit)
+                      let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
+                      match cf5 with
+                      | core.ops.control_flow.ControlFlow.Continue _ => let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                                                                        ok (core.result.Result.Ok (), state3)
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r9 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                        let state3 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                        ok (r9, state3)
+                    | core.result.Result.Err _ => let state3 := pending_deposits_mut_back r7
+                                                  ok (core.result.Result.Ok (), state3)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r7 ←
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                    ok (r7, state2)
+              | some index =>
+                let (r5, pending_deposits_mut_back) ← types.state.beacon_state.BeaconState.pending_deposits_mut state1
+                match r5 with
+                | core.result.Result.Ok pending_deposits =>
+                  let (r6, pending_deposits1) ←
+                    milhouse.any_list.AnyListMut.push.U134217728 pending_deposits
+                      ({ pubkey := deposit_data.pubkey, withdrawal_credentials := deposit_data.withdrawal_credentials, amount := deposit_data.amount, signature := deposit_data.signature, slot := spec.genesis_slot } :
+                      types.deposit.pending_deposit.PendingDeposit)
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue _ => let state2 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                                                                    ok (core.result.Result.Ok (), state2)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r7 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BlockProcessingError.From_milhouse_error_Error residual
+                    let state2 := pending_deposits_mut_back (core.result.Result.Ok pending_deposits1)
+                    ok (r7, state2)
+                | core.result.Result.Err _ =>
+                  let state2 := pending_deposits_mut_back r5
+                  let i ← lift (UScalar.cast .Usize index)
+                  let (r6, state3) ← state_processing.common.increase_balance state2 i deposit_data.amount
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state3)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r7 ←
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                    ok (r7, state3)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+              ok (r5, state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+          ok (r3, state)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+        ok (r1, state)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+    ok (r1, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits::{closure}::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 702:21-702:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 704:21-704:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits::closure::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_deposits::closure::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_deposits.closure.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError.call_once
@@ -20869,7 +20952,7 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
   state_processing.per_block_processing.errors.BlockOperationErrorDepositInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_deposits::{closure}::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 702:21-702:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 704:21-704:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_deposits::closure::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::DepositInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_deposits::closure::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::DepositInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -20880,7 +20963,7 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits::Fn::call]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 695:22-695:36
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 697:22-697:36
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits::Fn::call] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_deposits::Fn::call"]
 def state_processing.per_block_processing.process_operations.process_deposits.closure.Insts.CoreOpsFunctionFnTuplePairUsizeDepositResultTupleBlockProcessingError.call
@@ -20889,19 +20972,24 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
   := do
   let (i, deposit) := tupled_args
   let (bs, cs) := c
-  let i1 ← types.state.beacon_state.BeaconState.eth1_deposit_index bs
-  let i2 ← lift (UScalar.cast .U64 i)
-  let r ← U64.Insts.Safe_arithSafeArithU64.safe_add i1 i2
+  let r ← types.state.beacon_state.BeaconState.eth1_deposit_index bs
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ← state_processing.per_block_processing.verify_deposit.verify_deposit_merkle_proof bs deposit val cs
-    core.result.Result.map_err state_processing.per_block_processing.process_operations.process_deposits.closure.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r1 i
+    let i1 ← lift (UScalar.cast .U64 i)
+    let r1 ← U64.Insts.Safe_arithSafeArithU64.safe_add val i1
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← state_processing.per_block_processing.verify_deposit.verify_deposit_merkle_proof bs deposit val1 cs
+      core.result.Result.map_err state_processing.per_block_processing.process_operations.process_deposits.closure.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorDepositInvalidBlockProcessingError r2 i
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
   | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 695:22-695:36
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 697:22-697:36
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_deposits::FnMut::call_mut"]
 def state_processing.per_block_processing.process_operations.process_deposits.closure.Insts.CoreOpsFunctionFnMutTuplePairUsizeDepositResultTupleBlockProcessingError.call_mut
@@ -20912,7 +21000,7 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
   ok (r, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 695:22-695:36
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 697:22-697:36
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_deposits::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_deposits.closure.Insts.CoreOpsFunctionFnOnceTuplePairUsizeDepositResultTupleBlockProcessingError.call_once
@@ -20923,7 +21011,7 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
   ok r
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_deposits::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 695:22-695:36
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 697:22-697:36
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_deposits::closure, ((usize, types::deposit::deposit::Deposit)), core::result::Result<(), state_processing::per_block_processing::errors::BlockProcessingError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_deposits::closure, ((usize, types::deposit::deposit::Deposit)), core::result::Result<(), state_processing::per_block_processing::errors::BlockProcessingError>>"]
@@ -20934,7 +21022,7 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_deposits::FnMut]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 695:22-695:36
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 697:22-697:36
     Name pattern: [core::ops::function::FnMut<state_processing::per_block_processing::process_operations::process_deposits::closure, ((usize, types::deposit::deposit::Deposit)), core::result::Result<(), state_processing::per_block_processing::errors::BlockProcessingError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<state_processing::per_block_processing::process_operations::process_deposits::closure, ((usize, types::deposit::deposit::Deposit)), core::result::Result<(), state_processing::per_block_processing::errors::BlockProcessingError>>"]
@@ -20946,7 +21034,7 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_deposits::Fn]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 695:22-695:36
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 697:22-697:36
     Name pattern: [core::ops::function::Fn<state_processing::per_block_processing::process_operations::process_deposits::closure, ((usize, types::deposit::deposit::Deposit)), core::result::Result<(), state_processing::per_block_processing::errors::BlockProcessingError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::Fn<state_processing::per_block_processing::process_operations::process_deposits::closure, ((usize, types::deposit::deposit::Deposit)), core::result::Result<(), state_processing::per_block_processing::errors::BlockProcessingError>>"]
@@ -20958,7 +21046,7 @@ def state_processing.per_block_processing.process_operations.process_deposits.cl
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 706:4-711:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 708:4-713:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_deposits"]
@@ -20981,7 +21069,7 @@ def state_processing.per_block_processing.process_operations.process_deposits_lo
       ok (done (r1, state1))
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 706:4-711:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 708:4-713:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_deposits"]
@@ -20994,7 +21082,7 @@ def state_processing.per_block_processing.process_operations.process_deposits_lo
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits]: loop body 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 706:4-711:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 708:4-713:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_deposits"]
@@ -21017,7 +21105,7 @@ def state_processing.per_block_processing.process_operations.process_deposits_lo
       ok (done (r1, state1))
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits]: loop 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 706:4-711:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 708:4-713:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_deposits"]
@@ -21030,7 +21118,7 @@ def state_processing.per_block_processing.process_operations.process_deposits_lo
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 656:0-660:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 658:0-662:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_deposits"]
@@ -21040,63 +21128,81 @@ def state_processing.per_block_processing.process_operations.process_deposits
   := do
   let r ← types.state.beacon_state.BeaconState.deposit_requests_start_index state
   let deposit_requests_start_index ← lift (core.result.Result.unwrap_or r core.num.U64.MAX)
-  let ed ← types.state.beacon_state.BeaconState.eth1_data state
-  let eth1_deposit_index_limit ← core.cmp.min core.cmp.OrdU64 deposit_requests_start_index ed.deposit_count
-  let i ← types.state.beacon_state.BeaconState.eth1_deposit_index state
-  if i < eth1_deposit_index_limit
-  then
-    let i1 ← typenum.uint.Unsigned.to_u64.U8_U0
-    let r1 ← U64.Insts.Safe_arithSafeArithU64.safe_sub eth1_deposit_index_limit i
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let expected_deposit_len ← core.cmp.min core.cmp.OrdU64 i1 val
-      let i2 := Slice.len deposits
-      let i3 ← lift (UScalar.cast .U64 i2)
-      if i3 = expected_deposit_len
+  let r1 ← types.state.beacon_state.BeaconState.eth1_data state
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let eth1_deposit_index_limit ← core.cmp.min core.cmp.OrdU64 deposit_requests_start_index val.deposit_count
+    let r2 ← types.state.beacon_state.BeaconState.eth1_deposit_index state
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      if val1 < eth1_deposit_index_limit
       then
-        let i4 ← rayon.iter.IntoParallelRefIterator.Blanket.par_iter (Slice.Insts.RayonIterIntoParallelIteratorIterT types.deposit.deposit.Deposit) deposits
-        let e ← rayon.iter.IndexedParallelIterator.enumerate (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator types.deposit.deposit.Deposit) i4
-        let r2 ←
-          rayon.iter.ParallelIterator.try_for_each (rayon.iter.enumerate.Enumerate.Insts.RayonIterParallelIteratorPairUsizeClause0_Clause0_Item (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator
-            types.deposit.deposit.Deposit)) state_processing.per_block_processing.process_operations.process_deposits.closure.Insts.CoreOpsFunctionFnTuplePairUsizeDepositResultTupleBlockProcessingError
-            (core.result.Result.Insts.RayonIterPrivateTryTResultNeverE Unit state_processing.per_block_processing.errors.BlockProcessingError) e (state, spec)
-        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          let iter ← SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter deposits
-          state_processing.per_block_processing.process_operations.process_deposits_loop0 iter state spec
+        let i ← typenum.uint.Unsigned.to_u64.U8_U0
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← U64.Insts.Safe_arithSafeArithU64.safe_sub eth1_deposit_index_limit val2
+          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let expected_deposit_len ← core.cmp.min core.cmp.OrdU64 i val3
+            let i1 := Slice.len deposits
+            let i2 ← lift (UScalar.cast .U64 i1)
+            if i2 = expected_deposit_len
+            then
+              let i3 ← rayon.iter.IntoParallelRefIterator.Blanket.par_iter (Slice.Insts.RayonIterIntoParallelIteratorIterT types.deposit.deposit.Deposit) deposits
+              let e ← rayon.iter.IndexedParallelIterator.enumerate (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator types.deposit.deposit.Deposit) i3
+              let r4 ←
+                rayon.iter.ParallelIterator.try_for_each (rayon.iter.enumerate.Enumerate.Insts.RayonIterParallelIteratorPairUsizeClause0_Clause0_Item (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator
+                  types.deposit.deposit.Deposit)) state_processing.per_block_processing.process_operations.process_deposits.closure.Insts.CoreOpsFunctionFnTuplePairUsizeDepositResultTupleBlockProcessingError
+                  (core.result.Result.Insts.RayonIterPrivateTryTResultNeverE Unit state_processing.per_block_processing.errors.BlockProcessingError) e (state, spec)
+              let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue _ =>
+                let iter ← SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter deposits
+                state_processing.per_block_processing.process_operations.process_deposits_loop0 iter state spec
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                ok (r5, state)
+            else
+              let i3 ← lift (UScalar.cast .Usize expected_deposit_len)
+              let i4 := Slice.len deposits
+              ok (core.result.Result.Err (state_processing.per_block_processing.errors.BlockProcessingError.DepositCountInvalid i3 i4), state)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
+            ok (r4, state)
         | core.ops.control_flow.ControlFlow.Break residual =>
-          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
           ok (r3, state)
       else
-        let i4 ← lift (UScalar.cast .Usize expected_deposit_len)
-        let i5 := Slice.len deposits
-        ok (core.result.Result.Err (state_processing.per_block_processing.errors.BlockProcessingError.DepositCountInvalid i4 i5), state)
+        let i := Slice.len deposits
+        let i1 ← lift (UScalar.cast .U64 i)
+        if i1 = 0#u64
+        then
+          let i2 ← rayon.iter.IntoParallelRefIterator.Blanket.par_iter (Slice.Insts.RayonIterIntoParallelIteratorIterT types.deposit.deposit.Deposit) deposits
+          let e ← rayon.iter.IndexedParallelIterator.enumerate (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator types.deposit.deposit.Deposit) i2
+          let r3 ←
+            rayon.iter.ParallelIterator.try_for_each (rayon.iter.enumerate.Enumerate.Insts.RayonIterParallelIteratorPairUsizeClause0_Clause0_Item (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator
+              types.deposit.deposit.Deposit)) state_processing.per_block_processing.process_operations.process_deposits.closure.Insts.CoreOpsFunctionFnTuplePairUsizeDepositResultTupleBlockProcessingError
+              (core.result.Result.Insts.RayonIterPrivateTryTResultNeverE Unit state_processing.per_block_processing.errors.BlockProcessingError) e (state, spec)
+          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            let iter ← SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter deposits
+            state_processing.per_block_processing.process_operations.process_deposits_loop1 iter state spec
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+            ok (r4, state)
+        else let i2 := Slice.len deposits
+             ok (core.result.Result.Err (state_processing.per_block_processing.errors.BlockProcessingError.DepositCountInvalid 0#usize i2), state)
     | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromArithError residual
-      ok (r2, state)
-  else
-    let i1 := Slice.len deposits
-    let i2 ← lift (UScalar.cast .U64 i1)
-    if i2 = 0#u64
-    then
-      let i3 ← rayon.iter.IntoParallelRefIterator.Blanket.par_iter (Slice.Insts.RayonIterIntoParallelIteratorIterT types.deposit.deposit.Deposit) deposits
-      let e ← rayon.iter.IndexedParallelIterator.enumerate (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator types.deposit.deposit.Deposit) i3
-      let r1 ←
-        rayon.iter.ParallelIterator.try_for_each (rayon.iter.enumerate.Enumerate.Insts.RayonIterParallelIteratorPairUsizeClause0_Clause0_Item (rayon.slice.Iter.Insts.RayonIterIndexedParallelIterator
-          types.deposit.deposit.Deposit)) state_processing.per_block_processing.process_operations.process_deposits.closure.Insts.CoreOpsFunctionFnTuplePairUsizeDepositResultTupleBlockProcessingError
-          (core.result.Result.Insts.RayonIterPrivateTryTResultNeverE Unit state_processing.per_block_processing.errors.BlockProcessingError) e (state, spec)
-      let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue _ =>
-        let iter ← SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter deposits
-        state_processing.per_block_processing.process_operations.process_deposits_loop1 iter state spec
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-        ok (r2, state)
-    else let i3 := Slice.len deposits
-         ok (core.result.Result.Err (state_processing.per_block_processing.errors.BlockProcessingError.DepositCountInvalid 0#usize i3), state)
+      let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+      ok (r3, state)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+    ok (r2, state)
 
 /-- [types::validator::validator::{types::validator::validator::Validator}::change_withdrawal_credentials]:
     Source: 'consensus/types/src/validator/validator.rs', lines 183:4-183:98
@@ -21227,7 +21333,7 @@ def state_processing.per_block_processing.verify_bls_to_execution_change.verify_
       state_processing.per_block_processing.errors.BlsExecutionChangeInvalid)) residual
 
 /-- [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 639:21-639:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 641:21-641:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_bls_to_execution_changes.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorBlsExecutionChangeInvalidBlockProcessingError.call_once
@@ -21238,7 +21344,7 @@ def state_processing.per_block_processing.process_operations.process_bls_to_exec
   state_processing.per_block_processing.errors.BlockOperationErrorBlsExecutionChangeInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 639:21-639:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 641:21-641:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::BlsExecutionChangeInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::BlsExecutionChangeInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -21249,7 +21355,7 @@ def state_processing.per_block_processing.process_operations.process_bls_to_exec
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 637:4-650:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 639:4-652:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_bls_to_execution_changes"]
@@ -21290,7 +21396,7 @@ def state_processing.per_block_processing.process_operations.process_bls_to_exec
       ok (done (r2, state))
 
 /-- [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 637:4-650:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 639:4-652:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_bls_to_execution_changes"]
@@ -21304,7 +21410,7 @@ def state_processing.per_block_processing.process_operations.process_bls_to_exec
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 631:0-636:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 633:0-638:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_bls_to_execution_changes"]
@@ -21570,7 +21676,7 @@ def state_processing.per_block_processing.verify_exit.verify_exit
       state_processing.per_block_processing.errors.ExitInvalid)) residual
 
 /-- [state_processing::per_block_processing::process_operations::process_exits::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 597:21-597:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 599:21-599:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_exits::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_exits::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_exits.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorExitInvalidBlockProcessingError.call_once
@@ -21581,7 +21687,7 @@ def state_processing.per_block_processing.process_operations.process_exits.closu
   state_processing.per_block_processing.errors.BlockOperationErrorExitInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_exits::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 597:21-597:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 599:21-599:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_exits::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::ExitInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_exits::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::ExitInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -21592,7 +21698,7 @@ def state_processing.per_block_processing.process_operations.process_exits.closu
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_exits]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 585:4-602:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 587:4-604:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_exits]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_exits"]
@@ -21633,7 +21739,7 @@ def state_processing.per_block_processing.process_operations.process_exits_loop.
         ok (done (r2, state))
 
 /-- [state_processing::per_block_processing::process_operations::process_exits]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 585:4-602:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 587:4-604:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_exits]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_exits"]
@@ -21647,7 +21753,7 @@ def state_processing.per_block_processing.process_operations.process_exits_loop
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_exits]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 577:0-582:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 579:0-584:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_exits]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_exits"]
@@ -21717,7 +21823,7 @@ def types.state.epoch_cache.EpochCache.get_base_reward (self : types.state.epoch
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame types.state.epoch_cache.EpochCacheError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_base_reward]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3146:4-3146:89
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3157:4-3157:89
     Name pattern: [types::state::beacon_state::BeaconState::get_base_reward]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_base_reward"]
@@ -21726,7 +21832,7 @@ def types.state.beacon_state.BeaconState.get_base_reward (self : types.state.bea
   types.state.epoch_cache.EpochCache.get_base_reward ec validator_index
 
 /-- [types::state::beacon_state::BeaconState::get_epoch_participation_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2744:4-2749:96
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2755:4-2760:96
     Name pattern: [types::state::beacon_state::BeaconState::get_epoch_participation_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_epoch_participation_mut"]
@@ -21853,7 +21959,7 @@ def types.attestation.attestation.AttestationRef.data (self : types.attestation.
   | types.attestation.attestation.AttestationRef.Gloas inner => ok inner.data
 
 /-- [types::state::beacon_state::BeaconState::get_committee_count_at_slot]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1175:4-1175:90
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1186:4-1186:90
     Name pattern: [types::state::beacon_state::BeaconState::get_committee_count_at_slot]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_committee_count_at_slot"]
@@ -22156,7 +22262,7 @@ def types.core.consts.altair.PARTICIPATION_FLAG_WEIGHTS : Array Std.U64 3#usize 
   Array.make 3#usize [ types.core.consts.altair.TIMELY_SOURCE_WEIGHT, types.core.consts.altair.TIMELY_TARGET_WEIGHT, types.core.consts.altair.TIMELY_HEAD_WEIGHT ]
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestation::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 360:17-360:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 362:17-362:20
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestation::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestation::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.gloas.process_attestation.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorAttestationInvalidBlockProcessingError.call_once
@@ -22167,7 +22273,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
   state_processing.per_block_processing.errors.BlockOperationErrorAttestationInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::gloas::process_attestation::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 360:17-360:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 362:17-362:20
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::gloas::process_attestation::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::AttestationInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::gloas::process_attestation::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::AttestationInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -22178,7 +22284,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
 }
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestation]: loop body 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 414:12-471:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 416:12-473:5
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestation]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestation"]
@@ -22297,7 +22403,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
       ok (done (state1, proposer_reward_numerator, will_set_new_flag, some r1))
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestation]: loop 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 414:12-471:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 416:12-473:5
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestation]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestation"]
@@ -22313,7 +22419,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
     (iter, state, proposer_reward_numerator, will_set_new_flag)
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestation]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 397:8-471:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 399:8-473:5
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestation]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestation"]
@@ -22434,7 +22540,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
       ok (done (state, proposer_reward_numerator, some r1))
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestation]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 397:8-471:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 399:8-473:5
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestation]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestation"]
@@ -22450,7 +22556,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
     (iter, state, proposer_reward_numerator)
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestation]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 340:4-348:41
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 342:4-350:41
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestation]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestation"]
@@ -22589,7 +22695,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
     ok (r1, state, ctxt1)
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestations]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 326:8-338:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 328:8-340:5
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestations]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestations"]
@@ -22614,7 +22720,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
       ok (done (r1, state1, ctxt1))
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestations]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 326:8-338:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 328:8-340:5
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestations]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestations"]
@@ -22630,7 +22736,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
     (iter, state, ctxt)
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestations]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 315:4-324:50
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 317:4-326:50
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestations]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::gloas::process_attestations"]
@@ -22644,7 +22750,7 @@ def state_processing.per_block_processing.process_operations.gloas.process_attes
   state_processing.per_block_processing.process_operations.gloas.process_attestations_loop T1 coreitertraitsiteratorIteratorIntoIterAttestationRefInst iter state verify_signatures parent_slot ctxt spec
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 256:17-256:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 258:17-258:20
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.altair_deneb.process_attestation.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorAttestationInvalidBlockProcessingError.call_once
@@ -22655,7 +22761,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
   state_processing.per_block_processing.errors.BlockOperationErrorAttestationInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 256:17-256:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 258:17-258:20
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::AttestationInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::AttestationInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -22666,7 +22772,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
 }
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]: loop body 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 272:12-308:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 274:12-310:5
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestation"]
@@ -22784,7 +22890,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
       ok (done (state1, c, proposer_reward_numerator, some r1))
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]: loop 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 272:12-308:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 274:12-310:5
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestation"]
@@ -22800,7 +22906,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
     (iter, state, proposer_reward_numerator)
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 266:8-308:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 268:8-310:5
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestation"]
@@ -22836,7 +22942,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
       ok (done (state, proposer_reward_numerator, some r1))
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 266:8-308:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 268:8-310:5
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestation"]
@@ -22851,7 +22957,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
     (iter, state, c, proposer_reward_numerator)
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 237:4-244:41
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 239:4-246:41
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestation"]
@@ -22939,7 +23045,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
     ok (r1, state, ctxt1)
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestations]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 231:8-235:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 233:8-237:5
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestations]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestations"]
@@ -22964,7 +23070,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
       ok (done (r1, state1, ctxt1))
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestations]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 231:8-235:5
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 233:8-237:5
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestations]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestations"]
@@ -22980,7 +23086,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
     (iter, state, ctxt)
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestations]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 221:4-229:50
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 223:4-231:50
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestations]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::altair_deneb::process_attestations"]
@@ -22994,7 +23100,7 @@ def state_processing.per_block_processing.process_operations.altair_deneb.proces
   state_processing.per_block_processing.process_operations.altair_deneb.process_attestations_loop T1 coreitertraitsiteratorIteratorIntoIterAttestationRefInst iter state verify_signatures ctxt spec
 
 /-- [state_processing::per_block_processing::process_operations::process_attestations]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 536:0-543:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 538:0-545:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_attestations]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_attestations"]
@@ -23127,7 +23233,7 @@ def types.state.slashings_cache.SlashingsCache.new
   ok { latest_block_slot := (some latest_block_slot), slashed_validators }
 
 /-- [types::state::beacon_state::BeaconState::build_slashings_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2791:4-2791:75
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2802:4-2802:75
     Name pattern: [types::state::beacon_state::BeaconState::build_slashings_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::build_slashings_cache"]
@@ -23535,7 +23641,7 @@ def state_processing.per_block_processing.verify_attester_slashing.verify_attest
          ok (core.result.Result.Err boe)
 
 /-- [state_processing::per_block_processing::process_operations::process_attester_slashings::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 524:25-524:28
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 526:25-526:28
     Name pattern: [state_processing::per_block_processing::process_operations::process_attester_slashings::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_attester_slashings::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_attester_slashings.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorAttesterSlashingInvalidBlockProcessingError.call_once
@@ -23547,7 +23653,7 @@ def state_processing.per_block_processing.process_operations.process_attester_sl
   state_processing.per_block_processing.errors.BlockOperationErrorAttesterSlashingInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_attester_slashings::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 524:25-524:28
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 526:25-526:28
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_attester_slashings::closure<@T0, @T1>, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::AttesterSlashingInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_attester_slashings::closure<@T0, @T1>, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::AttesterSlashingInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -23560,7 +23666,7 @@ def state_processing.per_block_processing.process_operations.process_attester_sl
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_attester_slashings]: loop body 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 526:8-532:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 528:8-534:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_attester_slashings]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_attester_slashings"]
@@ -23583,7 +23689,7 @@ def state_processing.per_block_processing.process_operations.process_attester_sl
       ok (done (state1, ctxt1, some r1))
 
 /-- [state_processing::per_block_processing::process_operations::process_attester_slashings]: loop 1:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 526:8-532:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 528:8-534:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_attester_slashings]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_attester_slashings"]
@@ -23596,7 +23702,7 @@ def state_processing.per_block_processing.process_operations.process_attester_sl
     (iter, state, ctxt)
 
 /-- [state_processing::per_block_processing::process_operations::process_attester_slashings]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 521:4-532:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 523:4-534:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_attester_slashings]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_attester_slashings"]
@@ -23630,7 +23736,7 @@ def state_processing.per_block_processing.process_operations.process_attester_sl
       ok (done (state, ctxt, some r2))
 
 /-- [state_processing::per_block_processing::process_operations::process_attester_slashings]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 521:4-532:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 523:4-534:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_attester_slashings]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_attester_slashings"]
@@ -23646,7 +23752,7 @@ def state_processing.per_block_processing.process_operations.process_attester_sl
     (iter, state, ctxt)
 
 /-- [state_processing::per_block_processing::process_operations::process_attester_slashings]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 509:0-517:51
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 511:0-519:51
     Name pattern: [state_processing::per_block_processing::process_operations::process_attester_slashings]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_attester_slashings"]
@@ -23933,7 +24039,7 @@ def state_processing.per_block_processing.verify_proposer_slashing.verify_propos
     ok (core.result.Result.Err boe)
 
 /-- [state_processing::per_block_processing::process_operations::process_proposer_slashings::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 492:21-492:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 494:21-494:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_proposer_slashings::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_proposer_slashings::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_proposer_slashings.closure.Insts.CoreOpsFunctionFnOnceTupleBlockOperationErrorProposerSlashingInvalidBlockProcessingError.call_once
@@ -23944,7 +24050,7 @@ def state_processing.per_block_processing.process_operations.process_proposer_sl
   state_processing.per_block_processing.errors.BlockOperationErrorProposerSlashingInvalid.Insts.State_processingPer_block_processingErrorsIntoWithIndexBlockProcessingError.into_with_index tupled_args c
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_proposer_slashings::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 492:21-492:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 494:21-494:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_proposer_slashings::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::ProposerSlashingInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_proposer_slashings::closure, (state_processing::per_block_processing::errors::BlockOperationError<state_processing::per_block_processing::errors::ProposerSlashingInvalid>), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -23955,7 +24061,7 @@ def state_processing.per_block_processing.process_operations.process_proposer_sl
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_proposer_slashings]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 490:4-503:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 492:4-505:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_proposer_slashings]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_proposer_slashings"]
@@ -23992,7 +24098,7 @@ def state_processing.per_block_processing.process_operations.process_proposer_sl
       ok (done (r2, state, ctxt))
 
 /-- [state_processing::per_block_processing::process_operations::process_proposer_slashings]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 490:4-503:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 492:4-505:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_proposer_slashings]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_proposer_slashings"]
@@ -24006,7 +24112,7 @@ def state_processing.per_block_processing.process_operations.process_proposer_sl
     (iter, state, ctxt)
 
 /-- [state_processing::per_block_processing::process_operations::process_proposer_slashings]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 478:0-484:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 480:0-486:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_proposer_slashings]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_proposer_slashings"]
@@ -24027,7 +24133,7 @@ def state_processing.per_block_processing.process_operations.process_proposer_sl
     ok (r1, state1, ctxt)
 
 /-- [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 134:21-134:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 136:21-136:27
     Name pattern: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.verify_operation_list_lengths.closure_1.Insts.CoreOpsFunctionFnOnceTupleU4PayloadAttestationUsize.call_once
@@ -24038,7 +24144,7 @@ def state_processing.per_block_processing.process_operations.verify_operation_li
   ssz_types.progressive_variable_list.ProgressiveVariableList.len.U4 tupled_args
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 134:21-134:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 136:21-136:27
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure#1, (ssz_types::progressive_variable_list::ProgressiveVariableList::U4<types::attestation::payload_attestation::PayloadAttestation>), usize>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure#1, (ssz_types::progressive_variable_list::ProgressiveVariableList::U4<types::attestation::payload_attestation::PayloadAttestation>), usize>"]
@@ -24049,7 +24155,7 @@ def state_processing.per_block_processing.process_operations.verify_operation_li
 }
 
 /-- [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 126:21-126:30
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 128:21-128:30
     Name pattern: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.verify_operation_list_lengths.closure.Insts.CoreOpsFunctionFnOnceTupleU16SignedBlsToExecutionChangeUsize.call_once
@@ -24060,7 +24166,7 @@ def state_processing.per_block_processing.process_operations.verify_operation_li
   types.core.list_ref.ListRef.len.U16 tupled_args
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 126:21-126:30
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 128:21-128:30
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure, (types::core::list_ref::ListRef::U16<types::execution::signed_bls_to_execution_change::SignedBlsToExecutionChange>), usize>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure, (types::core::list_ref::ListRef::U16<types::execution::signed_bls_to_execution_change::SignedBlsToExecutionChange>), usize>"]
@@ -24070,7 +24176,7 @@ def state_processing.per_block_processing.process_operations.verify_operation_li
 }
 
 /-- [state_processing::per_block_processing::process_operations::verify_operation_list_lengths]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 140:4-148:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 142:4-150:1
     Name pattern: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::verify_operation_list_lengths"]
@@ -24088,7 +24194,7 @@ def state_processing.per_block_processing.process_operations.verify_operation_li
     else ok (done (core.result.Result.Err (state_processing.per_block_processing.errors.BlockProcessingError.OperationListTooLong kind length max)))
 
 /-- [state_processing::per_block_processing::process_operations::verify_operation_list_lengths]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 140:4-148:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 142:4-150:1
     Name pattern: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::verify_operation_list_lengths"]
@@ -24099,7 +24205,7 @@ def state_processing.per_block_processing.process_operations.verify_operation_li
     iter
 
 /-- [state_processing::per_block_processing::process_operations::verify_operation_list_lengths]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 96:0-98:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 98:0-100:37
     Name pattern: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::verify_operation_list_lengths"]
@@ -24143,247 +24249,20 @@ def state_processing.per_block_processing.process_operations.process_operations
   := do
   let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state
   let b ← types.fork.fork_name.ForkName.gloas_enabled fn
-  if b
-  then
-    let r ← state_processing.per_block_processing.process_operations.verify_operation_list_lengths block_body
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      let u ← types.block.beacon_block_body.BeaconBlockBodyRef.proposer_slashings block_body
-      let c ← types.core.list_ref.ListRef.to_cow_slice.U16 types.slashing.proposer_slashing.ProposerSlashing.Insts.CoreCloneClone u
-      let s ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.slashing.proposer_slashing.ProposerSlashing.Insts.CoreCloneClone) c
-      let (r1, state1, ctxt1) ← state_processing.per_block_processing.process_operations.process_proposer_slashings state s verify_signatures ctxt spec
-      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue _ =>
-        let ii ← types.block.beacon_block_body.BeaconBlockBodyRef.attester_slashings block_body
-        let (r2, state2, ctxt2) ←
-          state_processing.per_block_processing.process_operations.process_attester_slashings alloc.alloc.Global (core.iter.traits.iterator.IteratorVecIntoIter types.slashing.attester_slashing.AttesterSlashingRef)
-            state1 ii verify_signatures ctxt1 spec
-        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          let (r3, state3, ctxt3) ← state_processing.per_block_processing.process_operations.process_attestations state2 block_body verify_signatures parent_slot ctxt2 spec
-          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-          match cf3 with
-          | core.ops.control_flow.ControlFlow.Continue _ =>
-            let s1 ← types.block.beacon_block_body.BeaconBlockBodyRef.deposits block_body
-            let (r4, state4) ← state_processing.per_block_processing.process_operations.process_deposits state3 s1 spec
-            let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
-            match cf4 with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              let u1 ← types.block.beacon_block_body.BeaconBlockBodyRef.voluntary_exits block_body
-              let c1 ← types.core.list_ref.ListRef.to_cow_slice.U16 types.exit.signed_voluntary_exit.SignedVoluntaryExit.Insts.CoreCloneClone u1
-              let s2 ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.exit.signed_voluntary_exit.SignedVoluntaryExit.Insts.CoreCloneClone) c1
-              let (r5, state5) ← state_processing.per_block_processing.process_operations.process_exits state4 s2 verify_signatures spec
-              let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
-              match cf5 with
-              | core.ops.control_flow.ControlFlow.Continue _ =>
-                let r6 ← types.block.beacon_block_body.BeaconBlockBodyRef.bls_to_execution_changes block_body
-                match r6 with
-                | core.result.Result.Ok bls_to_execution_changes =>
-                  let c2 ← types.core.list_ref.ListRef.to_cow_slice.U16 types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange.Insts.CoreCloneClone bls_to_execution_changes
-                  let s3 ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange.Insts.CoreCloneClone) c2
-                  let (r7, state6) ← state_processing.per_block_processing.process_operations.process_bls_to_execution_changes state5 s3 verify_signatures spec
-                  let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                  match cf6 with
-                  | core.ops.control_flow.ControlFlow.Continue _ =>
-                    let fn1 ← types.state.beacon_state.BeaconState.fork_name_unchecked state6
-                    let b1 ← types.fork.fork_name.ForkName.gloas_enabled fn1
-                    if b1
-                    then
-                      let r8 ← types.block.beacon_block_body.BeaconBlockBodyRef.payload_attestations block_body
-                      let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                      match cf7 with
-                      | core.ops.control_flow.ControlFlow.Continue val =>
-                        let s4 ← ssz_types.progressive_variable_list.Deref.deref.U4 val
-                        let i ← core.slice.Slice.iter s4
-                        let (r9, state7, ctxt4) ←
-                          state_processing.per_block_processing.process_operations.process_payload_attestations (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIterator
-                            types.attestation.payload_attestation.PayloadAttestation) state6 i verify_signatures ctxt3 spec
-                        let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
-                        match cf8 with
-                        | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state7, ctxt4)
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          let r10 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                          ok (r10, state7, ctxt4)
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r9 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                        ok (r9, state6, ctxt3)
-                    else
-                      let b2 ← types.fork.fork_name.ForkName.electra_enabled fn1
-                      if b2
-                      then
-                        let (r8, state7) ← types.state.beacon_state.BeaconState.update_pubkey_cache state6
-                        let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                        match cf7 with
-                        | core.ops.control_flow.ControlFlow.Continue _ =>
-                          let r9 ← types.block.beacon_block_body.BeaconBlockBodyRef.execution_requests block_body
-                          let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
-                          match cf8 with
-                          | core.ops.control_flow.ControlFlow.Continue val =>
-                            let s4 ← ssz_types.variable_list.Deref.deref.U8192 val.deposits
-                            let (r10, state8) ← state_processing.per_block_processing.process_operations.process_deposit_requests state7 s4 spec
-                            let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
-                            match cf9 with
-                            | core.ops.control_flow.ControlFlow.Continue _ =>
-                              let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
-                              match cf10 with
-                              | core.ops.control_flow.ControlFlow.Continue val1 =>
-                                let s5 ← ssz_types.variable_list.Deref.deref.U16 val1.withdrawals
-                                let (r11, state9) ← state_processing.per_block_processing.process_operations.process_withdrawal_requests state8 s5 spec
-                                let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
-                                match cf11 with
-                                | core.ops.control_flow.ControlFlow.Continue _ =>
-                                  let cf12 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
-                                  match cf12 with
-                                  | core.ops.control_flow.ControlFlow.Continue val2 =>
-                                    let s6 ← ssz_types.variable_list.Deref.deref.U2 val2.consolidations
-                                    let (r12, state10) ← state_processing.per_block_processing.process_operations.process_consolidation_requests state9 s6 spec
-                                    let cf13 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r12
-                                    match cf13 with
-                                    | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state10, ctxt3)
-                                    | core.ops.control_flow.ControlFlow.Break residual =>
-                                      let r13 ←
-                                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                      ok (r13, state10, ctxt3)
-                                  | core.ops.control_flow.ControlFlow.Break residual =>
-                                    let r12 ←
-                                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit
-                                        state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                                    ok (r12, state9, ctxt3)
-                                | core.ops.control_flow.ControlFlow.Break residual =>
-                                  let r12 ←
-                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                  ok (r12, state9, ctxt3)
-                              | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r11 ←
-                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                    residual
-                                ok (r11, state8, ctxt3)
-                            | core.ops.control_flow.ControlFlow.Break residual =>
-                              let r11 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                              ok (r11, state8, ctxt3)
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            let r10 ←
-                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                residual
-                            ok (r10, state7, ctxt3)
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          let r9 ←
-                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                          ok (r9, state7, ctxt3)
-                      else ok (core.result.Result.Ok (), state6, ctxt3)
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    let r8 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                    ok (r8, state6, ctxt3)
-                | core.result.Result.Err _ =>
-                  let fn1 ← types.state.beacon_state.BeaconState.fork_name_unchecked state5
-                  let b1 ← types.fork.fork_name.ForkName.gloas_enabled fn1
-                  if b1
-                  then
-                    let r7 ← types.block.beacon_block_body.BeaconBlockBodyRef.payload_attestations block_body
-                    let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                    match cf6 with
-                    | core.ops.control_flow.ControlFlow.Continue val =>
-                      let s3 ← ssz_types.progressive_variable_list.Deref.deref.U4 val
-                      let i ← core.slice.Slice.iter s3
-                      let (r8, state6, ctxt4) ←
-                        state_processing.per_block_processing.process_operations.process_payload_attestations (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIterator
-                          types.attestation.payload_attestation.PayloadAttestation) state5 i verify_signatures ctxt3 spec
-                      let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                      match cf7 with
-                      | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state6, ctxt4)
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r9 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                        ok (r9, state6, ctxt4)
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r8 ←
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                      ok (r8, state5, ctxt3)
-                  else
-                    let b2 ← types.fork.fork_name.ForkName.electra_enabled fn1
-                    if b2
-                    then
-                      let (r7, state6) ← types.state.beacon_state.BeaconState.update_pubkey_cache state5
-                      let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                      match cf6 with
-                      | core.ops.control_flow.ControlFlow.Continue _ =>
-                        let r8 ← types.block.beacon_block_body.BeaconBlockBodyRef.execution_requests block_body
-                        let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                        match cf7 with
-                        | core.ops.control_flow.ControlFlow.Continue val =>
-                          let s3 ← ssz_types.variable_list.Deref.deref.U8192 val.deposits
-                          let (r9, state7) ← state_processing.per_block_processing.process_operations.process_deposit_requests state6 s3 spec
-                          let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
-                          match cf8 with
-                          | core.ops.control_flow.ControlFlow.Continue _ =>
-                            let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                            match cf9 with
-                            | core.ops.control_flow.ControlFlow.Continue val1 =>
-                              let s4 ← ssz_types.variable_list.Deref.deref.U16 val1.withdrawals
-                              let (r10, state8) ← state_processing.per_block_processing.process_operations.process_withdrawal_requests state7 s4 spec
-                              let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
-                              match cf10 with
-                              | core.ops.control_flow.ControlFlow.Continue _ =>
-                                let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                                match cf11 with
-                                | core.ops.control_flow.ControlFlow.Continue val2 =>
-                                  let s5 ← ssz_types.variable_list.Deref.deref.U2 val2.consolidations
-                                  let (r11, state9) ← state_processing.per_block_processing.process_operations.process_consolidation_requests state8 s5 spec
-                                  let cf12 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
-                                  match cf12 with
-                                  | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state9, ctxt3)
-                                  | core.ops.control_flow.ControlFlow.Break residual =>
-                                    let r12 ←
-                                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                    ok (r12, state9, ctxt3)
-                                | core.ops.control_flow.ControlFlow.Break residual =>
-                                  let r11 ←
-                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                      residual
-                                  ok (r11, state8, ctxt3)
-                              | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r11 ←
-                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                ok (r11, state8, ctxt3)
-                            | core.ops.control_flow.ControlFlow.Break residual =>
-                              let r10 ←
-                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                  residual
-                              ok (r10, state7, ctxt3)
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            let r10 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                            ok (r10, state7, ctxt3)
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          let r9 ←
-                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                          ok (r9, state6, ctxt3)
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r8 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                        ok (r8, state6, ctxt3)
-                    else ok (core.result.Result.Ok (), state5, ctxt3)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let r6 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                ok (r6, state5, ctxt3)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-              ok (r5, state4, ctxt3)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-            ok (r4, state3, ctxt3)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-          ok (r3, state2, ctxt2)
+  let ret ←
+    if b
+    then
+      do
+      let r ← state_processing.per_block_processing.process_operations.verify_operation_list_lengths block_body
+      let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue _ => ok none
       | core.ops.control_flow.ControlFlow.Break residual =>
-        let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-        ok (r2, state1, ctxt1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-      ok (r1, state, ctxt)
-  else
+        let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+        ok (some r1)
+    else ok none
+  match ret with
+  | none =>
     let u ← types.block.beacon_block_body.BeaconBlockBodyRef.proposer_slashings block_body
     let c ← types.core.list_ref.ListRef.to_cow_slice.U16 types.slashing.proposer_slashing.ProposerSlashing.Insts.CoreCloneClone u
     let s ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.slashing.proposer_slashing.ProposerSlashing.Insts.CoreCloneClone) c
@@ -24402,208 +24281,152 @@ def state_processing.per_block_processing.process_operations.process_operations
         let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
         match cf2 with
         | core.ops.control_flow.ControlFlow.Continue _ =>
-          let s1 ← types.block.beacon_block_body.BeaconBlockBodyRef.deposits block_body
-          let (r3, state4) ← state_processing.per_block_processing.process_operations.process_deposits state3 s1 spec
-          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-          match cf3 with
-          | core.ops.control_flow.ControlFlow.Continue _ =>
+          let fn1 ← types.state.beacon_state.BeaconState.fork_name_unchecked state3
+          let b1 ← types.fork.fork_name.ForkName.heze_enabled fn1
+          let (state4, ctxt4, ret1) ←
+            if b1
+            then ok (state3, ctxt3, none)
+            else
+              do
+              let s1 ← types.block.beacon_block_body.BeaconBlockBodyRef.deposits block_body
+              let (r3, state5) ← state_processing.per_block_processing.process_operations.process_deposits state3 s1 spec
+              let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
+              let ret2 ←
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue _ => ok none
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  do
+                  let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                  ok (some r4)
+              ok (state5, ctxt3, ret2)
+          match ret1 with
+          | none =>
             let u1 ← types.block.beacon_block_body.BeaconBlockBodyRef.voluntary_exits block_body
             let c1 ← types.core.list_ref.ListRef.to_cow_slice.U16 types.exit.signed_voluntary_exit.SignedVoluntaryExit.Insts.CoreCloneClone u1
-            let s2 ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.exit.signed_voluntary_exit.SignedVoluntaryExit.Insts.CoreCloneClone) c1
-            let (r4, state5) ← state_processing.per_block_processing.process_operations.process_exits state4 s2 verify_signatures spec
-            let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
-            match cf4 with
+            let s1 ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.exit.signed_voluntary_exit.SignedVoluntaryExit.Insts.CoreCloneClone) c1
+            let (r3, state5) ← state_processing.per_block_processing.process_operations.process_exits state4 s1 verify_signatures spec
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
+            match cf3 with
             | core.ops.control_flow.ControlFlow.Continue _ =>
-              let r5 ← types.block.beacon_block_body.BeaconBlockBodyRef.bls_to_execution_changes block_body
-              match r5 with
-              | core.result.Result.Ok bls_to_execution_changes =>
-                let c2 ← types.core.list_ref.ListRef.to_cow_slice.U16 types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange.Insts.CoreCloneClone bls_to_execution_changes
-                let s3 ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange.Insts.CoreCloneClone) c2
-                let (r6, state6) ← state_processing.per_block_processing.process_operations.process_bls_to_execution_changes state5 s3 verify_signatures spec
-                let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
-                match cf5 with
-                | core.ops.control_flow.ControlFlow.Continue _ =>
-                  let fn1 ← types.state.beacon_state.BeaconState.fork_name_unchecked state6
-                  let b1 ← types.fork.fork_name.ForkName.gloas_enabled fn1
-                  if b1
-                  then
-                    let r7 ← types.block.beacon_block_body.BeaconBlockBodyRef.payload_attestations block_body
-                    let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                    match cf6 with
-                    | core.ops.control_flow.ControlFlow.Continue val =>
-                      let s4 ← ssz_types.progressive_variable_list.Deref.deref.U4 val
-                      let i ← core.slice.Slice.iter s4
-                      let (r8, state7, ctxt4) ←
-                        state_processing.per_block_processing.process_operations.process_payload_attestations (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIterator
-                          types.attestation.payload_attestation.PayloadAttestation) state6 i verify_signatures ctxt3 spec
-                      let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                      match cf7 with
-                      | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state7, ctxt4)
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r9 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                        ok (r9, state7, ctxt4)
+              let r4 ← types.block.beacon_block_body.BeaconBlockBodyRef.bls_to_execution_changes block_body
+              let (state6, ret2) ←
+                match r4 with
+                | core.result.Result.Ok bls_to_execution_changes =>
+                  do
+                  let c2 ← types.core.list_ref.ListRef.to_cow_slice.U16 types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange.Insts.CoreCloneClone bls_to_execution_changes
+                  let s2 ← alloc.borrow.Cow.Insts.CoreOpsDerefDeref.deref (Slice.Insts.AllocBorrowToOwnedVec types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange.Insts.CoreCloneClone) c2
+                  let (r5, state7) ← state_processing.per_block_processing.process_operations.process_bls_to_execution_changes state5 s2 verify_signatures spec
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+                  let ret3 ←
+                    match cf4 with
+                    | core.ops.control_flow.ControlFlow.Continue _ => ok none
                     | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r8 ←
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                      ok (r8, state6, ctxt3)
-                  else
-                    let b2 ← types.fork.fork_name.ForkName.electra_enabled fn1
-                    if b2
-                    then
-                      let (r7, state7) ← types.state.beacon_state.BeaconState.update_pubkey_cache state6
-                      let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                      match cf6 with
-                      | core.ops.control_flow.ControlFlow.Continue _ =>
-                        let r8 ← types.block.beacon_block_body.BeaconBlockBodyRef.execution_requests block_body
-                        let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                        match cf7 with
-                        | core.ops.control_flow.ControlFlow.Continue val =>
-                          let s4 ← ssz_types.variable_list.Deref.deref.U8192 val.deposits
-                          let (r9, state8) ← state_processing.per_block_processing.process_operations.process_deposit_requests state7 s4 spec
-                          let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
-                          match cf8 with
-                          | core.ops.control_flow.ControlFlow.Continue _ =>
-                            let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                            match cf9 with
-                            | core.ops.control_flow.ControlFlow.Continue val1 =>
-                              let s5 ← ssz_types.variable_list.Deref.deref.U16 val1.withdrawals
-                              let (r10, state9) ← state_processing.per_block_processing.process_operations.process_withdrawal_requests state8 s5 spec
-                              let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
-                              match cf10 with
-                              | core.ops.control_flow.ControlFlow.Continue _ =>
-                                let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                                match cf11 with
-                                | core.ops.control_flow.ControlFlow.Continue val2 =>
-                                  let s6 ← ssz_types.variable_list.Deref.deref.U2 val2.consolidations
-                                  let (r11, state10) ← state_processing.per_block_processing.process_operations.process_consolidation_requests state9 s6 spec
-                                  let cf12 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
-                                  match cf12 with
-                                  | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state10, ctxt3)
-                                  | core.ops.control_flow.ControlFlow.Break residual =>
-                                    let r12 ←
-                                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                    ok (r12, state10, ctxt3)
-                                | core.ops.control_flow.ControlFlow.Break residual =>
-                                  let r11 ←
-                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                      residual
-                                  ok (r11, state9, ctxt3)
-                              | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r11 ←
-                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                ok (r11, state9, ctxt3)
-                            | core.ops.control_flow.ControlFlow.Break residual =>
-                              let r10 ←
-                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                  residual
-                              ok (r10, state8, ctxt3)
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            let r10 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                            ok (r10, state8, ctxt3)
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          let r9 ←
-                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                          ok (r9, state7, ctxt3)
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r8 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                        ok (r8, state7, ctxt3)
-                    else ok (core.result.Result.Ok (), state6, ctxt3)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let r7 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                  ok (r7, state6, ctxt3)
-              | core.result.Result.Err _ =>
-                let fn1 ← types.state.beacon_state.BeaconState.fork_name_unchecked state5
-                let b1 ← types.fork.fork_name.ForkName.gloas_enabled fn1
-                if b1
+                      do
+                      let r6 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                      ok (some r6)
+                  ok (state7, ret3)
+                | core.result.Result.Err _ => ok (state5, none)
+              match ret2 with
+              | none =>
+                let fn2 ← types.state.beacon_state.BeaconState.fork_name_unchecked state6
+                let b2 ← types.fork.fork_name.ForkName.gloas_enabled fn2
+                if b2
                 then
-                  let r6 ← types.block.beacon_block_body.BeaconBlockBodyRef.payload_attestations block_body
-                  let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
-                  match cf5 with
+                  let r5 ← types.block.beacon_block_body.BeaconBlockBodyRef.payload_attestations block_body
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+                  match cf4 with
                   | core.ops.control_flow.ControlFlow.Continue val =>
-                    let s3 ← ssz_types.progressive_variable_list.Deref.deref.U4 val
-                    let i ← core.slice.Slice.iter s3
-                    let (r7, state6, ctxt4) ←
+                    let s2 ← ssz_types.progressive_variable_list.Deref.deref.U4 val
+                    let i ← core.slice.Slice.iter s2
+                    let (r6, state7, ctxt5) ←
                       state_processing.per_block_processing.process_operations.process_payload_attestations (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIterator
-                        types.attestation.payload_attestation.PayloadAttestation) state5 i verify_signatures ctxt3 spec
-                    let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                    match cf6 with
-                    | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state6, ctxt4)
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r8 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                      ok (r8, state6, ctxt4)
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    let r7 ←
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                    ok (r7, state5, ctxt3)
-                else
-                  let b2 ← types.fork.fork_name.ForkName.electra_enabled fn1
-                  if b2
-                  then
-                    let (r6, state6) ← types.state.beacon_state.BeaconState.update_pubkey_cache state5
+                        types.attestation.payload_attestation.PayloadAttestation) state6 i verify_signatures ctxt4 spec
                     let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
                     match cf5 with
-                    | core.ops.control_flow.ControlFlow.Continue _ =>
-                      let r7 ← types.block.beacon_block_body.BeaconBlockBodyRef.execution_requests block_body
-                      let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                      match cf6 with
-                      | core.ops.control_flow.ControlFlow.Continue val =>
-                        let s3 ← ssz_types.variable_list.Deref.deref.U8192 val.deposits
-                        let (r8, state7) ← state_processing.per_block_processing.process_operations.process_deposit_requests state6 s3 spec
-                        let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
-                        match cf7 with
-                        | core.ops.control_flow.ControlFlow.Continue _ =>
-                          let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                          match cf8 with
-                          | core.ops.control_flow.ControlFlow.Continue val1 =>
-                            let s4 ← ssz_types.variable_list.Deref.deref.U16 val1.withdrawals
-                            let (r9, state8) ← state_processing.per_block_processing.process_operations.process_withdrawal_requests state7 s4 spec
-                            let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
-                            match cf9 with
-                            | core.ops.control_flow.ControlFlow.Continue _ =>
-                              let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
-                              match cf10 with
-                              | core.ops.control_flow.ControlFlow.Continue val2 =>
-                                let s5 ← ssz_types.variable_list.Deref.deref.U2 val2.consolidations
-                                let (r10, state9) ← state_processing.per_block_processing.process_operations.process_consolidation_requests state8 s5 spec
-                                let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
-                                match cf11 with
-                                | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state9, ctxt3)
-                                | core.ops.control_flow.ControlFlow.Break residual =>
-                                  let r11 ←
-                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                  ok (r11, state9, ctxt3)
-                              | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r10 ←
-                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                    residual
-                                ok (r10, state8, ctxt3)
-                            | core.ops.control_flow.ControlFlow.Break residual =>
-                              let r10 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                              ok (r10, state8, ctxt3)
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            let r9 ←
-                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                residual
-                            ok (r9, state7, ctxt3)
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          let r9 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                          ok (r9, state7, ctxt3)
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r8 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                        ok (r8, state6, ctxt3)
+                    | core.ops.control_flow.ControlFlow.Continue _ => ok (core.result.Result.Ok (), state7, ctxt5)
                     | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r7 ←
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                      ok (r7, state6, ctxt3)
-                  else ok (core.result.Result.Ok (), state5, ctxt3)
+                      let r7 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                      ok (r7, state7, ctxt5)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r6 ←
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                    ok (r6, state6, ctxt4)
+                else
+                  let b3 ← types.fork.fork_name.ForkName.electra_enabled fn2
+                  let (state7, ret3) ←
+                    if b3
+                    then
+                      do
+                      let (r5, state8) ← types.state.beacon_state.BeaconState.update_pubkey_cache state6
+                      let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+                      match cf4 with
+                      | core.ops.control_flow.ControlFlow.Continue _ =>
+                        let r6 ← types.block.beacon_block_body.BeaconBlockBodyRef.execution_requests block_body
+                        let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
+                        match cf5 with
+                        | core.ops.control_flow.ControlFlow.Continue val =>
+                          let s2 ← ssz_types.variable_list.Deref.deref.U8192 val.deposits
+                          let (r7, state9) ← state_processing.per_block_processing.process_operations.process_deposit_requests state8 s2 spec
+                          let cf6 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r7
+                          match cf6 with
+                          | core.ops.control_flow.ControlFlow.Continue _ =>
+                            let cf7 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
+                            match cf7 with
+                            | core.ops.control_flow.ControlFlow.Continue val1 =>
+                              let s3 ← ssz_types.variable_list.Deref.deref.U16 val1.withdrawals
+                              let (r8, state10) ← state_processing.per_block_processing.process_operations.process_withdrawal_requests state9 s3 spec
+                              let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r8
+                              match cf8 with
+                              | core.ops.control_flow.ControlFlow.Continue _ =>
+                                let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r6
+                                match cf9 with
+                                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                                  let s4 ← ssz_types.variable_list.Deref.deref.U2 val2.consolidations
+                                  let (r9, state11) ← state_processing.per_block_processing.process_operations.process_consolidation_requests state10 s4 spec
+                                  let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
+                                  let ret4 ←
+                                    match cf10 with
+                                    | core.ops.control_flow.ControlFlow.Continue _ => ok none
+                                    | core.ops.control_flow.ControlFlow.Break residual =>
+                                      do
+                                      let r10 ←
+                                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                                      ok (some r10)
+                                  ok (state11, ret4)
+                                | core.ops.control_flow.ControlFlow.Break residual =>
+                                  let r9 ←
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
+                                      residual
+                                  ok (state10, some r9)
+                              | core.ops.control_flow.ControlFlow.Break residual =>
+                                let r9 ←
+                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                                ok (state10, some r9)
+                            | core.ops.control_flow.ControlFlow.Break residual =>
+                              let r8 ←
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
+                                  residual
+                              ok (state9, some r8)
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            let r8 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+                            ok (state9, some r8)
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          let r7 ←
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                          ok (state8, some r7)
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r6 ←
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                        ok (state8, some r6)
+                    else ok (state6, none)
+                  match ret3 with
+                  | none => ok (core.result.Result.Ok (), state7, ctxt4)
+                  | some r5 => ok (r5, state7, ctxt4)
+              | some r5 => ok (r5, state6, ctxt4)
             | core.ops.control_flow.ControlFlow.Break residual =>
-              let r5 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-              ok (r5, state5, ctxt3)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-            ok (r4, state4, ctxt3)
+              let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
+              ok (r4, state5, ctxt4)
+          | some r3 => ok (r3, state4, ctxt4)
         | core.ops.control_flow.ControlFlow.Break residual =>
           let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
           ok (r3, state3, ctxt3)
@@ -24613,6 +24436,7 @@ def state_processing.per_block_processing.process_operations.process_operations
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
       ok (r1, state1, ctxt1)
+  | some r => ok (r, state, ctxt)
 
 /-- [types::state::beacon_state::BeaconState::builders_mut]:
     Source: 'consensus/types/src/state/beacon_state.rs', lines 299:0-501:2
@@ -24660,7 +24484,7 @@ def types.state.beacon_state.BeaconState.builders_mut
     ok (core.result.Result.Ok inner.builders, back)
 
 /-- [state_processing::per_block_processing::process_operations::initiate_builder_exit]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 605:0-609:33
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 607:0-611:33
     Name pattern: [state_processing::per_block_processing::process_operations::initiate_builder_exit] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::initiate_builder_exit"]
 def state_processing.per_block_processing.process_operations.initiate_builder_exit
@@ -24743,7 +24567,7 @@ def types.validator.validator.is_builder_withdrawal_credential (withdrawal_crede
   ok (core.option.Option.unwrap_or o1 false)
 
 /-- [types::state::beacon_state::BeaconState::get_index_for_new_builder]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2523:8-2529:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2534:8-2540:5
     Name pattern: [types::state::beacon_state::BeaconState::get_index_for_new_builder]
     Visibility: public -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::get_index_for_new_builder"]
@@ -24778,7 +24602,7 @@ def types.state.beacon_state.BeaconState.get_index_for_new_builder_loop.body
     | some _ => ok (done ret)
 
 /-- [types::state::beacon_state::BeaconState::get_index_for_new_builder]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2523:8-2529:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2534:8-2540:5
     Name pattern: [types::state::beacon_state::BeaconState::get_index_for_new_builder]
     Visibility: public -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::get_index_for_new_builder"]
@@ -24792,7 +24616,7 @@ def types.state.beacon_state.BeaconState.get_index_for_new_builder_loop
     iter
 
 /-- [types::state::beacon_state::BeaconState::get_index_for_new_builder]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2521:4-2521:85
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2532:4-2532:85
     Name pattern: [types::state::beacon_state::BeaconState::get_index_for_new_builder]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_index_for_new_builder"]
@@ -24859,7 +24683,7 @@ def types.builder.builder.Builder.from_deposit
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual types.builder.builder.Builder (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::add_builder_to_registry]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2484:4-2492:47
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2495:4-2503:47
     Name pattern: [types::state::beacon_state::BeaconState::add_builder_to_registry]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::add_builder_to_registry"]
@@ -24956,7 +24780,7 @@ def types.builder.builder_deposit_request.BuilderDepositRequest.is_valid_builder
   | core.result.Result.Err _ => ok false
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 941:18-941:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 943:18-943:27
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnMut::call_mut"]
 def state_processing.per_block_processing.process_operations.process_builder_deposit_request.closure.Insts.CoreOpsFunctionFnMutTupleBuilderBool.call_mut
@@ -24967,7 +24791,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
   ok (b, c)
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 941:18-941:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 943:18-943:27
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_builder_deposit_request.closure.Insts.CoreOpsFunctionFnOnceTupleBuilderBool.call_once
@@ -24976,7 +24800,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
   ok b1
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 941:18-941:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 943:18-943:27
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_builder_deposit_request::closure, (types::builder::builder::Builder), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_builder_deposit_request::closure, (types::builder::builder::Builder), bool>"]
 def state_processing.per_block_processing.process_operations.process_builder_deposit_request.closure.Insts.CoreOpsFunctionFnOnceTupleBuilderBool : core.ops.function.FnOnce
@@ -24985,7 +24809,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_builder_deposit_request::FnMut]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 941:18-941:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 943:18-943:27
     Name pattern: [core::ops::function::FnMut<state_processing::per_block_processing::process_operations::process_builder_deposit_request::closure, (types::builder::builder::Builder), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<state_processing::per_block_processing::process_operations::process_builder_deposit_request::closure, (types::builder::builder::Builder), bool>"]
 def state_processing.per_block_processing.process_operations.process_builder_deposit_request.closure.Insts.CoreOpsFunctionFnMutTupleBuilderBool : core.ops.function.FnMut
@@ -24995,7 +24819,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_deposit_request]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 929:0-933:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 931:0-935:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_deposit_request] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_deposit_request"]
 def state_processing.per_block_processing.process_operations.process_builder_deposit_request
@@ -25126,7 +24950,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
   else ok (core.result.Result.Ok (), state)
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_deposit_requests]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 922:4-927:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 924:4-929:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_deposit_requests]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_builder_deposit_requests"]
@@ -25148,7 +24972,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
       ok (done (r1, state1))
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_deposit_requests]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 922:4-927:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 924:4-929:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_deposit_requests]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_builder_deposit_requests"]
@@ -25161,7 +24985,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_deposit_requests]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 917:0-921:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 919:0-923:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_deposit_requests]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_deposit_requests"]
@@ -25173,7 +24997,7 @@ def state_processing.per_block_processing.process_operations.process_builder_dep
   state_processing.per_block_processing.process_operations.process_builder_deposit_requests_loop iter state spec
 
 /-- [types::state::beacon_state::BeaconState::get_builder]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2431:4-2431:96
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2442:4-2442:96
     Name pattern: [types::state::beacon_state::BeaconState::get_builder]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_builder"]
@@ -25208,7 +25032,7 @@ def types.state.beacon_state.BeaconState.finalized_checkpoint (self : types.stat
   | types.state.beacon_state.BeaconState.Izar inner => ok inner.finalized_checkpoint
 
 /-- [types::state::beacon_state::BeaconState::is_active_builder]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3820:4-3824:39
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3831:4-3835:39
     Name pattern: [types::state::beacon_state::BeaconState::is_active_builder]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::is_active_builder"]
@@ -25227,7 +25051,7 @@ def types.state.beacon_state.BeaconState.is_active_builder
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Bool (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3271:24-3271:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3282:24-3282:33
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_builder.closure_1.Insts.CoreOpsFunctionFnMutTupleBuilderPendingPaymentOptionU64.call_mut
@@ -25238,7 +25062,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
   ok (o, c)
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3271:24-3271:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3282:24-3282:33
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_builder.closure_1.Insts.CoreOpsFunctionFnOnceTupleBuilderPendingPaymentOptionU64.call_once
@@ -25247,7 +25071,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
   ok o
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3271:24-3271:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3282:24-3282:33
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), core::option::Option<u64>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), core::option::Option<u64>>"]
@@ -25257,7 +25081,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3271:24-3271:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3282:24-3282:33
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), core::option::Option<u64>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), core::option::Option<u64>>"]
@@ -25268,7 +25092,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
 }
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3264:24-3264:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3275:24-3275:36
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_builder.closure.Insts.CoreOpsFunctionFnMutTupleBuilderPendingWithdrawalOptionU64.call_mut
@@ -25279,7 +25103,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
   ok (o, c)
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3264:24-3264:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3275:24-3275:36
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_builder.closure.Insts.CoreOpsFunctionFnOnceTupleBuilderPendingWithdrawalOptionU64.call_once
@@ -25288,7 +25112,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
   ok o
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3264:24-3264:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3275:24-3275:36
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure, (types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal), core::option::Option<u64>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure, (types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal), core::option::Option<u64>>"]
@@ -25298,7 +25122,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3264:24-3264:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3275:24-3275:36
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure, (types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal), core::option::Option<u64>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure, (types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal), core::option::Option<u64>>"]
@@ -25331,7 +25155,7 @@ def types.state.beacon_state.BeaconState.builder_pending_withdrawals
   | types.state.beacon_state.BeaconState.Izar inner => ok (core.result.Result.Ok inner.builder_pending_withdrawals)
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3257:4-3260:38
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3268:4-3271:38
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder"]
@@ -25380,7 +25204,7 @@ def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_bui
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 999:13-999:16
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1001:13-1001:16
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeU64.call_once
@@ -25388,7 +25212,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
   ok (UScalar.cast .U64 tupled_args)
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 999:13-999:16
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1001:13-1001:16
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_builder_exit_request::closure#1, (usize), u64>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_builder_exit_request::closure#1, (usize), u64>"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeU64 : core.ops.function.FnOnce
@@ -25397,7 +25221,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 998:18-998:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1000:18-1000:27
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_exit_request::FnMut::call_mut"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure.Insts.CoreOpsFunctionFnMutTupleBuilderBool.call_mut
@@ -25408,7 +25232,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
   ok (b, c)
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 998:18-998:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1000:18-1000:27
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce::call_once"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure.Insts.CoreOpsFunctionFnOnceTupleBuilderBool.call_once
@@ -25417,7 +25241,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
   ok b1
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 998:18-998:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1000:18-1000:27
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_builder_exit_request::closure, (types::builder::builder::Builder), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::process_operations::process_builder_exit_request::closure, (types::builder::builder::Builder), bool>"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure.Insts.CoreOpsFunctionFnOnceTupleBuilderBool : core.ops.function.FnOnce
@@ -25426,7 +25250,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_operations::process_builder_exit_request::FnMut]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 998:18-998:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1000:18-1000:27
     Name pattern: [core::ops::function::FnMut<state_processing::per_block_processing::process_operations::process_builder_exit_request::closure, (types::builder::builder::Builder), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<state_processing::per_block_processing::process_operations::process_builder_exit_request::closure, (types::builder::builder::Builder), bool>"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure.Insts.CoreOpsFunctionFnMutTupleBuilderBool : core.ops.function.FnMut
@@ -25436,7 +25260,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
 }
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_request]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 990:0-994:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 992:0-996:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_request] -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_exit_request"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request
@@ -25499,7 +25323,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
     ok (r1, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_requests]: loop body 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 983:4-988:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 985:4-990:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_requests]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_block_processing::process_operations::process_builder_exit_requests"]
@@ -25521,7 +25345,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
       ok (done (r1, state1))
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_requests]: loop 0:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 983:4-988:1
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 985:4-990:1
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_requests]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_block_processing::process_operations::process_builder_exit_requests"]
@@ -25534,7 +25358,7 @@ def state_processing.per_block_processing.process_operations.process_builder_exi
     (iter, state)
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_requests]:
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 978:0-982:37
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 980:0-984:37
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_requests]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_operations::process_builder_exit_requests"]
@@ -29220,7 +29044,7 @@ def state_processing.per_block_processing.VerifyBlockRoot.Insts.CoreCmpPartialEq
   ok (self1 = other1)
 
 /-- [types::state::beacon_state::BeaconState::fork_name]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1087:4-1087:83
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1098:4-1098:83
     Name pattern: [types::state::beacon_state::BeaconState::fork_name]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::fork_name"]
@@ -29283,7 +29107,7 @@ def types.execution.payload.From.from.FullPayloadRef_FullPayloadBellatrix (varia
   ok (types.execution.payload.FullPayloadRef.Bellatrix variant)
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 293:4-293:81
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 299:4-299:81
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload"]
@@ -29307,22 +29131,23 @@ def types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload
   | types.block.beacon_block_body.BeaconBlockBodyRef.Izar _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::eth1_data]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::eth1_data]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::eth1_data"]
-def types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data (self : types.block.beacon_block_body.BeaconBlockBodyRef) : Result types.execution.eth1_data.Eth1Data := do
+def types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data
+  (self : types.block.beacon_block_body.BeaconBlockBodyRef) : Result (core.result.Result types.execution.eth1_data.Eth1Data types.state.beacon_state.BeaconStateError) := do
   match self with
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Base inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Altair inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Bellatrix inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Capella inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Deneb inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Electra inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Fulu inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Gloas inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Heze inner => ok inner.eth1_data
-  | types.block.beacon_block_body.BeaconBlockBodyRef.Izar inner => ok inner.eth1_data
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Base inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Altair inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Bellatrix inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Capella inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Deneb inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Electra inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Fulu inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Gloas inner => ok (core.result.Result.Ok inner.eth1_data)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Heze _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
+  | types.block.beacon_block_body.BeaconBlockBodyRef.Izar _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
 
 /-- [types::block::beacon_block::BeaconBlockRef::body_root]:
     Source: 'consensus/types/src/block/beacon_block.rs', lines 281:4-281:38
@@ -29384,7 +29209,7 @@ def types.block.beacon_block.BeaconBlockRef.temporary_block_header (self : types
   ok { bbh with state_root := fb }
 
 /-- [types::state::beacon_state::BeaconState::can_builder_cover_bid]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3786:4-3791:39
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3797:4-3802:39
     Name pattern: [types::state::beacon_state::BeaconState::can_builder_cover_bid]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::can_builder_cover_bid"]
@@ -29419,7 +29244,7 @@ def types.state.beacon_state.BeaconState.can_builder_cover_bid
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Bool (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::get_randao_mix_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1936:4-1940:40
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1947:4-1951:40
     Name pattern: [types::state::beacon_state::BeaconState::get_randao_mix_index] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_randao_mix_index"]
 def types.state.beacon_state.BeaconState.get_randao_mix_index
@@ -29457,7 +29282,7 @@ def types.state.beacon_state.BeaconState.get_randao_mix_index
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.Usize types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
 
 /-- [types::state::beacon_state::BeaconState::get_randao_mix]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1986:4-1986:84
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1997:4-1997:84
     Name pattern: [types::state::beacon_state::BeaconState::get_randao_mix]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_randao_mix"]
@@ -29698,7 +29523,7 @@ def types.core.chain_spec.ChainSpec.impl.max_blobs_per_block (self : types.core.
         else ok self.max_blobs_per_block
 
 /-- [state_processing::per_block_processing::process_execution_payload_bid::Fn::call]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 825:20-825:23
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 823:20-823:23
     Name pattern: [state_processing::per_block_processing::process_execution_payload_bid::Fn::call] -/
 @[rust_fun "state_processing::per_block_processing::process_execution_payload_bid::Fn::call"]
 def state_processing.per_block_processing.process_execution_payload_bid.closure.Insts.CoreOpsFunctionFnTupleU64OptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call
@@ -29708,7 +29533,7 @@ def state_processing.per_block_processing.process_execution_payload_bid.closure.
   state_processing.per_block_processing.signature_sets.get_builder_pubkey_from_state c tupled_args
 
 /-- [state_processing::per_block_processing::process_execution_payload_bid::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 825:20-825:23
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 823:20-823:23
     Name pattern: [state_processing::per_block_processing::process_execution_payload_bid::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_block_processing::process_execution_payload_bid::FnMut::call_mut"]
 def state_processing.per_block_processing.process_execution_payload_bid.closure.Insts.CoreOpsFunctionFnMutTupleU64OptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call_mut
@@ -29720,7 +29545,7 @@ def state_processing.per_block_processing.process_execution_payload_bid.closure.
   ok (o, state)
 
 /-- [state_processing::per_block_processing::process_execution_payload_bid::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 825:20-825:23
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 823:20-823:23
     Name pattern: [state_processing::per_block_processing::process_execution_payload_bid::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_execution_payload_bid::FnOnce::call_once"]
 def state_processing.per_block_processing.process_execution_payload_bid.closure.Insts.CoreOpsFunctionFnOnceTupleU64OptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call_once
@@ -29731,7 +29556,7 @@ def state_processing.per_block_processing.process_execution_payload_bid.closure.
   ok o
 
 /-- Trait implementation: [state_processing::per_block_processing::process_execution_payload_bid::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 825:20-825:23
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 823:20-823:23
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_execution_payload_bid::closure, (u64), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_execution_payload_bid::closure, (u64), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -29742,7 +29567,7 @@ def state_processing.per_block_processing.process_execution_payload_bid.closure.
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_execution_payload_bid::FnMut]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 825:20-825:23
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 823:20-823:23
     Name pattern: [core::ops::function::FnMut<state_processing::per_block_processing::process_execution_payload_bid::closure, (u64), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<state_processing::per_block_processing::process_execution_payload_bid::closure, (u64), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -29754,7 +29579,7 @@ def state_processing.per_block_processing.process_execution_payload_bid.closure.
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_execution_payload_bid::Fn]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 825:20-825:23
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 823:20-823:23
     Name pattern: [core::ops::function::Fn<state_processing::per_block_processing::process_execution_payload_bid::closure, (u64), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::Fn<state_processing::per_block_processing::process_execution_payload_bid::closure, (u64), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -29766,7 +29591,7 @@ def state_processing.per_block_processing.process_execution_payload_bid.closure.
 }
 
 /-- [state_processing::per_block_processing::process_execution_payload_bid]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 768:0-773:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 766:0-771:37
     Name pattern: [state_processing::per_block_processing::process_execution_payload_bid]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_execution_payload_bid"]
@@ -30486,8 +30311,38 @@ def types.execution.execution_requests.Default.default : Result types.execution.
 def types.execution.execution_requests.ExecutionRequestsGloas.Destruct.drop_glue (erg : types.execution.execution_requests.ExecutionRequestsGloas) : Result types.execution.execution_requests.ExecutionRequestsGloas := do
   ok erg
 
+/-- [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::FnOnce::call_once]:
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 420:48-420:53
+    Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::FnOnce::call_once] -/
+@[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::FnOnce::call_once"]
+def types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure.Insts.CoreOpsFunctionFnOnceTupleSignedExecutionPayloadBidExecutionPayloadBid.call_once
+  (c : types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure) (tupled_args : types.execution.signed_execution_payload_bid.SignedExecutionPayloadBid) :
+  Result types.execution.execution_payload_bid.ExecutionPayloadBid
+  := do
+  ok tupled_args.message
+
+/-- Trait implementation: [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::FnOnce]
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 420:48-420:53
+    Name pattern: [core::ops::function::FnOnce<types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::closure, (types::execution::signed_execution_payload_bid::SignedExecutionPayloadBid), types::execution::execution_payload_bid::ExecutionPayloadBid>] -/
+@[reducible, rust_trait_impl
+  "core::ops::function::FnOnce<types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::closure, (types::execution::signed_execution_payload_bid::SignedExecutionPayloadBid), types::execution::execution_payload_bid::ExecutionPayloadBid>"]
+def types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure.Insts.CoreOpsFunctionFnOnceTupleSignedExecutionPayloadBidExecutionPayloadBid : core.ops.function.FnOnce
+  types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure types.execution.signed_execution_payload_bid.SignedExecutionPayloadBid types.execution.execution_payload_bid.ExecutionPayloadBid := {
+  call_once := types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure.Insts.CoreOpsFunctionFnOnceTupleSignedExecutionPayloadBidExecutionPayloadBid.call_once
+}
+
+/-- [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid]:
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 419:4-419:95
+    Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid]
+    Visibility: public -/
+@[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid"]
+def types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid
+  (self : types.block.beacon_block_body.BeaconBlockBodyRef) : Result (core.result.Result types.execution.execution_payload_bid.ExecutionPayloadBid types.state.beacon_state.BeaconStateError) := do
+  let r ← types.block.beacon_block_body.BeaconBlockBodyRef.signed_execution_payload_bid self
+  core.result.Result.map types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure.Insts.CoreOpsFunctionFnOnceTupleSignedExecutionPayloadBidExecutionPayloadBid r ()
+
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::parent_execution_requests]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::parent_execution_requests]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::parent_execution_requests"]
@@ -30676,7 +30531,7 @@ def types.builder.builder_pending_withdrawal.BuilderPendingWithdrawal.Insts.Core
   ok { fee_recipient := a, amount := i, builder_index := i1 }
 
 /-- [state_processing::per_block_processing::settle_builder_payment::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 762:21-762:24
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 760:21-760:24
     Name pattern: [state_processing::per_block_processing::settle_builder_payment::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::settle_builder_payment::FnOnce::call_once"]
 def state_processing.per_block_processing.settle_builder_payment.closure.Insts.CoreOpsFunctionFnOnceTupleErrorBlockProcessingError.call_once
@@ -30685,7 +30540,7 @@ def state_processing.per_block_processing.settle_builder_payment.closure.Insts.C
   ok (state_processing.per_block_processing.errors.BlockProcessingError.BeaconStateError bse)
 
 /-- Trait implementation: [state_processing::per_block_processing::settle_builder_payment::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 762:21-762:24
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 760:21-760:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::settle_builder_payment::closure, (milhouse::error::Error), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::settle_builder_payment::closure, (milhouse::error::Error), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -30695,7 +30550,7 @@ def state_processing.per_block_processing.settle_builder_payment.closure.Insts.C
 }
 
 /-- [state_processing::per_block_processing::settle_builder_payment]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 744:0-747:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 742:0-745:37
     Name pattern: [state_processing::per_block_processing::settle_builder_payment]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::settle_builder_payment"]
@@ -30761,7 +30616,7 @@ def state_processing.per_block_processing.settle_builder_payment
     ok (r1, state1)
 
 /-- [state_processing::per_block_processing::verify_request_list_length]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 728:0-732:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 726:0-730:37
     Name pattern: [state_processing::per_block_processing::verify_request_list_length] -/
 @[rust_fun "state_processing::per_block_processing::verify_request_list_length"]
 def state_processing.per_block_processing.verify_request_list_length
@@ -30771,7 +30626,7 @@ def state_processing.per_block_processing.verify_request_list_length
   else ok (core.result.Result.Err (state_processing.per_block_processing.errors.BlockProcessingError.OperationListTooLong kind length max))
 
 /-- [state_processing::per_block_processing::verify_execution_request_list_lengths]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 689:0-691:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 687:0-689:37
     Name pattern: [state_processing::per_block_processing::verify_execution_request_list_lengths]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::verify_execution_request_list_lengths"]
@@ -30853,7 +30708,7 @@ def state_processing.per_block_processing.verify_execution_request_list_lengths
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
 
 /-- [state_processing::per_block_processing::apply_parent_execution_payload::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 641:21-641:24
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 639:21-639:24
     Name pattern: [state_processing::per_block_processing::apply_parent_execution_payload::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::apply_parent_execution_payload::FnOnce::call_once"]
 def state_processing.per_block_processing.apply_parent_execution_payload.closure.Insts.CoreOpsFunctionFnOnceTupleErrorBlockProcessingError.call_once
@@ -30862,7 +30717,7 @@ def state_processing.per_block_processing.apply_parent_execution_payload.closure
   ok (state_processing.per_block_processing.errors.BlockProcessingError.BeaconStateError bse)
 
 /-- Trait implementation: [state_processing::per_block_processing::apply_parent_execution_payload::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 641:21-641:24
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 639:21-639:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::apply_parent_execution_payload::closure, (milhouse::error::Error), state_processing::per_block_processing::errors::BlockProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::apply_parent_execution_payload::closure, (milhouse::error::Error), state_processing::per_block_processing::errors::BlockProcessingError>"]
@@ -30872,7 +30727,7 @@ def state_processing.per_block_processing.apply_parent_execution_payload.closure
 }
 
 /-- [state_processing::per_block_processing::apply_parent_execution_payload]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 605:0-609:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 603:0-607:37
     Name pattern: [state_processing::per_block_processing::apply_parent_execution_payload]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::apply_parent_execution_payload"]
@@ -31965,7 +31820,7 @@ def state_processing.per_block_processing.apply_parent_execution_payload
     ok (r1, state)
 
 /-- [state_processing::per_block_processing::process_parent_execution_payload]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 562:0-566:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 564:0-568:37
     Name pattern: [state_processing::per_block_processing::process_parent_execution_payload]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_parent_execution_payload"]
@@ -31974,7 +31829,7 @@ def state_processing.per_block_processing.process_parent_execution_payload
   Result ((core.result.Result Unit state_processing.per_block_processing.errors.BlockProcessingError) × types.state.beacon_state.BeaconState)
   := do
   let bbbr ← types.block.beacon_block.BeaconBlockRef.body block
-  let r ← types.block.beacon_block_body.BeaconBlockBodyRef.signed_execution_payload_bid bbbr
+  let r ← types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid bbbr
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -31986,7 +31841,7 @@ def state_processing.per_block_processing.process_parent_execution_payload
       let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
       match cf2 with
       | core.ops.control_flow.ControlFlow.Continue val2 =>
-        let b ← core.cmp.PartialEq.ne.trait_default types.core.execution_block_hash.ExecutionBlockHash.Insts.CoreCmpPartialEqExecutionBlockHash val.message.parent_block_hash val1.block_hash
+        let b ← core.cmp.PartialEq.ne.trait_default types.core.execution_block_hash.ExecutionBlockHash.Insts.CoreCmpPartialEqExecutionBlockHash val.parent_block_hash val1.block_hash
         if b
         then
           let erg ← types.execution.execution_requests.Default.default
@@ -32627,7 +32482,7 @@ def types.execution.payload.ExecPayload.is_default_with_empty_roots (self : type
   types.execution.payload.ExecPayload.is_default_with_zero_roots self
 
 /-- [types::state::beacon_state::BeaconState::latest_execution_payload_header]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1542:4-1544:67
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1553:4-1555:67
     Name pattern: [types::state::beacon_state::BeaconState::latest_execution_payload_header]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::latest_execution_payload_header"]
@@ -33234,7 +33089,7 @@ def types.execution.execution_payload_header.ExecutionPayloadHeaderRef.is_defaul
     types.execution.execution_payload_header.PartialEq.eq.ExecutionPayloadHeaderFulu_ExecutionPayloadHeaderFulu inner ephf
 
 /-- [state_processing::per_block_processing::is_merge_transition_complete::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 514:17-514:25
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 516:17-516:25
     Name pattern: [state_processing::per_block_processing::is_merge_transition_complete::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::is_merge_transition_complete::FnOnce::call_once"]
 def state_processing.per_block_processing.is_merge_transition_complete.closure.Insts.CoreOpsFunctionFnOnceTupleExecutionPayloadHeaderRefBool.call_once
@@ -33243,7 +33098,7 @@ def state_processing.per_block_processing.is_merge_transition_complete.closure.I
   ok (¬ b)
 
 /-- Trait implementation: [state_processing::per_block_processing::is_merge_transition_complete::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 514:17-514:25
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 516:17-516:25
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::is_merge_transition_complete::closure, (types::execution::execution_payload_header::ExecutionPayloadHeaderRef), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::is_merge_transition_complete::closure, (types::execution::execution_payload_header::ExecutionPayloadHeaderRef), bool>"]
 def state_processing.per_block_processing.is_merge_transition_complete.closure.Insts.CoreOpsFunctionFnOnceTupleExecutionPayloadHeaderRefBool : core.ops.function.FnOnce
@@ -33252,7 +33107,7 @@ def state_processing.per_block_processing.is_merge_transition_complete.closure.I
 }
 
 /-- [state_processing::per_block_processing::is_merge_transition_complete]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 505:0-505:79
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 507:0-507:79
     Name pattern: [state_processing::per_block_processing::is_merge_transition_complete]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::is_merge_transition_complete"]
@@ -33271,7 +33126,7 @@ def state_processing.per_block_processing.is_merge_transition_complete (state : 
     else ok false
 
 /-- [state_processing::per_block_processing::is_merge_transition_block::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 528:13-528:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 530:13-530:22
     Name pattern: [state_processing::per_block_processing::is_merge_transition_block::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::is_merge_transition_block::FnOnce::call_once"]
 def state_processing.per_block_processing.is_merge_transition_block.closure.Insts.CoreOpsFunctionFnOnceTupleFullPayloadRefBool.call_once
@@ -33283,7 +33138,7 @@ def state_processing.per_block_processing.is_merge_transition_block.closure.Inst
        ok (¬ b1)
 
 /-- Trait implementation: [state_processing::per_block_processing::is_merge_transition_block::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 528:13-528:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 530:13-530:22
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::is_merge_transition_block::closure, (types::execution::payload::FullPayloadRef), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::is_merge_transition_block::closure, (types::execution::payload::FullPayloadRef), bool>"]
 def state_processing.per_block_processing.is_merge_transition_block.closure.Insts.CoreOpsFunctionFnOnceTupleFullPayloadRefBool : core.ops.function.FnOnce
@@ -33292,7 +33147,7 @@ def state_processing.per_block_processing.is_merge_transition_block.closure.Inst
 }
 
 /-- [state_processing::per_block_processing::is_merge_transition_block]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 521:0-524:9
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 523:0-526:9
     Name pattern: [state_processing::per_block_processing::is_merge_transition_block]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::is_merge_transition_block"]
@@ -33302,7 +33157,7 @@ def state_processing.per_block_processing.is_merge_transition_block (state : typ
   ok (core.result.Result.unwrap_or r1 false)
 
 /-- [state_processing::per_block_processing::is_execution_enabled]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 534:0-537:9
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 536:0-539:9
     Name pattern: [state_processing::per_block_processing::is_execution_enabled]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::is_execution_enabled"]
@@ -33313,7 +33168,7 @@ def state_processing.per_block_processing.is_execution_enabled (state : types.st
   else state_processing.per_block_processing.is_merge_transition_complete state
 
 /-- [types::state::beacon_state::BeaconState::latest_execution_payload_header_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1571:4-1573:70
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1582:4-1584:70
     Name pattern: [types::state::beacon_state::BeaconState::latest_execution_payload_header_mut]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::latest_execution_payload_header_mut"]
@@ -33649,7 +33504,7 @@ def types.execution.execution_payload_header.ExecutionPayloadHeaderRef.block_has
   | types.execution.execution_payload_header.ExecutionPayloadHeaderRef.Fulu inner => ok inner.block_hash
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef::blob_kzg_commitments]:
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::blob_kzg_commitments]
     Visibility: public -/
 @[rust_fun "types::block::beacon_block_body::BeaconBlockBodyRef::blob_kzg_commitments"]
@@ -33694,7 +33549,7 @@ def types.state.beacon_state.BeaconState.genesis_time (self : types.state.beacon
   | types.state.beacon_state.BeaconState.Izar inner => ok inner.genesis_time
 
 /-- [state_processing::per_block_processing::compute_timestamp_at_slot::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 550:18-550:33
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 552:18-552:33
     Name pattern: [state_processing::per_block_processing::compute_timestamp_at_slot::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::compute_timestamp_at_slot::FnOnce::call_once"]
 def state_processing.per_block_processing.compute_timestamp_at_slot.closure.Insts.CoreOpsFunctionFnOnceTupleU64ResultU64ArithError.call_once
@@ -33703,7 +33558,7 @@ def state_processing.per_block_processing.compute_timestamp_at_slot.closure.Inst
   U64.Insts.Safe_arithSafeArithU64.safe_add i tupled_args
 
 /-- Trait implementation: [state_processing::per_block_processing::compute_timestamp_at_slot::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 550:18-550:33
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 552:18-552:33
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::compute_timestamp_at_slot::closure, (u64), core::result::Result<u64, safe_arith::ArithError>>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::compute_timestamp_at_slot::closure, (u64), core::result::Result<u64, safe_arith::ArithError>>"]
 def state_processing.per_block_processing.compute_timestamp_at_slot.closure.Insts.CoreOpsFunctionFnOnceTupleU64ResultU64ArithError : core.ops.function.FnOnce
@@ -33712,7 +33567,7 @@ def state_processing.per_block_processing.compute_timestamp_at_slot.closure.Inst
 }
 
 /-- [state_processing::per_block_processing::compute_timestamp_at_slot]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 542:0-546:28
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 544:0-548:28
     Name pattern: [state_processing::per_block_processing::compute_timestamp_at_slot]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::compute_timestamp_at_slot"]
@@ -33731,7 +33586,7 @@ def state_processing.per_block_processing.compute_timestamp_at_slot
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame safe_arith.ArithError) residual
 
 /-- [state_processing::per_block_processing::partially_verify_execution_payload]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 401:0-406:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 403:0-408:37
     Name pattern: [state_processing::per_block_processing::partially_verify_execution_payload]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::partially_verify_execution_payload"]
@@ -33850,7 +33705,7 @@ def state_processing.per_block_processing.partially_verify_execution_payload
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
 
 /-- [state_processing::per_block_processing::process_execution_payload]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 457:0-461:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 459:0-463:37
     Name pattern: [state_processing::per_block_processing::process_execution_payload]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_execution_payload"]
@@ -34006,30 +33861,63 @@ def state_processing.per_block_processing.process_execution_payload
 @[rust_fun "types::state::beacon_state::BeaconState::eth1_data_votes_mut"]
 def types.state.beacon_state.BeaconState.eth1_data_votes_mut
   (self : types.state.beacon_state.BeaconState) :
-  Result ((milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))) × (milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data
-    (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data)) → types.state.beacon_state.BeaconState))
+  Result ((core.result.Result (milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))) types.state.beacon_state.BeaconStateError) ×
+    (core.result.Result (milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))) types.state.beacon_state.BeaconStateError →
+    types.state.beacon_state.BeaconState))
   := do
   match self with
-  | types.state.beacon_state.BeaconState.Base inner => let back := fun u => types.state.beacon_state.BeaconState.Base { inner with eth1_data_votes := u }
-                                                       ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Altair inner => let back := fun u => types.state.beacon_state.BeaconState.Altair { inner with eth1_data_votes := u }
-                                                         ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Bellatrix inner => let back := fun u => types.state.beacon_state.BeaconState.Bellatrix { inner with eth1_data_votes := u }
-                                                            ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Capella inner => let back := fun u => types.state.beacon_state.BeaconState.Capella { inner with eth1_data_votes := u }
-                                                          ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Deneb inner => let back := fun u => types.state.beacon_state.BeaconState.Deneb { inner with eth1_data_votes := u }
-                                                        ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Electra inner => let back := fun u => types.state.beacon_state.BeaconState.Electra { inner with eth1_data_votes := u }
-                                                          ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Fulu inner => let back := fun u => types.state.beacon_state.BeaconState.Fulu { inner with eth1_data_votes := u }
-                                                       ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Gloas inner => let back := fun u => types.state.beacon_state.BeaconState.Gloas { inner with eth1_data_votes := u }
-                                                        ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Heze inner => let back := fun u => types.state.beacon_state.BeaconState.Heze { inner with eth1_data_votes := u }
-                                                       ok (inner.eth1_data_votes, back)
-  | types.state.beacon_state.BeaconState.Izar inner => let back := fun u => types.state.beacon_state.BeaconState.Izar { inner with eth1_data_votes := u }
-                                                       ok (inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Base inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Base { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Altair inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Altair { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Bellatrix inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Bellatrix { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Capella inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Capella { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Deneb inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Deneb { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Electra inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Electra { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Fulu inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Fulu { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Gloas inner =>
+    let back := fun r => let u := match r with
+                                  | core.result.Result.Ok u1 => u1
+                                  | _ => inner.eth1_data_votes
+                         types.state.beacon_state.BeaconState.Gloas { inner with eth1_data_votes := u }
+    ok (core.result.Result.Ok inner.eth1_data_votes, back)
+  | types.state.beacon_state.BeaconState.Heze _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
+  | types.state.beacon_state.BeaconState.Izar _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
 
 /-- [types::state::beacon_state::BeaconState::eth1_data_mut]:
     Source: 'consensus/types/src/state/beacon_state.rs', lines 299:0-501:2
@@ -34037,28 +33925,63 @@ def types.state.beacon_state.BeaconState.eth1_data_votes_mut
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::eth1_data_mut"]
 def types.state.beacon_state.BeaconState.eth1_data_mut
-  (self : types.state.beacon_state.BeaconState) : Result (types.execution.eth1_data.Eth1Data × (types.execution.eth1_data.Eth1Data → types.state.beacon_state.BeaconState)) := do
+  (self : types.state.beacon_state.BeaconState) :
+  Result ((core.result.Result types.execution.eth1_data.Eth1Data types.state.beacon_state.BeaconStateError) × (core.result.Result types.execution.eth1_data.Eth1Data types.state.beacon_state.BeaconStateError →
+    types.state.beacon_state.BeaconState))
+  := do
   match self with
-  | types.state.beacon_state.BeaconState.Base inner => let back := fun ed => types.state.beacon_state.BeaconState.Base { inner with eth1_data := ed }
-                                                       ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Altair inner => let back := fun ed => types.state.beacon_state.BeaconState.Altair { inner with eth1_data := ed }
-                                                         ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Bellatrix inner => let back := fun ed => types.state.beacon_state.BeaconState.Bellatrix { inner with eth1_data := ed }
-                                                            ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Capella inner => let back := fun ed => types.state.beacon_state.BeaconState.Capella { inner with eth1_data := ed }
-                                                          ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Deneb inner => let back := fun ed => types.state.beacon_state.BeaconState.Deneb { inner with eth1_data := ed }
-                                                        ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Electra inner => let back := fun ed => types.state.beacon_state.BeaconState.Electra { inner with eth1_data := ed }
-                                                          ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Fulu inner => let back := fun ed => types.state.beacon_state.BeaconState.Fulu { inner with eth1_data := ed }
-                                                       ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Gloas inner => let back := fun ed => types.state.beacon_state.BeaconState.Gloas { inner with eth1_data := ed }
-                                                        ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Heze inner => let back := fun ed => types.state.beacon_state.BeaconState.Heze { inner with eth1_data := ed }
-                                                       ok (inner.eth1_data, back)
-  | types.state.beacon_state.BeaconState.Izar inner => let back := fun ed => types.state.beacon_state.BeaconState.Izar { inner with eth1_data := ed }
-                                                       ok (inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Base inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Base { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Altair inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Altair { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Bellatrix inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Bellatrix { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Capella inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Capella { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Deneb inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Deneb { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Electra inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Electra { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Fulu inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Fulu { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Gloas inner =>
+    let back := fun r => let ed := match r with
+                                   | core.result.Result.Ok ed1 => ed1
+                                   | _ => inner.eth1_data
+                         types.state.beacon_state.BeaconState.Gloas { inner with eth1_data := ed }
+    ok (core.result.Result.Ok inner.eth1_data, back)
+  | types.state.beacon_state.BeaconState.Heze _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
+  | types.state.beacon_state.BeaconState.Izar _ => let back := fun r => self
+                                                   ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant, back)
 
 /-- [types::execution::eth1_data::{impl core::clone::Clone for types::execution::eth1_data::Eth1Data}::clone]:
     Source: 'consensus/types/src/execution/eth1_data.rs', lines 13:22-13:27
@@ -34077,18 +34000,20 @@ def types.execution.eth1_data.Eth1Data.Insts.CoreCloneClone.clone (self : types.
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::eth1_data_votes"]
 def types.state.beacon_state.BeaconState.eth1_data_votes
-  (self : types.state.beacon_state.BeaconState) : Result (milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))) := do
+  (self : types.state.beacon_state.BeaconState) :
+  Result (core.result.Result (milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))) types.state.beacon_state.BeaconStateError)
+  := do
   match self with
-  | types.state.beacon_state.BeaconState.Base inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Altair inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Bellatrix inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Capella inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Deneb inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Electra inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Fulu inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Gloas inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Heze inner => ok inner.eth1_data_votes
-  | types.state.beacon_state.BeaconState.Izar inner => ok inner.eth1_data_votes
+  | types.state.beacon_state.BeaconState.Base inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Altair inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Bellatrix inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Capella inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Deneb inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Electra inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Fulu inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Gloas inner => ok (core.result.Result.Ok inner.eth1_data_votes)
+  | types.state.beacon_state.BeaconState.Heze _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
+  | types.state.beacon_state.BeaconState.Izar _ => ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.IncorrectStateVariant)
 
 /-- [types::execution::eth1_data::{impl core::cmp::PartialEq<types::execution::eth1_data::Eth1Data> for types::execution::eth1_data::Eth1Data}::eq]:
     Source: 'consensus/types/src/execution/eth1_data.rs', lines 13:11-13:20
@@ -34114,7 +34039,7 @@ impl_def types.execution.eth1_data.Eth1Data.Insts.CoreCmpPartialEqEth1Data : cor
 }
 
 /-- [state_processing::per_block_processing::get_new_eth1_data::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 380:16-380:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 382:16-382:22
     Name pattern: [state_processing::per_block_processing::get_new_eth1_data::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_block_processing::get_new_eth1_data::FnMut::call_mut"]
 def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnMutTupleEth1DataBool.call_mut
@@ -34123,7 +34048,7 @@ def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOp
   ok (b, c)
 
 /-- [state_processing::per_block_processing::get_new_eth1_data::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 380:16-380:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 382:16-382:22
     Name pattern: [state_processing::per_block_processing::get_new_eth1_data::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::get_new_eth1_data::FnOnce::call_once"]
 def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnOnceTupleEth1DataBool.call_once
@@ -34132,7 +34057,7 @@ def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOp
   ok b
 
 /-- Trait implementation: [state_processing::per_block_processing::get_new_eth1_data::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 380:16-380:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 382:16-382:22
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::get_new_eth1_data::closure, (types::execution::eth1_data::Eth1Data), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_block_processing::get_new_eth1_data::closure, (types::execution::eth1_data::Eth1Data), bool>"]
 def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnOnceTupleEth1DataBool : core.ops.function.FnOnce state_processing.per_block_processing.get_new_eth1_data.closure
@@ -34141,7 +34066,7 @@ def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOp
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::get_new_eth1_data::FnMut]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 380:16-380:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 382:16-382:22
     Name pattern: [core::ops::function::FnMut<state_processing::per_block_processing::get_new_eth1_data::closure, (types::execution::eth1_data::Eth1Data), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<state_processing::per_block_processing::get_new_eth1_data::closure, (types::execution::eth1_data::Eth1Data), bool>"]
 def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnMutTupleEth1DataBool : core.ops.function.FnMut state_processing.per_block_processing.get_new_eth1_data.closure
@@ -34151,40 +34076,45 @@ def state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOp
 }
 
 /-- [state_processing::per_block_processing::get_new_eth1_data]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 373:0-376:41
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 375:0-378:47
     Name pattern: [state_processing::per_block_processing::get_new_eth1_data]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::get_new_eth1_data"]
 def state_processing.per_block_processing.get_new_eth1_data
-  (state : types.state.beacon_state.BeaconState) (eth1_data : types.execution.eth1_data.Eth1Data) : Result (core.result.Result (Option types.execution.eth1_data.Eth1Data) safe_arith.ArithError) := do
-  let u ← types.state.beacon_state.BeaconState.eth1_data_votes state
-  let ii ← milhouse.list.List.iter.U2048 u
-  let f ←
-    core.iter.traits.iterator.Iterator.filter (milhouse.interface_iter.InterfaceIter.Insts.CoreIterTraitsIteratorIterator types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap
-      types.execution.eth1_data.Eth1Data))) state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnMutTupleEth1DataBool ii eth1_data
-  let num_votes ←
-    core.iter.adapters.filter.Filter.Insts.CoreIterTraitsIteratorIterator.count (milhouse.interface_iter.InterfaceIter.Insts.CoreIterTraitsIteratorIterator types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap
-      (vec_map.VecMap types.execution.eth1_data.Eth1Data))) state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnMutTupleEth1DataBool f
-  let r ← Usize.Insts.Safe_arithSafeArithUsize.safe_add num_votes 1#usize
+  (state : types.state.beacon_state.BeaconState) (eth1_data : types.execution.eth1_data.Eth1Data) : Result (core.result.Result (Option types.execution.eth1_data.Eth1Data) types.state.beacon_state.BeaconStateError) := do
+  let r ← types.state.beacon_state.BeaconState.eth1_data_votes state
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ← Usize.Insts.Safe_arithSafeArithUsize.safe_mul val 2#usize
+    let ii ← milhouse.list.List.iter.U2048 val
+    let f ←
+      core.iter.traits.iterator.Iterator.filter (milhouse.interface_iter.InterfaceIter.Insts.CoreIterTraitsIteratorIterator types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap
+        types.execution.eth1_data.Eth1Data))) state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnMutTupleEth1DataBool ii eth1_data
+    let num_votes ←
+      core.iter.adapters.filter.Filter.Insts.CoreIterTraitsIteratorIterator.count (milhouse.interface_iter.InterfaceIter.Insts.CoreIterTraitsIteratorIterator types.execution.eth1_data.Eth1Data
+        (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))) state_processing.per_block_processing.get_new_eth1_data.closure.Insts.CoreOpsFunctionFnMutTupleEth1DataBool f
+    let r1 ← Usize.Insts.Safe_arithSafeArithUsize.safe_add num_votes 1#usize
     let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
     match cf1 with
     | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let i ← typenum.uint.Unsigned.to_usize.U1024_U0
-      if val1 > i
-      then let ed ← types.execution.eth1_data.Eth1Data.Insts.CoreCloneClone.clone eth1_data
-           ok (core.result.Result.Ok (some ed))
-      else ok (core.result.Result.Ok none)
+      let r2 ← Usize.Insts.Safe_arithSafeArithUsize.safe_mul val1 2#usize
+      let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let i ← typenum.uint.Unsigned.to_usize.U1024_U0
+        if val2 > i
+        then let ed ← types.execution.eth1_data.Eth1Data.Insts.CoreCloneClone.clone eth1_data
+             ok (core.result.Result.Ok (some ed))
+        else ok (core.result.Result.Ok none)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (Option types.execution.eth1_data.Eth1Data) types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
     | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (Option types.execution.eth1_data.Eth1Data) (core.convert.FromSame safe_arith.ArithError) residual
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (Option types.execution.eth1_data.Eth1Data) types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
   | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (Option types.execution.eth1_data.Eth1Data) (core.convert.FromSame safe_arith.ArithError) residual
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (Option types.execution.eth1_data.Eth1Data) (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [state_processing::per_block_processing::process_eth1_data]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 358:0-361:33
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 360:0-363:33
     Name pattern: [state_processing::per_block_processing::process_eth1_data]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_eth1_data"]
@@ -34196,24 +34126,61 @@ def state_processing.per_block_processing.process_eth1_data
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let state1 ← match val with
-                   | none => ok state
-                   | some new_eth1_data => do
-                                           let (_, eth1_data_mut_back) ← types.state.beacon_state.BeaconState.eth1_data_mut state
-                                           ok (eth1_data_mut_back new_eth1_data)
-    let (u, eth1_data_votes_mut_back) ← types.state.beacon_state.BeaconState.eth1_data_votes_mut state1
-    let ed ← types.execution.eth1_data.Eth1Data.Insts.CoreCloneClone.clone eth1_data
-    let (r1, u1) ← milhouse.list.List.push.U2048 u ed
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue _ => let state2 := eth1_data_votes_mut_back u1
-                                                      ok (core.result.Result.Ok (), state2)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BeaconStateError.From_milhouse_error_Error residual
-      let state2 := eth1_data_votes_mut_back u1
-      ok (r2, state2)
+    match val with
+    | none =>
+      let (r1, eth1_data_votes_mut_back) ← types.state.beacon_state.BeaconState.eth1_data_votes_mut state
+      let (cf1, branch_back) ← core.result.Try.branch.branch_at_mut r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let ed ← types.execution.eth1_data.Eth1Data.Insts.CoreCloneClone.clone eth1_data
+        let (r2, val2) ← milhouse.list.List.push.U2048 val1 ed
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ => let r3 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
+                                                          let state1 := eth1_data_votes_mut_back r3
+                                                          ok (core.result.Result.Ok (), state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BeaconStateError.From_milhouse_error_Error residual
+          let r4 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
+          let state1 := eth1_data_votes_mut_back r4
+          ok (r3, state1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
+        let r3 := branch_back cf1
+        let state1 := eth1_data_votes_mut_back r3
+        ok (r2, state1)
+    | some new_eth1_data =>
+      let (r1, eth1_data_mut_back) ← types.state.beacon_state.BeaconState.eth1_data_mut state
+      match r1 with
+      | core.result.Result.Ok _ =>
+        let state1 := eth1_data_mut_back (core.result.Result.Ok new_eth1_data)
+        let (r2, eth1_data_votes_mut_back) ← types.state.beacon_state.BeaconState.eth1_data_votes_mut state1
+        let (cf1, branch_back) ← core.result.Try.branch.branch_at_mut r2
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let ed ← types.execution.eth1_data.Eth1Data.Insts.CoreCloneClone.clone eth1_data
+          let (r3, val2) ← milhouse.list.List.push.U2048 val1 ed
+          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue _ => let r4 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
+                                                            let state2 := eth1_data_votes_mut_back r4
+                                                            ok (core.result.Result.Ok (), state2)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit BeaconStateError.From_milhouse_error_Error residual
+            let r5 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
+            let state2 := eth1_data_votes_mut_back r5
+            ok (r4, state2)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
+          let r4 := branch_back cf1
+          let state2 := eth1_data_votes_mut_back r4
+          ok (r3, state2)
+      | core.result.Result.Err bse =>
+        let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame types.state.beacon_state.BeaconStateError) (core.result.Result.Err bse)
+        let state1 := eth1_data_mut_back r1
+        ok (r2, state1)
   | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
+    let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
     ok (r1, state)
 
 /-- [types::state::beacon_state::BeaconState::randao_mixes_mut]:
@@ -34250,7 +34217,7 @@ def types.state.beacon_state.BeaconState.randao_mixes_mut
                                                        ok (inner.randao_mixes, back)
 
 /-- [types::state::beacon_state::BeaconState::update_randao_mix]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1965:4-1969:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1976:4-1980:37
     Name pattern: [types::state::beacon_state::BeaconState::update_randao_mix]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::update_randao_mix"]
@@ -34296,7 +34263,7 @@ def types.state.beacon_state.BeaconState.update_randao_mix
     ok (r1, self)
 
 /-- [state_processing::per_block_processing::process_randao::Fn::call]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 341:16-341:19
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 343:16-343:19
     Name pattern: [state_processing::per_block_processing::process_randao::Fn::call] -/
 @[rust_fun "state_processing::per_block_processing::process_randao::Fn::call"]
 def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFunctionFnTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call
@@ -34306,7 +34273,7 @@ def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFu
   state_processing.per_block_processing.signature_sets.get_pubkey_from_state c tupled_args
 
 /-- [state_processing::per_block_processing::process_randao::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 341:16-341:19
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 343:16-343:19
     Name pattern: [state_processing::per_block_processing::process_randao::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_block_processing::process_randao::FnMut::call_mut"]
 def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFunctionFnMutTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call_mut
@@ -34318,7 +34285,7 @@ def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFu
   ok (o, state)
 
 /-- [state_processing::per_block_processing::process_randao::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 341:16-341:19
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 343:16-343:19
     Name pattern: [state_processing::per_block_processing::process_randao::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::process_randao::FnOnce::call_once"]
 def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call_once
@@ -34329,7 +34296,7 @@ def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFu
   ok o
 
 /-- Trait implementation: [state_processing::per_block_processing::process_randao::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 341:16-341:19
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 343:16-343:19
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::process_randao::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::process_randao::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -34340,7 +34307,7 @@ def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFu
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_randao::FnMut]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 341:16-341:19
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 343:16-343:19
     Name pattern: [core::ops::function::FnMut<state_processing::per_block_processing::process_randao::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<state_processing::per_block_processing::process_randao::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -34352,7 +34319,7 @@ def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFu
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::process_randao::Fn]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 341:16-341:19
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 343:16-343:19
     Name pattern: [core::ops::function::Fn<state_processing::per_block_processing::process_randao::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::Fn<state_processing::per_block_processing::process_randao::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -34364,7 +34331,7 @@ def state_processing.per_block_processing.process_randao.closure.Insts.CoreOpsFu
 }
 
 /-- [state_processing::per_block_processing::process_randao]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 328:0-334:37
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 330:0-336:37
     Name pattern: [state_processing::per_block_processing::process_randao]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_randao"]
@@ -34423,7 +34390,7 @@ def state_processing.per_block_processing.process_randao
       ok (r1, state1, ctxt)
 
 /-- [state_processing::per_block_processing::verify_block_signature::Fn::call]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 313:12-313:15
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 315:12-315:15
     Name pattern: [state_processing::per_block_processing::verify_block_signature::Fn::call] -/
 @[rust_fun "state_processing::per_block_processing::verify_block_signature::Fn::call"]
 def state_processing.per_block_processing.verify_block_signature.closure.Insts.CoreOpsFunctionFnTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call
@@ -34433,7 +34400,7 @@ def state_processing.per_block_processing.verify_block_signature.closure.Insts.C
   state_processing.per_block_processing.signature_sets.get_pubkey_from_state c tupled_args
 
 /-- [state_processing::per_block_processing::verify_block_signature::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 313:12-313:15
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 315:12-315:15
     Name pattern: [state_processing::per_block_processing::verify_block_signature::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_block_processing::verify_block_signature::FnMut::call_mut"]
 def state_processing.per_block_processing.verify_block_signature.closure.Insts.CoreOpsFunctionFnMutTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call_mut
@@ -34445,7 +34412,7 @@ def state_processing.per_block_processing.verify_block_signature.closure.Insts.C
   ok (o, state)
 
 /-- [state_processing::per_block_processing::verify_block_signature::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 313:12-313:15
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 315:12-315:15
     Name pattern: [state_processing::per_block_processing::verify_block_signature::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_block_processing::verify_block_signature::FnOnce::call_once"]
 def state_processing.per_block_processing.verify_block_signature.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey.call_once
@@ -34456,7 +34423,7 @@ def state_processing.per_block_processing.verify_block_signature.closure.Insts.C
   ok o
 
 /-- Trait implementation: [state_processing::per_block_processing::verify_block_signature::FnOnce]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 313:12-313:15
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 315:12-315:15
     Name pattern: [core::ops::function::FnOnce<state_processing::per_block_processing::verify_block_signature::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_block_processing::verify_block_signature::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -34467,7 +34434,7 @@ def state_processing.per_block_processing.verify_block_signature.closure.Insts.C
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::verify_block_signature::FnMut]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 313:12-313:15
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 315:12-315:15
     Name pattern: [core::ops::function::FnMut<state_processing::per_block_processing::verify_block_signature::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<state_processing::per_block_processing::verify_block_signature::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -34479,7 +34446,7 @@ def state_processing.per_block_processing.verify_block_signature.closure.Insts.C
 }
 
 /-- Trait implementation: [state_processing::per_block_processing::verify_block_signature::Fn]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 313:12-313:15
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 315:12-315:15
     Name pattern: [core::ops::function::Fn<state_processing::per_block_processing::verify_block_signature::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::Fn<state_processing::per_block_processing::verify_block_signature::closure, (usize), core::option::Option<alloc::borrow::Cow<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>>>>"]
@@ -34491,7 +34458,7 @@ def state_processing.per_block_processing.verify_block_signature.closure.Insts.C
 }
 
 /-- [state_processing::per_block_processing::verify_block_signature]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 302:0-307:51
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 304:0-309:51
     Name pattern: [state_processing::per_block_processing::verify_block_signature]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::verify_block_signature"]
@@ -34578,7 +34545,7 @@ def types.state.beacon_state.BeaconState.latest_block_header_mut
                                                        ok (inner.latest_block_header, back)
 
 /-- [state_processing::per_block_processing::process_block_header]:
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 241:0-247:52
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 243:0-249:52
     Name pattern: [state_processing::per_block_processing::process_block_header]
     Visibility: public -/
 @[rust_fun "state_processing::per_block_processing::process_block_header"]
@@ -35023,63 +34990,84 @@ def state_processing.per_block_processing.per_block_processing
                           let cf8 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
                           match cf8 with
                           | core.ops.control_flow.ControlFlow.Continue _ =>
-                            let ed ← types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data bbbr
-                            let (r11, state10) ← state_processing.per_block_processing.process_eth1_data state9 ed
-                            let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
-                            match cf9 with
-                            | core.ops.control_flow.ControlFlow.Continue _ =>
-                              let (r12, state11, ctxt5) ← state_processing.per_block_processing.process_operations.process_operations state10 bbbr verify_signatures parent_slot ctxt4 spec
-                              let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r12
-                              match cf10 with
+                            let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state9
+                            let b3 ← types.fork.fork_name.ForkName.heze_enabled fn
+                            let (state10, ctxt5, ret4) ←
+                              if b3
+                              then ok (state9, ctxt4, none)
+                              else
+                                do
+                                let r11 ← types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data bbbr
+                                let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
+                                match cf9 with
+                                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                                  let (r12, state11) ← state_processing.per_block_processing.process_eth1_data state9 val2
+                                  let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r12
+                                  let ret5 ←
+                                    match cf10 with
+                                    | core.ops.control_flow.ControlFlow.Continue _ => ok none
+                                    | core.ops.control_flow.ControlFlow.Break residual =>
+                                      do
+                                      let r13 ←
+                                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit
+                                          state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                                      ok (some r13)
+                                  ok (state11, ctxt4, ret5)
+                                | core.ops.control_flow.ControlFlow.Break residual =>
+                                  let r12 ←
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
+                                      residual
+                                  ok (state9, ctxt4, some r12)
+                            match ret4 with
+                            | none =>
+                              let (r11, state11, ctxt6) ← state_processing.per_block_processing.process_operations.process_operations state10 bbbr verify_signatures parent_slot ctxt5 spec
+                              let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
+                              match cf9 with
                               | core.ops.control_flow.ControlFlow.Continue _ =>
-                                let r13 ← types.block.beacon_block_body.BeaconBlockBodyRef.sync_aggregate bbbr
-                                let (state12, ctxt6, ret4) ←
-                                  match r13 with
+                                let r12 ← types.block.beacon_block_body.BeaconBlockBodyRef.sync_aggregate bbbr
+                                let (state12, ctxt7, ret5) ←
+                                  match r12 with
                                   | core.result.Result.Ok sync_aggregate =>
                                     do
-                                    let (r14, state13) ← state_processing.per_block_processing.altair.sync_committee.process_sync_aggregate state11 sync_aggregate val1 verify_signatures spec
-                                    let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
-                                    let ret5 ←
-                                      match cf11 with
+                                    let (r13, state13) ← state_processing.per_block_processing.altair.sync_committee.process_sync_aggregate state11 sync_aggregate val1 verify_signatures spec
+                                    let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r13
+                                    let ret6 ←
+                                      match cf10 with
                                       | core.ops.control_flow.ControlFlow.Continue _ => ok none
                                       | core.ops.control_flow.ControlFlow.Break residual =>
                                         do
-                                        let r15 ←
+                                        let r14 ←
                                           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                        ok (some r15)
-                                    ok (state13, ctxt5, ret5)
-                                  | core.result.Result.Err _ => ok (state11, ctxt5, none)
-                                match ret4 with
+                                        ok (some r14)
+                                    ok (state13, ctxt6, ret6)
+                                  | core.result.Result.Err _ => ok (state11, ctxt6, none)
+                                match ret5 with
                                 | none =>
-                                  let b3 ← types.state.progressive_balances_cache.is_progressive_balances_enabled state12
-                                  let ret5 ←
-                                    if b3
+                                  let b4 ← types.state.progressive_balances_cache.is_progressive_balances_enabled state12
+                                  let ret6 ←
+                                    if b4
                                     then
                                       do
                                       let pbc ← types.state.beacon_state.BeaconState.progressive_balances_cache state12
-                                      let r14 ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_metrics pbc
-                                      let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
-                                      match cf11 with
+                                      let r13 ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_metrics pbc
+                                      let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r13
+                                      match cf10 with
                                       | core.ops.control_flow.ControlFlow.Continue _ => ok none
                                       | core.ops.control_flow.ControlFlow.Break residual =>
-                                        let r15 ←
+                                        let r14 ←
                                           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit
                                             state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                                        ok (some r15)
+                                        ok (some r14)
                                     else ok none
-                                  match ret5 with
-                                  | none => ok (core.result.Result.Ok (), state12, ctxt6)
-                                  | some r14 => ok (r14, state12, ctxt6)
-                                | some r14 => ok (r14, state12, ctxt6)
+                                  match ret6 with
+                                  | none => ok (core.result.Result.Ok (), state12, ctxt7)
+                                  | some r13 => ok (r13, state12, ctxt7)
+                                | some r13 => ok (r13, state12, ctxt7)
                               | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r13 ←
+                                let r12 ←
                                   core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
-                                ok (r13, state11, ctxt5)
-                            | core.ops.control_flow.ControlFlow.Break residual =>
-                              let r12 ←
-                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_block_processing.errors.BlockProcessingError.Insts.CoreConvertFromBeaconStateError
-                                  residual
-                              ok (r12, state10, ctxt4)
+                                ok (r12, state11, ctxt6)
+                            | some r11 => ok (r11, state10, ctxt5)
                           | core.ops.control_flow.ControlFlow.Break residual =>
                             let r11 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit (core.convert.FromSame state_processing.per_block_processing.errors.BlockProcessingError) residual
                             ok (r11, state9, ctxt4)
@@ -35975,7 +35963,7 @@ def types.attestation.participation_flags.ParticipationFlags.Insts.CoreCloneClon
 }
 
 /-- [types::state::beacon_state::BeaconState::rotate_participation_flags]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2273:4-2273:80
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2284:4-2284:80
     Name pattern: [types::state::beacon_state::BeaconState::rotate_participation_flags]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::rotate_participation_flags"]
@@ -36119,7 +36107,7 @@ def state_processing.per_epoch_processing.altair.participation_flag_updates.proc
     ok (r1, state1)
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1829:17-1829:21
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1840:17-1840:21
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure_1.Insts.CoreOpsFunctionFnMutTupleGenericPublicKeyBytesPublicKeyResultGenericPublicKeyPublicKeyError.call_mut
@@ -36130,7 +36118,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure_1.Insts
   ok (r, c)
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1829:17-1829:21
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1840:17-1840:21
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure_1.Insts.CoreOpsFunctionFnOnceTupleGenericPublicKeyBytesPublicKeyResultGenericPublicKeyPublicKeyError.call_once
@@ -36141,7 +36129,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure_1.Insts
   ok r
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1829:17-1829:21
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1840:17-1840:21
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee::closure#1, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::Error>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee::closure#1, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::Error>>"]
@@ -36152,7 +36140,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure_1.Insts
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1829:17-1829:21
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1840:17-1840:21
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_next_sync_committee::closure#1, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::Error>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_next_sync_committee::closure#1, (bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>), core::result::Result<bls::generic_public_key::GenericPublicKey<blst::min_pk::PublicKey>, bls::Error>>"]
@@ -36164,7 +36152,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure_1.Insts
 }
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::{closure}::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1823:25-1823:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1834:25-1834:28
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::closure::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee::closure::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.closure.Insts.CoreOpsFunctionFnOnceTupleValidatorGenericPublicKeyBytesPublicKey.call_once
@@ -36174,7 +36162,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.closure
   ok tupled_args.pubkey
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee::{closure}::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1823:25-1823:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1834:25-1834:28
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee::closure::closure, (types::validator::validator::Validator), bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee::closure::closure, (types::validator::validator::Validator), bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>>"]
@@ -36184,7 +36172,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.closure
 }
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1820:17-1820:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1831:17-1831:25
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.Insts.CoreOpsFunctionFnMutTupleUsizeResultGenericPublicKeyBytesPublicKeyBeaconStateError.call_mut
@@ -36199,7 +36187,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.Insts.C
   ok (r, c)
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1820:17-1820:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1831:17-1831:25
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeResultGenericPublicKeyBytesPublicKeyBeaconStateError.call_once
@@ -36210,7 +36198,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.Insts.C
   ok r
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1820:17-1820:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1831:17-1831:25
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee::closure, (usize), core::result::Result<bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee::closure, (usize), core::result::Result<bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>, types::state::beacon_state::BeaconStateError>>"]
@@ -36221,7 +36209,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.Insts.C
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1820:17-1820:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1831:17-1831:25
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_next_sync_committee::closure, (usize), core::result::Result<bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_next_sync_committee::closure, (usize), core::result::Result<bls::generic_public_key_bytes::GenericPublicKeyBytes<blst::min_pk::PublicKey>, types::state::beacon_state::BeaconStateError>>"]
@@ -36233,7 +36221,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.Insts.C
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.closure.get_next_sync_committee_indices.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorBeaconStateError.call_once
@@ -36244,7 +36232,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.clos
   ok (types.state.beacon_state.BeaconStateError.ShuffleIndexOutOfBounds gnsci)
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::get_next_sync_committee_indices]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::get_next_sync_committee_indices, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::get_next_sync_committee_indices, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>"]
@@ -36257,7 +36245,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.clos
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3744:8-3784:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3755:8-3795:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices] -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.get_next_sync_committee_indices_loop.body
@@ -36635,7 +36623,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.get_
   else ok (done (core.result.Result.Ok selected))
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3744:8-3784:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3755:8-3795:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices] -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.get_next_sync_committee_indices_loop
@@ -36651,7 +36639,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.get_
     (selected, random_bytes, i)
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3725:4-3733:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3736:4-3744:45
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::get_next_sync_committee_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.get_next_sync_committee_indices
@@ -36671,7 +36659,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.get_
       get_effective_balance spec total max_effective_balance selected (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::Fn::call]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1772:16-1772:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1783:16-1783:23
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::Fn::call] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee_indices::Fn::call"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure.Insts.CoreOpsFunctionFnTupleUsizeResultU64BeaconStateError.call
@@ -36679,7 +36667,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure
   types.state.beacon_state.BeaconState.get_effective_balance c tupled_args
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1772:16-1772:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1783:16-1783:23
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure.Insts.CoreOpsFunctionFnMutTupleUsizeResultU64BeaconStateError.call_mut
@@ -36690,7 +36678,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure
   ok (r, state)
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1772:16-1772:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1783:16-1783:23
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeResultU64BeaconStateError.call_once
@@ -36699,7 +36687,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure
   ok r
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1772:16-1772:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1783:16-1783:23
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
@@ -36709,7 +36697,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1772:16-1772:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1783:16-1783:23
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
@@ -36720,7 +36708,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::Fn]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1772:16-1772:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1783:16-1783:23
     Name pattern: [core::ops::function::Fn<types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::Fn<types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
@@ -36731,7 +36719,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure
 }
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee_indices]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1787:12-1809:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1798:12-1820:5
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices] -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee_indices"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee_indices_loop.body
@@ -36808,7 +36796,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices_loop.bo
   else ok (done (core.result.Result.Ok sync_committee_indices))
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee_indices]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1787:12-1809:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1798:12-1820:5
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices] -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee_indices"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee_indices_loop
@@ -36822,7 +36810,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices_loop
     (i1, sync_committee_indices)
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee_indices]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1757:4-1760:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1768:4-1771:45
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee_indices"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee_indices
@@ -36867,7 +36855,7 @@ def types.state.beacon_state.BeaconState.get_next_sync_committee_indices
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (alloc.vec.Vec Std.Usize) types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1812:4-1815:51
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1823:4-1826:51
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_next_sync_committee"]
@@ -37181,7 +37169,7 @@ def types.state.progressive_balances_cache.ProgressiveBalancesCache.Insts.CoreCl
   ok { inner := o }
 
 /-- [types::state::beacon_state::BeaconState::set_committee_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2941:4-2945:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2952:4-2956:37
     Name pattern: [types::state::beacon_state::BeaconState::set_committee_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::set_committee_cache"]
@@ -37214,7 +37202,7 @@ def types.state.committee_cache.CommitteeCache.Insts.CoreDefaultDefault.default 
   ok { initialized_epoch := o, shuffling := v, shuffling_positions := v1, committees_per_slot := (core.default.DefaultU64.default), slots_per_epoch := (core.default.DefaultU64.default) }
 
 /-- [types::state::beacon_state::BeaconState::advance_caches]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2892:4-2892:68
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2903:4-2903:68
     Name pattern: [types::state::beacon_state::BeaconState::advance_caches]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::advance_caches"]
@@ -37307,7 +37295,7 @@ impl_def types.core.slot_epoch.Epoch.Insts.CoreCmpPartialOrdU64 : core.cmp.Parti
 }
 
 /-- [types::state::beacon_state::BeaconState::is_in_inactivity_leak]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3110:4-3114:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3121:4-3125:45
     Name pattern: [types::state::beacon_state::BeaconState::is_in_inactivity_leak]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::is_in_inactivity_leak"]
@@ -37323,7 +37311,7 @@ def types.state.beacon_state.BeaconState.is_in_inactivity_leak
   | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Bool (core.convert.FromSame safe_arith.ArithError) residual
 
 /-- [types::state::beacon_state::BeaconState::set_total_active_balance]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2708:4-2708:92
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2719:4-2719:92
     Name pattern: [types::state::beacon_state::BeaconState::set_total_active_balance]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::set_total_active_balance"]
@@ -37334,7 +37322,7 @@ def types.state.beacon_state.BeaconState.set_total_active_balance
   ok (total_active_balance_mut_back (some (epoch, safe_balance)))
 
 /-- [types::state::beacon_state::BeaconState::get_activation_churn_limit]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2600:4-2600:95
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2611:4-2611:95
     Name pattern: [types::state::beacon_state::BeaconState::get_activation_churn_limit]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_activation_churn_limit"]
@@ -37409,7 +37397,7 @@ def types.state.beacon_state.BeaconState.get_activation_churn_limit
     | core.ops.control_flow.ControlFlow.Break residual => core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::set_pending_deposits_from_iter]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2319:4-2322:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2330:4-2333:37
     Name pattern: [types::state::beacon_state::BeaconState::set_pending_deposits_from_iter]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::set_pending_deposits_from_iter"]
@@ -37469,7 +37457,7 @@ def types.state.beacon_state.BeaconState.set_pending_deposits_from_iter
                                                           ok (r1, self)
 
 /-- [types::state::beacon_state::BeaconState::mutable_validator_fields]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2133:4-2147:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2144:4-2158:5
     Name pattern: [types::state::beacon_state::BeaconState::mutable_validator_fields]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::mutable_validator_fields"]
@@ -37636,7 +37624,7 @@ def types.state.beacon_state.BeaconState.mutable_validator_fields
       state.current_epoch_participation, u2, state.progressive_balances_cache, state.exit_cache, state.epoch_cache), back)
 
 /-- [types::state::beacon_state::BeaconState::pending_deposits]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 921:8-921:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 991:4-999:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 932:8-932:65; this code is generated from a macro invocation at: 'consensus/types/src/state/beacon_state.rs', lines 1002:4-1010:5
     Name pattern: [types::state::beacon_state::BeaconState::pending_deposits]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::pending_deposits"]
@@ -37787,14 +37775,6 @@ def types.state.activation_queue.ActivationQueue.default.as_FnOnce.call_once (r 
 def types.state.activation_queue.ActivationQueue.default.as_FnOnce : core.ops.function.FnOnce (Result types.state.activation_queue.ActivationQueue) Unit types.state.activation_queue.ActivationQueue := {
   call_once := types.state.activation_queue.ActivationQueue.default.as_FnOnce.call_once
 }
-
-/-- [types::fork::fork_name::{types::fork::fork_name::ForkName}::heze_enabled]:
-    Source: 'consensus/types/src/fork/fork_name.rs', lines 264:4-264:37
-    Name pattern: [types::fork::fork_name::{types::fork::fork_name::ForkName}::heze_enabled]
-    Visibility: public -/
-@[rust_fun "types::fork::fork_name::{types::fork::fork_name::ForkName}::heze_enabled"]
-def types.fork.fork_name.ForkName.heze_enabled (self : types.fork.fork_name.ForkName) : Result Bool := do
-  core.cmp.PartialOrd.ge.trait_default types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName self types.fork.fork_name.ForkName.Heze
 
 /-- [types::deposit::pending_deposit::{impl core::clone::Clone for types::deposit::pending_deposit::PendingDeposit}::clone]:
     Source: 'consensus/types/src/deposit/pending_deposit.rs', lines 13:33-13:38
@@ -37995,7 +37975,7 @@ def EpochProcessingError.From_milhouse_error_Error : core.convert.From state_pro
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_effective_balance_update]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1392:0-1402:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1395:0-1405:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_effective_balance_update] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_effective_balance_update"]
 def state_processing.per_epoch_processing.single_pass.process_single_effective_balance_update
@@ -38167,7 +38147,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_effective_b
     ok (r1, validator, next_epoch_cache, progressive_balances)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_dummy_effective_balance_update]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1372:0-1377:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1375:0-1380:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_dummy_effective_balance_update] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_dummy_effective_balance_update"]
 def state_processing.per_epoch_processing.single_pass.process_single_dummy_effective_balance_update
@@ -38186,7 +38166,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_dummy_effec
     ok (r1, next_epoch_cache1)
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::EffectiveBalancesContext}::new]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1353:4-1353:51
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1356:4-1356:51
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::EffectiveBalancesContext}::new] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::EffectiveBalancesContext}::new"]
 def state_processing.per_epoch_processing.single_pass.EffectiveBalancesContext.new
@@ -38214,7 +38194,7 @@ def state_processing.per_epoch_processing.single_pass.EffectiveBalancesContext.n
       state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
 
 /-- [state_processing::per_epoch_processing::single_pass::process_pending_consolidations]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1286:4-1350:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1289:4-1353:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_pending_consolidations] -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_pending_consolidations"]
 def state_processing.per_epoch_processing.single_pass.process_pending_consolidations_loop0.body
@@ -38285,7 +38265,7 @@ def state_processing.per_epoch_processing.single_pass.process_pending_consolidat
       ok (done (state, next_pending_consolidation, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_pending_consolidations]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1286:4-1350:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1289:4-1353:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_pending_consolidations] -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_pending_consolidations"]
 def state_processing.per_epoch_processing.single_pass.process_pending_consolidations_loop0
@@ -38298,7 +38278,7 @@ def state_processing.per_epoch_processing.single_pass.process_pending_consolidat
     (iter, state, next_pending_consolidation)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_pending_consolidations]: loop body 1:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1326:4-1350:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1329:4-1353:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_pending_consolidations] -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_pending_consolidations"]
 def state_processing.per_epoch_processing.single_pass.process_pending_consolidations_loop1.body
@@ -38375,7 +38355,7 @@ def state_processing.per_epoch_processing.single_pass.process_pending_consolidat
       ok (done (state, next_epoch_cache, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_pending_consolidations]: loop 1:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1326:4-1350:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1329:4-1353:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_pending_consolidations] -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_pending_consolidations"]
 def state_processing.per_epoch_processing.single_pass.process_pending_consolidations_loop1
@@ -38403,7 +38383,7 @@ def state_processing.per_epoch_processing.single_pass.process_pending_consolidat
     (iter, next_epoch_cache, validators, progressive_balances)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_pending_consolidations]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1273:0-1281:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1276:0-1284:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_pending_consolidations] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_pending_consolidations"]
 def state_processing.per_epoch_processing.single_pass.process_pending_consolidations
@@ -38476,7 +38456,7 @@ def state_processing.per_epoch_processing.single_pass.process_pending_consolidat
     ok (r1, state, next_epoch_cache)
 
 /-- [state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1260:8-1263:9
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1263:8-1266:9
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations] -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations"]
 def state_processing.per_epoch_processing.single_pass.get_validators_in_consolidations_loop.body
@@ -38496,7 +38476,7 @@ def state_processing.per_epoch_processing.single_pass.get_validators_in_consolid
     ok (cont (iter1, referenced_validators2))
 
 /-- [state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1260:8-1263:9
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1263:8-1266:9
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations] -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations"]
 def state_processing.per_epoch_processing.single_pass.get_validators_in_consolidations_loop
@@ -38509,7 +38489,7 @@ def state_processing.per_epoch_processing.single_pass.get_validators_in_consolid
     (iter, referenced_validators)
 
 /-- [state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1256:0-1256:90
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1259:0-1259:90
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::get_validators_in_consolidations"]
 def state_processing.per_epoch_processing.single_pass.get_validators_in_consolidations (state : types.state.beacon_state.BeaconState) : Result (alloc.collections.btree.set.BTreeSet Std.Usize alloc.alloc.Global) := do
@@ -38522,7 +38502,7 @@ def state_processing.per_epoch_processing.single_pass.get_validators_in_consolid
   | core.result.Result.Err _ => ok referenced_validators
 
 /-- [state_processing::per_epoch_processing::single_pass::process_pending_deposits_for_validator]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1230:0-1234:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1233:0-1237:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_pending_deposits_for_validator] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_pending_deposits_for_validator"]
 def state_processing.per_epoch_processing.single_pass.process_pending_deposits_for_validator
@@ -38579,7 +38559,7 @@ def types.state.beacon_state.BeaconState.deposit_balance_to_consume (self : type
                                                                                typenum.uint.Unsigned.to_usize.U8_U0
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1126:8-1227:5
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1129:8-1230:5
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new] -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new"]
 def state_processing.per_epoch_processing.single_pass.PendingDepositsContext.new_loop.body
@@ -38770,178 +38750,186 @@ def state_processing.per_epoch_processing.single_pass.PendingDepositsContext.new
       let b1 ← core.cmp.PartialOrd.gt.trait_default types.core.slot_epoch.Slot.Insts.CoreCmpPartialOrdSlot deposit.slot spec.genesis_slot
       if b1
       then
-        let i ← types.state.beacon_state.BeaconState.eth1_deposit_index state
-        let r ← types.state.beacon_state.BeaconState.deposit_requests_start_index state
+        let r ← types.state.beacon_state.BeaconState.eth1_deposit_index state
         let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
         match cf with
         | core.ops.control_flow.ControlFlow.Continue val =>
-          if i < val
-          then ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, none))
-          else
-            let b2 ← core.cmp.PartialOrd.gt.trait_default types.core.slot_epoch.Slot.Insts.CoreCmpPartialOrdSlot deposit.slot finalized_slot
-            if b2
+          let r1 ← types.state.beacon_state.BeaconState.deposit_requests_start_index state
+          let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            if val < val1
             then ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, none))
             else
-              let i1 ← types.core.eth_spec.EthSpec.max_pending_deposits_per_epoch
-              if next_deposit_index >= i1
+              let b2 ← core.cmp.PartialOrd.gt.trait_default types.core.slot_epoch.Slot.Insts.CoreCmpPartialOrdSlot deposit.slot finalized_slot
+              if b2
               then ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, none))
               else
-                let pc ← types.state.beacon_state.BeaconState.pubkey_cache state
-                let opt_validator_index ← types.state.pubkey_cache.PubkeyCache.get pc deposit.pubkey
-                let (config1, iter2, is_validator_exited, is_validator_withdrawn, ret) ←
-                  match opt_validator_index with
-                  | none => ok (config, iter1, false, false, none)
-                  | some validator_index =>
-                    do
-                    let r1 ← types.state.beacon_state.BeaconState.get_validator state validator_index
-                    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-                    match cf1 with
-                    | core.ops.control_flow.ControlFlow.Continue val1 =>
-                      let already_exited ← core.cmp.PartialOrd.lt.trait_default types.core.slot_epoch.Epoch.Insts.CoreCmpPartialOrdEpoch val1.exit_epoch spec.far_future_epoch
-                      let (iter3, is_validator_exited1) ←
-                        if config.registry_updates
-                        then
-                          do
-                          let b3 ← types.validator.validator.Validator.is_active_at val1 current_epoch
-                          let will_be_exited ← if b3
-                                                 then ok (val1.effective_balance <= spec.ejection_balance)
-                                                 else ok false
-                          ok (iter1, will_be_exited)
-                        else ok (iter1, false)
-                      let is_validator_exited2 ← if already_exited
-                                                   then ok true
-                                                   else ok is_validator_exited1
-                      let is_validator_withdrawn1 ← core.cmp.PartialOrd.lt.trait_default types.core.slot_epoch.Epoch.Insts.CoreCmpPartialOrdEpoch val1.withdrawable_epoch next_epoch
-                      ok (config, iter3, is_validator_exited2, is_validator_withdrawn1, none)
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r2 ←
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
-                          state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                      ok (config, iter1, false, false, some r2)
-                match ret with
-                | none =>
-                  if is_validator_withdrawn
-                  then
-                    let r1 ← core.option.Option.ok_or opt_validator_index state_processing.per_epoch_processing.errors.EpochProcessingError.PendingDepositsLogicError
-                    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-                    match cf1 with
-                    | core.ops.control_flow.ControlFlow.Continue val1 =>
-                      let (e, entry_back) ←
-                        std.collections.hash.map.HashMap.entry core.cmp.EqUsize Usize.Insts.CoreHashHash std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher validator_deposits_to_process val1
-                      let (i2, or_insert_back) ← std.collections.hash.map.Entry.or_insert e 0#u64
-                      let (r2, i3) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 i2 deposit.amount
+                let i ← types.core.eth_spec.EthSpec.max_pending_deposits_per_epoch
+                if next_deposit_index >= i
+                then ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, none))
+                else
+                  let pc ← types.state.beacon_state.BeaconState.pubkey_cache state
+                  let opt_validator_index ← types.state.pubkey_cache.PubkeyCache.get pc deposit.pubkey
+                  let (config1, iter2, is_validator_exited, is_validator_withdrawn, ret) ←
+                    match opt_validator_index with
+                    | none => ok (config, iter1, false, false, none)
+                    | some validator_index =>
+                      do
+                      let r2 ← types.state.beacon_state.BeaconState.get_validator state validator_index
                       let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
                       match cf2 with
-                      | core.ops.control_flow.ControlFlow.Continue _ =>
-                        let (r3, next_deposit_index1) ← safe_arith.SafeArith.safe_add_assign Usize.Insts.Safe_arithSafeArithUsize next_deposit_index 1#usize
+                      | core.ops.control_flow.ControlFlow.Continue val2 =>
+                        let already_exited ← core.cmp.PartialOrd.lt.trait_default types.core.slot_epoch.Epoch.Insts.CoreCmpPartialOrdEpoch val2.exit_epoch spec.far_future_epoch
+                        let (iter3, is_validator_exited1) ←
+                          if config.registry_updates
+                          then
+                            do
+                            let b3 ← types.validator.validator.Validator.is_active_at val2 current_epoch
+                            let will_be_exited ← if b3
+                                                   then ok (val2.effective_balance <= spec.ejection_balance)
+                                                   else ok false
+                            ok (iter1, will_be_exited)
+                          else ok (iter1, false)
+                        let is_validator_exited2 ← if already_exited
+                                                     then ok true
+                                                     else ok is_validator_exited1
+                        let is_validator_withdrawn1 ← core.cmp.PartialOrd.lt.trait_default types.core.slot_epoch.Epoch.Insts.CoreCmpPartialOrdEpoch val2.withdrawable_epoch next_epoch
+                        ok (config, iter3, is_validator_exited2, is_validator_withdrawn1, none)
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r3 ←
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                            state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                        ok (config, iter1, false, false, some r3)
+                  match ret with
+                  | none =>
+                    if is_validator_withdrawn
+                    then
+                      let r2 ← core.option.Option.ok_or opt_validator_index state_processing.per_epoch_processing.errors.EpochProcessingError.PendingDepositsLogicError
+                      let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+                      match cf2 with
+                      | core.ops.control_flow.ControlFlow.Continue val2 =>
+                        let (e, entry_back) ←
+                          std.collections.hash.map.HashMap.entry core.cmp.EqUsize Usize.Insts.CoreHashHash std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher validator_deposits_to_process val2
+                        let (i1, or_insert_back) ← std.collections.hash.map.Entry.or_insert e 0#u64
+                        let (r3, i2) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 i1 deposit.amount
                         let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
                         match cf3 with
                         | core.ops.control_flow.ControlFlow.Continue _ =>
-                          let e1 := or_insert_back i3
-                          let validator_deposits_to_process1 := entry_back e1
-                          ok (cont (iter2, spec, config1, processed_amount, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached))
+                          let (r4, next_deposit_index1) ← safe_arith.SafeArith.safe_add_assign Usize.Insts.Safe_arithSafeArithUsize next_deposit_index 1#usize
+                          let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
+                          match cf4 with
+                          | core.ops.control_flow.ControlFlow.Continue _ =>
+                            let e1 := or_insert_back i2
+                            let validator_deposits_to_process1 := entry_back e1
+                            ok (cont (iter2, spec, config1, processed_amount, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached))
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            let r5 ←
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                                state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
+                            let e1 := or_insert_back i2
+                            let validator_deposits_to_process1 := entry_back e1
+                            ok (done (processed_amount, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r5))
                         | core.ops.control_flow.ControlFlow.Break residual =>
                           let r4 ←
                             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
                               state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                          let e1 := or_insert_back i3
+                          let e1 := or_insert_back i2
                           let validator_deposits_to_process1 := entry_back e1
-                          ok (done (processed_amount, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r4))
+                          ok (done (processed_amount, next_deposit_index, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r4))
                       | core.ops.control_flow.ControlFlow.Break residual =>
                         let r3 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
-                            state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                        let e1 := or_insert_back i3
-                        let validator_deposits_to_process1 := entry_back e1
-                        ok (done (processed_amount, next_deposit_index, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r3))
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r2 ←
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext (core.convert.FromSame
-                          state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                      ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r2))
-                  else
-                    if is_validator_exited
-                    then
-                      let pd ← types.deposit.pending_deposit.PendingDeposit.Insts.CoreCloneClone.clone deposit
-                      let deposits_to_postpone1 ← alloc.vec.Vec.push deposits_to_postpone pd
-                      let (r1, next_deposit_index1) ← safe_arith.SafeArith.safe_add_assign Usize.Insts.Safe_arithSafeArithUsize next_deposit_index 1#usize
-                      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-                      match cf1 with
-                      | core.ops.control_flow.ControlFlow.Continue _ =>
-                        ok (cont (iter2, spec, config1, processed_amount, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone1, new_validator_deposits, is_churn_limit_reached))
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r2 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
-                            state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                        ok (done (processed_amount, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone1, new_validator_deposits, is_churn_limit_reached, some r2))
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext (core.convert.FromSame
+                            state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                        ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r3))
                     else
-                      let r1 ← U64.Insts.Safe_arithSafeArithU64.safe_add processed_amount deposit.amount
-                      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r1
-                      match cf1 with
-                      | core.ops.control_flow.ControlFlow.Continue val1 =>
-                        if val1 > available_for_processing
-                        then ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, val1 > available_for_processing, none))
-                        else
-                          let (r2, processed_amount1) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 processed_amount deposit.amount
-                          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
-                          match cf2 with
-                          | core.ops.control_flow.ControlFlow.Continue _ =>
-                            let o1 ← types.state.pubkey_cache.PubkeyCache.get pc deposit.pubkey
-                            match o1 with
-                            | none =>
-                              let pd ← types.deposit.pending_deposit.PendingDeposit.Insts.CoreCloneClone.clone deposit
-                              let new_validator_deposits1 ← alloc.vec.Vec.push new_validator_deposits pd
-                              let (r3, next_deposit_index1) ← safe_arith.SafeArith.safe_add_assign Usize.Insts.Safe_arithSafeArithUsize next_deposit_index 1#usize
-                              let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-                              match cf3 with
-                              | core.ops.control_flow.ControlFlow.Continue _ =>
-                                ok (cont (iter2, spec, config1, processed_amount1, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits1, val1 > available_for_processing))
-                              | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r4 ←
-                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
-                                    state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                                ok (done (processed_amount1, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits1, val1 > available_for_processing, some r4))
-                            | some validator_index =>
-                              let (e, entry_back) ←
-                                std.collections.hash.map.HashMap.entry core.cmp.EqUsize Usize.Insts.CoreHashHash std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher validator_deposits_to_process
-                                  validator_index
-                              let (i2, or_insert_back) ← std.collections.hash.map.Entry.or_insert e 0#u64
-                              let (r3, i3) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 i2 deposit.amount
-                              let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
-                              match cf3 with
-                              | core.ops.control_flow.ControlFlow.Continue _ =>
+                      if is_validator_exited
+                      then
+                        let pd ← types.deposit.pending_deposit.PendingDeposit.Insts.CoreCloneClone.clone deposit
+                        let deposits_to_postpone1 ← alloc.vec.Vec.push deposits_to_postpone pd
+                        let (r2, next_deposit_index1) ← safe_arith.SafeArith.safe_add_assign Usize.Insts.Safe_arithSafeArithUsize next_deposit_index 1#usize
+                        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+                        match cf2 with
+                        | core.ops.control_flow.ControlFlow.Continue _ =>
+                          ok (cont (iter2, spec, config1, processed_amount, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone1, new_validator_deposits, is_churn_limit_reached))
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          let r3 ←
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                              state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
+                          ok (done (processed_amount, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone1, new_validator_deposits, is_churn_limit_reached, some r3))
+                      else
+                        let r2 ← U64.Insts.Safe_arithSafeArithU64.safe_add processed_amount deposit.amount
+                        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+                        match cf2 with
+                        | core.ops.control_flow.ControlFlow.Continue val2 =>
+                          if val2 > available_for_processing
+                          then ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, val2 > available_for_processing, none))
+                          else
+                            let (r3, processed_amount1) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 processed_amount deposit.amount
+                            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r3
+                            match cf3 with
+                            | core.ops.control_flow.ControlFlow.Continue _ =>
+                              let o1 ← types.state.pubkey_cache.PubkeyCache.get pc deposit.pubkey
+                              match o1 with
+                              | none =>
+                                let pd ← types.deposit.pending_deposit.PendingDeposit.Insts.CoreCloneClone.clone deposit
+                                let new_validator_deposits1 ← alloc.vec.Vec.push new_validator_deposits pd
                                 let (r4, next_deposit_index1) ← safe_arith.SafeArith.safe_add_assign Usize.Insts.Safe_arithSafeArithUsize next_deposit_index 1#usize
                                 let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
                                 match cf4 with
                                 | core.ops.control_flow.ControlFlow.Continue _ =>
-                                  let e1 := or_insert_back i3
-                                  let validator_deposits_to_process1 := entry_back e1
-                                  ok (cont (iter2, spec, config1, processed_amount1, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, val1 > available_for_processing))
+                                  ok (cont (iter2, spec, config1, processed_amount1, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits1, val2 > available_for_processing))
                                 | core.ops.control_flow.ControlFlow.Break residual =>
                                   let r5 ←
                                     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
                                       state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                                  let e1 := or_insert_back i3
+                                  ok (done (processed_amount1, next_deposit_index1, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits1, val2 > available_for_processing, some r5))
+                              | some validator_index =>
+                                let (e, entry_back) ←
+                                  std.collections.hash.map.HashMap.entry core.cmp.EqUsize Usize.Insts.CoreHashHash std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher validator_deposits_to_process
+                                    validator_index
+                                let (i1, or_insert_back) ← std.collections.hash.map.Entry.or_insert e 0#u64
+                                let (r4, i2) ← safe_arith.SafeArith.safe_add_assign U64.Insts.Safe_arithSafeArithU64 i1 deposit.amount
+                                let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r4
+                                match cf4 with
+                                | core.ops.control_flow.ControlFlow.Continue _ =>
+                                  let (r5, next_deposit_index1) ← safe_arith.SafeArith.safe_add_assign Usize.Insts.Safe_arithSafeArithUsize next_deposit_index 1#usize
+                                  let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r5
+                                  match cf5 with
+                                  | core.ops.control_flow.ControlFlow.Continue _ =>
+                                    let e1 := or_insert_back i2
+                                    let validator_deposits_to_process1 := entry_back e1
+                                    ok (cont (iter2, spec, config1, processed_amount1, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, val2 > available_for_processing))
+                                  | core.ops.control_flow.ControlFlow.Break residual =>
+                                    let r6 ←
+                                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                                        state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
+                                    let e1 := or_insert_back i2
+                                    let validator_deposits_to_process1 := entry_back e1
+                                    ok (done (processed_amount1, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, val2 > available_for_processing, some r6))
+                                | core.ops.control_flow.ControlFlow.Break residual =>
+                                  let r5 ←
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                                      state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
+                                  let e1 := or_insert_back i2
                                   let validator_deposits_to_process1 := entry_back e1
-                                  ok (done (processed_amount1, next_deposit_index1, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, val1 > available_for_processing, some r5))
-                              | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r4 ←
-                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
-                                    state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                                let e1 := or_insert_back i3
-                                let validator_deposits_to_process1 := entry_back e1
-                                ok (done (processed_amount1, next_deposit_index, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, val1 > available_for_processing, some r4))
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            let r3 ←
-                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
-                                state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                            ok (done (processed_amount1, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, val1 > available_for_processing, some r3))
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r2 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
-                            state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
-                        ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r2))
-                | some _ => ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, ret))
+                                  ok (done (processed_amount1, next_deposit_index, validator_deposits_to_process1, deposits_to_postpone, new_validator_deposits, val2 > available_for_processing, some r5))
+                            | core.ops.control_flow.ControlFlow.Break residual =>
+                              let r4 ←
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                                  state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
+                              ok (done (processed_amount1, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, val2 > available_for_processing, some r4))
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          let r3 ←
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                              state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
+                          ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r3))
+                  | some _ => ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, ret))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r2 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
+                state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+            ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, some r2))
         | core.ops.control_flow.ControlFlow.Break residual =>
           let r1 ←
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.PendingDepositsContext
@@ -39114,7 +39102,7 @@ def state_processing.per_epoch_processing.single_pass.PendingDepositsContext.new
             | some _ => ok (done (processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached, ret))
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1126:8-1227:5
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1129:8-1230:5
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new] -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new"]
 def state_processing.per_epoch_processing.single_pass.PendingDepositsContext.new_loop
@@ -39134,7 +39122,7 @@ def state_processing.per_epoch_processing.single_pass.PendingDepositsContext.new
     (iter, spec, config, processed_amount, next_deposit_index, validator_deposits_to_process, deposits_to_postpone, new_validator_deposits, is_churn_limit_reached)
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1103:4-1107:28
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1106:4-1110:28
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::PendingDepositsContext}::new"]
 def state_processing.per_epoch_processing.single_pass.PendingDepositsContext.new
@@ -39208,7 +39196,7 @@ def state_processing.per_epoch_processing.single_pass.PendingDepositsContext.new
       state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_slashing]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1073:0-1079:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1076:0-1082:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_slashing] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_slashing"]
 def state_processing.per_epoch_processing.single_pass.process_single_slashing
@@ -39291,7 +39279,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_slashing
   else ok (core.result.Result.Ok (), balance)
 
 /-- [types::state::beacon_state::BeaconState::get_proportional_slashing_multiplier]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3151:4-3151:79
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3162:4-3162:79
     Name pattern: [types::state::beacon_state::BeaconState::get_proportional_slashing_multiplier]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_proportional_slashing_multiplier"]
@@ -39307,7 +39295,7 @@ def types.state.beacon_state.BeaconState.get_proportional_slashing_multiplier (s
     else ok spec.proportional_slashing_multiplier
 
 /-- [types::state::beacon_state::BeaconState::get_all_slashings]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2077:4-2077:80
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2088:4-2088:80
     Name pattern: [types::state::beacon_state::BeaconState::get_all_slashings]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_all_slashings"]
@@ -39315,7 +39303,7 @@ def types.state.beacon_state.BeaconState.get_all_slashings (self : types.state.b
   types.state.beacon_state.BeaconState.slashings self
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::SlashingsContext}::new]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1044:4-1048:28
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1047:4-1051:28
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::SlashingsContext}::new] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::SlashingsContext}::new"]
 def state_processing.per_epoch_processing.single_pass.SlashingsContext.new
@@ -39420,7 +39408,7 @@ def types.validator.validator.Validator.is_eligible_for_activation_queue
   else types.validator.validator.Validator.is_eligible_for_activation_queue_base self spec
 
 /-- [state_processing::per_epoch_processing::single_pass::get_balance_churn_limit]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1028:0-1028:93
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1031:0-1031:93
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_balance_churn_limit] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::get_balance_churn_limit"]
 def state_processing.per_epoch_processing.single_pass.get_balance_churn_limit
@@ -39452,7 +39440,7 @@ def state_processing.per_epoch_processing.single_pass.get_balance_churn_limit
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
 
 /-- [state_processing::per_epoch_processing::single_pass::get_activation_exit_churn_limit]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1013:0-1016:23
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 1016:0-1019:23
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_activation_exit_churn_limit] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::get_activation_exit_churn_limit"]
 def state_processing.per_epoch_processing.single_pass.get_activation_exit_churn_limit
@@ -39472,7 +39460,7 @@ def state_processing.per_epoch_processing.single_pass.get_activation_exit_churn_
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
 
 /-- [state_processing::per_epoch_processing::single_pass::compute_exit_epoch_and_update_churn]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 971:0-977:25
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 974:0-980:25
     Name pattern: [state_processing::per_epoch_processing::single_pass::compute_exit_epoch_and_update_churn] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::compute_exit_epoch_and_update_churn"]
 def state_processing.per_epoch_processing.single_pass.compute_exit_epoch_and_update_churn
@@ -39687,7 +39675,7 @@ def state_processing.per_epoch_processing.single_pass.compute_exit_epoch_and_upd
     ok (r1, validator, earliest_exit_epoch_state, exit_balance_to_consume_state)
 
 /-- [state_processing::per_epoch_processing::single_pass::initiate_validator_exit::{impl core::ops::function::FnOnce<(types::core::slot_epoch::Epoch,), types::core::slot_epoch::Epoch> for state_processing::per_epoch_processing::single_pass::initiate_validator_exit::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7>}::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 953:35-953:42
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 956:35-956:42
     Name pattern: [state_processing::per_epoch_processing::single_pass::initiate_validator_exit::{core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::initiate_validator_exit::closure<'0, '1, '2, '3, '4, '5, '6, '7>, (types::core::slot_epoch::Epoch), types::core::slot_epoch::Epoch>}::call_once] -/
 @[rust_fun
   "state_processing::per_epoch_processing::single_pass::initiate_validator_exit::{core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::initiate_validator_exit::closure<'0, '1, '2, '3, '4, '5, '6, '7>, (types::core::slot_epoch::Epoch), types::core::slot_epoch::Epoch>}::call_once"]
@@ -39696,7 +39684,7 @@ def state_processing.per_epoch_processing.single_pass.initiate_validator_exit.cl
   core.cmp.max types.core.slot_epoch.Epoch.Insts.CoreCmpOrd tupled_args c
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::initiate_validator_exit::{impl core::ops::function::FnOnce<(types::core::slot_epoch::Epoch,), types::core::slot_epoch::Epoch> for state_processing::per_epoch_processing::single_pass::initiate_validator_exit::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7>}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 953:35-953:42
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 956:35-956:42
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::initiate_validator_exit::closure, (types::core::slot_epoch::Epoch), types::core::slot_epoch::Epoch>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::initiate_validator_exit::closure, (types::core::slot_epoch::Epoch), types::core::slot_epoch::Epoch>"]
 def state_processing.per_epoch_processing.single_pass.initiate_validator_exit.closure.Insts.CoreOpsFunctionFnOnceTupleEpochEpoch : core.ops.function.FnOnce
@@ -39705,7 +39693,7 @@ def state_processing.per_epoch_processing.single_pass.initiate_validator_exit.cl
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::initiate_validator_exit]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 927:0-934:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 930:0-937:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::initiate_validator_exit] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::initiate_validator_exit"]
 def state_processing.per_epoch_processing.single_pass.initiate_validator_exit
@@ -39882,7 +39870,7 @@ def state_processing.per_epoch_processing.single_pass.initiate_validator_exit
         ok (r1, validator, exit_cache, earliest_exit_epoch, exit_balance_to_consume)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_registry_update_post_electra]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 890:0-897:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 893:0-900:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_registry_update_post_electra] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_registry_update_post_electra"]
 def state_processing.per_epoch_processing.single_pass.process_single_registry_update_post_electra
@@ -40128,7 +40116,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_registry_up
       else ok (core.result.Result.Ok (), validator, exit_cache, earliest_exit_epoch, exit_balance_to_consume)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_registry_update_pre_electra]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 854:0-862:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 857:0-865:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_registry_update_pre_electra] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_registry_update_pre_electra"]
 def state_processing.per_epoch_processing.single_pass.process_single_registry_update_pre_electra
@@ -40219,7 +40207,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_registry_up
   | some r => ok (r, validator1, exit_cache, next_epoch_activation_queue)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_registry_update]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 820:0-829:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 823:0-832:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_registry_update] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_registry_update"]
 def state_processing.per_epoch_processing.single_pass.process_single_registry_update
@@ -40274,7 +40262,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_registry_up
       ok (r1, validator, exit_cache, activation_queues1, earliest_exit_epoch, exit_balance_to_consume)
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 791:8-809:5
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 794:8-812:5
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new] -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new"]
 def state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext.new_loop.body
@@ -40324,7 +40312,7 @@ def state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext
       ok (done (spec, unslashed_participating_increments_array, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 791:8-809:5
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 794:8-812:5
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new] -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new"]
 def state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext.new_loop
@@ -40339,7 +40327,7 @@ def state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext
     (iter, unslashed_participating_increments_array)
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 785:4-789:28
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 788:4-792:28
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::new"]
 def state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext.new
@@ -40445,7 +40433,7 @@ def state_processing.per_epoch_processing.single_pass.ValidatorInfo.is_unslashed
   else ok (core.result.Result.Ok false)
 
 /-- [state_processing::per_epoch_processing::single_pass::get_inactivity_penalty_delta]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 765:0-771:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 768:0-774:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_inactivity_penalty_delta] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::get_inactivity_penalty_delta"]
 def state_processing.per_epoch_processing.single_pass.get_inactivity_penalty_delta
@@ -40511,7 +40499,7 @@ def state_processing.per_epoch_processing.Delta.reward
     ok (r1, self)
 
 /-- [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::get_unslashed_participating_increments]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 811:4-811:93
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 814:4-814:93
     Name pattern: [state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::get_unslashed_participating_increments] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::{state_processing::per_epoch_processing::single_pass::RewardsAndPenaltiesContext}::get_unslashed_participating_increments"]
 def state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext.get_unslashed_participating_increments
@@ -40524,7 +40512,7 @@ def state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext
   core.option.Option.ok_or o1 (state_processing.per_epoch_processing.errors.EpochProcessingError.InvalidFlagIndex flag_index)
 
 /-- [state_processing::per_epoch_processing::single_pass::get_flag_weight]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 758:0-758:59
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 761:0-761:59
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_flag_weight] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::get_flag_weight"]
 def state_processing.per_epoch_processing.single_pass.get_flag_weight (flag_index : Std.Usize) : Result (core.result.Result Std.U64 state_processing.per_epoch_processing.errors.EpochProcessingError) := do
@@ -40534,7 +40522,7 @@ def state_processing.per_epoch_processing.single_pass.get_flag_weight (flag_inde
   core.option.Option.ok_or o1 (state_processing.per_epoch_processing.errors.EpochProcessingError.InvalidFlagIndex flag_index)
 
 /-- [state_processing::per_epoch_processing::single_pass::get_flag_index_delta]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 726:0-732:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 729:0-735:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_flag_index_delta] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::get_flag_index_delta"]
 def state_processing.per_epoch_processing.single_pass.get_flag_index_delta
@@ -40630,7 +40618,7 @@ def state_processing.per_epoch_processing.single_pass.get_flag_index_delta
     ok (r1, delta)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 700:4-724:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 703:4-727:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty] -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty"]
 def state_processing.per_epoch_processing.single_pass.process_single_reward_and_penalty_loop.body
@@ -40665,7 +40653,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_reward_and_
       ok (done (delta1, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 700:4-724:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 703:4-727:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty] -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty"]
 def state_processing.per_epoch_processing.single_pass.process_single_reward_and_penalty_loop
@@ -40679,7 +40667,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_reward_and_
     (iter, delta)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 687:0-694:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 690:0-697:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_reward_and_penalty"]
 def state_processing.per_epoch_processing.single_pass.process_single_reward_and_penalty
@@ -40734,7 +40722,7 @@ def state_processing.per_epoch_processing.single_pass.process_single_reward_and_
   else ok (core.result.Result.Ok (), balance)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_single_inactivity_update]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 654:0-659:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 657:0-662:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_single_inactivity_update] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_single_inactivity_update"]
 def state_processing.per_epoch_processing.single_pass.process_single_inactivity_update
@@ -40857,7 +40845,7 @@ def types.builder.builder_pending_payment.BuilderPendingPayment.Insts.CoreCloneC
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 646:53-646:56
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 649:53-649:56
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure_2.Insts.CoreOpsFunctionFnMutTupleUsizeBuilderPendingPayment.call_mut
@@ -40868,7 +40856,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
   ok (bpp, c)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 646:53-646:56
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 649:53-649:56
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure_2.Insts.CoreOpsFunctionFnOnceTupleUsizeBuilderPendingPayment.call_once
@@ -40877,7 +40865,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
   ok bpp
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 646:53-646:56
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 649:53-649:56
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#2, (usize), types::builder::builder_pending_payment::BuilderPendingPayment>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#2, (usize), types::builder::builder_pending_payment::BuilderPendingPayment>"]
@@ -40887,7 +40875,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
 }
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 646:53-646:56
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 649:53-649:56
     Name pattern: [core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#2, (usize), types::builder::builder_pending_payment::BuilderPendingPayment>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#2, (usize), types::builder::builder_pending_payment::BuilderPendingPayment>"]
@@ -40898,7 +40886,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 631:13-631:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 634:13-634:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure_1.Insts.CoreOpsFunctionFnMutTupleBuilderPendingPaymentBuilderPendingWithdrawal.call_mut
@@ -40909,7 +40897,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
   ok (bpw, c)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 631:13-631:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 634:13-634:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure_1.Insts.CoreOpsFunctionFnOnceTupleBuilderPendingPaymentBuilderPendingWithdrawal.call_once
@@ -40920,7 +40908,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
   ok bpw
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 631:13-631:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 634:13-634:22
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal>"]
@@ -40931,7 +40919,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
 }
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 631:13-631:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 634:13-634:22
     Name pattern: [core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#1, (types::builder::builder_pending_payment::BuilderPendingPayment), types::builder::builder_pending_withdrawal::BuilderPendingWithdrawal>"]
@@ -40943,7 +40931,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 630:16-630:25
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 633:16-633:25
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut::call_mut"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure.Insts.CoreOpsFunctionFnMutTupleBuilderPendingPaymentBool.call_mut
@@ -40953,7 +40941,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
   ok (tupled_args.weight >= c, c)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 630:16-630:25
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 633:16-633:25
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure.Insts.CoreOpsFunctionFnOnceTupleBuilderPendingPaymentBool.call_once
@@ -40962,7 +40950,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
   ok b
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 630:16-630:25
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 633:16-633:25
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure, (types::builder::builder_pending_payment::BuilderPendingPayment), bool>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure, (types::builder::builder_pending_payment::BuilderPendingPayment), bool>"]
@@ -40972,7 +40960,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
 }
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::FnMut]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 630:16-630:25
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 633:16-633:25
     Name pattern: [core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure, (types::builder::builder_pending_payment::BuilderPendingPayment), bool>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure, (types::builder::builder_pending_payment::BuilderPendingPayment), bool>"]
@@ -41002,7 +40990,7 @@ def state_processing.per_epoch_processing.errors.EpochProcessingError_ArithError
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::get_builder_payment_quorum_threshold]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 603:0-606:23
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 606:0-609:23
     Name pattern: [state_processing::per_epoch_processing::single_pass::get_builder_payment_quorum_threshold] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::get_builder_payment_quorum_threshold"]
 def state_processing.per_epoch_processing.single_pass.get_builder_payment_quorum_threshold
@@ -41027,7 +41015,7 @@ def state_processing.per_epoch_processing.single_pass.get_builder_payment_quorum
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Std.U64 state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 633:4-652:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 636:4-655:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments] -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments_loop.body
@@ -41061,7 +41049,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
       ok (done (state1, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 633:4-652:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 636:4-655:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments] -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments_loop
@@ -41073,7 +41061,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
     (iter, state)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 617:0-621:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 620:0-624:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments
@@ -41175,7 +41163,7 @@ def state_processing.per_epoch_processing.single_pass.process_builder_pending_pa
     ok (r1, state)
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.closure.compute_ptc_with_cache.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorBeaconStateError.call_once
@@ -41186,7 +41174,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.clos
   ok (types.state.beacon_state.BeaconStateError.ShuffleIndexOutOfBounds cpwc)
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::compute_ptc_with_cache]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_ptc_with_cache, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_ptc_with_cache, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>"]
@@ -41199,7 +41187,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.clos
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3744:8-3784:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3755:8-3795:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache] -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.compute_ptc_with_cache_loop.body
@@ -41576,7 +41564,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.comp
   else ok (done (core.result.Result.Ok selected))
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3744:8-3784:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3755:8-3795:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache] -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.compute_ptc_with_cache_loop
@@ -41592,7 +41580,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.comp
     (selected, random_bytes, i)
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3725:4-3733:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3736:4-3744:45
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_ptc_with_cache"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.compute_ptc_with_cache
@@ -41612,7 +41600,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.comp
       get_effective_balance spec total max_effective_balance selected (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [types::state::beacon_state::BeaconState::get_ptc_attester_seed]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3686:4-3690:42
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3697:4-3701:42
     Name pattern: [types::state::beacon_state::BeaconState::get_ptc_attester_seed]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_ptc_attester_seed"]
@@ -41638,7 +41626,7 @@ def types.state.beacon_state.BeaconState.get_ptc_attester_seed
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (alloc.vec.Vec Std.U8) (core.convert.FromSame types.state.beacon_state.BeaconStateError) residual
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache::Fn::call]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3673:12-3673:19
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3684:12-3684:19
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::Fn::call] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_ptc_with_cache::Fn::call"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.CoreOpsFunctionFnTupleUsizeResultU64BeaconStateError.call
@@ -41648,7 +41636,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.
   core.option.Option.ok_or o1 (types.state.beacon_state.BeaconStateError.UnknownValidator tupled_args)
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3673:12-3673:19
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3684:12-3684:19
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeResultU64BeaconStateError.call_mut
@@ -41659,7 +41647,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.
   ok (r, state)
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3673:12-3673:19
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3684:12-3684:19
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeResultU64BeaconStateError.call_once
@@ -41668,7 +41656,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.
   ok r
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3673:12-3673:19
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3684:12-3684:19
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeResultU64BeaconStateError : core.ops.function.FnOnce
@@ -41677,7 +41665,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3673:12-3673:19
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3684:12-3684:19
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeResultU64BeaconStateError : core.ops.function.FnMut
@@ -41687,7 +41675,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::Fn]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3673:12-3673:19
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3684:12-3684:19
     Name pattern: [core::ops::function::Fn<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl "core::ops::function::Fn<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.CoreOpsFunctionFnTupleUsizeResultU64BeaconStateError : core.ops.function.Fn
@@ -41697,7 +41685,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1.Insts.
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3666:22-3666:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3677:22-3677:33
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure.Insts.CoreOpsFunctionFnMutTupleBeaconCommitteeCopiedIterUsize.call_mut
@@ -41709,7 +41697,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure.Insts.Co
   ok (c1, c)
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3666:22-3666:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3677:22-3677:33
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure.Insts.CoreOpsFunctionFnOnceTupleBeaconCommitteeCopiedIterUsize.call_once
@@ -41718,7 +41706,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure.Insts.Co
   ok c1
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3666:22-3666:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3677:22-3677:33
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure, (types::attestation::beacon_committee::BeaconCommittee), core::iter::adapters::copied::Copied<core::slice::iter::Iter<usize>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure, (types::attestation::beacon_committee::BeaconCommittee), core::iter::adapters::copied::Copied<core::slice::iter::Iter<usize>>>"]
@@ -41728,7 +41716,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure.Insts.Co
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3666:22-3666:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3677:22-3677:33
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure, (types::attestation::beacon_committee::BeaconCommittee), core::iter::adapters::copied::Copied<core::slice::iter::Iter<usize>>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure, (types::attestation::beacon_committee::BeaconCommittee), core::iter::adapters::copied::Copied<core::slice::iter::Iter<usize>>>"]
@@ -41746,7 +41734,7 @@ def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure.Insts.Co
                                                          typenum.uint.Unsigned.to_usize.U256_U0
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3653:4-3659:41
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3664:4-3670:41
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_ptc_with_cache"]
@@ -41813,7 +41801,7 @@ def types.state.committee_cache.CommitteeCache.initialized_for_lookahead
   else types.state.committee_cache.CommitteeCache.initialized_unchecked state epoch spec
 
 /-- [types::state::beacon_state::BeaconState::initialize_committee_cache_for_lookahead]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2878:4-2882:54
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2889:4-2893:54
     Name pattern: [types::state::beacon_state::BeaconState::initialize_committee_cache_for_lookahead]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::initialize_committee_cache_for_lookahead"]
@@ -41869,7 +41857,7 @@ def types.state.beacon_state.BeaconState.ptc_window_mut
     ok (core.result.Result.Ok inner.ptc_window, back)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 597:17-597:20
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 600:17-600:20
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_5.Insts.CoreOpsFunctionFnOnceTupleErrorEpochProcessingError.call_once
@@ -41877,7 +41865,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok (state_processing.per_epoch_processing.errors.EpochProcessingError.BeaconStateError (types.state.beacon_state.BeaconStateError.MilhouseError tupled_args))
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 597:17-597:20
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 600:17-600:20
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#5, (milhouse::error::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#5, (milhouse::error::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>"]
@@ -41887,7 +41875,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 592:21-592:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 595:21-595:24
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_4.Insts.CoreOpsFunctionFnOnceTupleErrorEpochProcessingError.call_once
@@ -41895,7 +41883,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok (state_processing.per_epoch_processing.errors.EpochProcessingError.BeaconStateError (types.state.beacon_state.BeaconStateError.MilhouseError tupled_args))
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 592:21-592:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 595:21-595:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#4, (milhouse::error::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#4, (milhouse::error::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>"]
@@ -41905,7 +41893,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 589:21-589:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 592:21-592:24
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_3.Insts.CoreOpsFunctionFnOnceTupleErrorEpochProcessingError.call_once
@@ -41913,7 +41901,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok (state_processing.per_epoch_processing.errors.EpochProcessingError.BeaconStateError (types.state.beacon_state.BeaconStateError.SszTypesError tupled_args))
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 589:21-589:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 592:21-592:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#3, (ssz_types::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#3, (ssz_types::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>"]
@@ -41923,7 +41911,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 587:52-587:55
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 590:52-590:55
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut::call_mut"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_2.Insts.CoreOpsFunctionFnMutTupleUsizeU64.call_mut
@@ -41932,7 +41920,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok (i, c)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 587:52-587:55
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 590:52-590:55
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_2.Insts.CoreOpsFunctionFnOnceTupleUsizeU64.call_once
@@ -41941,7 +41929,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok i1
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 587:52-587:55
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 590:52-590:55
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#2, (usize), u64>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#2, (usize), u64>"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_2.Insts.CoreOpsFunctionFnOnceTupleUsizeU64 : core.ops.function.FnOnce
@@ -41950,7 +41938,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 587:52-587:55
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 590:52-590:55
     Name pattern: [core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#2, (usize), u64>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#2, (usize), u64>"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_2.Insts.CoreOpsFunctionFnMutTupleUsizeU64 : core.ops.function.FnMut
@@ -41960,7 +41948,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut::call_mut]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 580:13-580:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 583:13-583:24
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut::call_mut"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_1.Insts.CoreOpsFunctionFnMutTupleValidatorU64.call_mut
@@ -41970,7 +41958,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok (tupled_args.effective_balance, c)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 580:13-580:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 583:13-583:24
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_1.Insts.CoreOpsFunctionFnOnceTupleValidatorU64.call_once
@@ -41979,7 +41967,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok i
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 580:13-580:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 583:13-583:24
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#1, (types::validator::validator::Validator), u64>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#1, (types::validator::validator::Validator), u64>"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_1.Insts.CoreOpsFunctionFnOnceTupleValidatorU64 : core.ops.function.FnOnce
@@ -41988,7 +41976,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnMut]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 580:13-580:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 583:13-583:24
     Name pattern: [core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#1, (types::validator::validator::Validator), u64>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#1, (types::validator::validator::Validator), u64>"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_1.Insts.CoreOpsFunctionFnMutTupleValidatorU64 : core.ops.function.FnMut
@@ -41998,7 +41986,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 564:17-564:20
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 567:17-567:20
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce::call_once"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure.Insts.CoreOpsFunctionFnOnceTupleErrorEpochProcessingError.call_once
@@ -42006,7 +41994,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
   ok (state_processing.per_epoch_processing.errors.EpochProcessingError.BeaconStateError (types.state.beacon_state.BeaconStateError.MilhouseError tupled_args))
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_ptc_window::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 564:17-564:20
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 567:17-567:20
     Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure, (milhouse::error::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_ptc_window::closure, (milhouse::error::Error), state_processing::per_epoch_processing::errors::EpochProcessingError>"]
@@ -42016,7 +42004,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 583:4-600:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 586:4-603:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window"]
@@ -42285,7 +42273,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window_loop.bo
       ok (done (window, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 583:4-600:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 586:4-603:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window"]
@@ -42324,7 +42312,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window_loop
     (iter, window)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 551:0-554:39
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 554:0-557:39
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window]
     Visibility: public -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_ptc_window"]
@@ -42455,7 +42443,7 @@ def state_processing.per_epoch_processing.single_pass.process_ptc_window
     ok (r1, state)
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1693:27-1693:35
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1704:27-1704:35
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
@@ -42464,7 +42452,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.I
   ok (¬ b, c)
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1693:27-1693:35
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1704:27-1704:35
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
@@ -42473,7 +42461,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.I
   ok b
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1693:27-1693:35
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1704:27-1704:35
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure#1, (usize), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure#1, (usize), bool>"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeBool : core.ops.function.FnOnce
@@ -42482,7 +42470,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.I
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1693:27-1693:35
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1704:27-1704:35
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure#1, (usize), bool>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure#1, (usize), bool>"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeBool : core.ops.function.FnMut
@@ -42492,7 +42480,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1.I
 }
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1681:21-1681:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1692:21-1692:24
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Insts.CoreOpsFunctionFnMutTupleU64Usize.call_mut
@@ -42501,7 +42489,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Ins
   ok (i, c)
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1681:21-1681:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1692:21-1692:24
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Insts.CoreOpsFunctionFnOnceTupleU64Usize.call_once
@@ -42510,7 +42498,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Ins
   ok i1
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1681:21-1681:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1692:21-1692:24
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure, (u64), usize>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure, (u64), usize>"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Insts.CoreOpsFunctionFnOnceTupleU64Usize : core.ops.function.FnOnce types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure
@@ -42519,7 +42507,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Ins
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1681:21-1681:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1692:21-1692:24
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure, (u64), usize>] -/
 @[reducible, rust_trait_impl "core::ops::function::FnMut<types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure, (u64), usize>"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Insts.CoreOpsFunctionFnMutTupleU64Usize : core.ops.function.FnMut types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure
@@ -42529,7 +42517,7 @@ def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure.Ins
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.closure.compute_proposer_indices.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorBeaconStateError.call_once
@@ -42540,7 +42528,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.clos
   ok (types.state.beacon_state.BeaconStateError.ShuffleIndexOutOfBounds cpi)
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::FnOnce::compute_proposer_indices]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_proposer_indices, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_proposer_indices, (core::array::TryFromSliceError), types::state::beacon_state::BeaconStateError>"]
@@ -42553,7 +42541,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.clos
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices]: loop body 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3744:8-3784:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3755:8-3795:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices] -/
 @[rust_loop_body, rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.compute_proposer_indices_loop.body
@@ -42931,7 +42919,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.comp
   else ok (done (core.result.Result.Ok selected))
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices]: loop 0:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3744:8-3784:5
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3755:8-3795:5
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices] -/
 @[rust_loop, rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.compute_proposer_indices_loop
@@ -42947,7 +42935,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.comp
     (selected, random_bytes, i)
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3725:4-3733:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3736:4-3744:45
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::compute_proposer_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.compute_proposer_indices
@@ -42967,7 +42955,7 @@ def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.comp
       get_effective_balance spec total max_effective_balance selected (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}::Fn::call]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:24-1487:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1498:24-1498:31
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices::closure::Fn::call] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_proposer_indices::closure::Fn::call"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeResultU64BeaconStateError.call
@@ -42975,7 +42963,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closur
   types.state.beacon_state.BeaconState.get_effective_balance c tupled_args
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:24-1487:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1498:24-1498:31
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices::closure::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_proposer_indices::closure::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeResultU64BeaconStateError.call_mut
@@ -42986,7 +42974,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closur
   ok (r, state)
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:24-1487:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1498:24-1498:31
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices::closure::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_proposer_indices::closure::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeResultU64BeaconStateError.call_once
@@ -42995,7 +42983,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closur
   ok r
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:24-1487:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1498:24-1498:31
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
@@ -43005,7 +42993,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closur
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:24-1487:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1498:24-1498:31
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
@@ -43016,7 +43004,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closur
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}::Fn]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:24-1487:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1498:24-1498:31
     Name pattern: [core::ops::function::Fn<types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::Fn<types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure, (usize), core::result::Result<u64, types::state::beacon_state::BeaconStateError>>"]
@@ -43027,7 +43015,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closur
 }
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices::FnMut::call_mut]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1476:17-1476:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:17-1487:23
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices::FnMut::call_mut] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_proposer_indices::FnMut::call_mut"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.Insts.CoreOpsFunctionFnMutTupleSlotResultUsizeBeaconStateError.call_mut
@@ -43063,7 +43051,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.Insts.
        ok (r, c)
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices::FnOnce::call_once]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1476:17-1476:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:17-1487:23
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices::FnOnce::call_once] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_proposer_indices::FnOnce::call_once"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.Insts.CoreOpsFunctionFnOnceTupleSlotResultUsizeBeaconStateError.call_once
@@ -43072,7 +43060,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.Insts.
   ok r
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_proposer_indices::FnOnce]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1476:17-1476:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:17-1487:23
     Name pattern: [core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_proposer_indices::closure, (types::core::slot_epoch::Slot), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<types::state::beacon_state::BeaconState::compute_proposer_indices::closure, (types::core::slot_epoch::Slot), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>"]
@@ -43082,7 +43070,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.Insts.
 }
 
 /-- Trait implementation: [types::state::beacon_state::BeaconState::compute_proposer_indices::FnMut]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1476:17-1476:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:17-1487:23
     Name pattern: [core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_proposer_indices::closure, (types::core::slot_epoch::Slot), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnMut<types::state::beacon_state::BeaconState::compute_proposer_indices::closure, (types::core::slot_epoch::Slot), core::result::Result<usize, types::state::beacon_state::BeaconStateError>>"]
@@ -43152,7 +43140,7 @@ def types.core.chain_spec.ChainSpec.proposer_shuffling_decision_slot (self : typ
     types.core.slot_epoch.Slot.saturating_sub (core.convert.IntoFrom types.core.slot_epoch.Slot.Insts.CoreConvertFromU64) s 1#u64
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1413:4-1419:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1424:4-1430:45
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices] -/
 @[rust_fun "types::state::beacon_state::BeaconState::compute_proposer_indices"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices
@@ -43220,7 +43208,7 @@ def types.state.beacon_state.BeaconState.compute_proposer_indices
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (alloc.vec.Vec Std.Usize) types.state.beacon_state.BeaconStateError.Insts.CoreConvertFromArithError residual
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_indices]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1661:4-1665:45
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1672:4-1676:45
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_beacon_proposer_indices"]
@@ -43440,7 +43428,7 @@ def types.state.beacon_state.BeaconState.proposer_lookahead_mut
                                                                          typenum.uint.Unsigned.to_usize.U32_U0
 
 /-- [state_processing::per_epoch_processing::single_pass::process_proposer_lookahead]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 535:4-545:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 538:4-548:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_proposer_lookahead]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_proposer_lookahead"]
@@ -43479,7 +43467,7 @@ def state_processing.per_epoch_processing.single_pass.process_proposer_lookahead
       ok (done (lookahead, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_proposer_lookahead]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 535:4-545:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 538:4-548:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_proposer_lookahead]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_proposer_lookahead"]
@@ -43492,7 +43480,7 @@ def state_processing.per_epoch_processing.single_pass.process_proposer_lookahead
     (iter, lookahead)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_proposer_lookahead]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 518:0-521:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 521:0-524:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_proposer_lookahead]
     Visibility: public -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_proposer_lookahead"]
@@ -43574,11 +43562,11 @@ def state_processing.per_epoch_processing.single_pass.process_proposer_lookahead
     ok (r1, state)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once]:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 496:68-496:80
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 499:68-499:80
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once"]
-def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue.call_once
-  (c : state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1)
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue.call_once
+  (c : state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2)
   (tupled_args : ((alloc.collections.btree.set.BTreeSet Std.Usize alloc.alloc.Global) × types.state.activation_queue.ActivationQueue)) :
   Result types.state.activation_queue.ActivationQueue
   := do
@@ -43586,14 +43574,33 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.
   ok queue
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 496:68-496:80
-    Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#1, ((alloc::collections::btree::set::BTreeSet<usize, alloc::alloc::Global>, types::state::activation_queue::ActivationQueue)), types::state::activation_queue::ActivationQueue>] -/
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 499:68-499:80
+    Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2, ((alloc::collections::btree::set::BTreeSet<usize, alloc::alloc::Global>, types::state::activation_queue::ActivationQueue)), types::state::activation_queue::ActivationQueue>] -/
 @[reducible, rust_trait_impl
-  "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#1, ((alloc::collections::btree::set::BTreeSet<usize, alloc::alloc::Global>, types::state::activation_queue::ActivationQueue)), types::state::activation_queue::ActivationQueue>"]
-def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue : core.ops.function.FnOnce
-  state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1 ((alloc.collections.btree.set.BTreeSet Std.Usize alloc.alloc.Global) × types.state.activation_queue.ActivationQueue)
+  "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2, ((alloc::collections::btree::set::BTreeSet<usize, alloc::alloc::Global>, types::state::activation_queue::ActivationQueue)), types::state::activation_queue::ActivationQueue>"]
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue : core.ops.function.FnOnce
+  state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2 ((alloc.collections.btree.set.BTreeSet Std.Usize alloc.alloc.Global) × types.state.activation_queue.ActivationQueue)
   types.state.activation_queue.ActivationQueue := {
-  call_once := state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue.call_once
+  call_once := state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue.call_once
+}
+
+/-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once]:
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 419:52-419:69
+    Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once] -/
+@[rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once"]
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTupleEpochBool.call_once
+  (c : state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1) (tupled_args : types.core.slot_epoch.Epoch) : Result Bool := do
+  let i ← types.core.eth_spec.EthSpec.slots_per_epoch
+  let e ← types.core.slot_epoch.Slot.epoch c i
+  core.cmp.PartialOrd.ge.trait_default types.core.slot_epoch.Epoch.Insts.CoreCmpPartialOrdEpoch e tupled_args
+
+/-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce]
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 419:52-419:69
+    Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#1, (types::core::slot_epoch::Epoch), bool>] -/
+@[reducible, rust_trait_impl "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#1, (types::core::slot_epoch::Epoch), bool>"]
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTupleEpochBool : core.ops.function.FnOnce
+  state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1 types.core.slot_epoch.Epoch Bool := {
+  call_once := state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTupleEpochBool.call_once
 }
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once]:
@@ -43618,11 +43625,11 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnMut::call_mut] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnMut::call_mut"]
 def
-  state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut
-  (c : state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2)
+  state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut
+  (c : state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3)
   (tupled_args : ((Std.Usize × types.attestation.participation_flags.ParticipationFlags) × types.attestation.participation_flags.ParticipationFlags)) :
   Result ((Std.Usize × types.attestation.participation_flags.ParticipationFlags × types.attestation.participation_flags.ParticipationFlags) ×
-    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2)
+    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3)
   := do
   let ((a, b), b1) := tupled_args
   ok ((a, b, b1), c)
@@ -43632,40 +43639,40 @@ def
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once] -/
 @[rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce::call_once"]
 def
-  state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_once
-  (c : state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2)
+  state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_once
+  (c : state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3)
   (p : ((Std.Usize × types.attestation.participation_flags.ParticipationFlags) × types.attestation.participation_flags.ParticipationFlags)) :
   Result (Std.Usize × types.attestation.participation_flags.ParticipationFlags × types.attestation.participation_flags.ParticipationFlags)
   := do
   let (t, _) ←
-    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut
+    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut
       c p
   ok t
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnOnce]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/itertools-0.14.0/src/lib.rs', lines 326:8-326:12; this code is generated from a macro invocation at: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 247:80-251:5
-    Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>] -/
+    Name pattern: [core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#3, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>] -/
 @[reducible, rust_trait_impl
-  "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>"]
-def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags :
-  core.ops.function.FnOnce state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2 ((Std.Usize × types.attestation.participation_flags.ParticipationFlags) ×
+  "core::ops::function::FnOnce<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#3, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>"]
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags :
+  core.ops.function.FnOnce state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3 ((Std.Usize × types.attestation.participation_flags.ParticipationFlags) ×
   types.attestation.participation_flags.ParticipationFlags) (Std.Usize × types.attestation.participation_flags.ParticipationFlags × types.attestation.participation_flags.ParticipationFlags) := {
   call_once :=
-    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_once
+    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_once
 }
 
 /-- Trait implementation: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::FnMut]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/itertools-0.14.0/src/lib.rs', lines 326:8-326:12; this code is generated from a macro invocation at: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 247:80-251:5
-    Name pattern: [core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>] -/
+    Name pattern: [core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#3, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>] -/
 @[reducible, rust_trait_impl
-  "core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>"]
-def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags :
-  core.ops.function.FnMut state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2 ((Std.Usize × types.attestation.participation_flags.ParticipationFlags) ×
+  "core::ops::function::FnMut<state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#3, (((usize, types::attestation::participation_flags::ParticipationFlags), types::attestation::participation_flags::ParticipationFlags)), (usize, types::attestation::participation_flags::ParticipationFlags, types::attestation::participation_flags::ParticipationFlags)>"]
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags :
+  core.ops.function.FnMut state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3 ((Std.Usize × types.attestation.participation_flags.ParticipationFlags) ×
   types.attestation.participation_flags.ParticipationFlags) (Std.Usize × types.attestation.participation_flags.ParticipationFlags × types.attestation.participation_flags.ParticipationFlags) := {
   FnOnceInst :=
-    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnOnceTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
   call_mut :=
-    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut
+    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags.call_mut
 }
 
 /-- [state_processing::per_epoch_processing::epoch_processing_summary::ParticipationEpochSummary::new]:
@@ -43692,7 +43699,7 @@ def state_processing.per_epoch_processing.epoch_processing_summary.Participation
   ok pes
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]: loop body 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 247:4-515:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 247:4-518:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass"]
@@ -43725,7 +43732,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
   (rewards_ctxt : state_processing.per_epoch_processing.single_pass.RewardsAndPenaltiesContext) (effective_balances_ctxt : state_processing.per_epoch_processing.single_pass.EffectiveBalancesContext)
   (iter : core.iter.adapters.map.Map (core.iter.adapters.zip.Zip (core.iter.adapters.zip.Zip (core.ops.range.Range Std.Usize) (milhouse.any_list.AnyListIter types.attestation.participation_flags.ParticipationFlags
   (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) (milhouse.any_list.AnyListIter types.attestation.participation_flags.ParticipationFlags
-  (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2)
+  (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3)
   (conf : state_processing.per_epoch_processing.single_pass.SinglePassConfig) (next_epoch_cache : state_processing.epoch_cache.PreEpochCache) (earliest_exit_epoch : Option types.core.slot_epoch.Epoch)
   (exit_balance_to_consume : Option Std.U64) (progressive_balances : types.state.progressive_balances_cache.ProgressiveBalancesCache) (exit_cache : types.state.exit_cache.ExitCache)
   (activation_queues : Option ((alloc.collections.btree.set.BTreeSet Std.Usize alloc.alloc.Global) × types.state.activation_queue.ActivationQueue))
@@ -43735,7 +43742,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
   Result (ControlFlow ((core.iter.adapters.map.Map (core.iter.adapters.zip.Zip (core.iter.adapters.zip.Zip (core.ops.range.Range Std.Usize) (milhouse.any_list.AnyListIter
     types.attestation.participation_flags.ParticipationFlags (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) (milhouse.any_list.AnyListIter
     types.attestation.participation_flags.ParticipationFlags (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags))))
-    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2) × state_processing.per_epoch_processing.single_pass.SinglePassConfig × state_processing.epoch_cache.PreEpochCache × (Option
+    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3) × state_processing.per_epoch_processing.single_pass.SinglePassConfig × state_processing.epoch_cache.PreEpochCache × (Option
     types.core.slot_epoch.Epoch) × (Option Std.U64) × types.state.progressive_balances_cache.ProgressiveBalancesCache × types.state.exit_cache.ExitCache × (Option ((alloc.collections.btree.set.BTreeSet Std.Usize
     alloc.alloc.Global) × types.state.activation_queue.ActivationQueue)) × (milhouse.any_list.AnyListIterCow types.validator.validator.Validator (alloc.collections.btree.map.BTreeMap Std.Usize
     types.validator.validator.Validator alloc.alloc.Global)) × (milhouse.any_list.AnyListIterCow Std.U64 (milhouse.update_map.MaxMap (vec_map.VecMap Std.U64))) × (milhouse.any_list.AnyListIterCow Std.U64
@@ -43748,7 +43755,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
       (core.iter.traits.iterator.IteratorRange core.iter.range.StepUsize) (milhouse.any_list.AnyListIter.Insts.CoreIterTraitsIteratorIterator types.attestation.participation_flags.ParticipationFlags
       (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) (milhouse.any_list.AnyListIter.Insts.CoreIterTraitsIteratorIterator
       types.attestation.participation_flags.ParticipationFlags (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags))))
-      state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+      state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
       iter
   match o with
   | none =>
@@ -44220,7 +44227,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
       ok (done (state, conf, next_epoch_cache, earliest_exit_epoch, exit_balance_to_consume, activation_queues, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]: loop 0:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 247:4-515:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 247:4-518:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass"]
@@ -44243,7 +44250,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
   (vec_map.VecMap Std.U64)))
   (iter : core.iter.adapters.map.Map (core.iter.adapters.zip.Zip (core.iter.adapters.zip.Zip (core.ops.range.Range Std.Usize) (milhouse.any_list.AnyListIter types.attestation.participation_flags.ParticipationFlags
   (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) (milhouse.any_list.AnyListIter types.attestation.participation_flags.ParticipationFlags
-  (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2)
+  (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags)))) state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3)
   (back : milhouse.any_list.AnyListMut.U1099511627776 types.validator.validator.Validator (alloc.collections.btree.map.BTreeMap Std.Usize types.validator.validator.Validator alloc.alloc.Global) →
   milhouse.any_list.AnyListMut.U1099511627776 types.validator.validator.Validator (alloc.collections.btree.map.BTreeMap Std.Usize types.validator.validator.Validator alloc.alloc.Global))
   (back1 : milhouse.any_list.AnyListMut.U1099511627776 Std.U64 (milhouse.update_map.MaxMap (vec_map.VecMap Std.U64)) → milhouse.any_list.AnyListMut.U1099511627776 Std.U64 (milhouse.update_map.MaxMap (vec_map.VecMap
@@ -44303,7 +44310,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
     (iter, new_balance_deposits)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]: loop body 2:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 399:8-515:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 399:8-518:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass"]
@@ -44311,12 +44318,12 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
   (spec : types.core.chain_spec.ChainSpec) (fork_name : types.fork.fork_name.ForkName) (iter : alloc.vec.into_iter.IntoIter types.deposit.pending_deposit.PendingDeposit) (state : types.state.beacon_state.BeaconState)
   (added_validators : alloc.vec.Vec ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) × Std.Usize)) :
   Result (ControlFlow ((alloc.vec.into_iter.IntoIter types.deposit.pending_deposit.PendingDeposit) × types.state.beacon_state.BeaconState × (alloc.vec.Vec ((bls.generic_public_key_bytes.GenericPublicKeyBytes
-    blst.min_pk.PublicKey) × Std.Usize))) (types.state.beacon_state.BeaconState × (alloc.vec.Vec ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) × Std.Usize)) × (Option
-    (core.result.Result state_processing.per_epoch_processing.single_pass.SinglePassEpochResult state_processing.per_epoch_processing.errors.EpochProcessingError))))
+    blst.min_pk.PublicKey) × Std.Usize))) (types.state.beacon_state.BeaconState × types.core.chain_spec.ChainSpec × (alloc.vec.Vec ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) ×
+    Std.Usize)) × (Option (core.result.Result state_processing.per_epoch_processing.single_pass.SinglePassEpochResult state_processing.per_epoch_processing.errors.EpochProcessingError))))
   := do
   let (o, iter1) ← alloc.vec.into_iter.IteratorIntoIter.next iter
   match o with
-  | none => ok (done (state, added_validators, none))
+  | none => ok (done (state, spec, added_validators, none))
   | some deposit =>
     let (r, state1) ← types.state.beacon_state.BeaconState.get_validator_index state deposit.pubkey
     let cf ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r
@@ -44332,7 +44339,37 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
           let o2 ← core.option.Option.map state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure.Insts.CoreOpsFunctionFnOnceTupleU8Bool o1 spec
           let b1 ← lift (core.option.Option.unwrap_or o2 false)
           if b1
-          then ok (cont (iter1, state1, added_validators))
+          then
+            let b2 ← core.option.Option.is_some_and state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTupleEpochBool spec.heze_fork_epoch deposit.slot
+            if b2
+            then ok (cont (iter1, state1, added_validators))
+            else
+              let r1 ←
+                state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature
+                  { pubkey := deposit.pubkey, withdrawal_credentials := deposit.withdrawal_credentials, amount := deposit.amount, signature := deposit.signature } spec
+              let b3 ← core.result.Result.is_ok r1
+              let (state2, added_validators1, iter2, ret) ←
+                if b3
+                then
+                  do
+                  let (r2, state3) ← types.state.beacon_state.BeaconState.add_validator_to_registry state1 deposit.pubkey deposit.withdrawal_credentials deposit.amount spec
+                  let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r2
+                  let (added_validators2, ret1) ←
+                    match cf1 with
+                    | core.ops.control_flow.ControlFlow.Continue val1 => do
+                                                                         let added_validators3 ← alloc.vec.Vec.push added_validators (deposit.pubkey, val1)
+                                                                         ok (added_validators3, none)
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      do
+                      let r3 ←
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.SinglePassEpochResult
+                          state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                      ok (added_validators, some r3)
+                  ok (state3, added_validators2, iter1, ret1)
+                else ok (state1, added_validators, iter1, none)
+              match ret with
+              | none => ok (cont (iter2, state2, added_validators1))
+              | some _ => ok (done (state2, spec, added_validators1, ret))
           else
             let r1 ←
               state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature
@@ -44359,7 +44396,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
               else ok (state1, added_validators, iter1, none)
             match ret with
             | none => ok (cont (iter2, state2, added_validators1))
-            | some _ => ok (done (state2, added_validators1, ret))
+            | some _ => ok (done (state2, spec, added_validators1, ret))
         else
           let r1 ←
             state_processing.per_block_processing.verify_deposit.is_valid_deposit_signature
@@ -44386,7 +44423,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
             else ok (state1, added_validators, iter1, none)
           match ret with
           | none => ok (cont (iter2, state2, added_validators1))
-          | some _ => ok (done (state2, added_validators1, ret))
+          | some _ => ok (done (state2, spec, added_validators1, ret))
       | some validator_index =>
         let (r1, get_balance_mut_back) ← types.state.beacon_state.BeaconState.get_balance_mut state1 validator_index
         let (cf1, branch_back) ← core.result.Try.branch.branch_at_mut r1
@@ -44404,37 +44441,37 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
                 state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
             let r4 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
             let state2 := get_balance_mut_back r4
-            ok (done (state2, added_validators, some r3))
+            ok (done (state2, spec, added_validators, some r3))
         | core.ops.control_flow.ControlFlow.Break residual =>
           let r2 ←
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.SinglePassEpochResult
               state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
           let r3 := branch_back cf1
           let state2 := get_balance_mut_back r3
-          ok (done (state2, added_validators, some r2))
+          ok (done (state2, spec, added_validators, some r2))
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r1 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.single_pass.SinglePassEpochResult
           state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
-      ok (done (state1, added_validators, some r1))
+      ok (done (state1, spec, added_validators, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]: loop 2:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 399:8-515:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 399:8-518:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass"]
 def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop2
   (iter : alloc.vec.into_iter.IntoIter types.deposit.pending_deposit.PendingDeposit) (state : types.state.beacon_state.BeaconState) (spec : types.core.chain_spec.ChainSpec) (fork_name : types.fork.fork_name.ForkName)
   (added_validators : alloc.vec.Vec ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) × Std.Usize)) :
-  Result (types.state.beacon_state.BeaconState × (alloc.vec.Vec ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) × Std.Usize)) × (Option (core.result.Result
-    state_processing.per_epoch_processing.single_pass.SinglePassEpochResult state_processing.per_epoch_processing.errors.EpochProcessingError)))
+  Result (types.state.beacon_state.BeaconState × types.core.chain_spec.ChainSpec × (alloc.vec.Vec ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) × Std.Usize)) × (Option
+    (core.result.Result state_processing.per_epoch_processing.single_pass.SinglePassEpochResult state_processing.per_epoch_processing.errors.EpochProcessingError)))
   := do
   loop
     (fun (iter1, state1, added_validators1) => state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop2.body spec fork_name iter1 state1 added_validators1)
     (iter, state, added_validators)
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]: loop body 3:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 445:12-515:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 448:12-518:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]
     Visibility: public -/
 @[rust_loop_body, rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass"]
@@ -44522,7 +44559,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_
       ok (done (state, next_epoch_cache, some r1))
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]: loop 3:
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 445:12-515:1
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 448:12-518:1
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass]
     Visibility: public -/
 @[rust_loop, rust_fun "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass"]
@@ -44707,7 +44744,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                           types.attestation.participation_flags.ParticipationFlags (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags))))
                                           (milhouse.any_list.AnyListIter.Insts.CoreIterTraitsIteratorIterator types.attestation.participation_flags.ParticipationFlags (milhouse.update_map.MaxMap (vec_map.VecMap
                                           types.attestation.participation_flags.ParticipationFlags))))
-                                          state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+                                          state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
                                           iter1 ()
                                       let (state9, conf2, next_epoch_cache, earliest_exit_epoch1, exit_balance_to_consume1, activation_queues1, ret2) ←
                                         state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop0 mutable_validator_fields_back previous_epoch_participation current_epoch_participation
@@ -44825,7 +44862,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                     let state14 ← types.state.beacon_state.BeaconState.set_total_active_balance state12 val next_epoch_total_active_balance spec
                                                     let next_epoch_activation_queue ←
                                                       core.option.Option.map_or_else types.state.activation_queue.ActivationQueue.default.as_FnOnce
-                                                        state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
+                                                        state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
                                                         activation_queues1 (types.state.activation_queue.ActivationQueue.Insts.CoreDefaultDefault.default) ()
                                                     let r18 ← state_processing.epoch_cache.PreEpochCache.into_epoch_cache next_epoch_cache1 next_epoch_activation_queue spec
                                                     let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
@@ -44924,7 +44961,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                   | core.result.Result.Ok _ =>
                                                     let iter4 ← alloc.vec.IntoIteratorVec.into_iter ctxt.new_validator_deposits
                                                     let state12 := deposit_balance_to_consume_mut_back (core.result.Result.Ok ctxt.deposit_balance_to_consume)
-                                                    let (state13, added_validators, ret4) ←
+                                                    let (state13, spec1, added_validators, ret4) ←
                                                       state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop2 iter4 state12 spec fork_name (alloc.vec.Vec.new
                                                         ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) × Std.Usize))
                                                     match ret4 with
@@ -44939,7 +44976,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                           let iter5 ← core.slice.Slice.iter s
                                                           let (state14, next_epoch_cache1, ret5) ←
                                                             state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop3 mutable_validator_fields_back1 u4 current_epoch_participation1 u5 ec ec1
-                                                              iter5 spec current_epoch val finalized_checkpoint val1 val2 val3 fork_name next_epoch_cache val8 validators1 balances1 current_epoch_participation1
+                                                              iter5 spec1 current_epoch val finalized_checkpoint val1 val2 val3 fork_name next_epoch_cache val8 validators1 balances1 current_epoch_participation1
                                                               progressive_balances1
                                                           let ret6 ← match ret5 with
                                                                        | none => ok none
@@ -44960,7 +44997,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                     state_processing.per_epoch_processing.single_pass.process_pending_consolidations state14 validators_in_consolidations next_epoch_cache1 val8
                                                                       conf2.effective_balance_updates
                                                                       { current_epoch, next_epoch := val, finalized_checkpoint, is_in_inactivity_leak := val1, total_active_balance := val2, churn_limit := val3, fork_name
-                                                                      } spec
+                                                                      } spec1
                                                                   let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
                                                                   let ret9 ←
                                                                     match cf18 with
@@ -44993,7 +45030,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                           total_active_balance := val2,
                                                                           churn_limit := val3,
                                                                           fork_name
-                                                                        } spec
+                                                                        } spec1
                                                                     let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
                                                                     let ret10 ←
                                                                       match cf18 with
@@ -45014,12 +45051,12 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                   then
                                                                     do
                                                                     let next_epoch_total_active_balance ← state_processing.epoch_cache.PreEpochCache.get_total_active_balance next_epoch_cache2
-                                                                    let state18 ← types.state.beacon_state.BeaconState.set_total_active_balance state16 val next_epoch_total_active_balance spec
+                                                                    let state18 ← types.state.beacon_state.BeaconState.set_total_active_balance state16 val next_epoch_total_active_balance spec1
                                                                     let next_epoch_activation_queue ←
                                                                       core.option.Option.map_or_else types.state.activation_queue.ActivationQueue.default.as_FnOnce
-                                                                        state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
+                                                                        state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
                                                                         activation_queues1 (types.state.activation_queue.ActivationQueue.Insts.CoreDefaultDefault.default) ()
-                                                                    let r23 ← state_processing.epoch_cache.PreEpochCache.into_epoch_cache next_epoch_cache2 next_epoch_activation_queue spec
+                                                                    let r23 ← state_processing.epoch_cache.PreEpochCache.into_epoch_cache next_epoch_cache2 next_epoch_activation_queue spec1
                                                                     let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
                                                                     match cf18 with
                                                                     | core.ops.control_flow.ControlFlow.Continue val11 =>
@@ -45041,7 +45078,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                       let b3 ← types.fork.fork_name.ForkName.fulu_enabled fork_name
                                                                       if b3
                                                                       then
-                                                                        let (r23, state19) ← state_processing.per_epoch_processing.single_pass.process_proposer_lookahead state17 spec
+                                                                        let (r23, state19) ← state_processing.per_epoch_processing.single_pass.process_proposer_lookahead state17 spec1
                                                                         let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
                                                                         let ret12 ←
                                                                           match cf18 with
@@ -45064,7 +45101,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                         if b2
                                                                         then
                                                                           do
-                                                                          let (r23, state20) ← state_processing.per_epoch_processing.single_pass.process_ptc_window state18 spec
+                                                                          let (r23, state20) ← state_processing.per_epoch_processing.single_pass.process_ptc_window state18 spec1
                                                                           let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
                                                                           let ret13 ←
                                                                             match cf18 with
@@ -45105,7 +45142,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                 state_processing.per_epoch_processing.single_pass.process_pending_consolidations state13 validators_in_consolidations next_epoch_cache val8
                                                                   conf2.effective_balance_updates
                                                                   { current_epoch, next_epoch := val, finalized_checkpoint, is_in_inactivity_leak := val1, total_active_balance := val2, churn_limit := val3, fork_name }
-                                                                  spec
+                                                                  spec1
                                                               let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r22
                                                               let ret6 ←
                                                                 match cf18 with
@@ -45131,7 +45168,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                 let (r22, state16) ←
                                                                   state_processing.per_epoch_processing.single_pass.process_builder_pending_payments state14
                                                                     { current_epoch, next_epoch := val, finalized_checkpoint, is_in_inactivity_leak := val1, total_active_balance := val2, churn_limit := val3, fork_name }
-                                                                    spec
+                                                                    spec1
                                                                 let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r22
                                                                 let ret7 ←
                                                                   match cf18 with
@@ -45152,12 +45189,12 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                               then
                                                                 do
                                                                 let next_epoch_total_active_balance ← state_processing.epoch_cache.PreEpochCache.get_total_active_balance next_epoch_cache1
-                                                                let state17 ← types.state.beacon_state.BeaconState.set_total_active_balance state15 val next_epoch_total_active_balance spec
+                                                                let state17 ← types.state.beacon_state.BeaconState.set_total_active_balance state15 val next_epoch_total_active_balance spec1
                                                                 let next_epoch_activation_queue ←
                                                                   core.option.Option.map_or_else types.state.activation_queue.ActivationQueue.default.as_FnOnce
-                                                                    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
+                                                                    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
                                                                     activation_queues1 (types.state.activation_queue.ActivationQueue.Insts.CoreDefaultDefault.default) ()
-                                                                let r22 ← state_processing.epoch_cache.PreEpochCache.into_epoch_cache next_epoch_cache1 next_epoch_activation_queue spec
+                                                                let r22 ← state_processing.epoch_cache.PreEpochCache.into_epoch_cache next_epoch_cache1 next_epoch_activation_queue spec1
                                                                 let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r22
                                                                 match cf18 with
                                                                 | core.ops.control_flow.ControlFlow.Continue val11 =>
@@ -45179,7 +45216,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                   let b3 ← types.fork.fork_name.ForkName.fulu_enabled fork_name
                                                                   if b3
                                                                   then
-                                                                    let (r22, state18) ← state_processing.per_epoch_processing.single_pass.process_proposer_lookahead state16 spec
+                                                                    let (r22, state18) ← state_processing.per_epoch_processing.single_pass.process_proposer_lookahead state16 spec1
                                                                     let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r22
                                                                     let ret9 ←
                                                                       match cf18 with
@@ -45201,7 +45238,7 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass
                                                                     if b2
                                                                     then
                                                                       do
-                                                                      let (r22, state19) ← state_processing.per_epoch_processing.single_pass.process_ptc_window state17 spec
+                                                                      let (r22, state19) ← state_processing.per_epoch_processing.single_pass.process_ptc_window state17 spec1
                                                                       let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r22
                                                                       let ret10 ←
                                                                         match cf18 with
@@ -45363,7 +45400,7 @@ def state_processing.per_epoch_processing.single_pass.SinglePassConfig.Insts.Cor
   state_processing.per_epoch_processing.single_pass.SinglePassConfig.enable_all
 
 /-- [types::state::beacon_state::BeaconState::set_randao_mix]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1996:4-1996:96
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2007:4-2007:96
     Name pattern: [types::state::beacon_state::BeaconState::set_randao_mix]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::set_randao_mix"]
@@ -45476,10 +45513,18 @@ def state_processing.per_epoch_processing.resets.process_eth1_data_reset
       let b ← types.core.slot_epoch.Slot.Insts.CoreCmpPartialEqU64.eq val1 0#u64
       if b
       then
-        let u ← milhouse.list.List.empty.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))
-        let (_, eth1_data_votes_mut_back) ← types.state.beacon_state.BeaconState.eth1_data_votes_mut state
-        let state1 := eth1_data_votes_mut_back u
-        ok (core.result.Result.Ok (), state1)
+        let val2 ← milhouse.list.List.empty.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))
+        let (r2, eth1_data_votes_mut_back) ← types.state.beacon_state.BeaconState.eth1_data_votes_mut state
+        let (cf2, branch_back) ← core.result.Try.branch.branch_at_mut r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ => let r3 := branch_back (core.ops.control_flow.ControlFlow.Continue val2)
+                                                          let state1 := eth1_data_votes_mut_back r3
+                                                          ok (core.result.Result.Ok (), state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+          let r4 := branch_back cf2
+          let state1 := eth1_data_votes_mut_back r4
+          ok (r3, state1)
       else ok (core.result.Result.Ok (), state)
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r2 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual Unit state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromArithError residual
@@ -45717,7 +45762,7 @@ def types.state.beacon_state.BeaconState.block_roots_mut
                                                        ok (inner.block_roots, back)
 
 /-- [types::state::beacon_state::BeaconState::historical_batch]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1124:4-1124:86
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1135:4-1135:86
     Name pattern: [types::state::beacon_state::BeaconState::historical_batch]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::historical_batch"]
@@ -46033,182 +46078,354 @@ def state_processing.per_epoch_processing.altair.process_epoch
                     let cf9 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r9
                     match cf9 with
                     | core.ops.control_flow.ControlFlow.Continue val3 =>
-                      let (r10, state9) ← state_processing.per_epoch_processing.resets.process_eth1_data_reset state8
-                      let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
-                      match cf10 with
-                      | core.ops.control_flow.ControlFlow.Continue _ =>
-                        let (r11, state10) ← state_processing.per_epoch_processing.resets.process_slashings_reset state9
-                        let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
-                        match cf11 with
+                      let fn ← types.state.beacon_state.BeaconState.fork_name_unchecked state8
+                      let b ← types.fork.fork_name.ForkName.heze_enabled fn
+                      if b
+                      then
+                        let (r10, state9) ← state_processing.per_epoch_processing.resets.process_slashings_reset state8
+                        let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
+                        match cf10 with
                         | core.ops.control_flow.ControlFlow.Continue _ =>
-                          let (r12, state11) ← state_processing.per_epoch_processing.resets.process_randao_mixes_reset state10
-                          let cf12 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r12
-                          match cf12 with
+                          let (r11, state10) ← state_processing.per_epoch_processing.resets.process_randao_mixes_reset state9
+                          let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
+                          match cf11 with
                           | core.ops.control_flow.ControlFlow.Continue _ =>
-                            let r13 ← types.state.beacon_state.BeaconState.historical_summaries state11
-                            let b ← core.result.Result.is_ok r13
-                            if b
+                            let r12 ← types.state.beacon_state.BeaconState.historical_summaries state10
+                            let b1 ← core.result.Result.is_ok r12
+                            if b1
                             then
-                              let (r14, state12) ← state_processing.per_epoch_processing.capella.historical_summaries_update.process_historical_summaries_update state11
-                              let cf13 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
-                              match cf13 with
+                              let (r13, state11) ← state_processing.per_epoch_processing.capella.historical_summaries_update.process_historical_summaries_update state10
+                              let cf12 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r13
+                              match cf12 with
                               | core.ops.control_flow.ControlFlow.Continue _ =>
-                                let (r15, state13) ← state_processing.per_epoch_processing.altair.participation_flag_updates.process_participation_flag_updates state12
-                                let cf14 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r15
-                                match cf14 with
+                                let (r14, state12) ← state_processing.per_epoch_processing.altair.participation_flag_updates.process_participation_flag_updates state11
+                                let cf13 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
+                                match cf13 with
                                 | core.ops.control_flow.ControlFlow.Continue _ =>
-                                  let (r16, state14) ← state_processing.per_epoch_processing.altair.sync_committee_updates.process_sync_committee_updates state13 spec
-                                  let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r16
-                                  match cf15 with
+                                  let (r15, state13) ← state_processing.per_epoch_processing.altair.sync_committee_updates.process_sync_committee_updates state12 spec
+                                  let cf14 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r15
+                                  match cf14 with
                                   | core.ops.control_flow.ControlFlow.Continue _ =>
-                                    let (r17, state15) ← types.state.beacon_state.BeaconState.advance_caches state14
-                                    let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
-                                    match cf16 with
+                                    let (r16, state14) ← types.state.beacon_state.BeaconState.advance_caches state13
+                                    let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r16
+                                    match cf15 with
                                     | core.ops.control_flow.ControlFlow.Continue _ =>
                                       match val3.lookahead_committee_cache with
                                       | none =>
-                                        let (r18, state16) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state15 spec
-                                        let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
-                                        match cf17 with
+                                        let (r17, state15) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state14 spec
+                                        let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
+                                        match cf16 with
                                         | core.ops.control_flow.ControlFlow.Continue _ =>
                                           let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
                                           ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
-                                            sync_committee), state16)
+                                            sync_committee), state15)
                                         | core.ops.control_flow.ControlFlow.Break residual =>
-                                          let r19 ←
+                                          let r18 ←
                                             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                               (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                          ok (r19, state16)
+                                          ok (r18, state15)
                                       | some cache =>
-                                        let (r18, state16) ← types.state.beacon_state.BeaconState.set_committee_cache state15 types.core.relative_epoch.RelativeEpoch.Next cache
-                                        let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
-                                        match cf17 with
+                                        let (r17, state15) ← types.state.beacon_state.BeaconState.set_committee_cache state14 types.core.relative_epoch.RelativeEpoch.Next cache
+                                        let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
+                                        match cf16 with
                                         | core.ops.control_flow.ControlFlow.Continue _ =>
-                                          let (r19, state17) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state16 spec
-                                          let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r19
-                                          match cf18 with
+                                          let (r18, state16) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state15 spec
+                                          let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
+                                          match cf17 with
                                           | core.ops.control_flow.ControlFlow.Continue _ =>
                                             let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
                                             ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
-                                              sync_committee), state17)
+                                              sync_committee), state16)
                                           | core.ops.control_flow.ControlFlow.Break residual =>
-                                            let r20 ←
+                                            let r19 ←
                                               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                                 (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                            ok (r20, state17)
+                                            ok (r19, state16)
                                         | core.ops.control_flow.ControlFlow.Break residual =>
-                                          let r19 ←
+                                          let r18 ←
                                             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                               state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                                          ok (r19, state16)
+                                          ok (r18, state15)
                                     | core.ops.control_flow.ControlFlow.Break residual =>
-                                      let r18 ←
+                                      let r17 ←
                                         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                           state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                                      ok (r18, state15)
+                                      ok (r17, state14)
                                   | core.ops.control_flow.ControlFlow.Break residual =>
-                                    let r17 ←
+                                    let r16 ←
                                       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                         (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                    ok (r17, state14)
+                                    ok (r16, state13)
                                 | core.ops.control_flow.ControlFlow.Break residual =>
-                                  let r16 ←
+                                  let r15 ←
                                     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
                                       state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                  ok (r16, state13)
+                                  ok (r15, state12)
                               | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r15 ←
+                                let r14 ←
                                   core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
                                     state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                ok (r15, state12)
+                                ok (r14, state11)
                             else
-                              let (r14, state12) ← state_processing.per_epoch_processing.historical_roots_update.process_historical_roots_update state11
-                              let cf13 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
-                              match cf13 with
+                              let (r13, state11) ← state_processing.per_epoch_processing.historical_roots_update.process_historical_roots_update state10
+                              let cf12 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r13
+                              match cf12 with
                               | core.ops.control_flow.ControlFlow.Continue _ =>
-                                let (r15, state13) ← state_processing.per_epoch_processing.altair.participation_flag_updates.process_participation_flag_updates state12
-                                let cf14 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r15
-                                match cf14 with
+                                let (r14, state12) ← state_processing.per_epoch_processing.altair.participation_flag_updates.process_participation_flag_updates state11
+                                let cf13 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
+                                match cf13 with
                                 | core.ops.control_flow.ControlFlow.Continue _ =>
-                                  let (r16, state14) ← state_processing.per_epoch_processing.altair.sync_committee_updates.process_sync_committee_updates state13 spec
-                                  let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r16
-                                  match cf15 with
+                                  let (r15, state13) ← state_processing.per_epoch_processing.altair.sync_committee_updates.process_sync_committee_updates state12 spec
+                                  let cf14 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r15
+                                  match cf14 with
                                   | core.ops.control_flow.ControlFlow.Continue _ =>
-                                    let (r17, state15) ← types.state.beacon_state.BeaconState.advance_caches state14
-                                    let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
-                                    match cf16 with
+                                    let (r16, state14) ← types.state.beacon_state.BeaconState.advance_caches state13
+                                    let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r16
+                                    match cf15 with
                                     | core.ops.control_flow.ControlFlow.Continue _ =>
                                       match val3.lookahead_committee_cache with
                                       | none =>
-                                        let (r18, state16) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state15 spec
-                                        let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
-                                        match cf17 with
+                                        let (r17, state15) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state14 spec
+                                        let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
+                                        match cf16 with
                                         | core.ops.control_flow.ControlFlow.Continue _ =>
                                           let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
                                           ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
-                                            sync_committee), state16)
+                                            sync_committee), state15)
                                         | core.ops.control_flow.ControlFlow.Break residual =>
-                                          let r19 ←
+                                          let r18 ←
                                             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                               (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                          ok (r19, state16)
+                                          ok (r18, state15)
                                       | some cache =>
-                                        let (r18, state16) ← types.state.beacon_state.BeaconState.set_committee_cache state15 types.core.relative_epoch.RelativeEpoch.Next cache
-                                        let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
-                                        match cf17 with
+                                        let (r17, state15) ← types.state.beacon_state.BeaconState.set_committee_cache state14 types.core.relative_epoch.RelativeEpoch.Next cache
+                                        let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
+                                        match cf16 with
                                         | core.ops.control_flow.ControlFlow.Continue _ =>
-                                          let (r19, state17) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state16 spec
-                                          let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r19
-                                          match cf18 with
+                                          let (r18, state16) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state15 spec
+                                          let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
+                                          match cf17 with
                                           | core.ops.control_flow.ControlFlow.Continue _ =>
                                             let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
                                             ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
-                                              sync_committee), state17)
+                                              sync_committee), state16)
                                           | core.ops.control_flow.ControlFlow.Break residual =>
-                                            let r20 ←
+                                            let r19 ←
                                               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                                 (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                            ok (r20, state17)
+                                            ok (r19, state16)
                                         | core.ops.control_flow.ControlFlow.Break residual =>
-                                          let r19 ←
+                                          let r18 ←
                                             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                               state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                                          ok (r19, state16)
+                                          ok (r18, state15)
                                     | core.ops.control_flow.ControlFlow.Break residual =>
-                                      let r18 ←
+                                      let r17 ←
                                         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                           state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
-                                      ok (r18, state15)
+                                      ok (r17, state14)
                                   | core.ops.control_flow.ControlFlow.Break residual =>
-                                    let r17 ←
+                                    let r16 ←
                                       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
                                         (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                    ok (r17, state14)
+                                    ok (r16, state13)
                                 | core.ops.control_flow.ControlFlow.Break residual =>
-                                  let r16 ←
+                                  let r15 ←
                                     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
                                       state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                  ok (r16, state13)
+                                  ok (r15, state12)
                               | core.ops.control_flow.ControlFlow.Break residual =>
-                                let r15 ←
+                                let r14 ←
                                   core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
                                     state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                                ok (r15, state12)
+                                ok (r14, state11)
                           | core.ops.control_flow.ControlFlow.Break residual =>
-                            let r13 ←
+                            let r12 ←
                               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
                                 state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                            ok (r13, state11)
+                            ok (r12, state10)
                         | core.ops.control_flow.ControlFlow.Break residual =>
-                          let r12 ←
+                          let r11 ←
                             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
                               state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                          ok (r12, state10)
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r11 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
-                            state_processing.per_epoch_processing.errors.EpochProcessingError) residual
-                        ok (r11, state9)
+                          ok (r11, state9)
+                      else
+                        let (r10, state9) ← state_processing.per_epoch_processing.resets.process_eth1_data_reset state8
+                        let cf10 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r10
+                        match cf10 with
+                        | core.ops.control_flow.ControlFlow.Continue _ =>
+                          let (r11, state10) ← state_processing.per_epoch_processing.resets.process_slashings_reset state9
+                          let cf11 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r11
+                          match cf11 with
+                          | core.ops.control_flow.ControlFlow.Continue _ =>
+                            let (r12, state11) ← state_processing.per_epoch_processing.resets.process_randao_mixes_reset state10
+                            let cf12 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r12
+                            match cf12 with
+                            | core.ops.control_flow.ControlFlow.Continue _ =>
+                              let r13 ← types.state.beacon_state.BeaconState.historical_summaries state11
+                              let b1 ← core.result.Result.is_ok r13
+                              if b1
+                              then
+                                let (r14, state12) ← state_processing.per_epoch_processing.capella.historical_summaries_update.process_historical_summaries_update state11
+                                let cf13 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
+                                match cf13 with
+                                | core.ops.control_flow.ControlFlow.Continue _ =>
+                                  let (r15, state13) ← state_processing.per_epoch_processing.altair.participation_flag_updates.process_participation_flag_updates state12
+                                  let cf14 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r15
+                                  match cf14 with
+                                  | core.ops.control_flow.ControlFlow.Continue _ =>
+                                    let (r16, state14) ← state_processing.per_epoch_processing.altair.sync_committee_updates.process_sync_committee_updates state13 spec
+                                    let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r16
+                                    match cf15 with
+                                    | core.ops.control_flow.ControlFlow.Continue _ =>
+                                      let (r17, state15) ← types.state.beacon_state.BeaconState.advance_caches state14
+                                      let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
+                                      match cf16 with
+                                      | core.ops.control_flow.ControlFlow.Continue _ =>
+                                        match val3.lookahead_committee_cache with
+                                        | none =>
+                                          let (r18, state16) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state15 spec
+                                          let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
+                                          match cf17 with
+                                          | core.ops.control_flow.ControlFlow.Continue _ =>
+                                            let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
+                                            ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
+                                              sync_committee), state16)
+                                          | core.ops.control_flow.ControlFlow.Break residual =>
+                                            let r19 ←
+                                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                                (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                            ok (r19, state16)
+                                        | some cache =>
+                                          let (r18, state16) ← types.state.beacon_state.BeaconState.set_committee_cache state15 types.core.relative_epoch.RelativeEpoch.Next cache
+                                          let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
+                                          match cf17 with
+                                          | core.ops.control_flow.ControlFlow.Continue _ =>
+                                            let (r19, state17) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state16 spec
+                                            let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r19
+                                            match cf18 with
+                                            | core.ops.control_flow.ControlFlow.Continue _ =>
+                                              let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
+                                              ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
+                                                sync_committee), state17)
+                                            | core.ops.control_flow.ControlFlow.Break residual =>
+                                              let r20 ←
+                                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                                  (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                              ok (r20, state17)
+                                          | core.ops.control_flow.ControlFlow.Break residual =>
+                                            let r19 ←
+                                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                                state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                                            ok (r19, state16)
+                                      | core.ops.control_flow.ControlFlow.Break residual =>
+                                        let r18 ←
+                                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                            state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                                        ok (r18, state15)
+                                    | core.ops.control_flow.ControlFlow.Break residual =>
+                                      let r17 ←
+                                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                          (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                      ok (r17, state14)
+                                  | core.ops.control_flow.ControlFlow.Break residual =>
+                                    let r16 ←
+                                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                        (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                    ok (r16, state13)
+                                | core.ops.control_flow.ControlFlow.Break residual =>
+                                  let r15 ←
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
+                                      state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                  ok (r15, state12)
+                              else
+                                let (r14, state12) ← state_processing.per_epoch_processing.historical_roots_update.process_historical_roots_update state11
+                                let cf13 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r14
+                                match cf13 with
+                                | core.ops.control_flow.ControlFlow.Continue _ =>
+                                  let (r15, state13) ← state_processing.per_epoch_processing.altair.participation_flag_updates.process_participation_flag_updates state12
+                                  let cf14 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r15
+                                  match cf14 with
+                                  | core.ops.control_flow.ControlFlow.Continue _ =>
+                                    let (r16, state14) ← state_processing.per_epoch_processing.altair.sync_committee_updates.process_sync_committee_updates state13 spec
+                                    let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r16
+                                    match cf15 with
+                                    | core.ops.control_flow.ControlFlow.Continue _ =>
+                                      let (r17, state15) ← types.state.beacon_state.BeaconState.advance_caches state14
+                                      let cf16 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r17
+                                      match cf16 with
+                                      | core.ops.control_flow.ControlFlow.Continue _ =>
+                                        match val3.lookahead_committee_cache with
+                                        | none =>
+                                          let (r18, state16) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state15 spec
+                                          let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
+                                          match cf17 with
+                                          | core.ops.control_flow.ControlFlow.Continue _ =>
+                                            let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
+                                            ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
+                                              sync_committee), state16)
+                                          | core.ops.control_flow.ControlFlow.Break residual =>
+                                            let r19 ←
+                                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                                (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                            ok (r19, state16)
+                                        | some cache =>
+                                          let (r18, state16) ← types.state.beacon_state.BeaconState.set_committee_cache state15 types.core.relative_epoch.RelativeEpoch.Next cache
+                                          let cf17 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
+                                          match cf17 with
+                                          | core.ops.control_flow.ControlFlow.Continue _ =>
+                                            let (r19, state17) ← state_processing.common.update_progressive_balances_cache.update_progressive_balances_on_epoch_transition state16 spec
+                                            let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r19
+                                            match cf18 with
+                                            | core.ops.control_flow.ControlFlow.Continue _ =>
+                                              let pes ← core.convert.IntoFrom.into (Box.Insts.CoreConvertFrom state_processing.per_epoch_processing.epoch_processing_summary.ParticipationEpochSummary) val3.summary
+                                              ok (core.result.Result.Ok (state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary.Altair current_epoch_progressive_balances val2 pes
+                                                sync_committee), state17)
+                                            | core.ops.control_flow.ControlFlow.Break residual =>
+                                              let r20 ←
+                                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                                  (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                              ok (r20, state17)
+                                          | core.ops.control_flow.ControlFlow.Break residual =>
+                                            let r19 ←
+                                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                                state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                                            ok (r19, state16)
+                                      | core.ops.control_flow.ControlFlow.Break residual =>
+                                        let r18 ←
+                                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                            state_processing.per_epoch_processing.errors.EpochProcessingError.Insts.CoreConvertFromBeaconStateError residual
+                                        ok (r18, state15)
+                                    | core.ops.control_flow.ControlFlow.Break residual =>
+                                      let r17 ←
+                                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                          (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                      ok (r17, state14)
+                                  | core.ops.control_flow.ControlFlow.Break residual =>
+                                    let r16 ←
+                                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary
+                                        (core.convert.FromSame state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                    ok (r16, state13)
+                                | core.ops.control_flow.ControlFlow.Break residual =>
+                                  let r15 ←
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
+                                      state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                                  ok (r15, state12)
+                            | core.ops.control_flow.ControlFlow.Break residual =>
+                              let r13 ←
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
+                                  state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                              ok (r13, state11)
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            let r12 ←
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
+                                state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                            ok (r12, state10)
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          let r11 ←
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
+                              state_processing.per_epoch_processing.errors.EpochProcessingError) residual
+                          ok (r11, state9)
                     | core.ops.control_flow.ControlFlow.Break residual =>
                       let r10 ←
                         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual state_processing.per_epoch_processing.epoch_processing_summary.EpochProcessingSummary (core.convert.FromSame
@@ -46373,7 +46590,7 @@ def Error.From_ssz_bitfield_Error : core.convert.From state_processing.per_slot_
 }
 
 /-- [types::state::beacon_state::BeaconState::build_all_committee_caches]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2773:4-2773:98
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2784:4-2784:98
     Name pattern: [types::state::beacon_state::BeaconState::build_all_committee_caches]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::build_all_committee_caches"]
@@ -46402,7 +46619,7 @@ def types.state.beacon_state.BeaconState.build_all_committee_caches
     ok (r1, self1)
 
 /-- [types::state::beacon_state::BeaconState::build_caches]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2762:4-2762:84
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2773:4-2773:84
     Name pattern: [types::state::beacon_state::BeaconState::build_caches]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::build_caches"]
@@ -48841,7 +49058,7 @@ def state_processing.per_slot_processing.Error.Insts.CoreConvertFromBeaconStateE
 }
 
 /-- [types::state::beacon_state::BeaconState::get_latest_state_roots_index]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2008:4-2008:89
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2019:4-2019:89
     Name pattern: [types::state::beacon_state::BeaconState::get_latest_state_roots_index] -/
 @[rust_fun "types::state::beacon_state::BeaconState::get_latest_state_roots_index"]
 def types.state.beacon_state.BeaconState.get_latest_state_roots_index
@@ -48874,7 +49091,7 @@ def types.state.beacon_state.BeaconState.get_latest_state_roots_index
   else ok (core.result.Result.Err types.state.beacon_state.BeaconStateError.SlotOutOfBounds)
 
 /-- [types::state::beacon_state::BeaconState::set_state_root]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2043:4-2047:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2054:4-2058:37
     Name pattern: [types::state::beacon_state::BeaconState::set_state_root]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::set_state_root"]
@@ -48905,7 +49122,7 @@ def types.state.beacon_state.BeaconState.set_state_root
     ok (r1, self)
 
 /-- [types::state::beacon_state::BeaconState::set_block_root]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1914:4-1918:37
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1925:4-1929:37
     Name pattern: [types::state::beacon_state::BeaconState::set_block_root]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::set_block_root"]
@@ -49739,7 +49956,7 @@ def state_processing.state_advance.partial_state_advance
     ok (r1, state)
 
 /-- [types::state::beacon_state::BeaconState::canonical_root]:
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1120:4-1120:73
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1131:4-1131:73
     Name pattern: [types::state::beacon_state::BeaconState::canonical_root]
     Visibility: public -/
 @[rust_fun "types::state::beacon_state::BeaconState::canonical_root"]

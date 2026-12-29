@@ -28,7 +28,7 @@ abbrev FlagUpdates := milhouse.update_map.MaxMap (vec_map.VecMap Flags)
 abbrev LoopState :=
   core.iter.adapters.map.Map (core.iter.adapters.zip.Zip (core.iter.adapters.zip.Zip (core.ops.range.Range Usize)
     (milhouse.any_list.AnyListIter Flags FlagUpdates)) (milhouse.any_list.AnyListIter Flags FlagUpdates))
-      process_epoch_single_pass.closure_2 ×
+      process_epoch_single_pass.closure_3 ×
   SinglePassConfig × state_processing.epoch_cache.PreEpochCache × Option types.core.slot_epoch.Epoch × Option U64 ×
   types.state.progressive_balances_cache.ProgressiveBalancesCache × types.state.exit_cache.ExitCache ×
   Option (alloc.collections.btree.set.BTreeSet Usize alloc.alloc.Global × types.state.activation_queue.ActivationQueue) ×

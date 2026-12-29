@@ -22,7 +22,7 @@ open lean_entry
 open state_processing.per_epoch_processing.single_pass
 
 noncomputable def afterLoop
-    (k : types.state.beacon_state.BeaconState → state_processing.epoch_cache.PreEpochCache →
+    (k : types.core.chain_spec.ChainSpec → types.state.beacon_state.BeaconState → state_processing.epoch_cache.PreEpochCache →
       Result (core.result.Result SinglePassEpochResult state_processing.per_epoch_processing.errors.EpochProcessingError ×
         types.state.beacon_state.BeaconState))
     (state10 : types.state.beacon_state.BeaconState) (spec : types.core.chain_spec.ChainSpec) (conf2 : SinglePassConfig)
@@ -64,7 +64,7 @@ noncomputable def afterLoop
           | core.result.Result.Ok _ =>
             let iter4 ← alloc.vec.IntoIteratorVec.into_iter ctxt.new_validator_deposits
             let state12 := deposit_balance_to_consume_mut_back (core.result.Result.Ok ctxt.deposit_balance_to_consume)
-            let (state13, added_validators, ret4) ←
+            let (state13, spec1, added_validators, ret4) ←
               state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop2 iter4 state12 spec fork_name (alloc.vec.Vec.new
                 ((bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey) × Std.Usize))
             match ret4 with
@@ -79,7 +79,7 @@ noncomputable def afterLoop
                   let iter5 ← core.slice.Slice.iter s
                   let (state14, next_epoch_cache1, ret5) ←
                     state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop3 mutable_validator_fields_back1 u4 current_epoch_participation1 u5 ec ec1
-                      iter5 spec current_epoch val finalized_checkpoint val1 val2 val3 fork_name next_epoch_cache val8 validators1 balances1 current_epoch_participation1
+                      iter5 spec1 current_epoch val finalized_checkpoint val1 val2 val3 fork_name next_epoch_cache val8 validators1 balances1 current_epoch_participation1
                       progressive_balances1
                   let ret6 ← match ret5 with
                                | none => ok none
@@ -100,7 +100,7 @@ noncomputable def afterLoop
                             state_processing.per_epoch_processing.single_pass.process_pending_consolidations state14 validators_in_consolidations next_epoch_cache1 val8
                               conf2.effective_balance_updates
                               { current_epoch, next_epoch := val, finalized_checkpoint, is_in_inactivity_leak := val1, total_active_balance := val2, churn_limit := val3, fork_name
-                              } spec
+                              } spec1
                           let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
                           let ret9 ←
                             match cf18 with
@@ -133,7 +133,7 @@ noncomputable def afterLoop
                                   total_active_balance := val2,
                                   churn_limit := val3,
                                   fork_name
-                                } spec
+                                } spec1
                             let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
                             let ret10 ←
                               match cf18 with
@@ -149,7 +149,7 @@ noncomputable def afterLoop
                         else ok (state15, none)
                       match ret9 with
                       | none =>
-                        k state16 next_epoch_cache2
+                        k spec1 state16 next_epoch_cache2
                       | some r23 => ok (r23, state16)
                     | some r23 => ok (r23, state15)
                   | some r23 => ok (r23, state14)
@@ -171,7 +171,7 @@ noncomputable def afterLoop
                         state_processing.per_epoch_processing.single_pass.process_pending_consolidations state13 validators_in_consolidations next_epoch_cache val8
                           conf2.effective_balance_updates
                           { current_epoch, next_epoch := val, finalized_checkpoint, is_in_inactivity_leak := val1, total_active_balance := val2, churn_limit := val3, fork_name }
-                          spec
+                          spec1
                       let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r22
                       let ret6 ←
                         match cf18 with
@@ -197,7 +197,7 @@ noncomputable def afterLoop
                         let (r22, state16) ←
                           state_processing.per_epoch_processing.single_pass.process_builder_pending_payments state14
                             { current_epoch, next_epoch := val, finalized_checkpoint, is_in_inactivity_leak := val1, total_active_balance := val2, churn_limit := val3, fork_name }
-                            spec
+                            spec1
                         let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r22
                         let ret7 ←
                           match cf18 with
@@ -213,7 +213,7 @@ noncomputable def afterLoop
                     else ok (state14, none)
                   match ret6 with
                   | none =>
-                    k state15 next_epoch_cache1
+                    k spec1 state15 next_epoch_cache1
                   | some r22 => ok (r22, state15)
                 | some r22 => ok (r22, state14)
             | some r22 => ok (r22, state13)

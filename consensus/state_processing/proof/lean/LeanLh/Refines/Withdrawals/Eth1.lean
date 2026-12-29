@@ -99,11 +99,11 @@ end Withdrawals
 
 theorem process_eth1_data_corr (setting : Setting spec config) (v : View f) (caches : CachesOk v) (body : BodyOf f)
     (before : f.fork < .hegota) :
-    ∃ data, types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data body.ref = ok data ∧
+    ∃ data, types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data body.ref = ok (.Ok data) ∧
       StepCorr (state_processing.per_block_processing.process_eth1_data v.state data)
         (processEth1Data before v.abs body.abs)
         (fun _ w => (∃ data votes, w = { v with eth1_data := data, eth1_data_votes := votes }) ∧ CachesOk w) := by
-  obtain ⟨data, read, vote⟩ : ∃ data, types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data body.ref = ok data ∧
+  obtain ⟨data, read, vote⟩ : ∃ data, types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data body.ref = ok (.Ok data) ∧
       body.abs.eth1Data before = eth1Data data := by
     cases f <;> exact ⟨_, rfl, rfl⟩
   refine ⟨data, read, ?_⟩

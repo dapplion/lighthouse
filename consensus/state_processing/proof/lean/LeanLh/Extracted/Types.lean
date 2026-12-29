@@ -1354,16 +1354,6 @@ structure types.execution.execution_payload_bid.ExecutionPayloadBid where
   blob_kzg_commitments : ssz_types.progressive_variable_list.ProgressiveVariableList.U4096 kzg.kzg_commitment.KzgCommitment
   execution_requests_root : alloy_primitives.bits.fixed.FixedBytes 32#usize
 
-/-- [types::execution::eth1_data::Eth1Data]
-    Source: 'consensus/types/src/execution/eth1_data.rs', lines 16:0-16:19
-    Name pattern: [types::execution::eth1_data::Eth1Data]
-    Visibility: public -/
-@[rust_type "types::execution::eth1_data::Eth1Data"]
-structure types.execution.eth1_data.Eth1Data where
-  deposit_root : alloy_primitives.bits.fixed.FixedBytes 32#usize
-  deposit_count : Std.U64
-  block_hash : alloy_primitives.bits.fixed.FixedBytes 32#usize
-
 /-- [types::consolidation::pending_consolidation::PendingConsolidation]
     Source: 'consensus/types/src/consolidation/pending_consolidation.rs', lines 11:0-11:31
     Name pattern: [types::consolidation::pending_consolidation::PendingConsolidation]
@@ -1449,9 +1439,6 @@ structure types.state.beacon_state.BeaconStateIzar where
   block_roots : milhouse.vector.Vector.U8192 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
   state_roots : milhouse.vector.Vector.U8192 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
   historical_roots : milhouse.list.List.U16777216 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
-  eth1_data : types.execution.eth1_data.Eth1Data
-  eth1_data_votes : milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))
-  eth1_deposit_index : Std.U64
   validators : milhouse.progressive_list.ProgressiveList types.validator.validator.Validator (alloc.collections.btree.map.BTreeMap Std.Usize types.validator.validator.Validator alloc.alloc.Global)
   balances : milhouse.progressive_list.ProgressiveList Std.U64 (milhouse.update_map.MaxMap (vec_map.VecMap Std.U64))
   randao_mixes : milhouse.vector.Vector.U65536 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
@@ -1471,7 +1458,6 @@ structure types.state.beacon_state.BeaconStateIzar where
   next_withdrawal_index : Std.U64
   next_withdrawal_validator_index : Std.U64
   historical_summaries : milhouse.list.List.U16777216 types.state.historical_summary.HistoricalSummary (milhouse.update_map.MaxMap (vec_map.VecMap types.state.historical_summary.HistoricalSummary))
-  deposit_requests_start_index : Std.U64
   deposit_balance_to_consume : Std.U64
   exit_balance_to_consume : Std.U64
   earliest_exit_epoch : types.core.slot_epoch.Epoch
@@ -1537,9 +1523,6 @@ structure types.state.beacon_state.BeaconStateHeze where
   block_roots : milhouse.vector.Vector.U8192 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
   state_roots : milhouse.vector.Vector.U8192 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
   historical_roots : milhouse.list.List.U16777216 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
-  eth1_data : types.execution.eth1_data.Eth1Data
-  eth1_data_votes : milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))
-  eth1_deposit_index : Std.U64
   validators : milhouse.progressive_list.ProgressiveList types.validator.validator.Validator (alloc.collections.btree.map.BTreeMap Std.Usize types.validator.validator.Validator alloc.alloc.Global)
   balances : milhouse.progressive_list.ProgressiveList Std.U64 (milhouse.update_map.MaxMap (vec_map.VecMap Std.U64))
   randao_mixes : milhouse.vector.Vector.U65536 (alloy_primitives.bits.fixed.FixedBytes 32#usize) (milhouse.update_map.MaxMap (vec_map.VecMap (alloy_primitives.bits.fixed.FixedBytes 32#usize)))
@@ -1559,7 +1542,6 @@ structure types.state.beacon_state.BeaconStateHeze where
   next_withdrawal_index : Std.U64
   next_withdrawal_validator_index : Std.U64
   historical_summaries : milhouse.list.List.U16777216 types.state.historical_summary.HistoricalSummary (milhouse.update_map.MaxMap (vec_map.VecMap types.state.historical_summary.HistoricalSummary))
-  deposit_requests_start_index : Std.U64
   deposit_balance_to_consume : Std.U64
   exit_balance_to_consume : Std.U64
   earliest_exit_epoch : types.core.slot_epoch.Epoch
@@ -1592,6 +1574,16 @@ structure types.state.beacon_state.BeaconStateHeze where
   exit_cache : types.state.exit_cache.ExitCache
   slashings_cache : types.state.slashings_cache.SlashingsCache
   epoch_cache : types.state.epoch_cache.EpochCache
+
+/-- [types::execution::eth1_data::Eth1Data]
+    Source: 'consensus/types/src/execution/eth1_data.rs', lines 16:0-16:19
+    Name pattern: [types::execution::eth1_data::Eth1Data]
+    Visibility: public -/
+@[rust_type "types::execution::eth1_data::Eth1Data"]
+structure types.execution.eth1_data.Eth1Data where
+  deposit_root : alloy_primitives.bits.fixed.FixedBytes 32#usize
+  deposit_count : Std.U64
+  block_hash : alloy_primitives.bits.fixed.FixedBytes 32#usize
 
 /-- [types::state::beacon_state::BeaconStateGloas]
     Source: 'consensus/types/src/state/beacon_state.rs', lines 299:0-501:2
@@ -2277,13 +2269,13 @@ inductive state_processing.per_block_processing.errors.PayloadAttestationInvalid
 | BadIndexedPayloadAttestation : state_processing.per_block_processing.errors.IndexedPayloadAttestationInvalid → state_processing.per_block_processing.errors.PayloadAttestationInvalid
 
 /-- [types::state::beacon_state::BeaconState::get_ptc::{closure#1}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3646:51-3646:55
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3657:51-3657:55
     Name pattern: [types::state::beacon_state::BeaconState::get_ptc::closure#1] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_ptc::closure#1"]
 def types.state.beacon_state.BeaconState.get_ptc.closure_1 := Unit
 
 /-- [types::state::beacon_state::BeaconState::get_ptc::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3616:24-3616:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3627:24-3627:36
     Name pattern: [types::state::beacon_state::BeaconState::get_ptc::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_ptc::closure"]
 def types.state.beacon_state.BeaconState.get_ptc.closure := types.core.slot_epoch.Epoch
@@ -2296,7 +2288,7 @@ def types.state.beacon_state.BeaconState.get_ptc.closure := types.core.slot_epoc
 def types.attestation.ptc.PTC := ssz_types.fixed_vector.FixedVector.U512 Std.Usize
 
 /-- [types::state::beacon_state::BeaconState::get_effective_balance::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 2544:17-2544:20
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 2555:17-2555:20
     Name pattern: [types::state::beacon_state::BeaconState::get_effective_balance::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_effective_balance::closure"]
 def types.state.beacon_state.BeaconState.get_effective_balance.closure := Unit
@@ -2521,13 +2513,13 @@ inductive types.core.chain_spec.Domain where
 | ApplicationMask : types.core.application_domain.ApplicationDomain → types.core.chain_spec.Domain
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_index::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1648:21-1648:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1659:21-1659:28
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_index::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_beacon_proposer_index::closure"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_index.closure := Unit
 
 /-- [types::state::beacon_state::BeaconState::shuffling_random_u16_electra::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1538:21-1538:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1549:21-1549:24
     Name pattern: [types::state::beacon_state::BeaconState::shuffling_random_u16_electra::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::shuffling_random_u16_electra::closure"]
 def types.state.beacon_state.BeaconState.shuffling_random_u16_electra.closure := Std.Usize
@@ -2886,26 +2878,6 @@ structure types.execution.execution_requests.ExecutionRequestsGloas where
   builder_deposits : ssz_types.progressive_variable_list.ProgressiveVariableList.U64 types.builder.builder_deposit_request.BuilderDepositRequest
   builder_exits : ssz_types.progressive_variable_list.ProgressiveVariableList.U16 types.builder.builder_exit_request.BuilderExitRequest
 
-/-- [types::deposit::deposit_data::DepositData]
-    Source: 'consensus/types/src/deposit/deposit_data.rs', lines 19:0-19:22
-    Name pattern: [types::deposit::deposit_data::DepositData]
-    Visibility: public -/
-@[rust_type "types::deposit::deposit_data::DepositData"]
-structure types.deposit.deposit_data.DepositData where
-  pubkey : bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey
-  withdrawal_credentials : alloy_primitives.bits.fixed.FixedBytes 32#usize
-  amount : Std.U64
-  signature : bls.generic_signature_bytes.GenericSignatureBytes blst.min_pk.PublicKey blst.min_pk.Signature
-
-/-- [types::deposit::deposit::Deposit]
-    Source: 'consensus/types/src/deposit/deposit.rs', lines 18:0-18:18
-    Name pattern: [types::deposit::deposit::Deposit]
-    Visibility: public -/
-@[rust_type "types::deposit::deposit::Deposit"]
-structure types.deposit.deposit.Deposit where
-  proof : ssz_types.fixed_vector.FixedVector.U33 (alloy_primitives.bits.fixed.FixedBytes 32#usize)
-  data : types.deposit.deposit_data.DepositData
-
 /-- [types::core::graffiti::Graffiti]
     Source: 'consensus/types/src/core/graffiti.rs', lines 14:0-14:19
     Name pattern: [types::core::graffiti::Graffiti]
@@ -2914,18 +2886,16 @@ structure types.deposit.deposit.Deposit where
 def types.core.graffiti.Graffiti := Array Std.U8 32#usize
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyIzar]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyIzar]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyIzar"]
 structure types.block.beacon_block_body.BeaconBlockBodyIzar where
   randao_reveal : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
-  eth1_data : types.execution.eth1_data.Eth1Data
   graffiti : types.core.graffiti.Graffiti
   proposer_slashings : ssz_types.progressive_variable_list.ProgressiveVariableList.U16 types.slashing.proposer_slashing.ProposerSlashing
   attester_slashings : ssz_types.progressive_variable_list.ProgressiveVariableList.U1 types.slashing.attester_slashing.AttesterSlashingGloas
   attestations : ssz_types.progressive_variable_list.ProgressiveVariableList.U8 types.attestation.attestation.AttestationGloas
-  deposits : ssz_types.progressive_variable_list.ProgressiveVariableList.U0 types.deposit.deposit.Deposit
   voluntary_exits : ssz_types.progressive_variable_list.ProgressiveVariableList.U16 types.exit.signed_voluntary_exit.SignedVoluntaryExit
   sync_aggregate : types.sync_committee.sync_aggregate.SyncAggregate
   bls_to_execution_changes : ssz_types.progressive_variable_list.ProgressiveVariableList.U16 types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange
@@ -2956,18 +2926,16 @@ structure types.block.signed_beacon_block.SignedBeaconBlockIzar where
   signature : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyHeze]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyHeze]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyHeze"]
 structure types.block.beacon_block_body.BeaconBlockBodyHeze where
   randao_reveal : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
-  eth1_data : types.execution.eth1_data.Eth1Data
   graffiti : types.core.graffiti.Graffiti
   proposer_slashings : ssz_types.progressive_variable_list.ProgressiveVariableList.U16 types.slashing.proposer_slashing.ProposerSlashing
   attester_slashings : ssz_types.progressive_variable_list.ProgressiveVariableList.U1 types.slashing.attester_slashing.AttesterSlashingGloas
   attestations : ssz_types.progressive_variable_list.ProgressiveVariableList.U8 types.attestation.attestation.AttestationGloas
-  deposits : ssz_types.progressive_variable_list.ProgressiveVariableList.U0 types.deposit.deposit.Deposit
   voluntary_exits : ssz_types.progressive_variable_list.ProgressiveVariableList.U16 types.exit.signed_voluntary_exit.SignedVoluntaryExit
   sync_aggregate : types.sync_committee.sync_aggregate.SyncAggregate
   bls_to_execution_changes : ssz_types.progressive_variable_list.ProgressiveVariableList.U16 types.execution.signed_bls_to_execution_change.SignedBlsToExecutionChange
@@ -2997,8 +2965,28 @@ structure types.block.signed_beacon_block.SignedBeaconBlockHeze where
   message : types.block.beacon_block.BeaconBlockHeze
   signature : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
 
+/-- [types::deposit::deposit_data::DepositData]
+    Source: 'consensus/types/src/deposit/deposit_data.rs', lines 19:0-19:22
+    Name pattern: [types::deposit::deposit_data::DepositData]
+    Visibility: public -/
+@[rust_type "types::deposit::deposit_data::DepositData"]
+structure types.deposit.deposit_data.DepositData where
+  pubkey : bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey
+  withdrawal_credentials : alloy_primitives.bits.fixed.FixedBytes 32#usize
+  amount : Std.U64
+  signature : bls.generic_signature_bytes.GenericSignatureBytes blst.min_pk.PublicKey blst.min_pk.Signature
+
+/-- [types::deposit::deposit::Deposit]
+    Source: 'consensus/types/src/deposit/deposit.rs', lines 18:0-18:18
+    Name pattern: [types::deposit::deposit::Deposit]
+    Visibility: public -/
+@[rust_type "types::deposit::deposit::Deposit"]
+structure types.deposit.deposit.Deposit where
+  proof : ssz_types.fixed_vector.FixedVector.U33 (alloy_primitives.bits.fixed.FixedBytes 32#usize)
+  data : types.deposit.deposit_data.DepositData
+
 /-- [types::block::beacon_block_body::BeaconBlockBodyGloas]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyGloas]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyGloas"]
@@ -3059,7 +3047,7 @@ structure types.execution.execution_requests.ExecutionRequestsElectra where
   consolidations : ssz_types.variable_list.VariableList.U2 types.consolidation.consolidation_request.ConsolidationRequest
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyFulu]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyFulu]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyFulu"]
@@ -3100,7 +3088,7 @@ structure types.block.signed_beacon_block.SignedBeaconBlockFulu where
   signature : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyElectra]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyElectra]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyElectra"]
@@ -3150,7 +3138,7 @@ structure types.slashing.attester_slashing.AttesterSlashingBase where
   attestation_2 : types.attestation.indexed_attestation.IndexedAttestationBase
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyDeneb]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyDeneb]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyDeneb"]
@@ -3190,7 +3178,7 @@ structure types.block.signed_beacon_block.SignedBeaconBlockDeneb where
   signature : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyCapella]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyCapella]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyCapella"]
@@ -3229,7 +3217,7 @@ structure types.block.signed_beacon_block.SignedBeaconBlockCapella where
   signature : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyBellatrix]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyBellatrix]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyBellatrix"]
@@ -3267,7 +3255,7 @@ structure types.block.signed_beacon_block.SignedBeaconBlockBellatrix where
   signature : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyBase]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyBase]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyBase"]
@@ -3304,7 +3292,7 @@ structure types.block.signed_beacon_block.SignedBeaconBlockBase where
   signature : bls.generic_signature.GenericSignature blst.min_pk.PublicKey blst.min_pk.Signature
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyAltair]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyAltair]
     Visibility: public -/
 @[rust_type "types::block::beacon_block_body::BeaconBlockBodyAltair"]
@@ -3429,7 +3417,7 @@ structure state_processing.epoch_cache.PreEpochCache where
   total_active_balance : Std.U64
 
 /-- [types::state::beacon_state::BeaconState::get_sync_committee_indices::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1748:17-1748:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1759:17-1759:25
     Name pattern: [types::state::beacon_state::BeaconState::get_sync_committee_indices::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_sync_committee_indices::closure"]
 def types.state.beacon_state.BeaconState.get_sync_committee_indices.closure := types.state.beacon_state.BeaconState
@@ -3560,7 +3548,7 @@ structure types.core.signing_data.SignedRoot (Self : Type _) where
   tree_hashTreeHashInst : tree_hash.TreeHash Self
 
 /-- [types::block::beacon_block_body::BeaconBlockBodyRef]
-    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 68:0-131:2
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 71:0-134:2
     Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef]
     Visibility: public -/
 @[discriminant isize, rust_type "types::block::beacon_block_body::BeaconBlockBodyRef"]
@@ -3662,7 +3650,7 @@ def state_processing.per_block_processing.is_valid_indexed_payload_attestation.i
 def swap_or_not_shuffle.shuffle_list.Buf := Array Std.U8 37#usize
 
 /-- [state_processing::per_block_processing::process_operations::process_payload_attestation::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1544:17-1544:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1546:17-1546:20
     Name pattern: [state_processing::per_block_processing::process_operations::process_payload_attestation::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_payload_attestation::closure"]
 def state_processing.per_block_processing.process_operations.process_payload_attestation.closure := Std.Usize
@@ -3686,19 +3674,19 @@ def types.validator.validator.Validator.has_eth1_withdrawal_credential.closure :
 def types.validator.validator.Validator.get_execution_withdrawal_address.closure := types.validator.validator.Validator
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3250:20-3250:32
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3261:20-3261:32
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw::closure"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw.closure := Std.Usize
 
 /-- [state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1059:14-1059:16
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1061:14-1061:16
     Name pattern: [state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::is_valid_switch_to_compounding_request::closure"]
 def state_processing.per_block_processing.process_operations.is_valid_switch_to_compounding_request.closure := types.validator.validator.Validator
 
 /-- [state_processing::per_block_processing::process_operations::process_withdrawal_requests::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 818:17-818:23
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 820:17-820:23
     Name pattern: [state_processing::per_block_processing::process_operations::process_withdrawal_requests::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_withdrawal_requests::closure"]
 def state_processing.per_block_processing.process_operations.process_withdrawal_requests.closure := types.withdrawal.withdrawal_request.WithdrawalRequest
@@ -3726,25 +3714,25 @@ structure types.deposit.deposit_message.DepositMessage where
   amount : Std.U64
 
 /-- [state_processing::per_block_processing::process_operations::apply_deposit::{closure#1}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 738:17-738:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 740:17-740:20
     Name pattern: [state_processing::per_block_processing::process_operations::apply_deposit::closure#1] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::apply_deposit::closure#1"]
 def state_processing.per_block_processing.process_operations.apply_deposit.closure_1 := Std.Usize
 
 /-- [state_processing::per_block_processing::process_operations::apply_deposit::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 728:21-728:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 730:21-730:24
     Name pattern: [state_processing::per_block_processing::process_operations::apply_deposit::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::apply_deposit::closure"]
 def state_processing.per_block_processing.process_operations.apply_deposit.closure := Std.Usize
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 695:22-695:36
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 697:22-697:36
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits::closure] -/
 @[rust_type "state_processing::per_block_processing::process_operations::process_deposits::closure"]
 def state_processing.per_block_processing.process_operations.process_deposits.closure := types.state.beacon_state.BeaconState × types.core.chain_spec.ChainSpec
 
 /-- [state_processing::per_block_processing::process_operations::process_deposits::{closure}::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 702:21-702:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 704:21-704:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_deposits::closure::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_deposits::closure::closure"]
 def state_processing.per_block_processing.process_operations.process_deposits.closure.closure := Std.Usize
@@ -3762,7 +3750,7 @@ def state_processing.per_block_processing.verify_bls_to_execution_change.verify_
 def state_processing.per_block_processing.verify_bls_to_execution_change.verify_bls_to_execution_change.closure := types.execution.bls_to_execution_change.BlsToExecutionChange
 
 /-- [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 639:21-639:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 641:21-641:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_bls_to_execution_changes::closure"]
 def state_processing.per_block_processing.process_operations.process_bls_to_execution_changes.closure := Std.Usize
@@ -3780,19 +3768,19 @@ def state_processing.per_block_processing.verify_exit.verify_exit.closure_1 := t
 def state_processing.per_block_processing.verify_exit.verify_exit.closure := types.exit.voluntary_exit.VoluntaryExit
 
 /-- [state_processing::per_block_processing::process_operations::process_exits::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 597:21-597:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 599:21-599:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_exits::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_exits::closure"]
 def state_processing.per_block_processing.process_operations.process_exits.closure := Std.Usize
 
 /-- [state_processing::per_block_processing::process_operations::gloas::process_attestation::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 360:17-360:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 362:17-362:20
     Name pattern: [state_processing::per_block_processing::process_operations::gloas::process_attestation::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::gloas::process_attestation::closure"]
 def state_processing.per_block_processing.process_operations.gloas.process_attestation.closure := Std.Usize
 
 /-- [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 256:17-256:20
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 258:17-258:20
     Name pattern: [state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::altair_deneb::process_attestation::closure"]
 def state_processing.per_block_processing.process_operations.altair_deneb.process_attestation.closure := Std.Usize
@@ -3828,7 +3816,7 @@ def state_processing.per_block_processing.verify_attester_slashing.verify_attest
 def state_processing.per_block_processing.verify_attester_slashing.verify_attester_slashing.closure := Unit
 
 /-- [state_processing::per_block_processing::process_operations::process_attester_slashings::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 524:25-524:28
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 526:25-526:28
     Name pattern: [state_processing::per_block_processing::process_operations::process_attester_slashings::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_attester_slashings::closure"]
 def state_processing.per_block_processing.process_operations.process_attester_slashings.closure (T0 : Type _) (T1 : Type _) := Std.Usize
@@ -3846,19 +3834,19 @@ def state_processing.per_block_processing.verify_proposer_slashing.verify_propos
 def state_processing.per_block_processing.verify_proposer_slashing.verify_proposer_slashing.closure := types.block.beacon_block_header.BeaconBlockHeader
 
 /-- [state_processing::per_block_processing::process_operations::process_proposer_slashings::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 492:21-492:24
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 494:21-494:24
     Name pattern: [state_processing::per_block_processing::process_operations::process_proposer_slashings::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_proposer_slashings::closure"]
 def state_processing.per_block_processing.process_operations.process_proposer_slashings.closure := Std.Usize
 
 /-- [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::{closure#1}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 134:21-134:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 136:21-136:27
     Name pattern: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure#1] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure#1"]
 def state_processing.per_block_processing.process_operations.verify_operation_list_lengths.closure_1 := Unit
 
 /-- [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 126:21-126:30
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 128:21-128:30
     Name pattern: [state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::verify_operation_list_lengths::closure"]
 def state_processing.per_block_processing.process_operations.verify_operation_list_lengths.closure := Unit
@@ -3876,31 +3864,31 @@ def types.validator.validator.is_builder_withdrawal_credential.closure := types.
 def types.builder.builder.Builder.from_deposit.closure := Unit
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_deposit_request::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 941:18-941:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 943:18-943:27
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_deposit_request::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_builder_deposit_request::closure"]
 def state_processing.per_block_processing.process_operations.process_builder_deposit_request.closure := types.builder.builder_deposit_request.BuilderDepositRequest
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::{closure#1}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3271:24-3271:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3282:24-3282:33
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure#1] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure#1"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_builder.closure_1 := Std.U64
 
 /-- [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3264:24-3264:36
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3275:24-3275:36
     Name pattern: [types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_pending_balance_to_withdraw_for_builder::closure"]
 def types.state.beacon_state.BeaconState.get_pending_balance_to_withdraw_for_builder.closure := Std.U64
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_request::{closure#1}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 999:13-999:16
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1001:13-1001:16
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_request::closure#1] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_builder_exit_request::closure#1"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure_1 := Unit
 
 /-- [state_processing::per_block_processing::process_operations::process_builder_exit_request::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 998:18-998:27
+    Source: 'consensus/state_processing/src/per_block_processing/process_operations.rs', lines 1000:18-1000:27
     Name pattern: [state_processing::per_block_processing::process_operations::process_builder_exit_request::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_operations::process_builder_exit_request::closure"]
 def state_processing.per_block_processing.process_operations.process_builder_exit_request.closure := types.builder.builder_exit_request.BuilderExitRequest
@@ -3927,19 +3915,19 @@ structure types.pq_registration.builder_pq_registration_request.BuilderPqRegistr
   pq_data : alloy_primitives.bits.fixed.FixedBytes 40#usize
 
 /-- [state_processing::per_block_processing::verify_block_signature::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 313:12-313:15
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 315:12-315:15
     Name pattern: [state_processing::per_block_processing::verify_block_signature::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::verify_block_signature::closure"]
 def state_processing.per_block_processing.verify_block_signature.closure := types.state.beacon_state.BeaconState
 
 /-- [state_processing::per_block_processing::process_randao::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 341:16-341:19
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 343:16-343:19
     Name pattern: [state_processing::per_block_processing::process_randao::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_randao::closure"]
 def state_processing.per_block_processing.process_randao.closure := types.state.beacon_state.BeaconState
 
 /-- [state_processing::per_block_processing::process_execution_payload_bid::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 825:20-825:23
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 823:20-823:23
     Name pattern: [state_processing::per_block_processing::process_execution_payload_bid::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::process_execution_payload_bid::closure"]
 def state_processing.per_block_processing.process_execution_payload_bid.closure := types.state.beacon_state.BeaconState
@@ -4111,20 +4099,26 @@ inductive types.execution.execution_requests.ExecutionRequestsRef where
 | Gloas : types.execution.execution_requests.ExecutionRequestsGloas → types.execution.execution_requests.ExecutionRequestsRef
 | Heze : types.execution.execution_requests.ExecutionRequestsHeze → types.execution.execution_requests.ExecutionRequestsRef
 
+/-- [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::{closure}]
+    Source: 'consensus/types/src/block/beacon_block_body.rs', lines 420:48-420:53
+    Name pattern: [types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::closure] -/
+@[reducible, rust_type "types::block::beacon_block_body::BeaconBlockBodyRef::execution_payload_bid::closure"]
+def types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure := Unit
+
 /-- [state_processing::per_block_processing::settle_builder_payment::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 762:21-762:24
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 760:21-760:24
     Name pattern: [state_processing::per_block_processing::settle_builder_payment::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::settle_builder_payment::closure"]
 def state_processing.per_block_processing.settle_builder_payment.closure := Unit
 
 /-- [state_processing::per_block_processing::apply_parent_execution_payload::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 641:21-641:24
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 639:21-639:24
     Name pattern: [state_processing::per_block_processing::apply_parent_execution_payload::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::apply_parent_execution_payload::closure"]
 def state_processing.per_block_processing.apply_parent_execution_payload.closure := Unit
 
 /-- [state_processing::per_block_processing::is_merge_transition_block::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 528:13-528:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 530:13-530:22
     Name pattern: [state_processing::per_block_processing::is_merge_transition_block::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::is_merge_transition_block::closure"]
 def state_processing.per_block_processing.is_merge_transition_block.closure := types.state.beacon_state.BeaconState
@@ -4142,7 +4136,7 @@ inductive types.execution.execution_payload_header.ExecutionPayloadHeaderRef whe
 | Fulu : types.execution.execution_payload_header.ExecutionPayloadHeaderFulu → types.execution.execution_payload_header.ExecutionPayloadHeaderRef
 
 /-- [state_processing::per_block_processing::is_merge_transition_complete::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 514:17-514:25
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 516:17-516:25
     Name pattern: [state_processing::per_block_processing::is_merge_transition_complete::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::is_merge_transition_complete::closure"]
 def state_processing.per_block_processing.is_merge_transition_complete.closure := Unit
@@ -4160,13 +4154,13 @@ inductive types.execution.execution_payload_header.ExecutionPayloadHeader where
 | Fulu : types.execution.execution_payload_header.ExecutionPayloadHeaderFulu → types.execution.execution_payload_header.ExecutionPayloadHeader
 
 /-- [state_processing::per_block_processing::compute_timestamp_at_slot::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 550:18-550:33
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 552:18-552:33
     Name pattern: [state_processing::per_block_processing::compute_timestamp_at_slot::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::compute_timestamp_at_slot::closure"]
 def state_processing.per_block_processing.compute_timestamp_at_slot.closure := types.state.beacon_state.BeaconState
 
 /-- [state_processing::per_block_processing::get_new_eth1_data::{closure}]
-    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 380:16-380:22
+    Source: 'consensus/state_processing/src/per_block_processing.rs', lines 382:16-382:22
     Name pattern: [state_processing::per_block_processing::get_new_eth1_data::closure] -/
 @[reducible, rust_type "state_processing::per_block_processing::get_new_eth1_data::closure"]
 def state_processing.per_block_processing.get_new_eth1_data.closure := types.execution.eth1_data.Eth1Data
@@ -4193,31 +4187,31 @@ structure state_processing.per_epoch_processing.justification_and_finalization_s
   justification_bits : ssz.bitfield.Bitfield ssz.bitfield.Fixed.U4
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::{closure#1}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1829:17-1829:21
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1840:17-1840:21
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::closure#1] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_next_sync_committee::closure#1"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure_1 := Unit
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1820:17-1820:25
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1831:17-1831:25
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_next_sync_committee::closure"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure := types.state.beacon_state.BeaconState
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee::{closure}::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1823:25-1823:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1834:25-1834:28
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee::closure::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_next_sync_committee::closure::closure"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee.closure.closure := Unit
 
 /-- [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1772:16-1772:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1783:16-1783:23
     Name pattern: [types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_next_sync_committee_indices::closure"]
 def types.state.beacon_state.BeaconState.get_next_sync_committee_indices.closure := types.state.beacon_state.BeaconState
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::{closure}::get_next_sync_committee_indices]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::get_next_sync_committee_indices] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::get_next_sync_committee_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.closure.get_next_sync_committee_indices := Std.Usize
@@ -4303,7 +4297,7 @@ structure state_processing.per_epoch_processing.single_pass.SlashingsContext whe
   penalty_per_effective_balance_increment : Std.U64
 
 /-- [state_processing::per_epoch_processing::single_pass::initiate_validator_exit::{closure}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 953:35-953:42
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 956:35-956:42
     Name pattern: [state_processing::per_epoch_processing::single_pass::initiate_validator_exit::closure] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::initiate_validator_exit::closure"]
 def state_processing.per_epoch_processing.single_pass.initiate_validator_exit.closure := types.core.slot_epoch.Epoch
@@ -4332,103 +4326,103 @@ structure state_processing.per_epoch_processing.Delta where
 def state_processing.per_epoch_processing.single_pass.ValidatorInfo.is_unslashed_participating_index.closure := Std.Usize
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::{closure#2}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 646:53-646:56
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 649:53-649:56
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#2] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#2"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure_2 := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::{closure#1}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 631:13-631:22
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 634:13-634:22
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#1] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure#1"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure_1 := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::{closure}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 630:16-630:25
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 633:16-633:25
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_builder_pending_payments::closure"]
 def state_processing.per_epoch_processing.single_pass.process_builder_pending_payments.closure := Std.U64
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache::{closure#1}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3673:12-3673:19
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3684:12-3684:19
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure#1"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure_1 := Slice Std.U64
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::{closure}::compute_ptc_with_cache]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_ptc_with_cache] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_ptc_with_cache"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.closure.compute_ptc_with_cache := Std.Usize
 
 /-- [types::state::beacon_state::BeaconState::compute_ptc_with_cache::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3666:22-3666:33
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3677:22-3677:33
     Name pattern: [types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::compute_ptc_with_cache::closure"]
 def types.state.beacon_state.BeaconState.compute_ptc_with_cache.closure := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::{closure#5}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 597:17-597:20
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 600:17-600:20
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#5] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#5"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_5 := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::{closure#4}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 592:21-592:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 595:21-595:24
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#4] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#4"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_4 := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::{closure#3}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 589:21-589:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 592:21-592:24
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#3] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#3"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_3 := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::{closure#2}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 587:52-587:55
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 590:52-590:55
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#2] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#2"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_2 := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::{closure#1}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 580:13-580:24
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 583:13-583:24
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#1] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_ptc_window::closure#1"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure_1 := Unit
 
 /-- [state_processing::per_epoch_processing::single_pass::process_ptc_window::{closure}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 564:17-564:20
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 567:17-567:20
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_ptc_window::closure] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_ptc_window::closure"]
 def state_processing.per_epoch_processing.single_pass.process_ptc_window.closure := Unit
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::{closure#1}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1693:27-1693:35
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1704:27-1704:35
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure#1] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure#1"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure_1 := types.state.slashings_cache.SlashingsCache
 
 /-- [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1681:21-1681:24
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1692:21-1692:24
     Name pattern: [types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::get_beacon_proposer_indices::closure"]
 def types.state.beacon_state.BeaconState.get_beacon_proposer_indices.closure := Unit
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1476:17-1476:23
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:17-1487:23
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices::closure] -/
 @[rust_type "types::state::beacon_state::BeaconState::compute_proposer_indices::closure"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices.closure := Slice Std.U8 × Bool × types.state.beacon_state.BeaconState × Slice Std.Usize × types.core.chain_spec.ChainSpec
 
 /-- [types::state::beacon_state::BeaconState::compute_proposer_indices::{closure}::{closure}]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 1487:24-1487:31
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 1498:24-1498:31
     Name pattern: [types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::compute_proposer_indices::closure::closure"]
 def types.state.beacon_state.BeaconState.compute_proposer_indices.closure.closure := types.state.beacon_state.BeaconState
 
 /-- [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::{closure}::compute_proposer_indices]
-    Source: 'consensus/types/src/state/beacon_state.rs', lines 3771:25-3771:28
+    Source: 'consensus/types/src/state/beacon_state.rs', lines 3782:25-3782:28
     Name pattern: [types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_proposer_indices] -/
 @[reducible, rust_type "types::state::beacon_state::BeaconState::compute_balance_weighted_selection::closure::compute_proposer_indices"]
 def types.state.beacon_state.BeaconState.compute_balance_weighted_selection.closure.compute_proposer_indices := Std.Usize
@@ -4443,11 +4437,17 @@ structure types.core.slot_epoch.SlotIter where
   epoch : types.core.slot_epoch.Epoch
   slots_per_epoch : Std.U64
 
+/-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::{closure#2}]
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 499:68-499:80
+    Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2] -/
+@[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2"]
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2 := Unit
+
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::{closure#1}]
-    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 496:68-496:80
+    Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 419:52-419:69
     Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#1] -/
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#1"]
-def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1 := Unit
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1 := types.core.slot_epoch.Slot
 
 /-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::{closure}]
     Source: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 417:25-417:31
@@ -4455,11 +4455,11 @@ def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.
 @[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure"]
 def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure := types.core.chain_spec.ChainSpec
 
-/-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::{closure#2}]
+/-- [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::{closure#3}]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/itertools-0.14.0/src/lib.rs', lines 326:8-326:12; this code is generated from a macro invocation at: 'consensus/state_processing/src/per_epoch_processing/single_pass.rs', lines 247:80-251:5
-    Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2] -/
-@[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#2"]
-def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2 := Unit
+    Name pattern: [state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#3] -/
+@[reducible, rust_type "state_processing::per_epoch_processing::single_pass::process_epoch_single_pass::closure#3"]
+def state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3 := Unit
 
 /-- [state_processing::per_epoch_processing::epoch_processing_summary::ParticipationEpochSummary]
     Source: 'consensus/state_processing/src/per_epoch_processing/epoch_processing_summary.rs', lines 27:0-27:48

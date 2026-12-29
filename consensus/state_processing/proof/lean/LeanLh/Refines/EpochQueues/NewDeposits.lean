@@ -50,15 +50,6 @@ inductive DepositDone (v : View f) (added : AddedList) (amount : U64) : View f �
       (small : x.effective_balance.val ≤ amount.val) (place : n.val = v.validators.vals.length)
       (pushed : added'.val = added.val ++ [(key, n)]) : DepositDone v added amount w added'
 
-theorem heze_enabled_eq : types.fork.fork_name.ForkName.heze_enabled f.forkName = ok false := by
-  cases f <;> (
-    simp only [types.fork.fork_name.ForkName.heze_enabled, Live.forkName,
-      core.cmp.PartialOrd.ge.trait_default, core.cmp.PartialOrd.ge.default, core.cmp.PartialOrd.ge_body,
-      types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName,
-      types.fork.fork_name.ForkName.Insts.CoreCmpPartialOrdForkName.partial_cmp,
-      types.fork.fork_name.ForkName.Insts.CoreCmpOrd.cmp, core.cmp.impls.OrdIsize.cmp, bind_ok, bind_tc_ok]
-    simp [compare_gt_iff_gt, compare_eq_iff_eq, types.fork.fork_name.ForkName.read_discriminant])
-
 theorem created_fresh {x : types.validator.validator.Validator} {key : EthLib.Cryptography.Bls.BLSPubkey} {credentials : Bytes32}
     {amount : U64} (value : validator x = getValidatorFromDeposit Preset.mainnet f.fork key credentials (u64 amount)) :
     Fresh x ∧ x.effective_balance.val ≤ amount.val := by
@@ -143,13 +134,12 @@ theorem deposit_body (setting : Setting spec config) (v : View f) (d : types.dep
         (pendingDeposit d).amount (pendingDeposit d).signature = .ok b := checked
     have old : ¬ (Fork.hegota ≤ f.fork ∧ (pendingDeposit d).withdrawalCredentials[0] = BLS_WITHDRAWAL_PREFIX[0]) :=
       fun h => absurd h.1 (by cases f <;> decide)
-    have early : types.fork.fork_name.ForkName.heze_enabled f.forkName = ok false := heze_enabled_eq
     rcases signature with ⟨good, rfl⟩ | ⟨e, bad, rfl⟩
     · obtain ⟨w, n, x, run, place, value, one, keys, whole⟩ := add_validator_to_registry_ok setting v fits.keys fits.whole
         fits.aligned d.pubkey d.withdrawal_credentials d.amount same.symm (by have := fits.room; omega)
       obtain ⟨added', push, pushed⟩ := vec_push_ok added (d.pubkey, n) (by have := Hashing.usize_max setting.h64; omega)
       refine ⟨w, added', ?_, ?_, .created one ?_ ?_ place pushed, ?_⟩
-      · simp only [process_epoch_single_pass_loop2.body, next, get_validator_index_whole v fits.whole, lookup, lh, early,
+      · simp only [process_epoch_single_pass_loop2.body, next, get_validator_index_whole v fits.whole, lookup, lh,
           Bool.false_eq_true, ↓reduceIte, good, core.result.Result.is_ok, run, push]
       · unfold applyPendingDeposit
         rw [key, ← same]
@@ -159,7 +149,7 @@ theorem deposit_body (setting : Setting spec config) (v : View f) (d : types.dep
       · exact (created_fresh value).2
       · exact fits.created one keys whole (created_fresh value).2 (by rw [value]; exact same.symm)
     · refine ⟨v, added, ?_, ?_, .dropped, ?_⟩
-      · simp only [process_epoch_single_pass_loop2.body, next, get_validator_index_whole v fits.whole, lookup, lh, early,
+      · simp only [process_epoch_single_pass_loop2.body, next, get_validator_index_whole v fits.whole, lookup, lh,
           Bool.false_eq_true, ↓reduceIte, bad, core.result.Result.is_ok]
       · unfold applyPendingDeposit
         rw [key, ← same]
@@ -215,7 +205,7 @@ theorem Grown.trans {u v w : View f} {first second third : AddedList} (before : 
 theorem deposits_loop (setting : Setting spec config) (ds : List types.deposit.pending_deposit.PendingDeposit) :
     ∀ (v : View f) (added : AddedList) (iter : alloc.vec.into_iter.IntoIter types.deposit.pending_deposit.PendingDeposit),
       iter.val = ds → TailFits v ds.length (ds.map (·.amount.val)).sum → added.val.length + ds.length < 1099511627776 →
-      ∃ w added', process_epoch_single_pass_loop2 iter v.state spec f.forkName added = ok (w.state, added', none) ∧
+      ∃ w added', process_epoch_single_pass_loop2 iter v.state spec f.forkName added = ok (w.state, spec, added', none) ∧
         (ds.map pendingDeposit).foldlM (applyPendingDeposit config .bls) v.abs = .ok w.abs ∧
         Grown v w added added' ∧ TailFits w 0 0 := by
   unfold process_epoch_single_pass_loop2

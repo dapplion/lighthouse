@@ -128,7 +128,7 @@ variable {back previous_flags current_flags backV backB backS} {idV idB idS}
 
 theorem loop_body_ok (fits : previous.val + 1 < 2 ^ 64)
     (item : core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next itemsInst
-        process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+        process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
         iter = ok (some (index, p, c), iter'))
     (validatorNext : milhouse.any_list.AnyListIterCow.next_cow vs = ok (some (i, ⟨x⟩), backV'))
     (balanceNext : milhouse.any_list.AnyListIterCow.next_cow bs = ok (some (j, ⟨balance⟩), backB'))
@@ -190,7 +190,7 @@ theorem loop_body_ok (fits : previous.val + 1 < 2 ^ 64)
 
 theorem loop_body_err (fits : previous.val + 1 < 2 ^ 64)
     (item : core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next itemsInst
-        process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+        process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
         iter = ok (some (index, p, c), iter'))
     (validatorNext : milhouse.any_list.AnyListIterCow.next_cow vs = ok (some (i, ⟨x⟩), backV'))
     (balanceNext : milhouse.any_list.AnyListIterCow.next_cow bs = ok (some (j, ⟨balance⟩), backB'))

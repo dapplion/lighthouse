@@ -51,7 +51,7 @@ structure DepositsRun (spec : types.core.chain_spec.ChainSpec) (v w : View f) (c
       (core.iter.traits.collect.IntoIteratorVec Deposit) v.state queue = ok (.Ok (), v0.state) ∧
     ({ v0 with deposit_balance_to_consume := ctxt.deposit_balance_to_consume } : View f) = v1 ∧
     alloc.vec.IntoIteratorVec.into_iter ctxt.new_validator_deposits = ok iter2 ∧
-    process_epoch_single_pass_loop2 iter2 v1.state spec f.forkName (alloc.vec.Vec.new (Key × Usize)) = ok (w.state, added, none)
+    process_epoch_single_pass_loop2 iter2 v1.state spec f.forkName (alloc.vec.Vec.new (Key × Usize)) = ok (w.state, spec, added, none)
 
 theorem afterLoop_run {v v2 v3 v4 w : View f} {conf : SinglePassConfig} {ctxt : PendingDepositsContext} {context : StateContext}
     {cache cache3 cache4 : PreEpochCache} {band : EffectiveBalancesContext}
@@ -68,7 +68,7 @@ theorem afterLoop_run {v v2 v3 v4 w : View f} {conf : SinglePassConfig} {ctxt : 
     (paid : PaymentsRun spec context v4 w) (k) :
     afterLoop k v.state spec conf ctxt context.fork_name context.current_epoch context.next_epoch
         context.finalized_checkpoint context.is_in_inactivity_leak context.total_active_balance context.churn_limit
-        cache band set = k w.state cache4 := by
+        cache band set = k spec w.state cache4 := by
   obtain ⟨inside, copies, rest, queue, iter1, iter2, v0, v1, clone, collect, into1, postponed, written, consumed, into2, created⟩ := deposits
   obtain ⟨current_epoch, next_epoch, finalized_checkpoint, leak, total, churn, fork_name⟩ := context
   dsimp only at named updated ⊢

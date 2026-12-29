@@ -42,6 +42,20 @@ theorem branch_bind {T E β : Type} (r : core.result.Result T E)
       | .Err e => k (.Break (.Err e)) := by
   cases r <;> simp only [lh]
 
+/-- The deposits. A block of Heze has none. -/
+def depositsCode (spec : types.core.chain_spec.ChainSpec) (body : BodyOf f) (state : types.state.beacon_state.BeaconState) :
+    Result (core.result.Result Unit state_processing.per_block_processing.errors.BlockProcessingError ×
+      types.state.beacon_state.BeaconState) :=
+  types.state.beacon_state.BeaconState.fork_name_unchecked state >>= fun fork =>
+  types.fork.fork_name.ForkName.heze_enabled fork >>= fun heze =>
+  if heze then ok (.Ok (), state)
+  else state_processing.per_block_processing.process_operations.process_deposits state body.deposits spec
+
+theorem depositsCode_eq (spec : types.core.chain_spec.ChainSpec) (body : BodyOf f) (v : View f) :
+    depositsCode spec body v.state =
+      state_processing.per_block_processing.process_operations.process_deposits v.state body.deposits spec := by
+  simp only [depositsCode, Attestations.fork_name_eq, Registry.heze_enabled_eq, lh, Bool.false_eq_true, ↓reduceIte]
+
 /-- The steps of both forks, then `next`. -/
 def sharedCode (spec : types.core.chain_spec.ChainSpec) (parent_slot : Option types.core.slot_epoch.Slot)
     (body : BodyOf f) (state : types.state.beacon_state.BeaconState)
@@ -62,7 +76,7 @@ def sharedCode (spec : types.core.chain_spec.ChainSpec) (parent_slot : Option ty
     spec >>= fun (r, state, ctxt) => match r with
   | .Err e => ok (.Err e, state, ctxt)
   | .Ok _ =>
-  state_processing.per_block_processing.process_operations.process_deposits state body.deposits spec >>=
+  depositsCode spec body state >>=
     fun (r, state) => match r with
   | .Err e => ok (.Err e, state, ctxt)
   | .Ok _ =>
@@ -137,7 +151,7 @@ theorem process_operations_fulu (spec : types.core.chain_spec.ChainSpec) (parent
     Attestations.gloas_enabled_eq (f := .fulu)
   have read : types.block.beacon_block_body.BeaconBlockBodyRef.deposits (.Fulu body) = ok body.deposits.vec.deref :=
     deposits_slice (f := .fulu) body
-  simp only [state_processing.per_block_processing.process_operations.process_operations, sharedCode, lastCode, requestsCode,
+  simp only [state_processing.per_block_processing.process_operations.process_operations, sharedCode, depositsCode, lastCode, requestsCode,
     bind_eq, branch_bind, Attestations.fork_name_eq, fulu, Bool.false_eq_true, ↓reduceIte,
     read, BodyOf.ref, BodyOf.deposits, BodyOf.proposerSlashings, BodyOf.exits, BodyOf.changes, types.block.beacon_block_body.BeaconBlockBodyRef.proposer_slashings,
     types.block.beacon_block_body.BeaconBlockBodyRef.voluntary_exits,
@@ -153,29 +167,30 @@ theorem process_operations_fulu (spec : types.core.chain_spec.ChainSpec) (parent
   refine bind_same fun x => ?_
   obtain ⟨_ | e, s, c⟩ := x <;> simp only [uncurry_apply_pair]
   refine bind_same fun x => ?_
-  obtain ⟨_ | e, s, c⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
+  obtain ⟨_ | e, s, c⟩ := x <;> simp only [Std.bind_assoc, lh]
   refine bind_same fun fork => ?_
-  refine bind_same fun gloas => ?_
-  split
-  · rfl
-  refine bind_same fun electra => ?_
-  split
-  swap
-  · rfl
+  refine bind_same fun heze => ?_
+  cases heze <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_assoc, lh]
   refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [lh]
+  obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+  all_goals
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    refine bind_same fun fork => ?_
+    refine bind_same fun gloas => ?_
+    cases gloas <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_assoc, lh]
+    refine bind_same fun electra => ?_
+    cases electra <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_assoc, lh]
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
 
 theorem process_operations_gloas (spec : types.core.chain_spec.ChainSpec) (parent_slot : Option types.core.slot_epoch.Slot)
     (body : types.block.beacon_block_body.BeaconBlockBodyGloas) (v : View .gloas) (ctxt : state_processing.consensus_context.ConsensusContext)
@@ -187,7 +202,7 @@ theorem process_operations_gloas (spec : types.core.chain_spec.ChainSpec) (paren
     Attestations.gloas_enabled_eq (f := .gloas)
   have read : types.block.beacon_block_body.BeaconBlockBodyRef.deposits (.Gloas body) = ok body.deposits.vec.deref :=
     deposits_slice (f := .gloas) body
-  simp only [state_processing.per_block_processing.process_operations.process_operations, sharedCode, lastCode,
+  simp only [state_processing.per_block_processing.process_operations.process_operations, sharedCode, depositsCode, lastCode,
     bind_eq, branch_bind, Attestations.fork_name_eq, gloas, checked, ↓reduceIte,
     read, BodyOf.ref, BodyOf.deposits, BodyOf.proposerSlashings, BodyOf.exits, BodyOf.changes, types.block.beacon_block_body.BeaconBlockBodyRef.proposer_slashings,
     types.block.beacon_block_body.BeaconBlockBodyRef.voluntary_exits,
@@ -203,24 +218,26 @@ theorem process_operations_gloas (spec : types.core.chain_spec.ChainSpec) (paren
   refine bind_same fun x => ?_
   obtain ⟨_ | e, s, c⟩ := x <;> simp only [uncurry_apply_pair]
   refine bind_same fun x => ?_
-  obtain ⟨_ | e, s, c⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
-  refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [uncurry_apply_pair]
+  obtain ⟨_ | e, s, c⟩ := x <;> simp only [Std.bind_assoc, lh]
   refine bind_same fun fork => ?_
-  refine bind_same fun gloas => ?_
-  split
-  · refine bind_same fun x => ?_
-    obtain ⟨_ | e, s, c⟩ := x <;> simp only [lh]
-  refine bind_same fun electra => ?_
-  split
-  swap
-  · rfl
+  refine bind_same fun heze => ?_
+  cases heze <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_assoc, lh]
   refine bind_same fun x => ?_
-  obtain ⟨_ | e, s⟩ := x <;> simp only [lh]
+  obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+  all_goals
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    refine bind_same fun x => ?_
+    obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    refine bind_same fun fork => ?_
+    refine bind_same fun gloas => ?_
+    cases gloas <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_assoc, lh]
+    · refine bind_same fun electra => ?_
+      cases electra <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_assoc, lh]
+      refine bind_same fun x => ?_
+      obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
+    · refine bind_same fun x => ?_
+      obtain ⟨_ | e, s, c⟩ := x <;> simp only [Std.bind_assoc, lh]
 
 theorem process_operations_long (spec : types.core.chain_spec.ChainSpec) (parent_slot : Option types.core.slot_epoch.Slot)
     (body : types.block.beacon_block_body.BeaconBlockBodyGloas) (v : View .gloas)

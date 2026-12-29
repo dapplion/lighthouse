@@ -159,6 +159,8 @@ declares.
   - 5,954 random blocks on random changes of these states. For 3,644 the state had all the conditions of the theorem: the same
     answer and the same state for each. Of the others, one gave another state. It had votes of a validator that is not active, which
     no chain can have. The tester names the conditions that a state does not have.
+  - After the move to the present commit, the official blocks again and 1,097 new random ones (672 with all the conditions): no
+    difference.
   - All 18 bugs planted in the Rust are found, each within a minute. The first version of the generator missed four of them, so it was
     changed to aim at these limits. Bugs of another kind can still be missed.
 - Planted bugs in the hand-written import and range sync: the proof failed for each of 14.
@@ -171,7 +173,7 @@ declares.
   ran the Rust for some. One was different: the signature of only zero bytes. It is fixed. The clone of a state and
   `FixedBytes::zero` came later and are not in that audit.
 - The bulk check of `bls` against single checks: 16 kinds of bad sets and 4,000 random batches gave the same answer.
-- The Rust with the small changes: 423 unit tests of `state_processing` and `types`, and the spec tests (88 with real
+- The Rust with the small changes: 426 unit tests of `state_processing` and `types`, and the spec tests (88 with real
   signatures, 154 with fake ones) pass. Clippy is clean on the two crates.
 - A second AI model (Codex, GPT-6.3) reviewed the statements, the models and the translation. It found conditions and limits that this file did
   not name, and no difference between the Rust and the proof on a decoded block. They are named now, or gone.
@@ -179,11 +181,11 @@ declares.
 No person has reviewed Charon, Aeneas and the patches for this proof. That the small changes keep the behaviour is tested, not
 proved.
 
-The Rust is `sigp/unstable` at `c2bebd3c31`.
+The Rust is `sigp/unstable` at `b9ae5ac5eb`. The planted bugs, the audit of the models and the review are from earlier commits.
 
 ## Run it again
 
-- `lean/extract.sh` translates the Rust again, in 20 to 30 minutes and with 20 to 23 GB of memory. It needs the tools at the pins of `lean/lake-manifest.json`
+- `lean/extract.sh` translates the Rust again, in 20 to 40 minutes and with 20 to 23 GB of memory. It needs the tools at the pins of `lean/lake-manifest.json`
   with `lean/patches/` applied.
 - `lake build` in `lean/` checks all proofs. `Axioms.lean` fails if a final theorem uses another axiom than the three of Lean.
 - `fuzz/setup.sh` builds EthLib for the tester. `fuzz/fuzz.py <test vectors> --bin <lean_fuzz> --out <directory>` runs the official
@@ -204,9 +206,14 @@ The Rust is `sigp/unstable` at `c2bebd3c31`.
 - If the translation fails: a new function for another fork goes in `opaque.txt`. Else the tools cannot read the new Rust, for example a
   `vec!` with `?` inside. Then write that Rust in a simpler way.
 
-An example: five commits of `unstable` came in after the first version of the proof, and one of them (EIP-8483) changed the code under
-proof. It needed two lines in `opaque.txt`, one Rust function without its `vec!`, and about 30 lines in two proof files. The
-translation took 32 minutes on 8 cores, and the build of the proofs 4 minutes on 20.
+Two examples from `unstable`:
+
+- EIP-8483 needed two lines in `opaque.txt`, one Rust function without its `vec!`, and about 30 lines in two proof files.
+- EIP-8015 takes the eth1 data and the deposits out of the blocks of Heze. It changed 27 functions of the translation, because the
+  accessors can now fail and each fork check is new code for Fulu and Gloas too. The repair was about 190 lines in 20 proof files. The
+  final theorems and their conditions did not change.
+
+The translation takes about 35 minutes on 8 cores, and the build of the proofs 4 minutes on 20.
 
 ## Where it comes from
 

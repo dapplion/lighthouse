@@ -48,7 +48,7 @@ noncomputable def closing (spec : types.core.chain_spec.ChainSpec) (conf2 : Sing
       let state18 ← types.state.beacon_state.BeaconState.set_total_active_balance state16 val next_epoch_total_active_balance spec
       let next_epoch_activation_queue ←
         core.option.Option.map_or_else types.state.activation_queue.ActivationQueue.default.as_FnOnce
-          state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
+          state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
           activation_queues1 (types.state.activation_queue.ActivationQueue.Insts.CoreDefaultDefault.default) ()
       let r23 ← state_processing.epoch_cache.PreEpochCache.into_epoch_cache next_epoch_cache2 next_epoch_activation_queue spec
       let cf18 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r23
@@ -233,7 +233,7 @@ noncomputable def loopRest (spec : types.core.chain_spec.ChainSpec) (summary : S
                 let state14 ← types.state.beacon_state.BeaconState.set_total_active_balance state12 val next_epoch_total_active_balance spec
                 let next_epoch_activation_queue ←
                   core.option.Option.map_or_else types.state.activation_queue.ActivationQueue.default.as_FnOnce
-                    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_1.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
+                    state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairBTreeSetUsizeGlobalActivationQueueActivationQueue
                     activation_queues1 (types.state.activation_queue.ActivationQueue.Insts.CoreDefaultDefault.default) ()
                 let r18 ← state_processing.epoch_cache.PreEpochCache.into_epoch_cache next_epoch_cache1 next_epoch_activation_queue spec
                 let cf15 ← core.result.Result.Insts.CoreOpsTry_traitTryTResultNeverE.branch r18
@@ -301,7 +301,7 @@ noncomputable def loopRest (spec : types.core.chain_spec.ChainSpec) (summary : S
           | some r18 => ok (r18, state12)
         | some r18 => ok (r18, state11)
       | some ctxt =>
-        afterLoop (closing spec conf2 summary fork_name val activation_queues1) state10 spec conf2 ctxt fork_name current_epoch val
+        afterLoop (fun spec => closing spec conf2 summary fork_name val activation_queues1) state10 spec conf2 ctxt fork_name current_epoch val
           finalized_checkpoint val1 val2 val3 next_epoch_cache val8 validators_in_consolidations
     | some r18 => ok (r18, state10)
   | some r18 => ok (r18, state9)
@@ -458,7 +458,7 @@ noncomputable def beforeLoop
                                           types.attestation.participation_flags.ParticipationFlags (milhouse.update_map.MaxMap (vec_map.VecMap types.attestation.participation_flags.ParticipationFlags))))
                                           (milhouse.any_list.AnyListIter.Insts.CoreIterTraitsIteratorIterator types.attestation.participation_flags.ParticipationFlags (milhouse.update_map.MaxMap (vec_map.VecMap
                                           types.attestation.participation_flags.ParticipationFlags))))
-                                          state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_2.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
+                                          state_processing.per_epoch_processing.single_pass.process_epoch_single_pass.closure_3.Insts.CoreOpsFunctionFnMutTuplePairPairUsizeParticipationFlagsParticipationFlagsTupleUsizeParticipationFlagsParticipationFlags
                                           iter1 ()
                                       let out ←
                                         state_processing.per_epoch_processing.single_pass.process_epoch_single_pass_loop0 mutable_validator_fields_back previous_epoch_participation current_epoch_participation

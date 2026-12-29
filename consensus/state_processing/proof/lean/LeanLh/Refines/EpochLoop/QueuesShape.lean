@@ -62,7 +62,7 @@ theorem afterLoop_shaped (setting : Setting spec config) {v : View f} {s : Beaco
     {w : View f} {cache' : PreEpochCache}
     (runs : ∀ k, afterLoop k v.state spec conf ctxt context.fork_name context.current_epoch context.next_epoch
         context.finalized_checkpoint context.is_in_inactivity_leak context.total_active_balance context.churn_limit
-        cache band set = k w.state cache') : AvailabilityShaped v → AvailabilityShaped w := by
+        cache band set = k spec w.state cache') : AvailabilityShaped v → AvailabilityShaped w := by
   cases f with
   | fulu => exact fun _ => trivial
   | gloas =>
@@ -94,7 +94,7 @@ theorem afterLoop_shaped (setting : Setting spec config) {v : View f} {s : Beaco
   obtain ⟨a, b, c, d, scores, p, ec, ec1, back, borrow, updated⟩ := run2
   have runs' := fun k => afterLoop_run (cache := cache) effective consolidations payments contextOk.fork run1 borrow updated run3 run4 k
   have same : z.state = w.state := by
-    have := (runs' fun s _ => ok (.Err .MissingEarliestExitEpoch, s)).symm.trans (runs fun s _ => ok (.Err .MissingEarliestExitEpoch, s))
+    have := (runs' fun _ s _ => ok (.Err .MissingEarliestExitEpoch, s)).symm.trans (runs fun _ s _ => ok (.Err .MissingEarliestExitEpoch, s))
     rw [Result.ok.injEq, Prod.mk.injEq] at this
     exact this.2
   have small : y.extra.builder_pending_withdrawals.vals.length + 32 ≤ Usize.max := by

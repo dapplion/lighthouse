@@ -235,7 +235,7 @@ theorem codeTail_corr (setting : Setting spec config) (operations : OperationsCo
   rcases voted with ⟨_, t, run2, value2, x2, w2, rfl, rfl, ⟨new, votes, changed2⟩, caches2⟩ | ⟨⟨r, s⟩, err, run2, value2, e, failed⟩
   swap
   · subst failed
-    simp only [run, read, run2, lh]
+    simp only [run, read, run2, Registry.fork_name_eq, Registry.heze_enabled_eq, Bool.false_eq_true, ↓reduceIte, lh]
     exact .inr ⟨_, err, rfl, by rw [value]; simp only [Bind.bind, Except.bind, value2], _, rfl⟩
   have h2 : Midway config w2 p := h1.votes_step caches2 ⟨_, new, votes, changed2⟩
   have context2 : ContextOk w2 ctxt1 := by
@@ -253,9 +253,11 @@ theorem codeTail_corr (setting : Setting spec config) (operations : OperationsCo
     ⟨_, t, run3, value3, x3, w3, ctxt3, rfl, rfl, keep, grows, ready3, -⟩ | ⟨⟨r, s, c⟩, err, run3, value3, e, failed⟩
   swap
   · subst failed
-    simp only [run, read, run2, run3, lh]
+    simp only [run, read, run2, run3, Registry.fork_name_eq, Registry.heze_enabled_eq, Bool.false_eq_true,
+      ↓reduceIte, lh]
     exact .inr ⟨_, err, rfl, by rw [value]; simp only [Bind.bind, Except.bind, value2, value3], e, rfl⟩
-  simp only [run, read, run2, run3, lh]
+  simp only [run, read, run2, run3, Registry.fork_name_eq, Registry.heze_enabled_eq, Bool.false_eq_true,
+      ↓reduceIte, lh]
   rw [value]
   simp only [Bind.bind, Except.bind, value2, value3]
   have kept := keep.midway

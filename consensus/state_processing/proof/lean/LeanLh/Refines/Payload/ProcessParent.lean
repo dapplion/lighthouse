@@ -101,8 +101,11 @@ theorem process_parent_execution_payload_corr (setting : Setting spec config) (v
       (processParentExecutionPayload config .bls v.abs (by decide) block.abs.body)
       (fun _ w => ParentKeep v w) := by
   have bodyRef : types.block.beacon_block.BeaconBlockRef.body block.ref = ok (.Gloas block.body) := rfl
-  have theBid : types.block.beacon_block_body.BeaconBlockBodyRef.signed_execution_payload_bid (.Gloas block.body) =
-      ok (.Ok block.body.signed_execution_payload_bid) := rfl
+  have theBid : types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid (.Gloas block.body) =
+      ok (.Ok block.body.signed_execution_payload_bid.message) := by
+    simp only [types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid,
+      types.block.beacon_block_body.BeaconBlockBodyRef.signed_execution_payload_bid, core.result.Result.map, bind_ok, bind_tc_ok,
+      types.block.beacon_block_body.BeaconBlockBodyRef.execution_payload_bid.closure.Insts.CoreOpsFunctionFnOnceTupleSignedExecutionPayloadBidExecutionPayloadBid.call_once]
   have theRequests : types.block.beacon_block_body.BeaconBlockBodyRef.parent_execution_requests (.Gloas block.body) =
       ok (.Ok block.body.parent_execution_requests) := rfl
   obtain ⟨r, rootRun, rootSpec⟩ := treeRoot_total (requests_sized setting.h64 block.body.parent_execution_requests)
