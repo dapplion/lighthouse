@@ -1498,9 +1498,8 @@ where
                 .0
                 .message()
                 .body()
-                .signed_execution_payload_bid()
+                .execution_payload_bid()
                 .expect("Gloas block should carry a bid")
-                .message
                 .builder_index,
             builder_index,
             "the external bid should have won block production"
@@ -1820,7 +1819,7 @@ where
             state_root: Hash256::zero(),
             body: BeaconBlockBodyBellatrix {
                 randao_reveal,
-                eth1_data: state.eth1_data().clone(),
+                eth1_data: state.eth1_data().unwrap().clone(),
                 graffiti: Graffiti::default(),
                 proposer_slashings: VariableList::empty(),
                 attester_slashings: VariableList::empty(),
@@ -3277,9 +3276,9 @@ where
         let deposit_data_list = VariableList::<_, U4294967296>::try_from(leaves.clone()).unwrap();
 
         // Setting the deposit_root to be the tree_hash_root of the VarList
-        state.eth1_data_mut().deposit_root = deposit_data_list.tree_hash_root();
-        state.eth1_data_mut().deposit_count = num_deposits as u64;
-        *state.eth1_deposit_index_mut() = 0;
+        state.eth1_data_mut().unwrap().deposit_root = deposit_data_list.tree_hash_root();
+        state.eth1_data_mut().unwrap().deposit_count = num_deposits as u64;
+        *state.eth1_deposit_index_mut().unwrap() = 0;
 
         // Building the merkle tree used for generating proofs
         let tree = MerkleTree::create(&leaves[..], self.spec.deposit_contract_tree_depth as usize);
@@ -3440,12 +3439,11 @@ where
             .expect("should read block from store")
             .expect("block should exist in store");
 
-        let bid = &block
+        let bid = block
             .message()
             .body()
-            .signed_execution_payload_bid()
-            .expect("Gloas block should have a payload bid")
-            .message;
+            .execution_payload_bid()
+            .expect("Gloas block should have a payload bid");
 
         let versioned_hashes = bid
             .blob_kzg_commitments
@@ -3533,7 +3531,7 @@ where
         // handles both shapes.
         let has_blobs = block.num_expected_blobs() > 0;
         if !has_blobs {
-            return if let Ok(bid) = block.message().body().signed_execution_payload_bid() {
+            return if let Ok(bid) = block.message().body().execution_payload_bid() {
                 let envelope = self
                     .chain
                     .get_payload_envelope(&block_root)
@@ -3565,7 +3563,7 @@ where
                 .unwrap()
                 .unwrap();
             let custody_columns = columns.into_iter().collect::<Vec<_>>();
-            if let Ok(bid) = block.message().body().signed_execution_payload_bid() {
+            if let Ok(bid) = block.message().body().execution_payload_bid() {
                 let envelope = self
                     .chain
                     .get_payload_envelope(&block_root)
@@ -3606,7 +3604,7 @@ where
         blob_items: Option<(KzgProofs<E>, BlobsList<E>)>,
     ) -> Result<RangeSyncBlock<E>, BlockError> {
         let block_root = block.canonical_root();
-        if let Ok(bid) = block.message().body().signed_execution_payload_bid() {
+        if let Ok(bid) = block.message().body().execution_payload_bid() {
             let columns = blob_items
                 .map(|_| generate_data_column_sidecars_from_block(&block, &self.spec))
                 .unwrap_or_default();
@@ -4562,9 +4560,8 @@ pub fn generate_data_column_sidecars_from_block<E: EthSpec>(
         let kzg_commitments = &block
             .message()
             .body()
-            .signed_execution_payload_bid()
+            .execution_payload_bid()
             .expect("Gloas block should have a payload bid")
-            .message
             .blob_kzg_commitments;
         if kzg_commitments.is_empty() {
             return vec![];
