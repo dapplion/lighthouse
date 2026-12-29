@@ -5588,6 +5588,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean_entry"
+version = "0.1.0"
+dependencies = [
+ "state_processing",
+ "types",
+]
+
+[[package]]
+name = "lean_fuzz"
+version = "0.1.0"
+dependencies = [
+ "bls",
+ "ethereum_hashing",
+ "ethereum_ssz",
+ "kzg",
+ "lean_entry",
+ "milhouse",
+ "serde_json",
+ "ssz_types",
+ "state_processing",
+ "tree_hash",
+ "types",
+]
+
+[[package]]
 name = "lean_xmss"
 version = "0.1.0"
 source = "git+https://github.com/leanEthereum/leanVM?rev=5693a0f899bf77f02e59c567e88c8ac22302555a#5693a0f899bf77f02e59c567e88c8ac22302555a"

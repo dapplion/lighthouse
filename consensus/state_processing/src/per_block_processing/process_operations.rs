@@ -228,9 +228,10 @@ pub mod altair_deneb {
     where
         I: Iterator<Item = AttestationRef<'a, E>>,
     {
-        attestations.enumerate().try_for_each(|(i, attestation)| {
-            process_attestation(state, attestation, i, ctxt, verify_signatures, spec)
-        })
+        for (i, attestation) in attestations.enumerate() {
+            process_attestation(state, attestation, i, ctxt, verify_signatures, spec)?;
+        }
+        Ok(())
     }
 
     pub fn process_attestation<E: EthSpec>(
@@ -322,7 +323,7 @@ pub mod gloas {
     where
         I: Iterator<Item = AttestationRef<'a, E>>,
     {
-        attestations.enumerate().try_for_each(|(i, attestation)| {
+        for (i, attestation) in attestations.enumerate() {
             process_attestation(
                 state,
                 attestation,
@@ -331,8 +332,9 @@ pub mod gloas {
                 parent_slot,
                 ctxt,
                 spec,
-            )
-        })
+            )?;
+        }
+        Ok(())
     }
 
     pub fn process_attestation<E: EthSpec>(
@@ -485,23 +487,19 @@ pub fn process_proposer_slashings<E: EthSpec>(
     // Verify and apply proposer slashings in series.
     // We have to verify in series because an invalid block may contain multiple slashings
     // for the same validator, and we need to correctly detect and reject that.
-    proposer_slashings
-        .iter()
-        .enumerate()
-        .try_for_each(|(i, proposer_slashing)| {
-            verify_proposer_slashing(proposer_slashing, state, verify_signatures, spec)
-                .map_err(|e| e.into_with_index(i))?;
+    for (i, proposer_slashing) in proposer_slashings.iter().enumerate() {
+        verify_proposer_slashing(proposer_slashing, state, verify_signatures, spec)
+            .map_err(|e| e.into_with_index(i))?;
 
-            slash_validator(
-                state,
-                proposer_slashing.signed_header_1.message.proposer_index as usize,
-                None,
-                ctxt,
-                spec,
-            )?;
-
-            Ok(())
-        })
+        slash_validator(
+            state,
+            proposer_slashing.signed_header_1.message.proposer_index as usize,
+            None,
+            ctxt,
+            spec,
+        )?;
+    }
+    Ok(())
 }
 
 /// Validates each `AttesterSlashing` and updates the state, short-circuiting on an invalid object.
@@ -1562,16 +1560,8 @@ where
     state.build_committee_cache(RelativeEpoch::Current, spec)?;
     state.build_committee_cache(RelativeEpoch::Previous, spec)?;
 
-    payload_attestations
-        .enumerate()
-        .try_for_each(|(i, payload_attestation)| {
-            process_payload_attestation(
-                state,
-                payload_attestation,
-                i,
-                verify_signatures,
-                ctxt,
-                spec,
-            )
-        })
+    for (i, payload_attestation) in payload_attestations.enumerate() {
+        process_payload_attestation(state, payload_attestation, i, verify_signatures, ctxt, spec)?;
+    }
+    Ok(())
 }

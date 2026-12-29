@@ -542,17 +542,19 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
         }
     }
 
-    pub fn attestations(&self) -> Box<dyn Iterator<Item = AttestationRef<'a, E>> + 'a> {
+    pub fn attestations(&self) -> std::vec::IntoIter<AttestationRef<'a, E>> {
         map_beacon_block_body_ref!(&'a _, self, |inner, cons| {
             cons(inner);
-            Box::new(inner.attestations.iter().map(Into::into)) as Box<dyn Iterator<Item = _>>
+            let attestations: Vec<_> = inner.attestations.iter().map(Into::into).collect();
+            attestations.into_iter()
         })
     }
 
-    pub fn attester_slashings(&self) -> Box<dyn Iterator<Item = AttesterSlashingRef<'a, E>> + 'a> {
+    pub fn attester_slashings(&self) -> std::vec::IntoIter<AttesterSlashingRef<'a, E>> {
         map_beacon_block_body_ref!(&'a _, self, |inner, cons| {
             cons(inner);
-            Box::new(inner.attester_slashings.iter().map(Into::into)) as Box<dyn Iterator<Item = _>>
+            let slashings: Vec<_> = inner.attester_slashings.iter().map(Into::into).collect();
+            slashings.into_iter()
         })
     }
 }

@@ -1,0 +1,165 @@
+name: state-transition-proof
+
+# The Lean proof that the state transition refines the spec, in consensus/state_processing/proof.
+#
+# It runs on each pull request, so that it can be a required check later. A workflow that `paths` leaves out never reports, and
+# that blocks the merge. It is not a required check now: a change to consensus code can be merged before its proof is ready.
+on:
+  push:
+    branches:
+      - unstable
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROOF: consensus/state_processing/proof
+  CARGO_INCREMENTAL: 0
+  TEST_FEATURES: portable
+
+jobs:
+  # `true` if the pull request changes something that the proof depends on.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      proof: ${{ steps.changed.outputs.proof }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: echo "proof=$(python3 -I $PROOF/lean/scripts/changed.py "${BASE:-none}")" >> "$GITHUB_OUTPUT"
+      - name: Check the functions of beacon_chain that the proof follows by hand
+        run: python3 -I $PROOF/lean/scripts/followed.py
+
+  # The proof, on the translation that is in the repository.
+  lean:
+    needs: changes
+    if: needs.changes.outputs.proof == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Gets the build of Mathlib, then runs `lake build`. `LeanLh/Axioms.lean` fails for a theorem with another axiom than
+      # the three of Lean.
+      - uses: leanprover/lean-action@24581d74d674803a25a81b10b059c5c0cdd344c6 # v1.6.2
+        with:
+          lake-package-directory: ${{ env.PROOF }}/lean
+
+  # The translation in the repository is the one of the Rust code. Aeneas needs 20 GB of memory, more than a runner of GitHub has.
+  extraction:
+    needs: changes
+    if: needs.changes.outputs.proof == 'true'
+    runs-on: ${{ github.repository == 'sigp/lighthouse' && 'warp-ubuntu-latest-x64-8x' || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: moonrepo/setup-rust@v1
+        with:
+          channel: stable
+          cache: false
+      - id: pins
+        run: |
+          pin() { python3 -I -c 'import json, sys
+          print(next(p["rev"] for p in json.load(open(sys.argv[1]))["packages"] if p["name"] == sys.argv[2]))' $PROOF/lean/lake-manifest.json "$1"; }
+          echo "aeneas=$(pin aeneas)" >> "$GITHUB_OUTPUT"
+          echo "ethlib=$(pin EthLib)" >> "$GITHUB_OUTPUT"
+      # Charon links the compiler of its nightly, so the toolchain stays with the binaries.
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/aeneas
+            ~/.rustup/toolchains/nightly-*
+          key: aeneas-${{ steps.pins.outputs.aeneas }}-${{ hashFiles('consensus/state_processing/proof/lean/patches/*') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3.9.0
+        with:
+          ocaml-compiler: "5.3"
+      - name: Build Charon and Aeneas with our patches
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          AENEAS: ${{ steps.pins.outputs.aeneas }}
+          OPAMSWITCH: ${{ github.workspace }}
+        run: |
+          git clone https://github.com/AeneasVerif/aeneas ~/aeneas
+          cd ~/aeneas
+          git checkout "$AENEAS"
+          git clone https://github.com/AeneasVerif/charon charon
+          git -C charon checkout "$(tail -n 1 charon-pin)"
+          git apply "$GITHUB_WORKSPACE/$PROOF/lean/patches/aeneas.patch"
+          git -C charon apply "$GITHUB_WORKSPACE/$PROOF/lean/patches/charon.patch"
+          opam install -y --deps-only ./src ./charon
+          opam install -y odoc
+          rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' charon/rust-toolchain)" --profile minimal --component rustfmt
+          opam exec -- make -C charon build
+          opam exec -- make build-bin-dir
+      # The generator of the lemmas reads the containers of EthLib.
+      - name: Get EthLib
+        run: |
+          git clone -q https://github.com/ethereum/EthLib $PROOF/lean/.lake/packages/EthLib
+          git -C $PROOF/lean/.lake/packages/EthLib checkout -q "${{ steps.pins.outputs.ethlib }}"
+      - name: Translate again and compare
+        run: |
+          AENEAS_DIR=~/aeneas OUT="$RUNNER_TEMP/extraction" $PROOF/lean/extract.sh
+          git diff --exit-code --stat
+
+  # The Rust code against EthLib, on the official blocks and on random ones. This tests what the proof trusts.
+  differential:
+    needs: changes
+    if: needs.changes.outputs.proof == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: moonrepo/setup-rust@v1
+        with:
+          channel: stable
+          cache-target: release
+      - uses: leanprover/lean-action@24581d74d674803a25a81b10b059c5c0cdd344c6 # v1.6.2
+        with:
+          lake-package-directory: ${{ env.PROOF }}/lean
+          auto-config: "false"
+          build: "false"
+      - uses: astral-sh/setup-uv@v6
+      # EthLib as a Python package takes 25 minutes to build. It needs only the library of Lean from the toolchain to run.
+      - id: ethlib
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/ethlib/venv
+            ~/.local/share/uv/python
+          key: ethlib-python-${{ hashFiles('consensus/state_processing/proof/fuzz/setup.sh', 'consensus/state_processing/proof/lean/lake-manifest.json') }}
+      - if: steps.ethlib.outputs.cache-hit != 'true'
+        run: mkdir -p "$RUNNER_TEMP/ethlib" && DIR="$RUNNER_TEMP/ethlib" $PROOF/fuzz/setup.sh
+      - if: steps.ethlib.outputs.cache-hit == 'true'
+        run: cd $PROOF/lean && lean --version
+      - run: make -C testing/ef_tests
+      - run: cargo build --release -p lean_fuzz
+      - name: Official blocks, then random ones
+        run: |
+          fuzz() { "$RUNNER_TEMP/ethlib/venv/bin/python" $PROOF/fuzz/fuzz.py testing/ef_tests/consensus-spec-tests \
+            --bin target/release/lean_fuzz --out "$RUNNER_TEMP/differences" --workers 4 "$@"; }
+          fuzz
+          fuzz --seeds "$GITHUB_RUN_NUMBER"000000 1000000 --seconds 900
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: differences
+          path: ${{ runner.temp }}/differences

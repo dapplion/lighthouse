@@ -1,0 +1,18 @@
+[package]
+name = "lean_fuzz"
+version = "0.1.0"
+edition = { workspace = true }
+publish = false
+
+[dependencies]
+bls = { workspace = true }
+ethereum_hashing = { workspace = true }
+ethereum_ssz = { workspace = true }
+kzg = { workspace = true }
+lean_entry = { path = "../entry" }
+milhouse = { workspace = true }
+serde_json = { workspace = true }
+ssz_types = { workspace = true }
+state_processing = { workspace = true }
+tree_hash = { workspace = true }
+types = { workspace = true }

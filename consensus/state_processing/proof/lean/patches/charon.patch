@@ -1,0 +1,2904 @@
+diff --git a/charon/src/ast/bodies/unstructured.rs b/charon/src/ast/bodies/unstructured.rs
+index f30f35368..1a4388a69 100644
+--- a/charon/src/ast/bodies/unstructured.rs
++++ b/charon/src/ast/bodies/unstructured.rs
+@@ -258,6 +258,39 @@ impl BlockData {
+                 .all(|st| st.kind.is_storage_dead() || st.kind.is_nop())
+     }
+ 
++    /// Whether this block itself does nothing but drop values, choose which ones to drop, or
++    /// return.
++    pub fn only_cleans_up(&self) -> bool {
++        let terminator = match &self.terminator.kind {
++            TerminatorKind::Goto { .. }
++            | TerminatorKind::Switch { .. }
++            | TerminatorKind::Drop { .. }
++            | TerminatorKind::DropEmptyBox { .. }
++            | TerminatorKind::Return => true,
++            TerminatorKind::Call { .. }
++            | TerminatorKind::Assert { .. }
++            | TerminatorKind::InlineAsm { .. }
++            | TerminatorKind::Panic { .. }
++            | TerminatorKind::UndefinedBehavior
++            | TerminatorKind::UnwindResume
++            | TerminatorKind::UnwindTerminate(..) => false,
++        };
++        terminator
++            && self.statements.iter().all(|st| match &st.kind {
++                StatementKind::Assign(place, Rvalue::Use(Operand::Const(_), ..)) => {
++                    place.is_local()
++                }
++                StatementKind::StorageLive(_)
++                | StatementKind::StorageDead(_)
++                | StatementKind::Nop => true,
++                StatementKind::Assign(..)
++                | StatementKind::SetDiscriminant(..)
++                | StatementKind::Assert { .. }
++                | StatementKind::PlaceMention(_)
++                | StatementKind::Borrowck(_) => false,
++            })
++    }
++
+     pub fn as_abort(&self) -> Option<(AbortKind, Option<Call>)> {
+         if self.statements.iter().all(|st| {
+             matches!(
+diff --git a/charon/src/ast/type_level/substitute.rs b/charon/src/ast/type_level/substitute.rs
+index 768b88ce0..81c561d86 100644
+--- a/charon/src/ast/type_level/substitute.rs
++++ b/charon/src/ast/type_level/substitute.rs
+@@ -281,7 +281,9 @@ pub trait TyVisitable: Sized + AstVisitable {
+     }
+     /// Substitute only the type, region and const generic args.
+     fn substitute_explicits(self, generics: &GenericArgs) -> Self {
+-        SubstVisitor::new(generics, None, true).visit(self).unwrap()
++        SubstVisitor::new(generics, Some(&TraitRefKind::SelfId), true)
++            .visit(self)
++            .unwrap()
+     }
+     /// Substitute the generic variables as well as the `TraitRefKind::SelfId` trait ref.
+     fn substitute_with_self(self, generics: &GenericArgs, self_ref: &TraitRefKind) -> Self {
+diff --git a/charon/src/options.rs b/charon/src/options.rs
+index 96ffcf695..2b34558ef 100644
+--- a/charon/src/options.rs
++++ b/charon/src/options.rs
+@@ -969,6 +969,9 @@ impl TranslateOptions {
+                 "core::marker::PointeeSized",
+                 "core::marker::Tuple",
+                 "core::clone::TrivialClone",
++                // Not a marker trait, but `Try` and `Residual` refer to each other, which prevents
++                // turning their associated types into parameters.
++                "core::ops::try_trait::Residual",
+             ])
+             .into_iter()
+             .flatten()
+diff --git a/charon/src/transform/control_flow/ullbc_to_llbc.rs b/charon/src/transform/control_flow/ullbc_to_llbc.rs
+index 4ded0c783..4d2dd41ef 100644
+--- a/charon/src/transform/control_flow/ullbc_to_llbc.rs
++++ b/charon/src/transform/control_flow/ullbc_to_llbc.rs
+@@ -21,8 +21,11 @@ use smallvec::SmallVec;
+ use std::cmp::Reverse;
+ use std::mem;
+ 
++use crate::formatter::IntoFormatter;
+ use crate::ids::IndexVec;
+ use crate::llbc_ast::{self as tgt, StatementId};
++use crate::options::Preset;
++use crate::pretty::FmtWithCtx;
+ use crate::transform::TransformCtx;
+ use crate::transform::ctx::TransformPass;
+ use crate::ullbc_ast::{self as src, BlockId};
+@@ -94,6 +97,9 @@ struct BlockData {
+     pub is_unwind: bool,
+     /// Whether this block does nothing but return (and possibly deallocate locals).
+     pub is_return: bool,
++    /// Whether all this block leads to is dropping values and returning. An early `return` or `?`
++    /// jumps to such a block, so it is not where the branches of a switch really join.
++    pub is_cleanup: bool,
+     /// Whether this block has multiple incoming control-flow edges in the forward graph.
+     pub is_merge_target: bool,
+     /// Order in a reverse postorder numbering. `None` if the block is unreachable.
+@@ -176,6 +182,7 @@ impl BlockData {
+             is_loop_header: false,
+             is_unwind: false,
+             is_return: data.is_trivial_return(),
++            is_cleanup: false,
+             is_merge_target: false,
+             reverse_postorder: None,
+             immediately_dominates: Default::default(),
+@@ -294,6 +301,13 @@ impl CfgInfo {
+                 block_data[block_id].only_reach_error = true;
+             }
+ 
++            // Children come first, and a backward edge leads to a block that has no value yet.
++            block_data[block_id].is_cleanup = block.only_cleans_up()
++                && block
++                    .targets_ignoring_unwind()
++                    .into_iter()
++                    .all(|tgt| block_data[tgt].is_cleanup);
++
+             // Compute the flows between each pair of nodes.
+             let mut flow: IndexVec<src::BlockId, Flow> = mem::take(&mut block_data[block_id].flow);
+             // The flow to self is 1.
+@@ -422,6 +436,8 @@ impl CfgInfo {
+         !Dfs::new(&graph, src)
+             .iter(&graph)
+             .skip(1) // skip src
++            // Unwind paths are translated on their own, inside the statement that unwinds.
++            .filter(|&bid| self.block_data(src).is_unwind || !self.block_data(bid).is_unwind)
+             .any(|bid| target_set.contains(&bid))
+     }
+ }
+@@ -516,7 +532,7 @@ impl ExitInfo {
+                 let block_data = &cfg.block_data[bid];
+                 // We want to force duplication of return-only blocks, so we only count them for the
+                 // paths that jump to them directly.
+-                if block_data.is_return && bid != block_id {
++                if (block_data.is_return || block_data.is_cleanup) && bid != block_id {
+                     continue;
+                 }
+                 // Unwind paths are translated inside the `on_unwind` block of the statement that
+@@ -772,6 +788,7 @@ impl ExitInfo {
+             let best_exit: Option<BlockId> = block_data
+                 .reachable_excluding_self()
+                 .filter(|&b| !cfg.block_data[b].is_return)
++                .filter(|&b| block_data.is_cleanup || !cfg.block_data[b].is_cleanup)
+                 .filter(|&b| {
+                     current_loop.is_none_or(|current_loop| cfg.is_within_loop(current_loop, b))
+                 })
+@@ -899,6 +916,8 @@ struct ReconstructCtx<'a> {
+     /// stack.
+     special_jump_stack: Vec<SpecialJump>,
+     mode: ReconstructMode,
++    /// Whether to leave out what happens while unwinding. Aeneas doesn't look at it.
++    skip_unwind: bool,
+ }
+ 
+ impl<'a> ReconstructCtx<'a> {
+@@ -915,6 +934,7 @@ impl<'a> ReconstructCtx<'a> {
+             body: src_body,
+             break_context_depth: 0,
+             special_jump_stack: Vec::new(),
++            skip_unwind: ctx.translated.preset == Some(Preset::Aeneas),
+             mode: if allow_duplication {
+                 ReconstructMode::Duplicate
+             } else {
+@@ -990,12 +1010,20 @@ impl<'a> ReconstructCtx<'a> {
+         }
+     }
+ 
++    fn translate_unwind(&mut self, span: Span, target_block: src::BlockId) -> tgt::Block {
++        if self.skip_unwind {
++            tgt::Statement::new(span, tgt::StatementKind::UnwindResume).into_block()
++        } else {
++            self.translate_block(target_block)
++        }
++    }
++
+     fn translate_terminator(&mut self, terminator: &src::Terminator) -> tgt::Block {
+         let src_span = terminator.span;
+ 
+         match &terminator.kind {
+             src::TerminatorKind::Panic { call, on_unwind } => {
+-                let on_unwind = Box::new(self.translate_block(*on_unwind));
++                let on_unwind = Box::new(self.translate_unwind(src_span, *on_unwind));
+                 tgt::Statement::new(
+                     src_span,
+                     tgt::StatementKind::Panic {
+@@ -1025,7 +1053,7 @@ impl<'a> ReconstructCtx<'a> {
+                 target,
+                 on_unwind,
+             } => {
+-                let on_unwind = Box::new(self.translate_block(*on_unwind));
++                let on_unwind = Box::new(self.translate_unwind(src_span, *on_unwind));
+                 let st = tgt::Statement::new(
+                     src_span,
+                     tgt::StatementKind::Call {
+@@ -1045,7 +1073,7 @@ impl<'a> ReconstructCtx<'a> {
+                 target,
+                 on_unwind,
+             } => {
+-                let on_unwind = Box::new(self.translate_block(*on_unwind));
++                let on_unwind = Box::new(self.translate_unwind(src_span, *on_unwind));
+                 let st = tgt::Statement::new(
+                     src_span,
+                     tgt::StatementKind::Drop {
+@@ -1064,7 +1092,7 @@ impl<'a> ReconstructCtx<'a> {
+                 target,
+                 on_unwind,
+             } => {
+-                let on_unwind = Box::new(self.translate_block(*on_unwind));
++                let on_unwind = Box::new(self.translate_unwind(src_span, *on_unwind));
+                 let st = tgt::Statement::new(
+                     src_span,
+                     tgt::StatementKind::DropEmptyBox {
+@@ -1081,7 +1109,7 @@ impl<'a> ReconstructCtx<'a> {
+                 target,
+                 on_unwind,
+             } => {
+-                let on_unwind = Box::new(self.translate_block(*on_unwind));
++                let on_unwind = Box::new(self.translate_unwind(src_span, *on_unwind));
+                 let st = tgt::StatementKind::Assert {
+                     assert: Box::new(assert.clone()),
+                     on_failure: AbortKind::Panic,
+@@ -1101,7 +1129,7 @@ impl<'a> ReconstructCtx<'a> {
+                 let labels = Box::new(
+                     labels.map_ref(|target| self.translate_jump(terminator.span, *target)),
+                 );
+-                let on_unwind = Box::new(self.translate_block(*on_unwind));
++                let on_unwind = Box::new(self.translate_unwind(src_span, *on_unwind));
+                 let st = tgt::StatementKind::InlineAsm {
+                     asm: asm.clone(),
+                     fallthrough,
+@@ -1369,6 +1397,7 @@ fn translate_body(ctx: &mut TransformCtx, body: &mut Body) {
+ 
+     // Calculate info about the graph and heuristically determine loop and switch exit blocks.
+     let start_block = BlockId::ZERO;
++    let fmt_ctx = ctx.into_fmt();
+     let mut ctx = match ReconstructCtx::build(ctx, src_body) {
+         Ok(ctx) => ctx,
+         Err(Irreducible(bid)) => {
+diff --git a/charon/src/transform/mod.rs b/charon/src/transform/mod.rs
+index 5c7e5655b..28af67039 100644
+--- a/charon/src/transform/mod.rs
++++ b/charon/src/transform/mod.rs
+@@ -26,10 +26,13 @@ pub mod add_missing_info {
+ 
+ /// Passes that effect some kind of normalization on the crate.
+ pub mod normalize {
++    pub mod borrowed_views;
+     pub mod desugar_drops;
+     pub mod expand_associated_types;
++    pub mod inline_fn_pointers;
+     pub mod normalize_trait_refs;
+     pub mod partial_monomorphization;
++    pub mod skip_calls;
+     pub mod skip_trait_refs_when_known;
+     pub mod transform_dyn_trait_calls;
+ }
+@@ -141,6 +144,9 @@ pub fn run_transformation_passes(options: &CliOpts, ctx: &mut TransformCtx) {
+         global(&add_missing_info::add_implied_outlives::Transform),
+     ]);
+ 
++    // `CHARON_INLINE_FN_POINTERS`: inline the calls to function pointers that we know.
++    ctx.run_passes([global(&normalize::inline_fn_pointers::Transform)]);
++
+     // Body cleanup passes on the ullbc.
+     let pass = Pass::FusedUnstructuredBody(Box::new([
+         // Detect which locals are drop flags.
+@@ -258,6 +264,8 @@ pub fn run_transformation_passes(options: &CliOpts, ctx: &mut TransformCtx) {
+         mixed_body(&finish_translation::insert_storage_statements::Transform),
+         // Normalize trait refs.
+         global(&normalize::normalize_trait_refs::Transform),
++        // Specialize the items to the types of `CHARON_SPECIALIZE_EARLY`.
++        global(&normalize::partial_monomorphization::Transform::Early),
+         // Change trait associated types to be type parameters instead. See the module for details.
+         // This also normalizes any use of an associated type that we can resolve.
+         global(&normalize::expand_associated_types::Transform),
+@@ -275,9 +283,14 @@ pub fn run_transformation_passes(options: &CliOpts, ctx: &mut TransformCtx) {
+         mixed_body(&add_missing_info::recover_body_comments::Transform),
+         // Hide the `A` type parameter on standard library containers (`Box`, `Vec`, etc).
+         global(&simplify_output::hide_allocator_param::Transform),
++        // Remove the calls to the crates of `CHARON_SKIP_CALLS`.
++        global(&normalize::skip_calls::Transform),
++        mixed_body(&simplify_output::remove_unused_locals::Transform),
++        // Replace the borrowed views of `CHARON_BORROWED_VIEWS` by references.
++        global(&normalize::borrowed_views::Transform),
+         // Partially monomorphize items so that no item is ever instanciated with a mutable reference
+         // or a type containing one.
+-        global(&normalize::partial_monomorphization::Transform),
++        global(&normalize::partial_monomorphization::Transform::Late),
+         // Provide expressions describing the language-guaranteed properties of each type layout.
+         global(&add_missing_info::compute_layout_guarantees::Transform),
+         // Recompute short names, as names may have changed since we first computed them.
+diff --git a/charon/src/transform/normalize/borrowed_views.rs b/charon/src/transform/normalize/borrowed_views.rs
+new file mode 100644
+index 000000000..b663e1fd8
+--- /dev/null
++++ b/charon/src/transform/normalize/borrowed_views.rs
+@@ -0,0 +1,340 @@
++//! `CHARON_BORROWED_VIEWS=path,..` lists types `V<'a, ..>` of other crates that behave as a mutable
++//! borrow of some value, such as a copy-on-write pointer into a list. This replaces `V<'a, ..>` by
++//! `&'a mut V<..>`, where the new `V` is opaque and stands for the borrowed value.
++//!
++//! A borrow of a view then reborrows that value: `&'b mut V<'a, ..>` becomes `&'b mut V<..>`, and not
++//! a borrow inside a borrow. An aggregate that builds a view becomes a call to an opaque function.
++//!
++//! `CHARON_REMOVE_CLAUSES=prefix,..` lists crates whose items are opaque and lose their trait
++//! clauses: nothing can use the clauses of an item without a body. A function keeps those of
++//! `core::iter`, because a model of this function has to read the elements of its argument.
++use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
++use std::ops::ControlFlow;
++
++use derive_generic_visitor::Visitor;
++
++use crate::formatter::IntoFormatter;
++use crate::llbc_ast::*;
++use crate::pretty::FmtWithCtx;
++use crate::transform::{TransformCtx, ctx::TransformPass};
++
++pub(super) fn listed(var: &str) -> Vec<String> {
++    let value = match std::env::var(var) {
++        Ok(value) => value,
++        Err(std::env::VarError::NotPresent) => return vec![],
++        Err(std::env::VarError::NotUnicode(_)) => panic!("{var} is not valid Unicode"),
++    };
++    value
++        .split(',')
++        .filter(|s| !s.is_empty())
++        .map(|s| s.to_owned())
++        .collect()
++}
++
++#[derive(Visitor)]
++struct BorrowedViews {
++    views: HashSet<TypeDeclId>,
++    /// The function that stands for each constructor of a view.
++    constructors: HashMap<(TypeDeclId, VariantId), FunDeclId>,
++}
++
++impl BorrowedViews {
++    fn is_view(&self, ty: &Ty) -> bool {
++        match ty.kind() {
++            TyKind::Adt(tref) => self.views.contains(&tref.id) && !tref.generics.regions.is_empty(),
++            _ => false,
++        }
++    }
++
++    /// Splits `V<'a, ..>` into `'a` and the type of the borrowed value.
++    fn split_view(&mut self, ty: &Ty) -> Option<(Region, Ty)> {
++        if !self.is_view(ty) {
++            return None;
++        }
++        let mut tref = ty.as_adt()?.clone();
++        let region = tref.generics.regions.iter().next()?.clone();
++        tref.generics.regions = Default::default();
++        let _ = self.visit(&mut tref.generics);
++        Some((region, TyKind::Adt(tref).into_ty()))
++    }
++
++    /// Whether this place is the target of a reference.
++    fn is_behind_ref(place: &Place) -> bool {
++        match place.as_projection() {
++            Some((base, ProjectionElem::Deref)) => match base.ty().kind() {
++                TyKind::Ref(..) => true,
++                _ => false,
++            },
++            _ => false,
++        }
++    }
++}
++
++impl VisitAstMut for BorrowedViews {
++    /// Names keep the views, so that they stay the same.
++    fn visit_item_meta(&mut self, item_meta: &mut ItemMeta) -> ControlFlow<Self::Break> {
++        item_meta.dyn_visit_mut(|tref: &mut TypeDeclRef| {
++            if self.views.contains(&tref.id) {
++                tref.generics.regions = Default::default();
++            }
++        });
++        ControlFlow::Continue(())
++    }
++
++    fn visit_type_decl(&mut self, decl: &mut TypeDecl) -> ControlFlow<Self::Break> {
++        if self.views.contains(&decl.def_id) {
++            decl.generics.regions = Default::default();
++            decl.generics.outlives = Default::default();
++            decl.kind = TypeDeclKind::Opaque;
++            return ControlFlow::Continue(());
++        }
++        self.visit_inner(decl)
++    }
++
++    /// The lifetime of a view that was behind a borrow is gone from the signature. A constraint
++    /// on it would still make a caller keep an empty region.
++    fn exit_fun_decl(&mut self, decl: &mut FunDecl) {
++        let mut used: HashSet<RegionId> = HashSet::default();
++        decl.signature.dyn_visit(|region: &Region| {
++            if let Region::Var(DeBruijnVar::Bound(_, id) | DeBruijnVar::Free(id)) = region {
++                used.insert(*id);
++            }
++        });
++        decl.generics.outlives.retain(|pred| {
++            let mut unused = false;
++            pred.dyn_visit(|region: &Region| {
++                if let Region::Var(DeBruijnVar::Bound(_, id) | DeBruijnVar::Free(id)) = region {
++                    unused |= !used.contains(id);
++                }
++            });
++            !unused
++        });
++    }
++
++    fn visit_ty(&mut self, ty: &mut Ty) -> ControlFlow<Self::Break> {
++        if let TyKind::Ref(region, inner, kind) = ty.kind()
++            && let Some((_, value)) = self.split_view(&inner.clone())
++        {
++            *ty = TyKind::Ref(region.clone(), value, *kind).into_ty();
++            return ControlFlow::Continue(());
++        }
++        if let Some((region, value)) = self.split_view(&ty.clone()) {
++            *ty = TyKind::Ref(region, value, RefKind::Mut).into_ty();
++            return ControlFlow::Continue(());
++        }
++        self.visit_inner(ty)
++    }
++
++    fn visit_place(&mut self, place: &mut Place) -> ControlFlow<Self::Break> {
++        if self.is_view(place.ty())
++            && Self::is_behind_ref(place)
++            && let Some((_, value)) = self.split_view(&place.ty.clone())
++        {
++            self.visit(&mut place.kind)?;
++            place.ty = value;
++            return ControlFlow::Continue(());
++        }
++        self.visit_inner(place)
++    }
++
++    fn visit_rvalue(&mut self, rvalue: &mut Rvalue) -> ControlFlow<Self::Break> {
++        let reborrow = match rvalue {
++            Rvalue::Ref { place, .. } => self.is_view(place.ty()) && !Self::is_behind_ref(place),
++            _ => false,
++        };
++        self.visit_inner(rvalue)?;
++        if let Rvalue::Ref { place, .. } = rvalue
++            && reborrow
++        {
++            *place = place.clone().deref();
++        }
++        ControlFlow::Continue(())
++    }
++
++    fn enter_llbc_statement(&mut self, st: &mut Statement) {
++        if let StatementKind::Assign(dest, rvalue) = &st.kind
++            && let Rvalue::Aggregate(AggregateKind::Adt(tref, Some(variant), None), args) =
++                &**rvalue
++            && let Some(fun_id) = self.constructors.get(&(tref.id, *variant))
++        {
++            st.kind = StatementKind::Call {
++                call: Box::new(Call {
++                    func: FnOperand::Regular(FnPtr::new(
++                        FnPtrKind::Fun(*fun_id),
++                        (*tref.generics).clone(),
++                    )),
++                    args: args.clone(),
++                    safety: CallSafety::Inherit,
++                }),
++                dest: Box::new(dest.clone()),
++                on_unwind: Box::new(Block::new_unreachable(st.span)),
++            };
++        }
++    }
++}
++
++/// Makes the function that stands for a constructor of a view.
++fn add_constructor(ctx: &mut TransformCtx, decl: &TypeDecl, variant: &Variant) -> FunDeclId {
++    let id = ctx.translated.fun_decls.reserve_slot();
++    let mut item_meta = decl.item_meta.clone();
++    let name = variant.renamed_name().to_owned();
++    item_meta
++        .name
++        .name
++        .push(PathElem::Ident(name.as_str().into(), Disambiguator::ZERO));
++    item_meta.opacity = ItemOpacity::Opaque;
++    let output = TyKind::Adt(TypeDeclRef {
++        id: decl.def_id,
++        generics: Box::new(decl.generics.identity_args()),
++        builtin: None,
++    })
++    .into_ty();
++    let fun = FunDecl {
++        def_id: id,
++        item_meta,
++        generics: decl.generics.clone(),
++        signature: Box::new(FunSig {
++            is_unsafe: false,
++            abi: from_rustc::ExternAbi::Rust,
++            is_variadic: false,
++            inputs: variant.fields.iter().map(|f| f.ty.clone()).collect(),
++            output,
++        }),
++        src: FunSource::Normal,
++        body: Body::Opaque,
++    };
++    ctx.translated
++        .set_new_item_slot(id.into(), ItemByVal::Fun(fun));
++    id
++}
++
++/// Removes the trait clauses of the items of some crates.
++#[derive(Visitor)]
++struct RemoveClauses {
++    /// The items, with the clauses that they keep.
++    items: HashMap<ItemId, Vec<TraitClauseId>>,
++}
++
++impl RemoveClauses {
++    fn filter(&self, id: ItemId, generics: &mut GenericArgs) {
++        if let Some(kept) = self.items.get(&id) {
++            let refs = std::mem::take(&mut generics.trait_refs);
++            generics.trait_refs = kept
++                .iter()
++                .filter_map(|clause| refs.get(*clause).cloned())
++                .collect();
++        }
++    }
++}
++
++impl VisitAstMut for RemoveClauses {
++    fn enter_type_decl_ref(&mut self, x: &mut TypeDeclRef) {
++        self.filter(x.id.into(), &mut x.generics);
++    }
++    fn enter_fn_ptr(&mut self, x: &mut FnPtr) {
++        if let FnPtrKind::Fun(id) = *x.kind {
++            self.filter(id.into(), &mut x.generics);
++        }
++    }
++    fn enter_fun_decl_ref(&mut self, x: &mut FunDeclRef) {
++        self.filter(x.id.into(), &mut x.generics);
++    }
++    fn enter_trait_impl_ref(&mut self, x: &mut TraitImplRef) {
++        self.filter(x.id.into(), &mut x.generics);
++    }
++}
++
++pub struct Transform;
++impl TransformPass for Transform {
++    fn transform_ctx(&self, ctx: &mut TransformCtx) {
++        let view_paths = listed("CHARON_BORROWED_VIEWS");
++        if !view_paths.is_empty() {
++            let decls: Vec<TypeDecl> = {
++                let fmt_ctx = ctx.into_fmt();
++                ctx.translated
++                    .type_decls
++                    .iter()
++                    .filter(|decl| {
++                        let name = decl.item_meta.name.with_ctx(&fmt_ctx).to_string();
++                        view_paths.contains(&name)
++                    })
++                    .cloned()
++                    .collect()
++            };
++            let mut constructors = HashMap::default();
++            for decl in &decls {
++                if let TypeDeclKind::Enum(variants) = &decl.kind {
++                    for (variant_id, variant) in variants.iter_enumerated() {
++                        let fun_id = add_constructor(ctx, decl, variant);
++                        constructors.insert((decl.def_id, variant_id), fun_id);
++                    }
++                }
++            }
++            let mut visitor = BorrowedViews {
++                views: decls.iter().map(|decl| decl.def_id).collect(),
++                constructors,
++            };
++            ctx.for_each_item_mut(|_, mut item| {
++                let _ = item.drive_mut(&mut visitor);
++            });
++        }
++
++        let prefixes = listed("CHARON_REMOVE_CLAUSES");
++        if !prefixes.is_empty() {
++            let items: HashMap<ItemId, Vec<TraitClauseId>> = ctx
++                .translated
++                .all_items()
++                .filter(|item| match item.item_meta().name.name.first() {
++                    Some(PathElem::Ident(name, _)) => prefixes.contains(&name.to_string()),
++                    _ => false,
++                })
++                .filter(|item| match item {
++                    ItemRef::TraitDecl(_) => false,
++                    ItemRef::Type(_)
++                    | ItemRef::Fun(_)
++                    | ItemRef::Global(_)
++                    | ItemRef::TraitImpl(_) => true,
++                })
++                .map(|item| {
++                    let mut kept = vec![];
++                    if let ItemRef::Fun(fun) = item {
++                        for (id, clause) in fun.generics.trait_clauses.iter_enumerated() {
++                            let trait_id = clause.trait_.skip_binder.id;
++                            let path = ctx.translated.item_names.get(&ItemId::TraitDecl(trait_id));
++                            let is_iter = path.is_some_and(|path| {
++                                path.name.get(..2).is_some_and(|start| {
++                                    start.iter().zip(["core", "iter"]).all(|(elem, expected)| {
++                                        match elem {
++                                            PathElem::Ident(name, _) => name.as_str() == expected,
++                                            _ => false,
++                                        }
++                                    })
++                                })
++                            });
++                            if is_iter {
++                                kept.push(id);
++                            }
++                        }
++                    }
++                    (item.id(), kept)
++                })
++                .collect();
++            let mut visitor = RemoveClauses { items };
++            ctx.for_each_item_mut(|_, mut item| {
++                if let Some(kept) = visitor.items.get(&item.as_ref().id()) {
++                    let params = item.generic_params();
++                    let clauses = std::mem::take(&mut params.trait_clauses);
++                    for id in kept {
++                        let clause = clauses[*id].clone();
++                        params.trait_clauses.push_with(|clause_id| TraitParam {
++                            clause_id,
++                            ..clause
++                        });
++                    }
++                    params.trait_type_constraints = Default::default();
++                }
++                let _ = item.drive_mut(&mut visitor);
++            });
++        }
++    }
++}
+diff --git a/charon/src/transform/normalize/inline_fn_pointers.rs b/charon/src/transform/normalize/inline_fn_pointers.rs
+new file mode 100644
+index 000000000..48d7bedda
+--- /dev/null
++++ b/charon/src/transform/normalize/inline_fn_pointers.rs
+@@ -0,0 +1,398 @@
++//! `CHARON_INLINE_FN_POINTERS=1`: a macro such as `map_foo_ref!(self, |inner, cons| ..)` casts a
++//! closure to a function pointer and calls that pointer once. This replaces the calls to a known
++//! function pointer by the body of the closure or enum constructor that it points to.
++use std::ops::Range;
++
++use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
++
++use crate::transform::simplify_output::inline_selected_functions::inline_call;
++use crate::transform::{TransformCtx, ctx::TransformPass, ctx::UllbcPass};
++use crate::ullbc_ast::*;
++
++/// The locals that are assigned exactly once as a whole and that nothing else can change, with
++/// their value.
++fn single_assignments(body: &ExprBody) -> HashMap<LocalId, Rvalue> {
++    let mut values: HashMap<LocalId, Rvalue> = HashMap::default();
++    let mut changed: HashSet<LocalId> = HashSet::default();
++    changed.extend((0..=body.locals.arg_count).map(LocalId::new));
++    let mut assign = |dest: &Place, value: Option<&Rvalue>| match (dest.as_local(), value) {
++        (Some(local), Some(value)) => {
++            if values.insert(local, value.clone()).is_some() {
++                changed.insert(local);
++            }
++        }
++        (Some(local), None) => {
++            changed.insert(local);
++        }
++        (None, _) => changed.extend(dest.local_id()),
++    };
++    for block in &body.body {
++        for st in &block.statements {
++            match &st.kind {
++                StatementKind::Assign(dest, value) => assign(dest, Some(value)),
++                StatementKind::SetDiscriminant(dest, _) => assign(dest, None),
++                StatementKind::StorageLive(_)
++                | StatementKind::StorageDead(_)
++                | StatementKind::PlaceMention(_)
++                | StatementKind::Borrowck(_)
++                | StatementKind::Assert { .. }
++                | StatementKind::Nop => {}
++            }
++        }
++        if let TerminatorKind::Call { dest, .. } = &block.terminator.kind {
++            assign(dest, None);
++        }
++    }
++    body.dyn_visit_in_body(|value: &Rvalue| match value {
++        Rvalue::Ref {
++            place,
++            kind: BorrowKind::Mut | BorrowKind::TwoPhaseMut | BorrowKind::UniqueImmutable,
++            ..
++        }
++        | Rvalue::RawPtr { place, .. } => changed.extend(place.local_id()),
++        _ => {}
++    });
++    values.retain(|local, _| !changed.contains(local));
++    values
++}
++
++/// The value of this place, if it is a local or a field of a tuple that we know.
++fn known_value<'a>(values: &'a HashMap<LocalId, Rvalue>, place: &Place) -> Option<&'a Rvalue> {
++    match &place.kind {
++        PlaceKind::Local(local) => values.get(local),
++        PlaceKind::Projection(proj) => {
++            let (base, ProjectionElem::Field(None, field)) = &**proj else {
++                return None;
++            };
++            let mut value = known_value(values, base)?;
++            while let Rvalue::Use(Operand::Copy(place, _) | Operand::Move(place), _) = value {
++                value = known_value(values, place)?;
++            }
++            let Rvalue::Aggregate(AggregateKind::Adt(_, None, None), fields) = value else {
++                return None;
++            };
++            match fields.get(field.index())? {
++                Operand::Copy(place, _) | Operand::Move(place) => known_value(values, place),
++                Operand::Const(_) | Operand::Read(_) => None,
++            }
++        }
++        PlaceKind::Global(_) => None,
++    }
++}
++
++/// The function that this function pointer points to.
++fn pointed_function(values: &HashMap<LocalId, Rvalue>, op: &Operand) -> Option<FnPtr> {
++    let (Operand::Copy(place, _) | Operand::Move(place)) = op else {
++        return None;
++    };
++    match known_value(values, place)? {
++        Rvalue::Use(op, _) => pointed_function(values, op),
++        Rvalue::UnaryOp(UnOp::Cast(CastKind::FnDefToFnPtr), Operand::Const(value)) => {
++            match value.kind() {
++                ConstantExprKind::FnDef(fn_ptr) => Some(fn_ptr.clone()),
++                _ => None,
++            }
++        }
++        _ => None,
++    }
++}
++
++/// Reads `x` instead of `y` when the inlining added both and `y = x` is the only assignment to `y`,
++/// and likewise for the fields of the tuple that holds the arguments of a closure.
++fn forward_arguments(body: &mut ExprBody, first_new: LocalId) {
++    loop {
++        let values = single_assignments(body);
++        // The local that this operand reads, if it always has the same value.
++        let read = |op: &Operand| match op {
++            Operand::Copy(place, _) | Operand::Move(place) => place
++                .as_local()
++                .filter(|local| *local >= first_new && values.contains_key(local)),
++            Operand::Const(_) | Operand::Read(_) => None,
++        };
++        let mut by_local: HashMap<LocalId, LocalId> = HashMap::default();
++        let mut by_field: HashMap<(LocalId, FieldId), LocalId> = HashMap::default();
++        for (local, value) in &values {
++            if *local < first_new {
++                continue;
++            }
++            match value {
++                Rvalue::Use(op, _) => {
++                    if let Some(source) = read(op) {
++                        by_local.insert(*local, source);
++                    }
++                }
++                Rvalue::Aggregate(AggregateKind::Adt(_, None, None), fields) => {
++                    for (field, op) in fields.iter().enumerate() {
++                        if let Some(source) = read(op) {
++                            by_field.insert((*local, FieldId::new(field)), source);
++                        }
++                    }
++                }
++                _ => {}
++            }
++        }
++        // One step of a chain `z = y; y = x` at a time.
++        by_local.retain(|_, source| !matches_use(values.get(source), &read));
++        let locals = body.locals.clone();
++        let mut changed = false;
++        let mut renamed: HashSet<LocalId> = HashSet::default();
++        body.dyn_visit_in_body_mut(|place: &mut Place| {
++            let source = match &place.kind {
++                PlaceKind::Local(local) => by_local.get(local),
++                PlaceKind::Projection(proj) => match &**proj {
++                    (base, ProjectionElem::Field(None, field)) => base
++                        .as_local()
++                        .and_then(|local| by_field.get(&(local, *field))),
++                    _ => None,
++                },
++                PlaceKind::Global(_) => None,
++            };
++            if let Some(source) = source {
++                renamed.insert(*source);
++                *place = locals.place_for_var(*source);
++                changed = true;
++            }
++        });
++        if !changed {
++            return;
++        }
++        renamed.extend(by_local.keys());
++        for block in &mut body.body {
++            block.statements.retain(|st| match &st.kind {
++                // What was `y = x`.
++                StatementKind::Assign(dest, Rvalue::Use(op, _)) => {
++                    dest.as_local().is_none() || dest.as_local() != read_local(op)
++                }
++                // A later pass adds these where they belong now.
++                StatementKind::StorageLive(local) | StatementKind::StorageDead(local) => {
++                    !renamed.contains(local)
++                }
++                _ => true,
++            });
++        }
++    }
++}
++fn read_local(op: &Operand) -> Option<LocalId> {
++    match op {
++        Operand::Copy(place, _) | Operand::Move(place) => place.as_local(),
++        Operand::Const(_) | Operand::Read(_) => None,
++    }
++}
++fn matches_use(value: Option<&Rvalue>, read: &impl Fn(&Operand) -> Option<LocalId>) -> bool {
++    match value {
++        Some(Rvalue::Use(op, _)) => read(op).is_some(),
++        _ => false,
++    }
++}
++
++/// Removes the assignments to the function pointers, closures and arguments that nothing reads
++/// anymore.
++fn remove_unread(body: &mut ExprBody, first_new: LocalId, closures: &HashSet<TypeDeclId>) {
++    let candidate = |body: &ExprBody, local: LocalId| {
++        local >= first_new
++            || match body.locals.locals[local].ty.kind() {
++                TyKind::FnPtr(..) => true,
++                TyKind::Adt(tref) => closures.contains(&tref.id),
++                _ => false,
++            }
++    };
++    loop {
++        let mut read: HashSet<LocalId> = HashSet::default();
++        for block in &body.body {
++            for st in &block.statements {
++                match &st.kind {
++                    StatementKind::Assign(dest, value) => {
++                        if !dest.is_local() {
++                            read.extend(dest.local_id());
++                        }
++                        value.dyn_visit_in_body(|place: &Place| read.extend(place.local_id()));
++                    }
++                    StatementKind::PlaceMention(_) => {}
++                    _ => st.dyn_visit_in_body(|place: &Place| read.extend(place.local_id())),
++                }
++            }
++            block
++                .terminator
++                .dyn_visit_in_body(|place: &Place| read.extend(place.local_id()));
++        }
++        let mut removed: HashSet<LocalId> = HashSet::default();
++        for i in body.body.indices() {
++            for j in 0..body.body[i].statements.len() {
++                let StatementKind::Assign(dest, value) = &body.body[i].statements[j].kind else {
++                    continue;
++                };
++                let Some(local) = dest.as_local() else {
++                    continue;
++                };
++                let has_no_effect = match value {
++                    Rvalue::Use(..) | Rvalue::Ref { .. } | Rvalue::Aggregate(..) => true,
++                    Rvalue::UnaryOp(UnOp::Cast(CastKind::FnDefToFnPtr), _) => true,
++                    _ => false,
++                };
++                if has_no_effect
++                    && local != LocalId::ZERO
++                    && !read.contains(&local)
++                    && candidate(body, local)
++                {
++                    removed.insert(local);
++                    body.body[i].statements[j].kind = StatementKind::Nop;
++                }
++            }
++        }
++        if removed.is_empty() {
++            return;
++        }
++        for block in &mut body.body {
++            block.statements.retain(|st| match &st.kind {
++                StatementKind::Nop => false,
++                StatementKind::StorageLive(local) | StatementKind::StorageDead(local) => {
++                    !removed.contains(local)
++                }
++                StatementKind::PlaceMention(place) => !place
++                    .local_id()
++                    .is_some_and(|local| removed.contains(&local)),
++                _ => true,
++            });
++        }
++    }
++}
++
++pub struct Transform;
++impl TransformPass for Transform {
++    fn transform_ctx(&self, ctx: &mut TransformCtx) {
++        if std::env::var_os("CHARON_INLINE_FN_POINTERS").is_none() {
++            return;
++        }
++        let is_closure = |elem: &PathElem| match elem {
++            PathElem::Builtin(BuiltinPathElem::Closure, _) => true,
++            _ => false,
++        };
++        let is_as_fn = |elem: &PathElem| match elem {
++            PathElem::Builtin(BuiltinPathElem::ClosureAsFn, _) => true,
++            _ => false,
++        };
++        let closures: HashSet<TypeDeclId> = ctx
++            .translated
++            .type_decls
++            .iter()
++            .filter(|decl| decl.item_meta.name.name.last().is_some_and(is_closure))
++            .map(|decl| decl.def_id)
++            .collect();
++        let without_captures: HashSet<TypeDeclId> = ctx
++            .translated
++            .type_decls
++            .iter()
++            .filter(|decl| closures.contains(&decl.def_id))
++            .filter(|decl| match &decl.kind {
++                TypeDeclKind::Struct(fields) => fields.is_empty(),
++                _ => false,
++            })
++            .map(|decl| decl.def_id)
++            .collect();
++        let closure_by_name: HashMap<&[PathElem], TypeDeclId> = ctx
++            .translated
++            .type_decls
++            .iter()
++            .filter(|decl| closures.contains(&decl.def_id))
++            .map(|decl| (&decl.item_meta.name.name[..], decl.def_id))
++            .collect();
++        // The functions of the closures, with their closure, and the constructors.
++        let mut callees: HashMap<FunDeclId, (FunDecl, Option<TypeDeclId>)> = HashMap::default();
++        for fun in &ctx.translated.fun_decls {
++            if fun.body.as_unstructured().is_none() {
++                continue;
++            }
++            let closure = match &fun.src {
++                FunSource::AdtConstructor => None,
++                FunSource::TraitImpl { trait_ref, .. } => {
++                    match trait_ref
++                        .generics
++                        .types
++                        .get(TypeVarId::ZERO)
++                        .map(|ty| ty.kind())
++                    {
++                        Some(TyKind::Adt(tref)) if closures.contains(&tref.id) => Some(tref.id),
++                        _ => continue,
++                    }
++                }
++                _ => match fun.item_meta.name.name.split_last() {
++                    Some((last, closure)) if is_as_fn(last) => {
++                        closure_by_name.get(closure).copied()
++                    }
++                    _ => continue,
++                },
++            };
++            callees.insert(fun.def_id, (fun.clone(), closure));
++        }
++        // The functions of a closure call each other through the traits.
++        for (callee, _) in callees.values_mut() {
++            super::skip_trait_refs_when_known::Transform
++                .transform_item(ctx, ItemRefMut::Fun(callee));
++        }
++        ctx.for_each_body(|_, body| {
++            let Body::Unstructured(body) = body else {
++                return;
++            };
++            let first_new = body.locals.locals.next_idx();
++            // The blocks that call a function pointer that we know.
++            let mut known: HashSet<BlockId> = HashSet::default();
++            // The blocks that we inlined from the functions of a closure, which call each other.
++            let mut inlined: Vec<(Range<BlockId>, TypeDeclId)> = vec![];
++            loop {
++                let values = single_assignments(body);
++                let mut changed = false;
++                for block_id in body.body.indices() {
++                    let TerminatorKind::Call { call, .. } =
++                        &mut body.body[block_id].terminator.kind
++                    else {
++                        continue;
++                    };
++                    if let FnOperand::Dynamic(op, _) = &call.func
++                        && let Some(fn_ptr) = pointed_function(&values, op)
++                    {
++                        call.func = FnOperand::Regular(fn_ptr);
++                        known.insert(block_id);
++                    }
++                    let FnOperand::Regular(fn_ptr) = &call.func else {
++                        continue;
++                    };
++                    let FnPtrKind::Fun(fun_id) = &*fn_ptr.kind else {
++                        continue;
++                    };
++                    let Some((callee, closure)) = callees.get(fun_id) else {
++                        continue;
++                    };
++                    let of_same_closure = inlined
++                        .iter()
++                        .any(|(blocks, id)| blocks.contains(&block_id) && Some(*id) == *closure);
++                    if !known.contains(&block_id) && !of_same_closure {
++                        continue;
++                    }
++                    let start = body.body.next_idx();
++                    inline_call(body, block_id, callee);
++                    if let Some(closure) = closure {
++                        inlined.push((start..body.body.next_idx(), *closure));
++                    }
++                    changed = true;
++                }
++                if !changed {
++                    break;
++                }
++            }
++            // Dropping a closure without captures does nothing.
++            for block in &mut body.body {
++                if let TerminatorKind::Drop { place, target, .. } = &block.terminator.kind
++                    && place.as_local().is_some_and(|local| local >= first_new)
++                    && let TyKind::Adt(tref) = place.ty().kind()
++                    && without_captures.contains(&tref.id)
++                {
++                    block.terminator.kind = TerminatorKind::Goto { target: *target };
++                }
++            }
++            if body.locals.locals.next_idx() > first_new {
++                forward_arguments(body, first_new);
++                remove_unread(body, first_new, &closures);
++            }
++        });
++    }
++}
+diff --git a/charon/src/transform/normalize/normalize_trait_refs.rs b/charon/src/transform/normalize/normalize_trait_refs.rs
+index 2f9c2cc61..20c47a861 100644
+--- a/charon/src/transform/normalize/normalize_trait_refs.rs
++++ b/charon/src/transform/normalize/normalize_trait_refs.rs
+@@ -6,13 +6,15 @@ use crate::{
+ 
+ const MAX_NORMALIZATION_STEPS: usize = 100;
+ 
++pub(super) type ImplParentRefs = IndexMap<TraitImplId, IndexVec<TraitClauseId, PolyTraitRef>>;
++
+ #[derive(Visitor)]
+-struct NormalizeTraitRefs<'a> {
+-    impl_parent_refs: &'a IndexMap<TraitImplId, IndexVec<TraitClauseId, PolyTraitRef>>,
++pub(super) struct NormalizeTraitRefs<'a> {
++    pub impl_parent_refs: &'a IndexMap<TraitImplId, IndexVec<TraitClauseId, PolyTraitRef>>,
+     /// Charon can end up with self-referential clauses, see e.g.
+     /// `issue-1078-default-assoc-ty-self-ref-clause.rs`. Therefore we simply give up normalizing
+-    /// after a number of steps.
+-    steps: usize,
++    /// after a number of steps. This counts the steps for one proof: an item can hold many.
++    pub steps: usize,
+ }
+ 
+ impl VisitAstMut for NormalizeTraitRefs<'_> {
+@@ -45,8 +47,12 @@ impl VisitAstMut for NormalizeTraitRefs<'_> {
+                         return;
+                     }
+                     // Recursively normalize.
++                    let is_outermost = self.steps == 0;
+                     self.steps += 1;
+                     self.visit(&mut proof);
++                    if is_outermost {
++                        self.steps = 0;
++                    }
+                     proof
+                 }
+                 TraitRefKind::BuiltinOrAuto {
+diff --git a/charon/src/transform/normalize/partial_monomorphization.rs b/charon/src/transform/normalize/partial_monomorphization.rs
+index 51f121ba9..5d508a829 100644
+--- a/charon/src/transform/normalize/partial_monomorphization.rs
++++ b/charon/src/transform/normalize/partial_monomorphization.rs
+@@ -22,10 +22,40 @@ use crate::options::MonomorphizeMut;
+ use crate::pretty::FmtWithCtx;
+ use crate::register_error;
+ use crate::transform::ctx::TransformPass;
++use crate::transform::normalize::borrowed_views::listed;
++use crate::transform::normalize::normalize_trait_refs::{ImplParentRefs, NormalizeTraitRefs};
++use crate::transform::normalize::skip_trait_refs_when_known;
+ use crate::{transform::TransformCtx, ullbc_ast::*};
+ 
+ type MutabilityShape = Binder<GenericArgs>;
+ 
++/// The arguments for the parameters `R` with a constraint such as `R: Try<Output = B>`, when the
++/// associated type couldn't become a parameter. No type of Aeneas says that `R::Output` is `B`, so
++/// we specialize the item to the head of the argument, e.g. `Result<_, _>`. Then the constraint
++/// holds by itself.
++fn constrained_args(params: &GenericParams, args: &GenericArgs) -> Vec<Ty> {
++    params
++        .trait_type_constraints
++        .iter()
++        .filter_map(constrained_var)
++        .filter_map(|id| args.types.get(id))
++        .filter(|ty| match ty.kind() {
++            TyKind::Adt(_) => true,
++            _ => false,
++        })
++        .cloned()
++        .collect()
++}
++
++/// The type parameter that this constraint is about.
++fn constrained_var(constraint: &RegionBinder<TraitTypeConstraint>) -> Option<TypeVarId> {
++    let trait_ref = &constraint.skip_binder.trait_ref.trait_decl_ref;
++    match trait_ref.generics.types.iter().next()?.kind() {
++        TyKind::TypeVar(DeBruijnVar::Bound(_, id) | DeBruijnVar::Free(id)) => Some(*id),
++        _ => None,
++    }
++}
++
+ /// See the docs of `MutabilityShapeBuilder::compute_shape`.
+ #[derive(Visitor)]
+ struct MutabilityShapeBuilder<'pm, 'ctx> {
+@@ -36,6 +66,8 @@ struct MutabilityShapeBuilder<'pm, 'ctx> {
+     extracted: GenericArgs,
+     /// Current depth under which we're visiting.
+     binder_depth: DeBruijnId,
++    /// Arguments that we keep, see `constrained_args`.
++    kept: Vec<Ty>,
+ }
+ 
+ impl<'pm, 'ctx> MutabilityShapeBuilder<'pm, 'ctx> {
+@@ -84,12 +116,27 @@ impl<'pm, 'ctx> MutabilityShapeBuilder<'pm, 'ctx> {
+                 trait_refs: mem::take(&mut shape_contents.trait_refs),
+             },
+             binder_depth: DeBruijnId::zero(),
++            kept: constrained_args(target_params, args),
+         };
+ 
+         // Traverse the generics and replace any non-infected type, region or const generic with a
+         // fresh variable.
+         let _ = VisitWithBinderDepth::new(&mut builder).visit(&mut shape_contents);
+ 
++        // A region that takes the place of a region parameter has the mutability of that parameter.
++        for (param, region) in target_params.regions.iter().zip(&shape_contents.regions) {
++            if let Region::Var(var) = region
++                && let Some(id) = var.bound_at_depth(DeBruijnId::zero())
++                && let Some(new_param) = builder.params.regions.get_mut(id)
++            {
++                new_param.mutability = param.mutability;
++            }
++        }
++
++        if !args.types.iter().any(|ty| pm.is_infected(ty)) {
++            return Self::compute_seeded_shape(builder, target_params, args, shape_contents);
++        }
++
+         let shape_params = {
+             let mut shape_params = builder.params;
+             // Now the explicit params in `shape_params` are correct, and the implicit params are a mix
+@@ -137,6 +184,54 @@ impl<'pm, 'ctx> MutabilityShapeBuilder<'pm, 'ctx> {
+         (shape, shape_args)
+     }
+ 
++    /// The end of `compute_shape` for an item specialized to seed types only: a trait clause that
++    /// a known impl satisfies becomes part of the shape instead of a parameter of the new item.
++    fn compute_seeded_shape(
++        builder: Self,
++        target_params: &GenericParams,
++        args: &GenericArgs,
++        mut shape_contents: GenericArgs,
++    ) -> (MutabilityShape, GenericArgs) {
++        let mut params = builder.params;
++        let mut shape_args = builder.extracted;
++        shape_args.trait_refs = IndexVec::new();
++        shape_contents.trait_refs = IndexVec::new();
++        params.trait_clauses = IndexVec::new();
++        for (clause, arg) in target_params.trait_clauses.iter().zip(&args.trait_refs) {
++            let mut clause = clause
++                .clone()
++                .substitute_with_self(&shape_contents, &TraitRefKind::SelfId);
++            if clause.trait_.type_info().is_closed() && arg.type_info().is_closed() {
++                shape_contents.trait_refs.push(arg.clone());
++            } else {
++                let id = params.trait_clauses.push_with(|id| {
++                    clause.clause_id = id;
++                    clause
++                });
++                shape_contents
++                    .trait_refs
++                    .push(params.trait_clauses[id].identity_tref());
++                shape_args.trait_refs.push(arg.clone());
++            }
++        }
++        params.trait_type_constraints = target_params
++            .trait_type_constraints
++            .clone()
++            .map(|x| x.substitute_with_self(&shape_contents, &TraitRefKind::SelfId));
++        params.outlives = target_params
++            .outlives
++            .iter()
++            .map(|x| {
++                x.clone()
++                    .substitute_with_self(&shape_contents, &TraitRefKind::SelfId)
++            })
++            .collect();
++        (
++            Binder::new(BinderKind::Other, params, shape_contents),
++            shape_args,
++        )
++    }
++
+     /// Replace this value with a fresh variable, and record that we did so.
+     fn replace_with_fresh_var<Id>(
+         &mut self,
+@@ -171,7 +266,7 @@ impl<'pm, 'ctx> VisitAstMut for MutabilityShapeBuilder<'pm, 'ctx> {
+     }
+ 
+     fn enter_ty(&mut self, ty: &mut Ty) {
+-        if !self.pm.is_infected(ty) {
++        if !self.pm.is_infected(ty) && !self.pm.is_seed(ty) && !self.kept.contains(ty) {
+             self.replace_with_fresh_var(
+                 ty,
+                 |id| TypeParam::new(id, format!("T{id}"), Variance::Unknown),
+@@ -185,6 +280,10 @@ impl<'pm, 'ctx> VisitAstMut for MutabilityShapeBuilder<'pm, 'ctx> {
+             // traversed it so we have its final explicit arguments. Now we need to satisfy its
+             // predicates. For that we add all its predicates to the new item, and pass those new
+             // trait clauses to it.
++            if self.pm.seed_types.contains_key(id) && generics.type_info().is_closed() {
++                // A seed type stays as it is, with its proofs.
++                return;
++            }
+             let Some(target_params) = self.pm.generic_params.get(&(*id).into()) else {
+                 return;
+             };
+@@ -252,6 +351,15 @@ struct PartialMonomorphizer<'a> {
+     specialize_adts: bool,
+     /// Types that contain mutable references.
+     infected_types: HashSet<TypeDeclId>,
++    /// Types given by `CHARON_SPECIALIZE`: an item applied directly to one is specialized to it.
++    seed_types: HashMap<TypeDeclId, String>,
++    /// Whether this is the early run, that only specializes to the types of
++    /// `CHARON_SPECIALIZE_EARLY`.
++    early: bool,
++    /// The associated types of each impl, before specialization.
++    impl_types: ImplTypes,
++    /// The proofs of the parent clauses of each impl, before specialization.
++    impl_parent_refs: ImplParentRefs,
+     /// Map of generic params for each item. We can't use `ctx.translated` because while iterating
+     /// over items the current item isn't available anymore, which would break recursive types.
+     /// This also makes it possible to record the generics of our to-be-added items without adding
+@@ -263,12 +371,20 @@ struct PartialMonomorphizer<'a> {
+     partial_mono_shapes: SeqHashMap<(ItemId, MutabilityShape), ItemId>,
+     /// Reverse of `partial_mono_shapes`.
+     reverse_shape_map: HashMap<ItemId, (ItemId, MutabilityShape)>,
++    /// The number of instances at a `&mut` that we named, per item.
++    infected_instances: HashMap<ItemId, usize>,
+     /// Items that need to be processed.
+     to_process: VecDeque<ItemId>,
++    /// The references without variables that we already processed, and what replaces each. An item
++    /// specialized to a preset repeats the same long list of arguments many times.
++    done_refs: HashMap<(ItemId, GenericArgs), Option<DeclRef<ItemId>>>,
++    /// Likewise for types and trait proofs.
++    done_types: HashMap<Ty, Ty>,
++    done_trait_refs: HashMap<TraitRef, TraitRef>,
+ }
+ 
+ impl<'a> PartialMonomorphizer<'a> {
+-    pub fn new(ctx: &'a mut TransformCtx, specialize_adts: bool) -> Self {
++    pub fn new(ctx: &'a mut TransformCtx, specialize_adts: bool, early: bool) -> Self {
+         // Compute the types that contain `&mut` (even indirectly). We actually can ignore
+         // `&'static mut`, so we simply rely on our "lifetime mutability" computation.
+         let infected_types: HashSet<_> = ctx
+@@ -285,6 +401,34 @@ impl<'a> PartialMonomorphizer<'a> {
+             .map(|tdecl| tdecl.def_id)
+             .collect();
+ 
++        let impl_parent_refs = ctx
++            .translated
++            .trait_impls
++            .map_ref(|timpl| timpl.implied_trait_refs.clone());
++
++        let impl_types = ctx
++            .translated
++            .trait_impls
++            .map_ref(|timpl| timpl.types.clone());
++
++        let seed_paths = listed(if early {
++            "CHARON_SPECIALIZE_EARLY"
++        } else {
++            "CHARON_SPECIALIZE"
++        });
++        let seed_types: HashMap<_, _> = {
++            let fmt_ctx = ctx.into_fmt();
++            ctx.translated
++                .type_decls
++                .iter()
++                .map(|tdecl| {
++                    let name = tdecl.item_meta.name.with_ctx(&fmt_ctx).to_string();
++                    (tdecl.def_id, name)
++                })
++                .filter(|(_, name)| seed_paths.contains(name))
++                .collect()
++        };
++
+         // Record the generic params of all items.
+         let generic_params: HashMap<ItemId, GenericParams> = ctx
+             .translated
+@@ -299,16 +443,81 @@ impl<'a> PartialMonomorphizer<'a> {
+             span: Span::dummy(),
+             specialize_adts,
+             infected_types,
++            seed_types,
++            early,
++            impl_types,
++            impl_parent_refs,
+             generic_params,
+             to_process,
+             partial_mono_shapes: SeqHashMap::default(),
+             reverse_shape_map: Default::default(),
++            infected_instances: Default::default(),
++            done_refs: Default::default(),
++            done_types: Default::default(),
++            done_trait_refs: Default::default(),
++        }
++    }
++
++    /// Whether this type is one that `CHARON_SPECIALIZE` lists.
++    fn is_seed(&self, ty: &Ty) -> bool {
++        match ty.kind() {
++            TyKind::Adt(tref) => {
++                self.seed_types.contains_key(&tref.id)
++                    // The proofs of `FullPayload<E>` depend on the item that binds `E`.
++                    && (!self.early || ty.type_info().is_closed())
++            }
++            _ => false,
++        }
++    }
++
++    /// The value of a `typenum` integer, if this is one.
++    fn typenum_value(&self, ty: &Ty) -> Option<u128> {
++        let TyKind::Adt(tref) = ty.kind() else {
++            return None;
++        };
++        let args: Vec<_> = tref.generics.types.iter().collect();
++        match (
++            self.seed_types.get(&tref.id)?.rsplit("::").next()?,
++            args.as_slice(),
++        ) {
++            ("UTerm" | "B0", []) => Some(0),
++            ("B1", []) => Some(1),
++            ("UInt", [high, bit]) => self
++                .typenum_value(high)?
++                .checked_mul(2)?
++                .checked_add(self.typenum_value(bit)?),
++            _ => None,
++        }
++    }
++
++    /// The suffix that tells apart the instances of an item specialized to seed types only.
++    /// An instance at a preset gets none: an extraction covers one preset.
++    fn seed_suffix(&self, args: &GenericArgs) -> Option<String> {
++        let seeds: Vec<_> = args.types.iter().filter(|ty| self.is_seed(ty)).collect();
++        seeds
++            .iter()
++            .map(|ty| self.typenum_value(ty).map(|n| format!("U{n}")))
++            .collect::<Option<Vec<_>>>()
++            .map(|names| names.join("_"))
++    }
++
++    /// Whether a reference to this item with these arguments is specialized because of a seed.
++    /// A trait is specialized only if several arguments are seeds, so `Clone<Seed>` stays `Clone`.
++    fn is_seeded(&self, id: ItemId, generics: &GenericArgs) -> bool {
++        let count = generics.types.iter().filter(|ty| self.is_seed(ty)).count();
++        match id {
++            ItemId::Type(id) => count > 0 && !self.seed_types.contains_key(&id),
++            ItemId::TraitDecl(_) => count > 1,
++            ItemId::Fun(_) | ItemId::Global(_) | ItemId::TraitImpl(_) => count > 0,
+         }
+     }
+ 
+     /// Whether this type is or contains a `&mut`. This assumes that we've already visited this
+     /// type and partially monomorphized any ADT references.
+     fn is_infected(&self, ty: &Ty) -> bool {
++        if self.early {
++            return false;
++        }
+         match ty.kind() {
+             TyKind::Ref(_, _, RefKind::Mut) => true,
+             TyKind::Ref(_, ty, _)
+@@ -354,7 +563,31 @@ impl<'a> PartialMonomorphizer<'a> {
+     /// reference to a new item obtained by partially instantiating item `id`. (That new item isn't
+     /// added immediately but is added to the `to_process` queue to be created later).
+     fn process_generics(&mut self, id: ItemId, generics: &GenericArgs) -> Option<DeclRef<ItemId>> {
+-        if !generics.types.iter().any(|ty| self.is_infected(ty)) {
++        if !generics.type_info().is_closed() {
++            return self.process_new_generics(id, generics);
++        }
++        let key = (id, generics.clone());
++        if let Some(done) = self.done_refs.get(&key) {
++            return done.clone();
++        }
++        let done = self.process_new_generics(id, generics);
++        self.done_refs.insert(key, done.clone());
++        done
++    }
++
++    fn process_new_generics(
++        &mut self,
++        id: ItemId,
++        generics: &GenericArgs,
++    ) -> Option<DeclRef<ItemId>> {
++        let infected = generics.types.iter().any(|ty| self.is_infected(ty));
++        let constrained = match id {
++            ItemId::Fun(_) if !self.early => {
++                !constrained_args(self.generic_params.get(&id)?, generics).is_empty()
++            }
++            _ => false,
++        };
++        if !infected && !constrained && !self.is_seeded(id, generics) {
+             return None;
+         }
+ 
+@@ -371,20 +604,43 @@ impl<'a> PartialMonomorphizer<'a> {
+ 
+         // Split the args between the infected part and the non-infected part.
+         let item_params = self.generic_params.get(&id)?;
+-        let (shape, shape_args) =
++        let (mut shape, shape_args) =
+             MutabilityShapeBuilder::compute_shape(self, item_params, generics);
++        if constrained {
++            shape.params.trait_type_constraints = shape
++                .params
++                .trait_type_constraints
++                .into_iter()
++                .filter(|constraint| constrained_var(constraint).is_some())
++                .collect();
++        }
+ 
+         // Create a new type id.
+         let new_params = shape.params.clone();
+         let key: (ItemId, MutabilityShape) = (id, shape);
++        // Two proofs of one closed clause are the same impl, however each is written. So they do
++        // not tell instances apart.
++        let mut lookup_key = key.clone();
++        if !infected {
++            lookup_key.1.skip_binder.trait_refs = key
++                .1
++                .skip_binder
++                .trait_refs
++                .iter()
++                .filter(|tref| !tref.type_info().is_closed())
++                .cloned()
++                .collect();
++        }
+         let new_id = *self
+             .partial_mono_shapes
+-            .entry(key.clone())
++            .entry(lookup_key)
+             .or_insert_with(|| {
+                 let new_id = match id {
+                     ItemId::Type(_) => {
+                         let new_id = self.ctx.translated.type_decls.reserve_slot();
+-                        self.infected_types.insert(new_id);
++                        if infected {
++                            self.infected_types.insert(new_id);
++                        }
+                         new_id.into()
+                     }
+                     ItemId::Fun(_) => self.ctx.translated.fun_decls.reserve_slot().into(),
+@@ -417,6 +673,28 @@ impl<'a> PartialMonomorphizer<'a> {
+     /// soon-to-be-created partially-monomorphized types. This does not access the items in
+     /// `self.translated`, which may be missing since we took `item` out for processing.
+     pub fn process_item(&mut self, item: &mut ItemRefMut<'_>) {
++        if !self.seed_types.is_empty() {
++            // Specializing makes more impls known: resolve what goes through them.
++            let _ = item.drive_mut(&mut UnspecializeImplRefs {
++                reverse_shape_map: &self.reverse_shape_map,
++                done_types: Default::default(),
++                done_trait_refs: Default::default(),
++            });
++            // The value of an associated type can mention more proofs, and conversely.
++            for _ in 0..if self.early { 3 } else { 1 } {
++                let _ = item.drive_mut(&mut NormalizeTraitRefs {
++                    impl_parent_refs: &self.impl_parent_refs,
++                    steps: 0,
++                });
++                skip_trait_refs_when_known::normalize_item(self.ctx, item);
++                if self.early {
++                    let _ = item.drive_mut(&mut ResolveAssocTypes {
++                        impl_types: &self.impl_types,
++                        done: Default::default(),
++                    });
++                }
++            }
++        }
+         let _ = item.drive_mut(self);
+     }
+ 
+@@ -426,20 +704,74 @@ impl<'a> PartialMonomorphizer<'a> {
+     /// That's why items are created outside of `process_item`.
+     pub fn create_pending_instantiation(&mut self, new_id: ItemId) -> ItemByVal {
+         let (orig_id, shape) = &self.reverse_shape_map[&new_id];
+-        let mut decl = self
+-            .ctx
+-            .translated
+-            .get_item(*orig_id)
+-            .unwrap()
++        let orig = self.ctx.translated.get_item(*orig_id).unwrap();
++        let mut decl = orig
+             .to_owned()
+-            .substitute_with_self(&shape.skip_binder, &TraitRefKind::SelfId);
++            .try_substitute_with_self(&shape.skip_binder, &TraitRefKind::SelfId)
++            .unwrap_or_else(|_| {
++                let fmt = self.ctx.into_fmt();
++                panic!(
++                    "Cannot instantiate `{}` with parameters `{}` at `{}`",
++                    orig.item_meta().name.with_ctx(&fmt),
++                    orig.generic_params().fmt_with_ctx_single_line(&fmt),
++                    shape.skip_binder.with_ctx(&fmt),
++                )
++            });
+ 
+         let mut decl_mut = decl.as_mut();
+         decl_mut.set_id(new_id);
+         *decl_mut.generic_params() = shape.params.clone();
+ 
+-        let name_ref = &mut decl_mut.item_meta().name;
+-        *name_ref = mem::take::<crate::ast::Name>(name_ref).instantiate(shape.clone());
++        let infected = shape
++            .skip_binder
++            .types
++            .iter()
++            .any(|ty| self.is_infected(ty));
++        if infected {
++            // The instance at a `&mut` also gives a value back, so it is not the original function.
++            // An instance of a trait at a `&mut` has other parameters than the original trait.
++            let is_renamed = match &decl_mut {
++                ItemRefMut::TraitDecl(_) => true,
++                ItemRefMut::Fun(fun) => match &fun.src {
++                    FunSource::Normal
++                    | FunSource::InherentImpl { .. }
++                    | FunSource::TraitDefault { .. }
++                    | FunSource::TraitImpl { .. } => true,
++                    _ => false,
++                },
++                _ => false,
++            };
++            let item_meta = decl_mut.item_meta();
++            if is_renamed
++                && item_meta.attr_info.rename.is_none()
++                && let Some(PathElem::Ident(name, _)) = item_meta.name.name.last()
++            {
++                let count = self.infected_instances.entry(*orig_id).or_insert(0);
++                *count += 1;
++                item_meta.attr_info.rename = Some(match count {
++                    1 => format!("{name}_at_mut"),
++                    n => format!("{name}_at_mut{n}"),
++                });
++            }
++            let name_ref = &mut item_meta.name;
++            *name_ref = mem::take::<crate::ast::Name>(name_ref).instantiate(shape.clone());
++        } else if !shape.skip_binder.types.iter().any(|ty| self.is_seed(ty)) {
++            // Specialized because of a constraint.
++            let kept = constrained_args(orig.generic_params(), &shape.skip_binder);
++            if let Some(name) = kept.first().and_then(|ty| self.adt_path(ty)?.pop()) {
++                decl_mut
++                    .item_meta()
++                    .name
++                    .name
++                    .push(PathElem::Ident(name.as_str().into(), Disambiguator::ZERO));
++            }
++        } else if let Some(suffix) = self.seed_suffix(&shape.skip_binder) {
++            decl_mut
++                .item_meta()
++                .name
++                .name
++                .push(PathElem::Ident(suffix.as_str().into(), Disambiguator::ZERO));
++        }
+         if let (ItemId::TraitDecl(orig_trait_id), ItemId::TraitDecl(new_trait_id)) =
+             (*orig_id, new_id)
+         {
+@@ -454,6 +786,559 @@ impl<'a> PartialMonomorphizer<'a> {
+     }
+ }
+ 
++type ImplTypes = IndexMap<TraitImplId, IndexMap<AssocTypeId, Binder<TraitAssocTyImpl>>>;
++
++/// Replaces the associated types of known impls by their values, and likewise the proofs that come
++/// with these types.
++#[derive(Visitor)]
++struct ResolveAssocTypes<'a> {
++    impl_types: &'a ImplTypes,
++    /// The types that we already changed.
++    done: HashMap<Ty, Ty>,
++}
++impl ResolveAssocTypes<'_> {
++    fn lookup(
++        &self,
++        tref: &TraitRef,
++        type_id: AssocTypeId,
++        args: &GenericArgs,
++    ) -> Option<TraitAssocTyImpl> {
++        let TraitRefKind::TraitImpl(impl_ref) = &tref.kind else {
++            return None;
++        };
++        let assoc_ty = self.impl_types.get(impl_ref.id)?.get(type_id)?;
++        Some(
++            ItemBinder::new(impl_ref.id, assoc_ty.clone())
++                .substitute(ItemBinder::new(CurrentItem, &impl_ref.generics))
++                .under_current_binder()
++                .apply(args),
++        )
++    }
++}
++impl VisitAstMut for ResolveAssocTypes<'_> {
++    fn visit_ty(&mut self, x: &mut Ty) -> ControlFlow<Self::Break> {
++        if let Some(done) = self.done.get(x) {
++            *x = done.clone();
++            return ControlFlow::Continue(());
++        }
++        let old = x.clone();
++        self.visit_inner(x)?;
++        if let TyKind::TraitType(tref, type_id, args) = x.kind()
++            && let Some(assoc_ty) = self.lookup(tref, *type_id, args)
++        {
++            *x = assoc_ty.value;
++            self.visit(x)?;
++        }
++        self.done.insert(old, x.clone());
++        ControlFlow::Continue(())
++    }
++    fn visit_trait_ref(&mut self, x: &mut TraitRef) -> ControlFlow<Self::Break> {
++        self.visit_inner(x)?;
++        if let TraitRefKind::ItemClause {
++            trait_ref,
++            type_id,
++            generics,
++            clause_id,
++            clause_args,
++        } = &x.kind
++            && let Some(assoc_ty) = self.lookup(trait_ref, *type_id, generics)
++            && let Some(proof) = assoc_ty.implied_trait_refs.get(*clause_id)
++        {
++            *x = proof.clone().apply(clause_args.clone());
++            self.visit(x)?;
++        }
++        ControlFlow::Continue(())
++    }
++}
++
++/// Replaces a reference to a specialized impl by one to the impl it comes from.
++#[derive(Visitor)]
++struct UnspecializeImplRefs<'a> {
++    reverse_shape_map: &'a HashMap<ItemId, (ItemId, MutabilityShape)>,
++    /// The types and proofs that we already changed: a body repeats them many times.
++    done_types: HashMap<Ty, Ty>,
++    done_trait_refs: HashMap<TraitRef, TraitRef>,
++}
++impl VisitAstMut for UnspecializeImplRefs<'_> {
++    fn visit_ty(&mut self, x: &mut Ty) -> ControlFlow<Self::Break> {
++        if let Some(done) = self.done_types.get(x) {
++            *x = done.clone();
++            return ControlFlow::Continue(());
++        }
++        let old = x.clone();
++        self.visit_inner(x)?;
++        self.done_types.insert(old, x.clone());
++        ControlFlow::Continue(())
++    }
++    fn visit_trait_ref(&mut self, x: &mut TraitRef) -> ControlFlow<Self::Break> {
++        if let Some(done) = self.done_trait_refs.get(x) {
++            *x = done.clone();
++            return ControlFlow::Continue(());
++        }
++        let old = x.clone();
++        self.visit_inner(x)?;
++        self.done_trait_refs.insert(old, x.clone());
++        ControlFlow::Continue(())
++    }
++    fn exit_trait_impl_ref(&mut self, x: &mut TraitImplRef) {
++        if let Some((base_id, shape)) = self.reverse_shape_map.get(&x.id.into()) {
++            x.generics = Box::new(shape.clone().apply(&x.generics));
++            x.id = (*base_id).try_into().unwrap();
++        }
++    }
++}
++
++/// Collects the items that an item mentions, apart from the impl or trait it belongs to.
++#[derive(Visitor, Default)]
++struct CollectItemIds {
++    ids: Vec<ItemId>,
++    /// The methods called through their trait.
++    methods: Vec<(TraitDeclId, TraitMethodId)>,
++}
++impl VisitAst for CollectItemIds {
++    fn enter_fn_ptr(&mut self, fn_ptr: &FnPtr) {
++        if let FnPtrKind::Trait(tref, method_id) = &*fn_ptr.kind {
++            self.methods.push((tref.trait_decl_ref.id, *method_id));
++        }
++    }
++    fn enter_type_decl_id(&mut self, id: &TypeDeclId) {
++        self.ids.push((*id).into());
++    }
++    fn enter_global_decl_id(&mut self, id: &GlobalDeclId) {
++        self.ids.push((*id).into());
++    }
++    fn enter_trait_impl_id(&mut self, id: &TraitImplId) {
++        self.ids.push((*id).into());
++    }
++    fn enter_trait_decl_id(&mut self, id: &TraitDeclId) {
++        self.ids.push((*id).into());
++    }
++    fn enter_fun_decl_id(&mut self, id: &FunDeclId) {
++        self.ids.push((*id).into());
++    }
++    fn visit_item_meta(&mut self, _: &ItemMeta) -> ControlFlow<Self::Break> {
++        ControlFlow::Continue(())
++    }
++    fn visit_fun_source(&mut self, _: &FunSource) -> ControlFlow<Self::Break> {
++        ControlFlow::Continue(())
++    }
++    fn visit_global_source(&mut self, _: &GlobalSource) -> ControlFlow<Self::Break> {
++        ControlFlow::Continue(())
++    }
++}
++
++/// The impl or trait that a function or constant belongs to, with the arguments of the trait.
++fn parent_of(item: ItemRef<'_>) -> Option<(ItemId, &TraitDeclRef)> {
++    match item {
++        ItemRef::Fun(fun) => match &fun.src {
++            FunSource::TraitImpl {
++                impl_ref,
++                trait_ref,
++                ..
++            } => Some((impl_ref.id.into(), trait_ref)),
++            FunSource::TraitDefault { trait_ref, .. } => Some((trait_ref.id.into(), trait_ref)),
++            _ => None,
++        },
++        ItemRef::Global(global) => match &global.src {
++            GlobalSource::TraitImpl {
++                impl_ref,
++                trait_ref,
++                ..
++            } => Some((impl_ref.id.into(), trait_ref)),
++            GlobalSource::TraitDefault { trait_ref, .. } => Some((trait_ref.id.into(), trait_ref)),
++            _ => None,
++        },
++        _ => None,
++    }
++}
++
++impl PartialMonomorphizer<'_> {
++    /// The last identifiers of the path of an ADT.
++    fn adt_path(&self, ty: &Ty) -> Option<Vec<String>> {
++        let TyKind::Adt(tref) = ty.kind() else {
++            return None;
++        };
++        let name = self.ctx.translated.item_name(tref.id);
++        Some(
++            name.name
++                .iter()
++                .filter_map(|elem| match elem {
++                    PathElem::Ident(name, _) => Some(name.to_string()),
++                    _ => None,
++                })
++                .collect(),
++        )
++    }
++
++    /// The last identifier of the path of a type, without its references.
++    fn short_name(&self, ty: &Ty) -> Option<String> {
++        match ty.kind() {
++            TyKind::Ref(_, ty, _) => self.short_name(ty),
++            TyKind::Scalar(scalar) => Some(scalar.to_string()),
++            TyKind::Adt(_) => {
++                // A type specialized to a length has the length as last identifier.
++                let mut path = self.adt_path(ty)?;
++                let last = path.pop()?;
++                let is_length = last
++                    .strip_prefix('U')
++                    .is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()));
++                match path.pop() {
++                    Some(name) if is_length => Some(format!("{name}_{last}")),
++                    _ => Some(last),
++                }
++            }
++            _ => None,
++        }
++    }
++
++    /// Aeneas names `From<T> for U` after the last identifier of `T`, so the impls for the `Error`
++    /// types of two crates collide. This names them after the whole path of `T`.
++    fn rename_error_conversions(&mut self) {
++        let mut renames: Vec<(ItemId, String)> = vec![];
++        for timpl in self.ctx.translated.trait_impls.iter() {
++            let tref = &timpl.impl_trait;
++            let args: Vec<_> = tref.generics.types.iter().collect();
++            let trait_name = self.ctx.translated.item_name(tref.id).name.last();
++            // Aeneas gives one name to the impls for all the functions with the same signature.
++            if let (Some(PathElem::Ident(trait_name, _)), Some(TyKind::FnDef(fun))) =
++                (trait_name, args.first().map(|ty| ty.kind()))
++                && let FnPtrKind::Fun(fun_id) = fun.skip_binder.kind.as_ref()
++            {
++                let path: Vec<_> = self
++                    .ctx
++                    .translated
++                    .item_name(*fun_id)
++                    .name
++                    .iter()
++                    .filter_map(|elem| match elem {
++                        PathElem::Ident(name, _) => Some(name.to_string()),
++                        PathElem::Impl(ImplElem::Ty(ty)) => self.short_name(&ty.skip_binder),
++                        PathElem::Impl(ImplElem::Trait { impl_trait, .. }) => {
++                            let types = impl_trait.skip_binder.generics.types.iter();
++                            let names: Vec<_> =
++                                types.filter_map(|ty| self.short_name(ty)).collect();
++                            (!names.is_empty()).then(|| names.join("_"))
++                        }
++                        _ => None,
++                    })
++                    .collect();
++                let name = format!("{}.as_{trait_name}", path.join("."));
++                // Aeneas puts the name of the impl before the name of the method.
++                for method in timpl.methods.iter() {
++                    let id = method.skip_binder.id;
++                    let method_name = self.ctx.translated.item_name(id).name.last();
++                    if let Some(PathElem::Ident(method_name, _)) = method_name {
++                        renames.push((id.into(), method_name.to_string()));
++                    }
++                }
++                renames.push((timpl.def_id.into(), name));
++            }
++            if let (Some(PathElem::Ident(trait_name, _)), [target, source]) =
++                (trait_name, args.as_slice())
++                && trait_name.to_string() == "From"
++                && let Some(source) = self.adt_path(source)
++                && let Some(target) = self.adt_path(target)
++                && source.last().is_some_and(|name| name == "Error")
++            {
++                let name = format!("{}.From_{}", target.last().unwrap(), source.join("_"));
++                for method in timpl.methods.iter() {
++                    renames.push((method.skip_binder.id.into(), format!("{name}.from")));
++                }
++                renames.push((timpl.def_id.into(), name));
++            }
++        }
++        for (id, name) in renames {
++            if let Some(mut item) = self.ctx.translated.remove_item_temporarily(id) {
++                item.as_mut().item_meta().attr_info.rename = Some(name);
++                self.ctx.translated.put_item_back(id, item);
++            }
++        }
++    }
++
++    /// Removes the items that no starting point reaches: specialization leaves the generic
++    /// versions of what it specialized, and the impls it resolved.
++    ///
++    /// A method keeps its impl, unless that is specialized or its trait is applied to a seed type.
++    /// The impl of a preset would bring back every constant of the preset, and a specialized impl
++    /// has the name of the original.
++    ///
++    /// A provided method stays only if something calls it: at `&mut` types, the default version of
++    /// `Iterator::copied` doesn't even type-check.
++    fn remove_unreachable_items(&mut self) {
++        self.rename_error_conversions();
++        let provided: HashSet<(TraitDeclId, TraitMethodId)> = self
++            .ctx
++            .translated
++            .trait_decls
++            .iter()
++            .flat_map(|tdecl| {
++                tdecl
++                    .methods
++                    .iter_enumerated()
++                    .filter(|(_, method)| method.skip_binder.default.is_some())
++                    .map(|(method_id, _)| (tdecl.def_id, method_id))
++            })
++            .collect();
++        let mut called: HashSet<(TraitDeclId, TraitMethodId)> = HashSet::default();
++        // The method tables that we reached: a call to a method reaches all its implementations.
++        let mut tables: HashMap<TraitDeclId, Vec<ItemId>> = HashMap::default();
++        let mut reached: HashSet<ItemId> = HashSet::default();
++        let mut queue: Vec<ItemId> = self
++            .ctx
++            .translated
++            .all_items()
++            .filter(|item| item.item_meta().started_from)
++            .map(|item| item.id())
++            .collect();
++        while let Some(id) = queue.pop() {
++            if !reached.insert(id) {
++                continue;
++            }
++            if let Some(item) = self.ctx.translated.get_item(id) {
++                let mut collect = CollectItemIds::default();
++                match item {
++                    ItemRef::TraitDecl(tdecl) => {
++                        let mut without_methods = tdecl.clone();
++                        without_methods.methods = Default::default();
++                        let _ = without_methods.drive(&mut collect);
++                        for (method_id, method) in tdecl.methods.iter_enumerated() {
++                            let key = (tdecl.def_id, method_id);
++                            if !provided.contains(&key) || called.contains(&key) {
++                                let _ = method.drive(&mut collect);
++                            }
++                        }
++                        tables.entry(tdecl.def_id).or_default().push(id);
++                    }
++                    ItemRef::TraitImpl(timpl) => {
++                        let mut without_methods = timpl.clone();
++                        without_methods.methods = Default::default();
++                        let _ = without_methods.drive(&mut collect);
++                        for (method_id, method) in timpl.methods.iter_enumerated() {
++                            let key = (timpl.impl_trait.id, method_id);
++                            if !provided.contains(&key) || called.contains(&key) {
++                                let _ = method.drive(&mut collect);
++                            }
++                        }
++                        tables.entry(timpl.impl_trait.id).or_default().push(id);
++                    }
++                    _ => {
++                        let _ = item.drive(&mut collect);
++                    }
++                }
++                if let ItemRef::Fun(fun) = item
++                    && let FunSource::TraitImpl {
++                        trait_ref, item_id, ..
++                    } = &fun.src
++                {
++                    collect.methods.push((trait_ref.id, *item_id));
++                }
++                while let Some(key) = collect.methods.pop() {
++                    if !provided.contains(&key) || !called.insert(key) {
++                        continue;
++                    }
++                    for table in tables.get(&key.0).into_iter().flatten() {
++                        match self.ctx.translated.get_item(*table) {
++                            Some(ItemRef::TraitDecl(tdecl)) => {
++                                if let Some(method) = tdecl.methods.get(key.1) {
++                                    let _ = method.drive(&mut collect);
++                                }
++                            }
++                            Some(ItemRef::TraitImpl(timpl)) => {
++                                if let Some(method) = timpl.methods.get(key.1) {
++                                    let _ = method.drive(&mut collect);
++                                }
++                            }
++                            _ => {}
++                        }
++                    }
++                }
++                queue.extend(collect.ids);
++                if let Some((parent, trait_ref)) = parent_of(item)
++                    && !self.reverse_shape_map.contains_key(&parent)
++                    && !trait_ref.generics.types.iter().any(|ty| self.is_seed(ty))
++                {
++                    queue.push(parent);
++                }
++            }
++        }
++        for tdecl in self.ctx.translated.trait_decls.iter_mut() {
++            let id = tdecl.def_id;
++            tdecl.methods.retain(|method_id, _| {
++                let key = (id, method_id);
++                !provided.contains(&key) || called.contains(&key)
++            });
++        }
++        for timpl in self.ctx.translated.trait_impls.iter_mut() {
++            let id = timpl.impl_trait.id;
++            timpl.methods.retain(|method_id, _| {
++                let key = (id, method_id);
++                !provided.contains(&key) || called.contains(&key)
++            });
++        }
++        let unreached: Vec<ItemId> = self
++            .ctx
++            .translated
++            .all_ids()
++            .filter(|id| !reached.contains(id))
++            .collect();
++        // A method whose impl goes away stands on its own, named after the trait.
++        let orphans: Vec<(ItemId, String)> = self
++            .ctx
++            .translated
++            .all_items()
++            .filter(|item| reached.contains(&item.id()))
++            .filter_map(|item| {
++                let (parent, trait_ref) = parent_of(item)?;
++                let name = self.ctx.translated.item_name(trait_ref.id);
++                let trait_name = name.name.iter().rev().find_map(|elem| match elem {
++                    PathElem::Ident(name, _) => Some(name.to_string()),
++                    _ => None,
++                })?;
++                (!reached.contains(&parent)).then(|| (item.id(), trait_name))
++            })
++            .collect();
++        let impl_types: HashMap<ItemId, Vec<Ty>> = self
++            .ctx
++            .translated
++            .all_items()
++            .filter_map(|item| {
++                let (_, trait_ref) = parent_of(item)?;
++                Some((
++                    item.id(),
++                    trait_ref.generics.types.iter().cloned().collect(),
++                ))
++            })
++            .collect();
++        // A default version that something calls directly stands on its own too, unless its trait
++        // still lists it.
++        for fun in self.ctx.translated.fun_decls.iter_mut() {
++            if let FunSource::TraitDefault { trait_ref, item_id } = &fun.src
++                && !called.contains(&(trait_ref.id, *item_id))
++            {
++                fun.src = FunSource::Normal;
++            }
++        }
++        for (id, trait_name) in orphans {
++            let mut item = self.ctx.translated.remove_item_temporarily(id).unwrap();
++            {
++                let mut item = item.as_mut();
++                for elem in item.item_meta().name.name.iter_mut() {
++                    if let PathElem::Impl(_) = elem {
++                        *elem = PathElem::Ident(trait_name.as_str().into(), Disambiguator::ZERO);
++                    }
++                }
++                match item {
++                    ItemRefMut::Fun(fun) => fun.src = FunSource::Normal,
++                    ItemRefMut::Global(global) => global.src = GlobalSource::Normal,
++                    _ => {}
++                }
++            }
++            self.ctx.translated.set_new_item_slot(id, item);
++        }
++        // Likewise an inherent method is named after its type, whose generic version may be gone.
++        let inherent: Vec<(ItemId, usize, String)> = self
++            .ctx
++            .translated
++            .all_items()
++            .filter(|item| reached.contains(&item.id()))
++            .flat_map(|item| {
++                let elems = item.item_meta().name.name.iter().enumerate();
++                elems
++                    .filter_map(|(i, elem)| {
++                        let ty = match elem {
++                            PathElem::Impl(ImplElem::Ty(ty)) => ty,
++                            PathElem::Impl(ImplElem::Trait {
++                                impl_id,
++                                impl_trait,
++                                ..
++                            }) => {
++                                let name = self.ctx.translated.item_name(impl_trait.skip_binder.id);
++                                let trait_name = match name.name.last()? {
++                                    PathElem::Ident(name, _) => name.to_string(),
++                                    _ => return None,
++                                };
++                                return (!reached.contains(&(*impl_id).into()))
++                                    .then(|| (item.id(), i, trait_name));
++                            }
++                            _ => return None,
++                        };
++                        let TyKind::Adt(tref) = ty.skip_binder.kind() else {
++                            return None;
++                        };
++                        let path = self.adt_path(&ty.skip_binder)?;
++                        // Aeneas also looks up the types that the name gives as arguments.
++                        let mut is_gone = !reached.contains(&tref.id.into());
++                        ty.skip_binder.dyn_visit(|arg: &TypeDeclRef| {
++                            is_gone |= arg.builtin.is_none() && !reached.contains(&arg.id.into());
++                        });
++                        is_gone.then(|| (item.id(), i, path.last().unwrap().clone()))
++                    })
++                    .collect::<Vec<_>>()
++            })
++            .collect();
++        for (id, i, type_name) in inherent {
++            let mut item = self.ctx.translated.remove_item_temporarily(id).unwrap();
++            item.as_mut().item_meta().name.name[i] =
++                PathElem::Ident(type_name.as_str().into(), Disambiguator::ZERO);
++            self.ctx.translated.set_new_item_slot(id, item);
++        }
++        for id in unreached {
++            // Names of kept items can still mention it, so its own name stays registered.
++            self.ctx.translated.remove_item_temporarily(id);
++        }
++        self.separate_equal_names(&impl_types);
++    }
++
++    /// Two instances of a function, or a method of two impls that went away, can end up with one
++    /// name. This adds the types that tell them apart.
++    fn separate_equal_names(&mut self, impl_types: &HashMap<ItemId, Vec<Ty>>) {
++        // A constant and its initializer have the same name.
++        let mut same_name: SeqHashMap<_, Vec<ItemId>> = Default::default();
++        {
++            let fmt = self.ctx.into_fmt();
++            for item in self.ctx.translated.all_items() {
++                let item_meta = item.item_meta();
++                // A method that still has its impl is named after it.
++                if item_meta.attr_info.rename.is_none() && parent_of(item).is_none() {
++                    let name = item_meta.name.with_ctx(&fmt).to_string();
++                    let kind = mem::discriminant(&item.id());
++                    same_name.entry((kind, name)).or_default().push(item.id());
++                }
++            }
++        }
++        for (_, ids) in same_name {
++            if ids.len() < 2 {
++                continue;
++            }
++            for id in ids {
++                let types: Vec<Ty> = match impl_types.get(&id) {
++                    Some(types) => types.clone(),
++                    None => match self.reverse_shape_map.get(&id) {
++                        Some((_, shape)) => shape.skip_binder.types.iter().cloned().collect(),
++                        None => continue,
++                    },
++                };
++                let suffix = types
++                    .iter()
++                    .filter(|ty| !self.is_seed(ty))
++                    .filter_map(|ty| self.short_name(ty))
++                    .collect::<Vec<_>>()
++                    .join("_");
++                if suffix.is_empty() {
++                    continue;
++                }
++                let mut item = self.ctx.translated.remove_item_temporarily(id).unwrap();
++                item.as_mut()
++                    .item_meta()
++                    .name
++                    .name
++                    .push(PathElem::Ident(suffix.as_str().into(), Disambiguator::ZERO));
++                self.ctx.translated.set_new_item_slot(id, item);
++            }
++        }
++    }
++}
++
+ impl VisitorWithSpan for PartialMonomorphizer<'_> {
+     fn current_span(&mut self) -> &mut Span {
+         &mut self.span
+@@ -465,11 +1350,38 @@ impl VisitAstMut for PartialMonomorphizer<'_> {
+         VisitWithSpan::new(self).visit(x)
+     }
+ 
++    fn visit_ty(&mut self, x: &mut Ty) -> ControlFlow<Self::Break> {
++        if !x.type_info().is_closed() {
++            return self.visit_inner(x);
++        }
++        if let Some(done) = self.done_types.get(x) {
++            *x = done.clone();
++            return ControlFlow::Continue(());
++        }
++        let old = x.clone();
++        self.visit_inner(x)?;
++        self.done_types.insert(old, x.clone());
++        ControlFlow::Continue(())
++    }
++    fn visit_trait_ref(&mut self, x: &mut TraitRef) -> ControlFlow<Self::Break> {
++        if !x.type_info().is_closed() {
++            return self.visit_inner(x);
++        }
++        if let Some(done) = self.done_trait_refs.get(x) {
++            *x = done.clone();
++            return ControlFlow::Continue(());
++        }
++        let old = x.clone();
++        self.visit_inner(x)?;
++        self.done_trait_refs.insert(old, x.clone());
++        ControlFlow::Continue(())
++    }
++
+     fn exit_type_decl_ref(&mut self, x: &mut TypeDeclRef) {
+         if x.is_tuple() && self.ctx.options.no_gen_tuple_structs {
+             return;
+         }
+-        if self.specialize_adts
++        if (self.specialize_adts || self.is_seeded(x.id.into(), &x.generics))
+             && let Some(new_decl_ref) = self.process_generics(x.id.into(), &x.generics)
+         {
+             x.id = new_decl_ref.id.try_into().unwrap();
+@@ -507,15 +1419,28 @@ impl VisitAstMut for PartialMonomorphizer<'_> {
+     }
+ }
+ 
+-pub struct Transform;
++pub enum Transform {
++    /// Specialize to the types of `CHARON_SPECIALIZE_EARLY`. This runs before associated types
++    /// become parameters, because that is not possible for a generic associated type. In an item
++    /// specialized to the type of a known impl, they just have a value.
++    Early,
++    Late,
++}
+ impl TransformPass for Transform {
+     fn transform_ctx(&self, ctx: &mut TransformCtx) {
+         let Some(include_types) = ctx.options.monomorphize_mut else {
+             return;
+         };
++        let early = match self {
++            Transform::Early => true,
++            Transform::Late => false,
++        };
++        if early && listed("CHARON_SPECIALIZE_EARLY").is_empty() {
++            return;
++        }
+         // TODO: test name matcher, also with methods
+         let mut visitor =
+-            PartialMonomorphizer::new(ctx, matches!(include_types, MonomorphizeMut::All));
++            PartialMonomorphizer::new(ctx, matches!(include_types, MonomorphizeMut::All), early);
+         while let Some(id) = visitor.to_process.pop_front() {
+             // Get the item corresponding to this id, either by creating it or by getting an
+             // existing one.
+@@ -536,5 +1461,78 @@ impl TransformPass for Transform {
+             // Put the item back.
+             visitor.ctx.translated.set_new_item_slot(id, decl);
+         }
++        if !visitor.seed_types.is_empty() {
++            visitor.remove_unreachable_items();
++        }
++        if !early {
++            merge_equal_types(ctx);
++        }
++    }
++}
++
++#[derive(Visitor)]
++struct ReplaceTypes(HashMap<TypeDeclId, TypeDeclId>);
++impl VisitAstMut for ReplaceTypes {
++    fn enter_type_decl_id(&mut self, id: &mut TypeDeclId) {
++        if let Some(new_id) = self.0.get(id) {
++            *id = *new_id;
++        }
++    }
++}
++
++/// The early run and the late run can both specialize a type to the same arguments. The late run
++/// does not recognize the first instance, because associated types became parameters in between.
++/// Such instances have the same name, no parameters, and the same fields.
++fn merge_equal_types(ctx: &mut TransformCtx) {
++    loop {
++        let mut seen: HashMap<(Name, Vec<(usize, Ty)>), TypeDeclId> = HashMap::default();
++        let mut replace: HashMap<TypeDeclId, TypeDeclId> = HashMap::default();
++        for decl in ctx.translated.type_decls.iter() {
++            let is_normal = match &decl.src {
++                TypeSource::Normal => true,
++                _ => false,
++            };
++            if !is_normal || !decl.generics.is_empty() {
++                continue;
++            }
++            let fields: Vec<(usize, Ty)> = match &decl.kind {
++                TypeDeclKind::Struct(fields) => fields.iter().map(|f| (0, f.ty.clone())).collect(),
++                TypeDeclKind::Enum(variants) => variants
++                    .iter_enumerated()
++                    .flat_map(|(id, v)| v.fields.iter().map(move |f| (id.index(), f.ty.clone())))
++                    .collect(),
++                _ => continue,
++            };
++            let id = *seen
++                .entry((decl.item_meta.name.clone(), fields))
++                .or_insert(decl.def_id);
++            if id != decl.def_id {
++                replace.insert(decl.def_id, id);
++            }
++        }
++        if replace.is_empty() {
++            break;
++        }
++        for id in replace.keys() {
++            ctx.translated.remove_item((*id).into());
++        }
++        let mut visitor = ReplaceTypes(replace);
++        ctx.for_each_item_mut(|_, mut item| {
++            let _ = item.drive_mut(&mut visitor);
++        });
++    }
++
++    // Instances of a closure that differ in their lifetimes keep separate types: number them.
++    let mut names: HashSet<Name> = HashSet::default();
++    for decl in ctx.translated.type_decls.iter_mut() {
++        let is_closure = match &decl.src {
++            TypeSource::Closure { .. } => true,
++            _ => false,
++        };
++        while !names.insert(decl.item_meta.name.clone()) && is_closure {
++            if let Some(PathElem::Builtin(_, disambiguator)) = decl.item_meta.name.name.last_mut() {
++                *disambiguator += 1;
++            }
++        }
+     }
+ }
+diff --git a/charon/src/transform/normalize/skip_calls.rs b/charon/src/transform/normalize/skip_calls.rs
+new file mode 100644
+index 000000000..cd28ee0fc
+--- /dev/null
++++ b/charon/src/transform/normalize/skip_calls.rs
+@@ -0,0 +1,224 @@
++//! `CHARON_SKIP_CALLS=prefix,..` lists crates whose functions have no effect on the result of the
++//! program, such as a crate that reports metrics. This removes the calls to those functions, and
++//! what only computes their arguments. A call that returns an `Option` gives `None` and one that
++//! returns a `bool` gives `false`: no logging macro is enabled.
++use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
++
++use super::borrowed_views::listed;
++use crate::llbc_ast::*;
++use crate::register_error;
++use crate::transform::{TransformCtx, ctx::TransformPass};
++
++/// The local variables that this statement reads. A local that is only stored to, dropped or
++/// deallocated is not read.
++fn reads(st: &Statement, read: &mut HashSet<LocalId>) {
++    let mut add = |place: &Place| read.extend(place.local_id());
++    match &st.kind {
++        StatementKind::StorageLive(_) | StatementKind::StorageDead(_) | StatementKind::Nop => {}
++        StatementKind::Drop { .. } => {}
++        // The nested statements are visited on their own.
++        StatementKind::Loop(_) => {}
++        StatementKind::Switch { data, .. } => data.dyn_visit(add),
++        StatementKind::Assign(dest, rvalue) => {
++            if !dest.is_local() {
++                add(dest);
++            }
++            rvalue.dyn_visit(add);
++        }
++        StatementKind::Call { call, dest, .. } => {
++            if !dest.is_local() {
++                add(dest);
++            }
++            call.dyn_visit(add);
++        }
++        _ => st.dyn_visit(add),
++    }
++}
++
++/// Replaces `if x {..} else {..}` by its second branch when `x` is only ever assigned `false`.
++fn remove_disabled_branches(block: &mut Block) {
++    loop {
++        // `y = x` is false when `x` is, so we go on until this finds no other local.
++        let mut is_false: HashMap<LocalId, bool> = HashMap::default();
++        loop {
++            let mut found: HashMap<LocalId, bool> = HashMap::default();
++            block.visit_statements(|st| {
++                let (dest, value) = match &st.kind {
++                    StatementKind::Assign(dest, value) => (dest, Some(&**value)),
++                    StatementKind::Call { dest, .. } => (&**dest, None),
++                    _ => return,
++                };
++                let value = match value {
++                    Some(Rvalue::Use(Operand::Const(value), _)) => match value.kind() {
++                        ConstantExprKind::Bool(value) => !value,
++                        _ => false,
++                    },
++                    Some(Rvalue::Use(Operand::Copy(place, _) | Operand::Move(place), _)) => place
++                        .as_local()
++                        .is_some_and(|local| is_false.get(&local) == Some(&true)),
++                    _ => false,
++                };
++                if let Some(local) = dest.local_id() {
++                    *found.entry(local).or_insert(true) &= value;
++                }
++            });
++            if found == is_false {
++                break;
++            }
++            is_false = found;
++        }
++        let mut changed = false;
++        block.transform_sequences(|seq| {
++            let StatementKind::Switch { data, branches } = &mut seq[0].kind else {
++                return vec![];
++            };
++            let SwitchScrutinee::Value(Operand::Copy(place, _) | Operand::Move(place)) =
++                &data.scrutinee
++            else {
++                return vec![];
++            };
++            if !place
++                .as_local()
++                .is_some_and(|local| is_false.get(&local) == Some(&true))
++            {
++                return vec![];
++            }
++            let taken = data
++                .branches
++                .iter()
++                .find(|(value, _)| match value.kind() {
++                    ConstantExprKind::Bool(value) => !value,
++                    _ => false,
++                })
++                .map(|(_, branch)| *branch)
++                .or(data.fallback);
++            let Some(taken) = taken else {
++                return vec![];
++            };
++            let taken = std::mem::take(&mut branches[taken].statements);
++            seq[0].kind = StatementKind::Nop;
++            changed = true;
++            taken
++        });
++        if !changed {
++            return;
++        }
++    }
++}
++
++pub struct Transform;
++impl TransformPass for Transform {
++    fn transform_ctx(&self, ctx: &mut TransformCtx) {
++        let prefixes = listed("CHARON_SKIP_CALLS");
++        if prefixes.is_empty() {
++            return;
++        }
++        let ident = |elem: Option<&PathElem>| match elem {
++            Some(PathElem::Ident(name, _)) => name.to_string(),
++            _ => String::new(),
++        };
++        let mut skipped: HashSet<FunDeclId> = HashSet::default();
++        // Forcing a lazy static has no effect either.
++        let mut forced: HashSet<FunDeclId> = HashSet::default();
++        for fun in &ctx.translated.fun_decls {
++            let name = &fun.item_meta.name.name;
++            if prefixes.contains(&ident(name.first())) {
++                skipped.insert(fun.def_id);
++            }
++            if name.iter().any(|elem| ident(Some(elem)) == "lazy_lock")
++                && ident(name.last()) == "deref"
++            {
++                forced.insert(fun.def_id);
++            }
++        }
++        let called = |call: &Call| match &call.func {
++            FnOperand::Regular(fn_ptr) => match &*fn_ptr.kind {
++                FnPtrKind::Fun(id) => Some(*id),
++                FnPtrKind::Trait(..) => None,
++            },
++            FnOperand::Dynamic(..) => None,
++        };
++        let is_option: HashSet<TypeDeclId> = ctx
++            .translated
++            .type_decls
++            .iter()
++            .filter(|decl| ident(decl.item_meta.name.name.last()) == "Option")
++            .map(|decl| decl.def_id)
++            .collect();
++
++        ctx.for_each_body(|ctx, body| {
++            let Body::Structured(body) = body else {
++                return;
++            };
++            // The locals that only existed for the removed calls.
++            let mut candidates: HashSet<LocalId> = HashSet::default();
++            // First the calls that decide whether a macro logs anything: the branch that builds the
++            // event goes away with them.
++            for is_test in [true, false] {
++                body.body.visit_statements(|st| {
++                    let StatementKind::Call { call, dest, .. } = &st.kind else {
++                        return;
++                    };
++                    if dest.ty().is_bool() != is_test
++                        || !called(call).is_some_and(|id| skipped.contains(&id))
++                    {
++                        return;
++                    }
++                    let result = match dest.ty().kind() {
++                        TyKind::Adt(tref) if is_option.contains(&tref.id) => Rvalue::Aggregate(
++                            AggregateKind::Adt(tref.clone(), Some(VariantId::ZERO), None),
++                            vec![],
++                        ),
++                        _ if dest.ty().is_unit() => Rvalue::unit_value(),
++                        _ if is_test => Rvalue::Use(
++                            Operand::Const(ConstantExpr::new(
++                                ConstantExprKind::Bool(false),
++                                dest.ty().clone(),
++                            )),
++                            WithRetag::Yes,
++                        ),
++                        _ => {
++                            register_error!(ctx, st.span, "can't skip this call: unknown result");
++                            return;
++                        }
++                    };
++                    candidates.extend(dest.as_local());
++                    call.args
++                        .dyn_visit(|place: &Place| candidates.extend(place.local_id()));
++                    st.kind = StatementKind::Assign((**dest).clone(), Box::new(result));
++                });
++                if is_test && !candidates.is_empty() {
++                    remove_disabled_branches(&mut body.body);
++                }
++            }
++            loop {
++                let mut read = HashSet::default();
++                body.body.visit_statements(|st| reads(st, &mut read));
++                let mut changed = false;
++                let mut found = vec![];
++                body.body.visit_statements(|st| {
++                    let useless = |dest: &Place| {
++                        dest.as_local()
++                            .is_some_and(|id| candidates.contains(&id) && !read.contains(&id))
++                    };
++                    let remove = match &st.kind {
++                        StatementKind::Assign(dest, _) => useless(dest),
++                        StatementKind::Call { call, dest, .. } => {
++                            useless(dest) && called(call).is_some_and(|id| forced.contains(&id))
++                        }
++                        _ => false,
++                    };
++                    if remove {
++                        st.dyn_visit(|place: &Place| found.extend(place.local_id()));
++                        st.kind = StatementKind::Nop;
++                        changed = true;
++                    }
++                });
++                candidates.extend(found);
++                if !changed {
++                    break;
++                }
++            }
++        });
++    }
++}
+diff --git a/charon/src/transform/normalize/skip_trait_refs_when_known.rs b/charon/src/transform/normalize/skip_trait_refs_when_known.rs
+index e40b44f1a..13c1ea545 100644
+--- a/charon/src/transform/normalize/skip_trait_refs_when_known.rs
++++ b/charon/src/transform/normalize/skip_trait_refs_when_known.rs
+@@ -1,7 +1,10 @@
+-use rustc_hash::FxHashMap as HashMap;
++use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+ 
+ use derive_generic_visitor::*;
+ 
++use super::borrowed_views::listed;
++use crate::formatter::IntoFormatter;
++use crate::pretty::FmtWithCtx;
+ use crate::transform::ctx::UllbcPass;
+ use crate::{transform::TransformCtx, ullbc_ast::*};
+ 
+@@ -11,11 +14,21 @@ struct NormalizeFnPtr<'a> {
+     /// Types are hash-consed and bodies mention the same types many times; remember what each
+     /// visited type was rewritten to instead of exploring it again.
+     visited_tys: HashMap<Ty, Ty>,
++    /// Whether to resolve `Trait::default_method<X>[impl_trait_for_X]` too.
++    default_methods: bool,
++    /// The traits of `CHARON_DEFAULT_METHODS`.
++    use_default: HashSet<TraitDeclId>,
+ }
+ 
+ impl VisitAstMut for NormalizeFnPtr<'_> {
+     fn enter_fn_ptr(&mut self, fn_ptr: &mut FnPtr) {
+-        if let Some(new_fn_ptr) = normalize_method_call(self.ctx, fn_ptr) {
++        let resolve = match &*fn_ptr.kind {
++            FnPtrKind::Fun(_) => self.default_methods,
++            FnPtrKind::Trait(..) => true,
++        };
++        if let Some(new_fn_ptr) = call_default_method(self.ctx, &self.use_default, fn_ptr) {
++            *fn_ptr = new_fn_ptr;
++        } else if resolve && let Some(new_fn_ptr) = normalize_method_call(self.ctx, fn_ptr) {
+             *fn_ptr = new_fn_ptr;
+         }
+     }
+@@ -44,6 +57,29 @@ impl VisitAstMut for NormalizeFnPtr<'_> {
+     }
+ }
+ 
++/// `CHARON_DEFAULT_METHODS=path,..` lists traits whose provided methods mean the same in every impl:
++/// an impl only overrides them to be faster. This calls the default version, which only relies on
++/// the required methods. So the impls of `Iterator` only need a `next`.
++fn call_default_method(
++    ctx: &TransformCtx,
++    use_default: &HashSet<TraitDeclId>,
++    fn_ptr: &FnPtr,
++) -> Option<FnPtr> {
++    let FnPtrKind::Trait(tref, method_id) = fn_ptr.kind.as_ref() else {
++        return None;
++    };
++    if !use_default.contains(&tref.trait_decl_ref.id) {
++        return None;
++    }
++    let trait_decl = ctx.translated.trait_decls.get(tref.trait_decl_ref.id)?;
++    let method = trait_decl.methods.get(*method_id)?;
++    let default = method.skip_binder.default.clone()?;
++    let fn_ref = Binder::new(BinderKind::Other, method.params.clone(), default)
++        .substitute_with_tref(tref)
++        .apply(&fn_ptr.generics);
++    Some(FnPtr::new(FnPtrKind::Fun(fn_ref.id), fn_ref.generics))
++}
++
+ fn normalize_method_call(ctx: &TransformCtx, fn_ptr: &FnPtr) -> Option<FnPtr> {
+     let impl_trait_ref;
+     let method_generics;
+@@ -116,12 +152,40 @@ fn normalize_method_call(ctx: &TransformCtx, fn_ptr: &FnPtr) -> Option<FnPtr> {
+     Some(FnPtr::new(FnPtrKind::Fun(fn_ref.id), fn_ref.generics))
+ }
+ 
++/// Resolve the method calls of one item to the functions of known impls.
++///
++/// This leaves the calls to the default methods as they are: once the associated types are
++/// parameters, the arguments of the trait don't come first in the arguments of the method.
++pub(super) fn normalize_item(ctx: &TransformCtx, item: &mut ItemRefMut<'_>) {
++    let _ = item.drive_mut(&mut NormalizeFnPtr {
++        ctx,
++        visited_tys: Default::default(),
++        default_methods: false,
++        use_default: Default::default(),
++    });
++}
++
+ pub struct Transform;
+ impl UllbcPass for Transform {
+     fn transform_item(&self, ctx: &mut TransformCtx, mut item: ItemRefMut<'_>) {
++        let paths = listed("CHARON_DEFAULT_METHODS");
++        let use_default: HashSet<TraitDeclId> = if paths.is_empty() {
++            Default::default()
++        } else {
++            let fmt_ctx = ctx.into_fmt();
++            ctx.translated
++                .trait_decls
++                .iter()
++                .filter(|decl| paths.contains(&decl.item_meta.name.with_ctx(&fmt_ctx).to_string()))
++                .map(|decl| decl.def_id)
++                .collect()
++        };
+         let _ = item.drive_mut(&mut NormalizeFnPtr {
+             ctx,
+             visited_tys: Default::default(),
++            // Don't undo what we do for these traits.
++            default_methods: use_default.is_empty(),
++            use_default,
+         });
+     }
+ }
+diff --git a/charon/src/transform/simplify_output/builtins_to_function_calls.rs b/charon/src/transform/simplify_output/builtins_to_function_calls.rs
+index da9939017..2d5409d98 100644
+--- a/charon/src/transform/simplify_output/builtins_to_function_calls.rs
++++ b/charon/src/transform/simplify_output/builtins_to_function_calls.rs
+@@ -644,6 +644,11 @@ impl Transform {
+             let Some(self_ty) = trait_ref.self_ty(&ctx.translated) else {
+                 continue;
+             };
++            // Other crates may index slices too, e.g. `impl Index<PatternID> for [T]`.
++            if !matches!(fun.item_meta.name.name.first(), Some(PathElem::Ident(krate, _)) if krate.as_str() == "core")
++            {
++                continue;
++            }
+             let item = match (&trait_decl.item_meta.lang_item, self_ty.kind()) {
+                 (Some(crate::ast::from_rustc::LangItem::Index), TyKind::Array(..)) => ArrayIndex,
+                 (Some(crate::ast::from_rustc::LangItem::IndexMut), TyKind::Array(..)) => {
+diff --git a/charon/src/transform/simplify_output/inline_selected_functions.rs b/charon/src/transform/simplify_output/inline_selected_functions.rs
+index b7baa4720..731669724 100644
+--- a/charon/src/transform/simplify_output/inline_selected_functions.rs
++++ b/charon/src/transform/simplify_output/inline_selected_functions.rs
+@@ -56,128 +56,149 @@ impl UllbcPass for Transform {
+     }
+     fn transform_body(&self, _ctx: &mut TransformCtx, outer_body: &mut ullbc_ast::ExprBody) {
+         for block_id in outer_body.body.indices() {
+-            let Some(block) = outer_body.body.get_mut(block_id) else {
++            let Some(block) = outer_body.body.get(block_id) else {
+                 continue;
+             };
+             let TerminatorKind::Call {
+-                call: Call { func, args, .. },
+-                dest,
+-                target,
+-                on_unwind,
+-            } = &mut block.terminator.kind
++                call:
++                    Call {
++                        func: FnOperand::Regular(fn_ptr),
++                        ..
++                    },
++                ..
++            } = &block.terminator.kind
+             else {
+                 continue;
+             };
+-            let target = *target;
+-            let on_unwind = *on_unwind;
+-            let kind = block.kind;
+-            let dest_place = dest.clone();
+-            let args = args.clone();
+-            let FnOperand::Regular(fn_ptr) = &func else {
+-                continue;
+-            };
+             let FnPtrKind::Fun(fun_id) = fn_ptr.kind.as_ref() else {
+                 continue;
+             };
+             let Some(initializer) = self.to_inline.get(fun_id) else {
+                 continue;
+             };
+-            let span = initializer.item_meta.span;
+-            let Some(inner_body) = initializer.body.as_unstructured() else {
+-                continue;
+-            };
++            inline_call(outer_body, block_id, initializer);
++        }
++    }
++}
+ 
+-            // We inline the required body by shifting its local ids and block ids
+-            // and adding its blocks to the outer body. The inner body's return
+-            // local becomes a normal local that we can read from. We redirect some
+-            // gotos so that the inner body is executed before the current block.
+-            let mut inner_body = {
+-                let mut inner_body = inner_body.clone();
+-                let inner_bound = inner_body.bound_body_regions;
++/// Replaces the call that ends block `block_id` by the body of `callee`. The new locals and blocks
++/// come after the existing ones.
++pub fn inline_call(outer_body: &mut ullbc_ast::ExprBody, block_id: BlockId, callee: &FunDecl) {
++    let block = &outer_body.body[block_id];
++    let TerminatorKind::Call {
++        call:
++            Call {
++                func: FnOperand::Regular(fn_ptr),
++                args,
++                ..
++            },
++        dest,
++        target,
++        on_unwind,
++    } = &block.terminator.kind
++    else {
++        return;
++    };
++    let fn_ptr = fn_ptr.clone();
++    let target = *target;
++    let on_unwind = *on_unwind;
++    let kind = block.kind;
++    let dest_place = dest.clone();
++    let args = args.clone();
++    let span = callee.item_meta.span;
++    let Some(inner_body) = callee.body.as_unstructured() else {
++        return;
++    };
+ 
+-                // Shift all the body regions in the inner body BEFORE substitution,
+-                // so that we only shift the inner body's own regions.
+-                inner_body.dyn_visit_mut(|r: &mut Region| {
+-                    if let Region::Body(v) = r {
+-                        *v += outer_body.bound_body_regions;
+-                    }
+-                });
+-                outer_body.bound_body_regions += inner_bound;
++    // We inline the required body by shifting its local ids and block ids
++    // and adding its blocks to the outer body. The inner body's return
++    // local becomes a normal local that we can read from. We redirect some
++    // gotos so that the inner body is executed before the current block.
++    let mut inner_body = {
++        let mut inner_body = inner_body.clone();
++        let inner_bound = inner_body.bound_body_regions;
+ 
+-                // Now substitute generics. This may inject outer-body Region::Body
+-                // IDs, which is correct since they don't need shifting.
+-                inner_body.substitute(&fn_ptr.generics)
+-            };
++        // Shift all the body regions in the inner body BEFORE substitution,
++        // so that we only shift the inner body's own regions.
++        inner_body.dyn_visit_mut(|r: &mut Region| {
++            if let Region::Body(v) = r {
++                *v += outer_body.bound_body_regions;
++            }
++        });
++        outer_body.bound_body_regions += inner_bound;
++
++        // Now substitute generics. This may inject outer-body Region::Body
++        // IDs, which is correct since they don't need shifting.
++        inner_body.substitute(&fn_ptr.generics)
++    };
+ 
+-            let return_local = outer_body.locals.locals.next_idx();
+-            inner_body.dyn_visit_in_body_mut(|l: &mut LocalId| {
+-                *l += return_local;
+-            });
+-            outer_body
+-                .locals
+-                .locals
+-                .extend(mem::take(&mut inner_body.locals.locals));
++    let return_local = outer_body.locals.locals.next_idx();
++    inner_body.dyn_visit_in_body_mut(|l: &mut LocalId| {
++        *l += return_local;
++    });
++    outer_body
++        .locals
++        .locals
++        .extend(mem::take(&mut inner_body.locals.locals));
+ 
+-            // The inner body assumes the arg places are live; allocate them, and initialize the
+-            // args.
+-            inner_body.body[0].statements.splice(
+-                0..0,
+-                args.into_iter()
+-                    .enumerate()
+-                    .flat_map(|(i, arg)| {
+-                        let arg_local = return_local + i + 1;
+-                        let arg_place = outer_body.locals.place_for_var(arg_local);
+-                        [
+-                            StatementKind::StorageLive(arg_local),
+-                            StatementKind::Assign(arg_place, Rvalue::Use(arg, WithRetag::Yes)),
+-                        ]
+-                    })
+-                    .map(|kind| Statement::new(span, kind)),
+-            );
++    // The inner body assumes the arg places are live; allocate them, and initialize the
++    // args.
++    inner_body.body[0].statements.splice(
++        0..0,
++        args.into_iter()
++            .enumerate()
++            .flat_map(|(i, arg)| {
++                let arg_local = return_local + i + 1;
++                let arg_place = outer_body.locals.place_for_var(arg_local);
++                [
++                    StatementKind::StorageLive(arg_local),
++                    StatementKind::Assign(arg_place, Rvalue::Use(arg, WithRetag::Yes)),
++                ]
++            })
++            .map(|kind| Statement::new(span, kind)),
++    );
+ 
+-            let mut final_block = BlockData::new_goto(span, target, kind);
++    let mut final_block = BlockData::new_goto(span, target, kind);
+ 
+-            // The inner body will write to `return_place`, but the outer body expects the value at
+-            // `dest_place`.
+-            let return_place = outer_body.locals.place_for_var(return_local);
+-            final_block.statements.push(Statement::new(
+-                span,
+-                StatementKind::Assign(
+-                    dest_place,
+-                    Rvalue::Use(Operand::Move(return_place), WithRetag::Yes),
+-                ),
+-            ));
+-            let final_block = outer_body.body.push(final_block);
++    // The inner body will write to `return_place`, but the outer body expects the value at
++    // `dest_place`.
++    let return_place = outer_body.locals.place_for_var(return_local);
++    final_block.statements.push(Statement::new(
++        span,
++        StatementKind::Assign(
++            dest_place,
++            Rvalue::Use(Operand::Move(return_place), WithRetag::Yes),
++        ),
++    ));
++    let final_block = outer_body.body.push(final_block);
+ 
+-            // Shift all block ids in the inner body and point return/unwind to where they should.
+-            let start_block = outer_body.body.next_idx();
+-            inner_body.visit_block_ids_mut(|b: &mut BlockId| {
+-                *b += start_block;
+-            });
+-            inner_body
+-                .body
+-                .dyn_visit_in_body_mut(|t: &mut Terminator| match t.kind {
+-                    TerminatorKind::Return => {
+-                        t.kind = TerminatorKind::Goto {
+-                            target: final_block,
+-                        };
+-                    }
+-                    TerminatorKind::UnwindResume => {
+-                        t.kind = TerminatorKind::Goto { target: on_unwind };
+-                    }
+-                    _ => (),
+-                });
+-            if kind == UnwindKind::Cleanup {
+-                for block in &mut inner_body.body {
+-                    block.kind = block.kind.further_unwind_kind();
+-                }
++    // Shift all block ids in the inner body and point return/unwind to where they should.
++    let start_block = outer_body.body.next_idx();
++    inner_body.visit_block_ids_mut(|b: &mut BlockId| {
++        *b += start_block;
++    });
++    inner_body
++        .body
++        .dyn_visit_in_body_mut(|t: &mut Terminator| match t.kind {
++            TerminatorKind::Return => {
++                t.kind = TerminatorKind::Goto {
++                    target: final_block,
++                };
+             }
+-            // At the end of the current block, start evaluating the inner body.
+-            outer_body.body[block_id].terminator.kind = TerminatorKind::Goto {
+-                target: start_block,
+-            };
+-            // Add the blocks for the inner body.
+-            outer_body.body.extend(inner_body.body);
++            TerminatorKind::UnwindResume => {
++                t.kind = TerminatorKind::Goto { target: on_unwind };
++            }
++            _ => (),
++        });
++    if kind == UnwindKind::Cleanup {
++        for block in &mut inner_body.body {
++            block.kind = block.kind.further_unwind_kind();
+         }
+     }
++    // At the end of the current block, start evaluating the inner body.
++    outer_body.body[block_id].terminator.kind = TerminatorKind::Goto {
++        target: start_block,
++    };
++    // Add the blocks for the inner body.
++    outer_body.body.extend(inner_body.body);
+ }
