@@ -82,6 +82,36 @@ theorem syncCommitteesOk_advanceSlot {s t : BeaconState Preset.mainnet fork}
       exact cached
   exact epoched
 
+/-- The upgrade to Electra copies both committees. -/
+theorem committees_upgradeToElectra {pre : BeaconState Preset.mainnet .dencun} {after : BeaconState Preset.mainnet .pectra}
+    (computed : upgradeToElectra config pre = .ok after) (altair : .altair ≤ Fork.pectra) (before : .altair ≤ Fork.dencun) :
+    after.currentSyncCommittee altair = pre.currentSyncCommittee before ∧
+      after.nextSyncCommittee altair = pre.nextSyncCommittee before := by
+  simp only [upgradeToElectra, bind_ok_iff] at computed
+  obtain ⟨_, -, _, -, _, -, _, -, middle, queued, compounded⟩ := computed
+  let Same (s t : BeaconState Preset.mainnet .pectra) : Prop :=
+    t.currentSyncCommittee = s.currentSyncCommittee ∧ t.nextSyncCommittee = s.nextSyncCommittee
+  have join {a b c : BeaconState Preset.mainnet .pectra} (one : Same a b) (two : Same b c) : Same a c :=
+    ⟨two.1.trans one.1, two.2.trans one.2⟩
+  have first := foldlM_ok_rel Same (fun _ => ⟨rfl, rfl⟩) join (fun s index t step => by
+    simp only [queuePreActivation, bind_ok_iff, liftAccessor_ok, pure, Except.pure, Except.ok.injEq] at step
+    obtain ⟨_, -, _, -, _, -, _, set₁, _, set₂, rfl⟩ := step
+    obtain ⟨_, rfl⟩ := setBalance_ok set₁
+    obtain ⟨_, rfl⟩ := setValidator_ok set₂
+    exact ⟨rfl, rfl⟩) queued
+  have second := foldlM_ok_rel Same (fun _ => ⟨rfl, rfl⟩) join (fun s index t step => by
+    unfold queueCompoundingExcess at step
+    split at step
+    · split at step
+      · obtain ⟨_, rfl⟩ := queueExcessActiveBalance_writes (liftAccessor_ok.mp step)
+        exact ⟨rfl, rfl⟩
+      · cases step
+        exact ⟨rfl, rfl⟩
+    · cases step
+      exact ⟨rfl, rfl⟩) compounded
+  have whole := join first second
+  exact ⟨congrFun whole.1 altair, congrFun whole.2 altair⟩
+
 /-- From Fulu, an upgrade keeps the property: it copies both committees. -/
 theorem syncCommitteesOk_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     {post : {post : ForkedBeaconState Preset.mainnet // pre.fork < post.fork}} (fulu : .fusaka ≤ pre.fork)

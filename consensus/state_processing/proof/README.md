@@ -46,15 +46,28 @@ without them. The store builds both when it loads a state. Each block gives the 
 - `ChainSpecState`: invariants of the spec state. The slots and the block prove them again. Among them:
   - Fulu has started, and the state has the fork of the schedule.
   - No key is twice in the registry, and each balance, flag and score list has one entry for each validator.
+  - `BalanceFloor`: no balance is far below the effective balance, or below 32 ETH if that is less. From this the proof gets that
+    each validator can pay its penalties at the end of an epoch. This was a condition before. Lighthouse adds the rewards and penalties
+    before it stops at zero, and the spec stops at zero after each one. A validator that can withdraw in full is not in `BalanceFloor`.
+    The step from `BalanceFloor` to the penalties needs the limit on the stake below: with more than about 140.5 million ETH, a
+    validator of 1 ETH that has all 512 seats of the sync committee and misses each slot of an epoch could end below its base reward.
   - `DepositsEnded`: the deposits of the eth1 chain are all in the state, as on mainnet. The theorems say nothing about a state
     that still waits for one.
+- Instead of `ChainSpecState`: a run of the spec from genesis to the first state (`lighthouse_transition_from_genesis` in
+  `Final/FromGenesis.lean`, for one block). `chainSpecState_of_genesis_run` proves `ChainSpecState` from the run, with Altair after
+  epoch 0. What it still needs of the first state is in `GenesisRunNeeds`:
+  - the state is of Fulu or Gloas, and at Gloas there are at most `2^40` validators and `2^40` builders;
+  - three times the sum of the effective balances fits in 64 bits (`EffectiveFits`);
+  - `DepositsEnded`, because it depends on what people deposited;
+  - only in the first epoch of Fulu: some validator was active in the epoch before.
+  `StateKeep` stays too, because it is about the caches of Lighthouse. Nobody has checked in Lean that the state of mainnet comes from
+  such a run.
 - `SlotsNeeds`: the validators and the pending deposits together are at most `2^24` (mainnet has 2.43 million), a slot below `2^61`,
   a time that fits in 64 bits, and a slot before Heze.
 - `Supplies`, a part of `SlotsNeeds`: at each epoch end before the block (`EpochSupply`)
   - the balances, the effective balances, the pending deposits, the slashed balance and the inactivity scores are far from 64 bits.
     The bound on the stake (`supplied`) has one gap: a registry of more than about 1.4 million ETH with only 1 ETH active;
-  - a validator that can get penalties has at least one base reward (`BaseRewardsFunded`). Lighthouse adds the rewards and penalties
-    before it stops at zero, and the spec stops at zero after each one;
+  - all effective balances together are at most 140 million ETH (mainnet has 44.5 million);
   - the list of historical summaries has room.
   Nothing is assumed about who votes, or how many validators are active.
 - `BlockWellFormed`: the lengths that the Rust types of a decoded block have, and no SHA-256 collision between the
@@ -67,6 +80,9 @@ without them. The store builds both when it loads a state. Each block gives the 
   - `BlockShaped`: the part of `BlockWellFormed` that is about the block alone.
 - For range sync only (`Segment/Conditions.lean`): each block comes with its right root, and the store gives the state that the import of
   the parent has left, or that one after some slots (`Loads`).
+
+The conditions of `lighthouse_mainnet` do not exclude each other: `Final/Example.lean` proves all of them for one state with one
+validator and one block after the end of an epoch. That block has no valid signature, so the example does not show an accepted block.
 
 The conditions on the spec state hold on mainnet. `lean/scripts/check_state.py` and `check_keys.py` read a finalized state
 of a beacon node and check each one. The state at slot 15968736 (2026-12-28, 2,427,756 validators) has them all. That is one state:
@@ -187,7 +203,8 @@ The Rust is `sigp/unstable` at `b9ae5ac5eb`. The planted bugs, the audit of the 
 
 - `lean/extract.sh` translates the Rust again, in 20 to 40 minutes and with 20 to 23 GB of memory. It needs the tools at the pins of `lean/lake-manifest.json`
   with `lean/patches/` applied.
-- `lake build` in `lean/` checks all proofs. `Axioms.lean` fails if a final theorem uses another axiom than the three of Lean.
+- `lake build` in `lean/` checks all proofs. It fails if a definition or a theorem of the proof uses another axiom than
+  the three of Lean (`Axioms.lean`).
 - `fuzz/setup.sh` builds EthLib for the tester. `fuzz/fuzz.py <test vectors> --bin <lean_fuzz> --out <directory>` runs the official
   blocks, and with `--seeds <first> <count>` random ones. It fails for a difference on a state with all the conditions.
 - `cargo run --example mainnet_spec` in `entry/` prints the constants of mainnet. `lean/gen/mainnet_spec.py` writes
@@ -220,6 +237,10 @@ The translation takes about 35 minutes on 8 cores, and the build of the proofs 4
 The method, and many of the lemmas about EthLib, are from Michael Sproul's proof of the state transition of Silver. About
 150 files in `lean/LeanLh/` are from there, some of them changed. They name the Silver proof as their source. `lean/LICENSE-SILVER` is
 the license of that code.
+
+[formalhouse](https://github.com/eserilev/formalhouse) (Apache-2.0) is another proof about the epoch and the block of Lighthouse. The idea to
+prove that validators can pay their penalties is from there, and the idea of `Final/Example.lean`. The proofs are ours. `WithdrawalsFloor.lean` follows
+private lemmas of EthLib.
 
 ## Conventions
 

@@ -75,8 +75,8 @@ fn debts(state: &BeaconStateGloas<E>) -> HashMap<u64, u64> {
     debts
 }
 
-/// `getBaseReward` of the spec for one increment of the effective balance.
-fn reward_for_increment(state: &BeaconState<E>) -> u64 {
+/// The least balance that `BalanceFloor` allows for a validator.
+fn least_balance(state: &BeaconState<E>) -> impl Fn(&Validator) -> u64 + use<> {
     let now = state.current_epoch();
     let active = state
         .validators()
@@ -85,7 +85,32 @@ fn reward_for_increment(state: &BeaconState<E>) -> u64 {
         .map(|v| v.effective_balance)
         .fold(0u64, u64::saturating_add)
         .max(ETH);
-    64 * ETH / active.isqrt()
+    // What a validator with all the seats of the sync committee pays for one block.
+    let seats = 512 * (64 * ETH / active.isqrt() * (active / ETH) * 2 / 64 / 32 / 512);
+    let header = state.latest_block_header().slot.as_u64();
+    let blocks = (header + 1).saturating_sub(32 * now.as_u64());
+    move |v| {
+        if v.withdrawable_epoch <= now {
+            return 0;
+        }
+        let slashed = if v.slashed {
+            v.effective_balance / 4096
+        } else {
+            0
+        };
+        v.effective_balance
+            .min(32 * ETH)
+            .saturating_sub(ETH / 4 + slashed + blocks * seats)
+    }
+}
+
+/// The first epoch in which a validator with this exit can withdraw in full.
+fn first_withdrawable(exit: Epoch, spec: &ChainSpec) -> Epoch {
+    if exit == spec.far_future_epoch {
+        exit
+    } else {
+        exit + spec.min_validator_withdrawability_delay
+    }
 }
 
 /// The names of the conditions that this state does not have.
@@ -106,7 +131,7 @@ pub fn broken(state: &BeaconState<E>, spec: &ChainSpec) -> Vec<&'static str> {
     check("ConfigReady.electra", electra < fulu);
     check("ConfigReady.apart", fulu < gloas);
     check("started", fulu <= now.as_u64());
-    let reward = reward_for_increment(state);
+    let least = least_balance(state);
     live!(state, s => {
         let count = s.validators.len();
         let all = || s.validators.iter();
@@ -137,8 +162,9 @@ pub fn broken(state: &BeaconState<E>, spec: &ChainSpec) -> Vec<&'static str> {
         check("SlashedWereActive", all().all(|v| !v.slashed || v.activation_epoch <= now));
         check("DepositsEnded", s.deposit_requests_start_index <= s.eth1_deposit_index);
         check("VersionsKept.since", s.fork.epoch <= now);
-        let eligible = |v: &Validator| v.is_active_at(before) || (v.slashed && before + 1 < v.withdrawable_epoch);
-        check("BaseRewardsFunded", all().zip(s.balances.iter()).all(|(v, b)| !eligible(v) || v.effective_balance / ETH * reward <= *b));
+        check("BalanceFloor.exits", all().all(|v| first_withdrawable(v.exit_epoch, spec) <= v.withdrawable_epoch));
+        check("BalanceFloor.floor", all().zip(s.balances.iter()).all(|(v, b)| least(v) <= *b));
+        check("summed", all().try_fold(0u64, |sum, v| sum.checked_add(v.effective_balance)).is_some_and(|x| x <= 140_000_000 * ETH));
         check("slashed", s.slashings.iter().try_fold(0u64, |sum, x| sum.checked_add(*x)).is_some_and(|x| x.checked_mul(3).is_some()));
         check("scored", s.inactivity_scores.iter().all(|x| *x < 1 << 23));
         check("supplied", s.balances.iter().chain(s.pending_deposits.iter().map(|d| &d.amount)).try_fold(0u64, |sum, x| sum.checked_add(*x)).is_some_and(|x| x < 1 << 61));
@@ -257,20 +283,20 @@ pub fn broken(state: &BeaconState<E>, spec: &ChainSpec) -> Vec<&'static str> {
 }
 
 /// Repair what the random changes broke, so that the state has the conditions above.
-pub fn tidy(state: &mut BeaconState<E>) {
+pub fn tidy(state: &mut BeaconState<E>, spec: &ChainSpec) {
     let (now, before) = (state.current_epoch(), state.previous_epoch());
-    let reward = 1 + reward_for_increment(state);
+    let least_balance = least_balance(state);
     live!(state, s => {
         for i in 0..s.validators.len() {
             let Some(v) = s.validators.get(i).cloned() else { continue };
             let mut new = v.clone();
-            new.withdrawable_epoch = v.withdrawable_epoch.max(v.exit_epoch);
+            new.withdrawable_epoch = v.withdrawable_epoch.max(first_withdrawable(v.exit_epoch, spec));
             new.slashed = v.slashed && v.activation_epoch <= now;
             if s.pending_partial_withdrawals.iter().any(|p| p.validator_index as usize == i) {
                 new.withdrawal_credentials.0[0] = 2;
             }
             new.effective_balance = v.effective_balance.min(cap(&new));
-            let least = new.effective_balance / ETH * reward;
+            let least = least_balance(&new);
             if s.balances.get(i).is_some_and(|b| *b < least) {
                 s.balances.get_mut(i).into_iter().for_each(|b| *b = least);
             }

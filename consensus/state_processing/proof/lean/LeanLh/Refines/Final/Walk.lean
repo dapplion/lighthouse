@@ -54,7 +54,7 @@ theorem OnWay.slot (way : OnWay config s limit m t) : t.state.slot.toNat = s.sta
   advanceSlotsAcross_slot m way.walked
 
 /-- At each epoch end on the way, the effective balances after the epoch are small. -/
-theorem effectiveFits_epochs (held : Carried s) (fulu : .fusaka ≤ s.fork) (load : registryLoad s.state < 2 ^ 32)
+theorem effectiveFits_epochs (held : Carried s) (floor : BalanceFloor config s.state) (fulu : .fusaka ≤ s.fork) (load : registryLoad s.state < 2 ^ 32)
     (supplies : Supplies config budget scoreBound s limit) {w : BeaconState Preset.mainnet f}
     (way : OnWay config s limit m ⟨f, w⟩) {c e : BeaconState Preset.mainnet f} (cached : processSlot w = .ok c) (boundary : (c.slot.toNat + 1) % 32 = 0)
     (epochOk : processEpoch config .bls c = .ok e) : EffectiveFits e := by
@@ -67,24 +67,24 @@ theorem effectiveFits_epochs (held : Carried s) (fulu : .fusaka ≤ s.fork) (loa
     have := way.before
     dsimp only at *
     omega
-  obtain ⟨bound, chain⟩ := chains_of_supplies held.queues held.valid fulu supplies
+  obtain ⟨bound, chain⟩ := chains_of_supplies held floor fulu supplies
     m f w c way.walked cached boundary small
   have start := chain.start held.shaped held.keys load held.invariant (Nat.le_trans (by decide) fulu) way.walked cached
   exact (EpochNeeds.of_start start).reseed e (processEpoch_trace epochOk)
 
-theorem OnWay.effective (held : Carried s) (fulu : .fusaka ≤ s.fork) (load : registryLoad s.state < 2 ^ 32)
+theorem OnWay.effective (held : Carried s) (floor : BalanceFloor config s.state) (fulu : .fusaka ≤ s.fork) (load : registryLoad s.state < 2 ^ 32)
     (supplies : Supplies config budget scoreBound s limit) (way : OnWay config s limit m t) (notHeze : t.fork < .hegota) :
     EffectiveFits t.state := by
   refine advanceSlotsAcross_effectiveFits way.walked fulu notHeze held.effective ?_
   intro k f w c e small walked cached boundary epochOk
-  exact effectiveFits_epochs held fulu load supplies ⟨walked, by have := way.before; omega⟩ cached boundary epochOk
+  exact effectiveFits_epochs held floor fulu load supplies ⟨walked, by have := way.before; omega⟩ cached boundary epochOk
 
 theorem size_le_registryLoad (d : BeaconState Preset.mainnet fork) : d.validators.data.size ≤ registryLoad d := by
   unfold registryLoad
   omega
 
 /-- After each slot on the way, Lighthouse can build the caches of the state. -/
-theorem registryFits_onWay (held : Carried s) (previous : PreviousActive s.state) (fulu : .fusaka ≤ s.fork)
+theorem registryFits_onWay (held : Carried s) (floor : BalanceFloor config s.state) (previous : PreviousActive s.state) (fulu : .fusaka ≤ s.fork)
     (few : registryLoad s.state ≤ 2 ^ 24) (supplies : Supplies config budget scoreBound s limit)
     {w d : BeaconState Preset.mainnet f} (way : OnWay config s limit m ⟨f, w⟩) (notHeze : f < .hegota)
     (stepped : advanceSlot config .bls w = .ok d) : RegistryFits d := by
@@ -95,9 +95,9 @@ theorem registryFits_onWay (held : Carried s) (previous : PreviousActive s.state
     (advanceSlotsAcross_registryLoad_le way.walked (Nat.le_trans (by decide) fulu))
   have active : PreviousActive w :=
     previousActive_advanceSlotsAcross (after := ⟨f, w⟩) way.walked fulu held.lookahead previous
-  have fits : EffectiveFits w := way.effective held fulu load supplies notHeze
+  have fits : EffectiveFits w := way.effective held floor fulu load supplies notHeze
   have effective : EffectiveFits d := effectiveFits_advanceSlot stepped fits
-    fun c e cached boundary epochOk => effectiveFits_epochs held fulu load supplies way cached boundary epochOk
+    fun c e cached boundary epochOk => effectiveFits_epochs held floor fulu load supplies way cached boundary epochOk
   have next : LookaheadActive d := LookaheadActive.advanceSlot (preset := Preset.mainnet) (by decide) look stepped
   exact registryFits_of later next (previousActive_advanceSlot later stepped look active) effective
     (Nat.le_trans (size_le_registryLoad d) (Nat.le_trans loaded few))

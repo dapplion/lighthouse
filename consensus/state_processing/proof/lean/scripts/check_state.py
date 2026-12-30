@@ -53,17 +53,20 @@ cap = np.where(wc0 == 2, 2048 * 10**9, 32 * 10**9)
 check('EffectiveBalancesCapped', bool((v['eb'] <= cap).all()))
 check('PartialsCompound', bool((wc0[pw['i']] == 2).all()))
 check('SlashedWereActive', bool(((v['sl'] == 0) | (v['act'] <= epoch)).all()), int(v['sl'].sum()))
+# BalanceFloor: `delay` is MIN_VALIDATOR_WITHDRAWABILITY_DELAY, `seats` what all 512 seats of a sync committee pay for one block.
+total = max(10**9, int(v['eb'][active(epoch)].sum(dtype=np.uint64))); per = 10**9 * 64 // math.isqrt(total)
+seats = 512 * (per * (total // 10**9) * 2 // 64 // 32 // 512); blocks = max(0, hslot + 1 - epoch * 32); delay, far = 256, 2**64 - 1
+leaves = v['exit'] != far
+check('BalanceFloor: exits', bool((v['wd'][leaves] >= v['exit'][leaves] + np.uint64(delay)).all()), int(leaves.sum()))
+room = bal + np.uint64(25 * 10**7 + blocks * seats) + np.where(v['sl'] == 1, v['eb'] // 4096, 0).astype(np.uint64)
+low = np.nonzero((np.minimum(v['eb'], 32 * 10**9) > room) & (epoch < v['wd']))[0]
+check('BalanceFloor: floor', len(low) == 0, f'{len(low)} below, first {low[:5].tolist()}')
 check('DepositsEnded', u64(2736653) <= u64(524544), (u64(2736653), u64(524544)))
 check('few: registryLoad <= 2^24', n + len(dep) <= 2**24, n + len(dep))
 # EpochSupply at the end of this epoch, on the values of today
-total = max(10**9, int(v['eb'][active(epoch)].sum(dtype=np.uint64)))
 check('slashed', 3 * sum(struct.unpack_from('<8192Q', b, 2621712)) < 2**64)
 check('history', len(sect('summaries')) // 64 < 2**24)
-per = 10**9 * 64 // math.isqrt(total); base = v['eb'] // 10**9 * per
-elig = active(pe) | ((v['sl'] == 1) & (pe + 1 < v['wd']))
-short = np.nonzero(elig & (base > bal))[0]
-check('BaseRewardsFunded', len(short) == 0, f'{len(short)} short, first {short[:5].tolist()}')
-check('summed <= 2^57', eb <= 2**57); check('balances <= 2^57', int(bal.max()) <= 2**57)
+check('summed <= 140 million ETH', eb <= 140 * 10**15, eb); check('balances <= 2^57', int(bal.max()) <= 2**57)
 check('scored', int(scores.max()) + 4 <= 2**23, int(scores.max()))
 bs, ds = int(bal.sum(dtype=np.uint64)), int(dep['amount'].sum(dtype=np.uint64))
 # issuanceBound of Spec/Issuance.lean: what the rewards add at most, for any participation.

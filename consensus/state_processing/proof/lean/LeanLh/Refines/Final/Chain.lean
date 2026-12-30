@@ -57,7 +57,8 @@ theorem ChainSpecState.after_transition {fork : Fork} {s : ForkedBeaconState Pre
       (Nat.lt_of_le_of_lt needs.few (by decide)) (held.chains needs.supplies) (hands t slots).builders
       fun _ => ⟨ready.schedule, ready.electraBlobs⟩
     tracks := held.tracks.after_transition slots processed
-    facts := held.facts.after_transition held.fulu slots processed
+    facts := held.facts.after_transition held.fulu held.carried.invariant
+      (held.carried.within held.fulu (Nat.lt_of_le_of_lt needs.few (by decide)) slots) slots processed
     deposits := depositsEnded_processBlock fulu processed after.deposits }
 
 /-- A signed block of either fork. -/

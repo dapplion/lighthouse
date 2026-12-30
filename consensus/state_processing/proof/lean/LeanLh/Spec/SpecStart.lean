@@ -3,7 +3,6 @@ module
 public import LeanLh.Spec.CarriedFacts
 public import LeanLh.Spec.ChainInside
 public import LeanLh.Spec.TransitionKeeps
-import EthLib.Consensus.Proofs.Transition.RootLinks
 import LeanLh.Spec.LookaheadBound
 
 /-!
@@ -54,21 +53,6 @@ theorem processSlotsAcross_short_of_heze {checks : SignatureChecks} {s t : Forke
         omega)
     fulu ok (fun _ => consensus)).2
   exact walked (by rw [processSlotsAcross_slot ok]; exact before)
-
-/-- The slots keep the slot of the latest header. -/
-theorem advanceSlotsAcross_headerSlot {checks : SignatureChecks} :
-    ∀ {count : Nat} {s t : ForkedBeaconState Preset.mainnet}, advanceSlotsAcross config checks count s = .ok t →
-      t.state.latestBlockHeader.slot = s.state.latestBlockHeader.slot
-  | 0, s, t, ok => by
-    simp only [advanceSlotsAcross, pure, Except.pure, Except.ok.injEq] at ok
-    rw [← ok]
-  | count + 1, s, t, ok => by
-    simp only [advanceSlotsAcross, bind_ok_iff] at ok
-    obtain ⟨next, nextOk, rest⟩ := ok
-    refine (advanceSlotsAcross_headerSlot rest).trans ?_
-    obtain ⟨-, -, -, _, -, header⟩ := advanceSlotAcross_cases nextOk
-    rw [header]
-    split <;> rfl
 
 /-- The slots before a block keep the slot of the latest header. -/
 theorem processSlotsAcross_headerSlot {checks : SignatureChecks} {s t : ForkedBeaconState Preset.mainnet} {slot : Slot}
@@ -200,10 +184,10 @@ theorem SpecStart.after_slots {budget scoreBound : Nat} {st : BeaconState Preset
     obtain ⟨_, later, _⟩ := slots
     exact later
   have carried := held.after_slots slots start.fulu notHeze load
-    (chains_of_supplies held.queues held.valid start.fulu supplies)
+    (chains_of_supplies held start.facts.floor start.fulu supplies)
   have header : st.latestBlockHeader.slot = s.latestBlockHeader.slot := processSlotsAcross_headerSlot slots
   have tracks := start.tracks.after_slots slots
-  exact ⟨landed, carried, start.facts.processSlotsAcross start.fulu slots, tracks, consensus,
+  exact ⟨landed, carried, start.facts.processSlotsAcross start.fulu held.invariant slots, tracks, consensus,
     processSlotsAcross_localShaped slots held.shaped held.keys load (Nat.le_trans (by decide) start.fulu),
     by rw [header, landed]; exact UInt64.lt_of_le_of_lt held.header later,
     proposer_of_lookaheadActive st tracks.late.1 carried.lookahead,
@@ -233,9 +217,9 @@ theorem SpecStart.after_transition {budget scoreBound : Nat} {st d : BeaconState
   have consensus : bf = .fusaka ∨ bf = .glamsterdam := processSlotsAcross_short_of_heze start.consensus slots heze
   have notHeze : bf < .hegota := by rcases consensus with rfl | rfl <;> decide
   exact ⟨held.after_transition slots applied start.fulu notHeze (none notHeze) load
-      (chains_of_supplies held.queues held.valid start.fulu supplies) builderRoom
+      (chains_of_supplies held start.facts.floor start.fulu supplies) builderRoom
       (fun _ => ⟨start.schedule, start.electraBlobs⟩),
-    start.facts.after_transition start.fulu slots applied, start.tracks.after_transition slots applied, consensus,
+    start.facts.after_transition start.fulu held.invariant (held.within start.fulu load slots) slots applied, start.tracks.after_transition slots applied, consensus,
     start.schedule, start.electraBlobs,
     start.chain.after_transition bounded spends inside signers (by rcases consensus with rfl | rfl <;> rfl) slots applied⟩
 

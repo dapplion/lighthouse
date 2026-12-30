@@ -125,7 +125,7 @@ theorem epochReady_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} 
     show c.abs.slot.toNat < limit
     rw [slot]; omega
   have altair : Fork.altair ≤ live.fork := Nat.le_trans (by decide) later
-  obtain ⟨bound, chain⟩ := chains_of_supplies held.queues held.valid fulu supplies
+  obtain ⟨bound, chain⟩ := chains_of_supplies held facts.floor fulu supplies
     m live.fork w.abs _ way.walked slotOk boundary small
   have start := chain.start held.shaped held.keys load held.invariant (Nat.le_trans (by decide) fulu) way.walked slotOk
   have count : c.abs.validators.data.size ≤ 2 ^ 24 := by
@@ -136,7 +136,7 @@ theorem epochReady_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} 
     refine RegistryFits.of_same (s := w.abs) ?_ validators slot
     exact registryFits_of later (advanceSlotsAcross_lookaheadActive way.walked held.lookahead)
       (previousActive_advanceSlotsAcross (after := ⟨live.fork, w.abs⟩) way.walked fulu held.lookahead previous)
-      (way.effective held fulu load supplies notHeze) (by rw [← validators]; exact count)
+      (way.effective held facts.floor fulu load supplies notHeze) (by rw [← validators]; exact count)
   exact {
     start := ⟨bound, epochStart_of_avail start⟩
     constants := ready.constants

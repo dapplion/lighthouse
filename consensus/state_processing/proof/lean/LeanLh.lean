@@ -208,6 +208,8 @@ import LeanLh.Refines.Final.Chain
 import LeanLh.Refines.Final.Defs
 import LeanLh.Refines.Final.Engine
 import LeanLh.Refines.Final.Epochs
+import LeanLh.Refines.Final.Example
+import LeanLh.Refines.Final.FromGenesis
 import LeanLh.Refines.Final.GenesisTime
 import LeanLh.Refines.Final.Import
 import LeanLh.Refines.Final.ImportCaches
@@ -418,6 +420,9 @@ import LeanLh.Spec.AttestationStep
 import LeanLh.Spec.AttestationTailCorr
 import LeanLh.Spec.AttestationTarget
 import LeanLh.Spec.AttesterSlashings
+import LeanLh.Spec.BalanceFloor
+import LeanLh.Spec.BalanceFloorBlock
+import LeanLh.Spec.BalanceFloorWalk
 import LeanLh.Spec.Bid
 import LeanLh.Spec.BidLayout
 import LeanLh.Spec.BidOfLatestBlock
@@ -470,6 +475,7 @@ import LeanLh.Spec.FlagsActive
 import LeanLh.Spec.FlagsWalk
 import LeanLh.Spec.ForkEpochWalk
 import LeanLh.Spec.ForkVersionsKept
+import LeanLh.Spec.FromGenesis
 import LeanLh.Spec.GenesisKeys
 import LeanLh.Spec.GloasBlockNeeds
 import LeanLh.Spec.GloasPayloadLayout
@@ -561,6 +567,9 @@ import LeanLh.Spec.WithdrawalIndexKept
 import LeanLh.Spec.WithdrawalRecords
 import LeanLh.Spec.Withdrawals
 import LeanLh.Spec.WithdrawalsBeforeGloas
+import LeanLh.Spec.WithdrawalsFloor
 import LeanLh.Spec.WithdrawalsMatch
 import LeanLh.StateAbs
 import LeanLh.Axioms
+
+run_cmd Lean.Elab.Command.liftCoreM LeanLh.checkAxioms

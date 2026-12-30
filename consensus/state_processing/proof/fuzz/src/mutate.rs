@@ -160,7 +160,7 @@ pub fn case(
     }
     let requests = case.requests(&state)?;
     if case.rng.chance(85) {
-        crate::conditions::tidy(&mut state);
+        crate::conditions::tidy(&mut state, spec);
         case.log.push("tidy".into());
     }
     if let BeaconState::Gloas(s) = &mut state {

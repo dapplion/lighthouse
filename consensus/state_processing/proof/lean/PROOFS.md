@@ -5,7 +5,12 @@
 `LeanLh/Extracted/` is generated. `Funs.lean` is the translated Rust. `FunsExternal.lean` has the models of library functions
 and an `opaque` constant for each function out of scope. `LeanLh/StateAbs.lean` maps Rust values to spec values.
 
-`LeanLh/Spec/` has lemmas about EthLib alone. `LeanLh/Refines/` has the proofs about Lighthouse. Read these first, in this order:
+`LeanLh/Spec/` has lemmas about EthLib alone. `TransitionKeeps.lean` and `CarriedFacts.lean` there list the facts about the state that each
+slot and each block keep. `BalanceFloor.lean` is one of them: how far a balance can fall below the effective balance. The idea to prove it
+is from [formalhouse](https://github.com/eserilev/formalhouse) (Apache-2.0).
+`FromGenesis.lean` proves those facts for each state that a run of the spec reaches from genesis.
+
+`LeanLh/Refines/` has the proofs about Lighthouse. Read these first, in this order:
 
 - `Corr.lean`: `Corr` says that both sides succeed with related values, or both reject, and that the code does not panic.
   It has the lemmas for one step after another, and for a loop against a fold.
@@ -36,6 +41,8 @@ Then one directory for each part:
 
 Two files have definitions that are written by hand after `beacon_chain`, which is not translated: `Bulk/ImportDefs.lean` and
 `Segment/Defs.lean`. Their comments list each difference from the Rust. `scripts/followed.py` tells when the Rust changes.
+`Final/Example.lean` proves the conditions of `lighthouse_mainnet` for one state and one block. The idea is from formalhouse too.
+
 What a state must have besides right caches is `StateKeep` (`Slots/BlockDefs.lean`), and for a state from the store `LoadedKeep`
 (`Final/ImportStart.lean`).
 

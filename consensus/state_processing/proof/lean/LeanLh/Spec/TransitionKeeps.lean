@@ -1,6 +1,8 @@
 module
 
 public import LeanLh.Spec.AttestationBlock
+public import LeanLh.Spec.BalanceFloorWalk
+public import LeanLh.Spec.EffectiveCapped
 public import LeanLh.Spec.EffectiveFitsBlock
 public import LeanLh.Spec.EffectiveFitsWalk
 public import LeanLh.Spec.EnvelopeOk
@@ -157,13 +159,14 @@ structure Carried (forked : ForkedBeaconState Preset.mainnet) : Prop where
   votes : VotesOk forked
   counted : CountedOk forked
 
-/-- What an epoch boundary of a walk still assumes: `EpochChain` less what `Carried` gives. -/
+/-- What an epoch boundary of a walk still assumes: `EpochChain` less what `Carried` and `BalanceFloor` give. -/
 structure EpochSupply {fork : Fork} (config : Config)
     (budget scoreBound bound : Nat) (s : BeaconState Preset.mainnet fork) (altair : .altair ≤ fork) : Prop where
   slashed : slashedBalanceSum s * (parameters Preset.mainnet fork).PROPORTIONAL_SLASHING_MULTIPLIER.toNat < 2 ^ 64
   history : ∀ capella, (s.historicalSummaries capella).data.size < Preset.mainnet.HISTORICAL_ROOTS_LIMIT.toNat
-  based : BaseRewardsFunded s
-  summed : effectiveBalanceSum s ≤ budget
+  /-- The sum of all effective balances is at most `budget` and at most 140 million ETH. With more than about 140.5 million
+  ETH, a validator of 1 ETH that misses all 512 seats of a sync committee can lose more than `BalanceFloor` leaves. -/
+  summed : effectiveBalanceSum s ≤ min budget (140 * 10 ^ 15)
   balances : ∀ b ∈ s.balances.data, b.toNat ≤ budget
   scored : ∀ score ∈ (s.inactivityScores altair).data, score.toNat ≤ bound
   room : bound + config.INACTIVITY_SCORE_BIAS.toNat ≤ scoreBound
@@ -174,10 +177,25 @@ structure EpochSupply {fork : Fork} (config : Config)
     balanceSum s + effectiveBalanceSum s + 2 * pendingDepositSum s +
       issuanceBound (effectiveBalanceSum s) total.toNat < 2 ^ 62
 
-/-- `EpochChain` at each epoch boundary of a walk, from `EpochSupply` there and `QueuesOk` before the walk. -/
+/-- The slots keep the slot of the latest header. -/
+theorem advanceSlotsAcross_headerSlot {config : Config} {checks : SignatureChecks} :
+    ∀ {count : Nat} {s t : ForkedBeaconState Preset.mainnet}, advanceSlotsAcross config checks count s = .ok t →
+      t.state.latestBlockHeader.slot = s.state.latestBlockHeader.slot
+  | 0, s, t, ok => by
+    simp only [advanceSlotsAcross, pure, Except.pure, Except.ok.injEq] at ok
+    rw [← ok]
+  | count + 1, s, t, ok => by
+    simp only [advanceSlotsAcross, bind_ok_iff] at ok
+    obtain ⟨next, nextOk, rest⟩ := ok
+    refine (advanceSlotsAcross_headerSlot rest).trans ?_
+    obtain ⟨-, -, -, _, -, header⟩ := advanceSlotAcross_cases nextOk
+    rw [header]
+    split <;> rfl
+
+/-- `EpochChain` at each epoch boundary of a walk, from `EpochSupply` there, and `Carried` and `BalanceFloor` before the walk. -/
 theorem chains_of_supplies {fork : Fork} {config : Config}
     {budget scoreBound : Nat} {s : BeaconState Preset.mainnet fork} {limit : Nat}
-    (queues : QueuesOk ⟨fork, s⟩) (valid : KeysValid s) (fulu : .fusaka ≤ fork)
+    (held : Carried ⟨fork, s⟩) (floor : BalanceFloor config s) (fulu : .fusaka ≤ fork)
     (supplies : ∀ m f w (c : BeaconState Preset.mainnet f) (altair : .altair ≤ f),
       advanceSlotsAcross config .bls m ⟨fork, s⟩ = .ok ⟨f, w⟩ →
       processSlot w = .ok c → (c.slot.toNat + 1) % 32 = 0 → c.slot.toNat < limit →
@@ -189,10 +207,34 @@ theorem chains_of_supplies {fork : Fork} {config : Config}
   have later : fork ≤ f := advanceSlotsAcross_fork_le walked
   have altair : Fork.altair ≤ f := Nat.le_trans (by decide) (Nat.le_trans fulu later)
   obtain ⟨bound, supply⟩ := supplies m f w c altair walked cached boundary small
-  have fit := advanceSlotsAcross_queuesOk walked queues
-  have reached : KeysValid w := keysValid_advanceSlotsAcross walked valid
+  have fit := advanceSlotsAcross_queuesOk walked held.queues
+  have reached : KeysValid w := keysValid_advanceSlotsAcross walked held.valid
+  have shaped : Consensus.Shaped w := advanceSlotsAcross_shaped walked held.shaped
+  have invariant : Invariant w := advanceSlotsAcross_invariant walked held.invariant
+  have header : w.latestBlockHeader.slot ≤ w.slot := by
+    have same : w.latestBlockHeader.slot = s.latestBlockHeader.slot := advanceSlotsAcross_headerSlot walked
+    have slot : w.slot.toNat = s.slot.toNat + m := advanceSlotsAcross_slot m walked
+    have before := UInt64.le_iff_toNat_le.mp held.header
+    rw [same, UInt64.le_iff_toNat_le, slot]
+    exact Nat.le_trans before (Nat.le_add_right _ _)
+  have cachedHeader : c.latestBlockHeader.slot ≤ c.slot := by
+    obtain ⟨_, -, latest⟩ := processSlot_latestBlockHeader cached
+    rw [latest, processSlot_slot cached]
+    split <;> exact header
+  have cachedFloor := balanceFloor_processSlot cached (balanceFloor_advanceSlotsAcross fulu held.invariant walked floor)
   obtain ⟨writes, rfl⟩ := processSlot_ok cached
-  exact ⟨bound, altair, fun electra => Nat.lt_of_le_of_lt (fit electra).2 (by decide), supply.slashed, supply.history, supply.based, supply.summed, supply.balances, supply.scored, supply.room, supply.fits, supply.supplied, reached⟩
+  have based := cachedFloor.funded altair cachedHeader boundary invariant.registryIndexable
+    (effective_le_of_capped (s := w) shaped.capped) (Nat.le_trans supply.summed (Nat.min_le_right _ _))
+  exact ⟨bound, altair, fun electra => Nat.lt_of_le_of_lt (fit electra).2 (by decide), supply.slashed, supply.history, based,
+    Nat.le_trans supply.summed (Nat.min_le_left _ _), supply.balances, supply.scored, supply.room, supply.fits, supply.supplied, reached⟩
+
+/-- After the slots before a block, the registry is within its limit. -/
+theorem Carried.within {fork bf : Fork} {config : Config} {s : BeaconState Preset.mainnet fork}
+    {st : BeaconState Preset.mainnet bf} {slot : Consensus.Slot} (held : Carried ⟨fork, s⟩) (fulu : .fusaka ≤ fork)
+    (load : registryLoad s < 2 ^ 32) (slots : processSlotsAcross config .bls ⟨fork, s⟩ slot = .ok ⟨bf, st⟩) :
+    st.RegistryWithinLimit := by
+  have local_ := processSlotsAcross_localShaped slots held.shaped held.keys load (Nat.le_trans (by decide) fulu)
+  exact Nat.le_trans (Nat.le_of_lt local_.1) (by decide)
 
 /-- The slots and the block of one transition keep `Carried`, from Fulu and short of Heze.
 

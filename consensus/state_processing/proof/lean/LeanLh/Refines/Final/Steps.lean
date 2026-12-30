@@ -68,7 +68,7 @@ theorem slotNeeds_onWay (steps : AreaSteps spec config budget scoreBound) (ready
       needs.heze (by have := needs.early; omega) needs.few needs.supplies way last cached (fun gloas => slash (slashings gloas last))
       (prog progressive))).mono
       (fun _ _ ⟨r, w, run, state, keep⟩ => ⟨r, w, run, state, keep, keep.bits⟩) fun _ stop => stop
-  registry _ t stepped := registryFits_onWay held.carried held.previous held.fulu needs.few needs.supplies way
+  registry _ t stepped := registryFits_onWay held.carried held.facts.floor held.previous held.fulu needs.few needs.supplies way
     (by cases x.live <;> decide) stepped
   keys _ t stepped := keys_onWay held.carried way stepped
 

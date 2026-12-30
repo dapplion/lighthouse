@@ -285,8 +285,9 @@ theorem partials_queueCompoundingExcess {s t : BeaconState preset fork} {electra
     rfl
 
 /-- The upgrade to Electra starts with no queued partial withdrawal. -/
-theorem upgradeToElectra_pendingFits {pre : BeaconState preset .dencun} {after : BeaconState preset .pectra}
-    (computed : upgradeToElectra config pre = .ok after) : PendingFits after (by decide) := by
+theorem partials_upgradeToElectra {pre : BeaconState preset .dencun} {after : BeaconState preset .pectra}
+    (computed : upgradeToElectra config pre = .ok after) (electra : .pectra ≤ Fork.pectra) :
+    (after.pendingPartialWithdrawals electra).data = #[] := by
   simp only [upgradeToElectra, bind_ok_iff] at computed
   obtain ⟨_, -, _, -, _, -, _, -, middle, queued, compounded⟩ := computed
   have first := foldlM_ok_rel (fun s t : BeaconState preset .pectra =>
@@ -295,9 +296,14 @@ theorem upgradeToElectra_pendingFits {pre : BeaconState preset .dencun} {after :
   have second := foldlM_ok_rel (fun s t : BeaconState preset .pectra =>
       t.pendingPartialWithdrawals = s.pendingPartialWithdrawals) (fun _ => rfl) (fun one two => two.trans one)
     (fun _ _ _ step => partials_queueCompoundingExcess step) compounded
+  rw [second, first]
+  rfl
+
+theorem upgradeToElectra_pendingFits {pre : BeaconState preset .dencun} {after : BeaconState preset .pectra}
+    (computed : upgradeToElectra config pre = .ok after) : PendingFits after (by decide) := by
   intro index
   unfold pendingWithdrawalSum
-  rw [second, first]
+  rw [partials_upgradeToElectra computed]
   show 0 + _ < _
   have := preset.MIN_ACTIVATION_BALANCE.toNat_lt
   omega

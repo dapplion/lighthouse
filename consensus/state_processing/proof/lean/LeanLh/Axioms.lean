@@ -2,7 +2,19 @@ import LeanLh.Refines.Final.Main
 import LeanLh.Refines.Final.ImportChain
 import LeanLh.Refines.Segment.Segment
 
-/-! The final theorems use only the three standard axioms of Lean. -/
+/-! The final theorems use only the three standard axioms of Lean. `LeanLh.lean` checks the same for each constant of the proof. -/
+
+open Lean in
+/-- Fail if a definition or a theorem in a file of `LeanLh/` depends on another axiom than the three of Lean. -/
+def LeanLh.checkAxioms : CoreM Unit := do
+  let env ← getEnv
+  for entry in env.constants.map₁.toList do
+    let item := entry.1
+    let some file := env.getModuleIdxFor? item | continue
+    unless Name.isPrefixOf `LeanLh env.header.moduleNames[file.toNat]! do continue
+    for used in ← collectAxioms item do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains used do
+        throwError "{item} depends on the axiom {used}"
 
 /-- info: 'LeanLh.Refines.lighthouse_transition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

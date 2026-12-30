@@ -65,9 +65,10 @@ theorem previousActive_processBlock {engine : ExecutionEngine Preset.mainnet for
     (held : PreviousActive t) : PreviousActive d :=
   held.of_same (frame_processBlock computed).slot (activeKept_processBlock computed)
 
-theorem previousActive_advanceSlot {t d : BeaconState Preset.mainnet fork} (fulu : .fusaka ≤ fork)
-    (computed : advanceSlot config checks t = .ok d) (look : LookaheadActive t) (held : PreviousActive t) :
-    PreviousActive d := by
+/-- After a slot that ends an epoch, the lookahead gives it. -/
+theorem previousActive_advanceSlot_of {t d : BeaconState Preset.mainnet fork} (fulu : .fusaka ≤ fork)
+    (computed : advanceSlot config checks t = .ok d) (look : LookaheadActive t)
+    (held : (getCurrentEpoch d).toNat = (getCurrentEpoch t).toNat → PreviousActive t) : PreviousActive d := by
   have kept := activeKept_advanceSlot computed
   have next := advanceSlot_slot computed
   have now : (getCurrentEpoch t).toNat = t.slot.toNat / 32 := getCurrentEpoch_toNat t
@@ -78,11 +79,16 @@ theorem previousActive_advanceSlot {t d : BeaconState Preset.mainnet fork} (fulu
   · have same : getPreviousEpoch d = getPreviousEpoch t := UInt64.toNat_inj.mp (by omega)
     unfold PreviousActive
     rw [same]
-    exact SomeActive.of_kept held kept (getPreviousEpoch_le_fixed t)
+    exact SomeActive.of_kept (held inside) kept (getPreviousEpoch_le_fixed t)
   · have same : getPreviousEpoch d = getCurrentEpoch t := UInt64.toNat_inj.mp (by omega)
     unfold PreviousActive
     rw [same]
     exact (someActive_of_lookahead look fulu (.inl rfl)).of_kept kept (getCurrentEpoch_le_activityFixedEpoch t)
+
+theorem previousActive_advanceSlot {t d : BeaconState Preset.mainnet fork} (fulu : .fusaka ≤ fork)
+    (computed : advanceSlot config checks t = .ok d) (look : LookaheadActive t) (held : PreviousActive t) :
+    PreviousActive d :=
+  previousActive_advanceSlot_of fulu computed look fun _ => held
 
 theorem previousActive_processUpgrades {forked after : ForkedBeaconState Preset.mainnet}
     (computed : processUpgrades config checks forked = .ok after) (held : PreviousActive forked.state) :

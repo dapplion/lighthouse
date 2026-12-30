@@ -31,7 +31,7 @@ theorem ChainSpecState.chains {s : ForkedBeaconState Preset.mainnet} {limit : Na
     ∀ m f w (c : BeaconState Preset.mainnet f), advanceSlotsAcross config .bls m s = .ok ⟨f, w⟩ →
       processSlot w = .ok c → (c.slot.toNat + 1) % 32 = 0 → c.slot.toNat < limit →
       ∃ bound, EpochChain config budget scoreBound bound c :=
-  chains_of_supplies held.carried.queues held.carried.valid held.fulu supplies
+  chains_of_supplies held.carried held.facts.floor held.fulu supplies
 
 theorem started_of_later {fork post : Base.Fork} {s : BeaconState Preset.mainnet fork} {t : BeaconState Preset.mainnet post}
     {epoch : Epoch} (started : epoch.toNat ≤ (getCurrentEpoch s).toNat) (later : s.slot.toNat ≤ t.slot.toNat) :
@@ -55,7 +55,7 @@ theorem ChainSpecState.after_slots {s t : ForkedBeaconState Preset.mainnet} {slo
     previous := previousActive_advanceSlotsAcross advanced held.fulu held.carried.lookahead held.previous
     carried := held.carried.after_slots slots held.fulu notHeze load (held.chains needs.supplies)
     tracks := held.tracks.after_slots slots
-    facts := held.facts.processSlotsAcross held.fulu slots
+    facts := held.facts.processSlotsAcross held.fulu held.carried.invariant slots
     deposits := depositsEnded_processSlotsAcross held.fulu slots held.deposits }
 
 /-- After the slots before a block, Lighthouse can build the caches of the state. -/

@@ -52,8 +52,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # Gets the build of Mathlib, then runs `lake build`. `LeanLh/Axioms.lean` fails for a theorem with another axiom than
-      # the three of Lean.
+      # Gets the build of Mathlib, then runs `lake build`. `LeanLh/Axioms.lean` fails for a constant of the proof with
+      # another axiom than the three of Lean.
       - uses: leanprover/lean-action@24581d74d674803a25a81b10b059c5c0cdd344c6 # v1.6.2
         with:
           lake-package-directory: ${{ env.PROOF }}/lean
