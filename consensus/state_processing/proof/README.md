@@ -201,7 +201,8 @@ The Rust is `sigp/unstable` at `b9ae5ac5eb`. The planted bugs, the audit of the 
 
 ## Run it again
 
-- `lean/extract.sh` translates the Rust again, in 20 to 40 minutes and with 20 to 23 GB of memory. It needs the tools at the pins of `lean/lake-manifest.json`
+- `lean/extract.sh` translates the Rust again, in 20 to 40 minutes and with 20 to 23 GB of memory. With
+  `OCAMLRUNPARAM=b,s=8M,o=60` it needs 16 GB and more time. It needs the tools at the pins of `lean/lake-manifest.json`
   with `lean/patches/` applied.
 - `lake build` in `lean/` checks all proofs. It fails if a definition or a theorem of the proof uses another axiom than
   the three of Lean (`Axioms.lean`).

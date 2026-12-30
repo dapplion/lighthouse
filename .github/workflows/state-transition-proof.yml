@@ -58,12 +58,13 @@ jobs:
         with:
           lake-package-directory: ${{ env.PROOF }}/lean
 
-  # The translation in the repository is the one of the Rust code. Aeneas needs 20 GB of memory, more than a runner of GitHub has.
+  # The translation in the repository is the one of the Rust code. Aeneas needs 16 GB of memory with the small heap that
+  # is set below. A runner of GitHub has 16 GB, so it gets more swap.
   extraction:
     needs: changes
     if: needs.changes.outputs.proof == 'true'
     runs-on: ${{ github.repository == 'sigp/lighthouse' && 'warp-ubuntu-latest-x64-8x' || 'ubuntu-latest' }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
         with:
@@ -113,7 +114,17 @@ jobs:
         run: |
           git clone -q https://github.com/ethereum/EthLib $PROOF/lean/.lake/packages/EthLib
           git -C $PROOF/lean/.lake/packages/EthLib checkout -q "${{ steps.pins.outputs.ethlib }}"
+      - name: Add swap
+        if: github.repository != 'sigp/lighthouse'
+        run: |
+          sudo fallocate -l 8G /swap-aeneas
+          sudo chmod 600 /swap-aeneas
+          sudo mkswap /swap-aeneas
+          sudo swapon /swap-aeneas
+          free -g
       - name: Translate again and compare
+        env:
+          OCAMLRUNPARAM: b,s=8M,o=60
         run: |
           AENEAS_DIR=~/aeneas OUT="$RUNNER_TEMP/extraction" $PROOF/lean/extract.sh
           git diff --exit-code --stat
