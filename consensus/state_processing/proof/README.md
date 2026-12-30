@@ -238,8 +238,8 @@ The method, and many of the lemmas about EthLib, are from Michael Sproul's proof
 150 files in `lean/LeanLh/` are from there, some of them changed. They name the Silver proof as their source. `lean/LICENSE-SILVER` is
 the license of that code.
 
-[formalhouse](https://github.com/eserilev/formalhouse) (Apache-2.0) is another proof about the epoch and the block of Lighthouse. The idea to
-prove that validators can pay their penalties is from there, and the idea of `Final/Example.lean`. The proofs are ours. `WithdrawalsFloor.lean` follows
+[formalhouse](https://github.com/eserilev/formalhouse) (Apache-2.0) is another proof about Lighthouse: the epoch
+processing, the caches of the state and the slashing protection. The idea to prove that validators can pay their penalties is from there, and the idea of `Final/Example.lean`. The proofs are ours. `WithdrawalsFloor.lean` follows
 private lemmas of EthLib.
 
 ## Conventions
