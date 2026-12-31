@@ -19,6 +19,7 @@ open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
 open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk LeanLh.Refines.Signatures lean_entry
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
+variable {disabledEpoch : types.core.slot_epoch.Epoch}
 
 /-! ## The contexts of the batch -/
 
@@ -118,7 +119,7 @@ theorem importLater_corr (setting : Setting spec config) (ready : ConfigReady co
       List.Forall₂ (Batched config spec w t1) (leftPairs blocks) ctxts →
       Imported config parent ⟨f, x⟩ → InsideEpoch t1 x.abs → NotEmpty (root parent.root) → GoUp x.abs.slot blocks →
       (∀ b ∈ blocks, computeEpochAtSlot Preset.mainnet b.block.abs.message.slot = getCurrentEpoch t1) →
-      SegmentNeeds config budget scoreBound ⟨f.fork, x.abs⟩ (blocks.map (·.sync)) →
+      SegmentNeeds config disabledEpoch budget scoreBound ⟨f.fork, x.abs⟩ (blocks.map (·.sync)) →
       Tail config spec cache load blocks n (withContexts (codes blocks) ctxts) parent x := by
   induction blocks with
   | nil => exact fun _ _ _ x _ start _ _ _ _ _ => .inl ⟨_, _, rfl, rfl, ⟨f, x⟩, rfl, rfl, start⟩
@@ -138,7 +139,7 @@ theorem importLater_corr (setting : Setting spec config) (ready : ConfigReady co
       known_step ready start.spec here.block (fun u slots => by
         obtain ⟨u', same, -, moved⟩ := InsideEpoch.of_across ((epochs b List.mem_cons_self).trans inside.epoch.symm) slots
         obtain rfl : u = u' := eq_of_heq (ForkedBeaconState.mk.inj same).2
-        exact inside.trans moved) (here.stored _ found)
+        exact inside.trans moved) (here.stored _ found) (needs.hashed b.sync List.mem_cons_self)
     cases seen : b.seen with
     | atFilter stored =>
       obtain ⟨code, left⟩ := withContexts_dropped (rest := rest) (ctxts := ctxts) seen

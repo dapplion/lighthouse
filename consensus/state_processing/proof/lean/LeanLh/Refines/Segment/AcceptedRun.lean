@@ -22,6 +22,7 @@ open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
 open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk lean_entry
 
 variable {config : Config} {budget scoreBound : Nat} {f g : Live}
+variable {disabledEpoch : types.core.slot_epoch.Epoch}
 
 /-! ## One block after the other -/
 
@@ -168,14 +169,16 @@ theorem after_accept (ready : ConfigReady config budget scoreBound) {s : ForkedB
   exact (frame_processBlock processed).genesisTime.trans (genesisTime_processSlotsAcross held.fulu slots)
 
 theorem SegmentNeeds.here {s : ForkedBeaconState Preset.mainnet} {b : SyncBlock} {rest : List SyncBlock}
-    (needs : SegmentNeeds config budget scoreBound s (b :: rest)) : SyncStepNeeds config budget scoreBound s b :=
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s (b :: rest)) :
+    SyncStepNeeds config disabledEpoch budget scoreBound s b :=
   needs.steps [] b rest s rfl rfl
 
 theorem SegmentNeeds.next (ready : ConfigReady config budget scoreBound) {s : ForkedBeaconState Preset.mainnet}
-    (held : ChainSpecState config s) {b : SyncBlock} {rest : List SyncBlock} (needs : SegmentNeeds config budget scoreBound s (b :: rest))
+    (held : ChainSpecState config s) {b : SyncBlock} {rest : List SyncBlock}
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s (b :: rest))
     {after : BeaconState Preset.mainnet b.block.live.fork}
     (accepted : stateTransitionAcross config .bls (.constant true) s b.block.block.abs true = .ok after) :
-    SegmentNeeds config budget scoreBound ⟨b.block.live.fork, after⟩ rest where
+    SegmentNeeds config disabledEpoch budget scoreBound ⟨b.block.live.fork, after⟩ rest where
   hashed c member := needs.hashed c (List.mem_cons_of_mem _ member)
   shaped c member := needs.shaped c (List.mem_cons_of_mem _ member)
   nonzero c member := needs.nonzero c (List.mem_cons_of_mem _ member)
@@ -191,7 +194,7 @@ theorem SegmentNeeds.next (ready : ConfigReady config budget scoreBound) {s : Fo
 theorem accepted_chain (ready : ConfigReady config budget scoreBound) (blocks : List SyncBlock) :
     ∀ (b : SyncBlock) (x : BeaconState Preset.mainnet b.block.live.fork) {t : ForkedBeaconState Preset.mainnet},
       RightAfter x b.block.block → treeRoot b.block.block.message.abs = ok b.root → NotEmpty b.block.block.abs.message.stateRoot →
-      ChainSpecState config ⟨b.block.live.fork, x⟩ → SegmentNeeds config budget scoreBound ⟨b.block.live.fork, x⟩ blocks →
+      ChainSpecState config ⟨b.block.live.fork, x⟩ → SegmentNeeds config disabledEpoch budget scoreBound ⟨b.block.live.fork, x⟩ blocks →
       specBlocks config (blocks.map (·.block)) ⟨b.block.live.fork, x⟩ = .ok t →
       (∀ c ∈ blocks, config.consensusForkAtEpoch c.block.epoch = c.block.live.fork) ∧ (b :: blocks).IsChain LinkedTo := by
   induction blocks with
@@ -215,7 +218,7 @@ theorem accepted_chain (ready : ConfigReady config budget scoreBound) (blocks : 
 
 /-- **The filter finds each segment linked that the spec accepts.** -/
 theorem linked_of_accepted (ready : ConfigReady config budget scoreBound) {s t : ForkedBeaconState Preset.mainnet}
-    (held : ChainSpecState config s) {blocks : List SyncBlock} (needs : SegmentNeeds config budget scoreBound s blocks)
+    (held : ChainSpecState config s) {blocks : List SyncBlock} (needs : SegmentNeeds config disabledEpoch budget scoreBound s blocks)
     (accepted : specBlocks config (blocks.map (·.block)) s = .ok t) : Linked config blocks := by
   cases blocks with
   | nil => exact ⟨fun _ member => (nomatch member), .nil⟩

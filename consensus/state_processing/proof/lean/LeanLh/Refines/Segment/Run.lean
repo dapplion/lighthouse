@@ -18,11 +18,12 @@ open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
 open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk LeanLh.Refines.Signatures lean_entry
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
+variable {disabledEpoch : types.core.slot_epoch.Epoch}
 
 /-- The run, with all the blocks of one fork. -/
 theorem live_run_corr (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState config s) {first : LiveBlock f} {rest : List (LiveBlock f)}
-    (needs : SegmentNeeds config budget scoreBound s ((first :: rest).map (·.sync))) (start : first.seen.dropped = false)
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s ((first :: rest).map (·.sync))) (start : first.seen.dropped = false)
     (run : LiveRun config first rest) {x : AnyView} {parent : Parent} (keep : LoadedKeep first.block.abs.message.slot.toNat x.view)
     (loaded : ImportFrom config s x parent.root) (parentIs : s.state.slot = u64 parent.slot)
     (order : x.view.abs.slot ≤ first.block.abs.message.slot ∨ x.forked = s) {load : Loader} (loads : Loads config budget scoreBound load)
@@ -103,7 +104,7 @@ theorem live_run_corr (setting : Setting spec config) (ready : ConfigReady confi
 after some of the slots before the first block. `n` blocks of the segment are before the run. -/
 theorem run_corr (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState config s) {first : SyncBlock} {rest : List SyncBlock}
-    (needs : SegmentNeeds config budget scoreBound s (first :: rest)) (start : first.seen.dropped = false)
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s (first :: rest)) (start : first.seen.dropped = false)
     (linked : Linked config (first :: rest)) (epoch : ∀ b ∈ rest, b.block.epoch = first.block.epoch) {x : AnyView} {parent : Parent}
     (keep : LoadedKeep first.block.block.abs.message.slot.toNat x.view) (loaded : ImportFrom config s x parent.root)
     (parentIs : s.state.slot = u64 parent.slot) (order : x.view.abs.slot ≤ first.block.block.abs.message.slot ∨ x.forked = s)

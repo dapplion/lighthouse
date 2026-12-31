@@ -39,20 +39,50 @@ def SyncBlock.Allowed (disabledEpoch : types.core.slot_epoch.Epoch) (b : SyncBlo
 instance (disabledEpoch : types.core.slot_epoch.Epoch) (b : SyncBlock) : Decidable (b.Allowed disabledEpoch) :=
   inferInstanceAs (Decidable (_ → _))
 
-/-- `state` is what the import of the block has stored. `s` is the state of the spec right after the parent. -/
-def Stored (config : Config) (s : ForkedBeaconState Preset.mainnet) (b : AnyBlock) (state : types.state.beacon_state.BeaconState) : Prop :=
-  ∃ z : View b.live, state = z.state ∧ stateTransitionAcross config .bls (.constant true) s b.block.abs true = .ok z.abs ∧ BlockKeep z
+/-- `state` is what the import of the block has stored. `s` is the state of the spec right after the parent. The import has checked the rule
+of EIP-8560 and the state transition: `specImport`. -/
+def Stored (config : Config) (disabledEpoch : types.core.slot_epoch.Epoch) (s : ForkedBeaconState Preset.mainnet) (b : AnyBlock)
+    (state : types.state.beacon_state.BeaconState) : Prop :=
+  ∃ z : View b.live, state = z.state ∧ specImport config disabledEpoch s b.block = .ok z.abs ∧ BlockKeep z
+
+/-- An accepted result of `lighthouse_import` is `Stored`. -/
+theorem stored_of_import {disabledEpoch : types.core.slot_epoch.Epoch} {s : ForkedBeaconState Preset.mainnet} {b : AnyBlock}
+    {r : core.result.Result Unit ImportError × types.state.beacon_state.BeaconState} {t : BeaconState Preset.mainnet b.live.fork}
+    (accepted : specImport config disabledEpoch s b.block = .ok t) (imported : ImportAccepts r t) :
+    Stored config disabledEpoch s b r.2 := by
+  obtain ⟨z, rfl, rfl, keep⟩ := imported
+  exact ⟨z, rfl, accepted, keep⟩
+
+theorem Stored.accepted {disabledEpoch : types.core.slot_epoch.Epoch} {s : ForkedBeaconState Preset.mainnet} {b : AnyBlock}
+    {blockRoot : B256}
+    (hashed : treeRoot b.block.message.abs = ok blockRoot) {state : types.state.beacon_state.BeaconState}
+    (stored : Stored config disabledEpoch s b state) : ∃ z : View b.live, state = z.state ∧
+      stateTransitionAcross config .bls (.constant true) s b.block.abs true = .ok z.abs ∧ BlockKeep z := by
+  obtain ⟨z, same, accepted, keep⟩ := stored
+  exact ⟨z, same, specImport_accepted hashed accepted, keep⟩
+
+/-- EIP-8560 does not refuse a block that the node has already. -/
+theorem Stored.allowed {disabledEpoch : types.core.slot_epoch.Epoch} {s : ForkedBeaconState Preset.mainnet} {b : AnyBlock}
+    {state : types.state.beacon_state.BeaconState} (stored : Stored config disabledEpoch s b state) :
+    ¬ SlashingsRefused disabledEpoch b.block := by
+  obtain ⟨z, -, accepted, -⟩ := stored
+  intro refused
+  obtain ⟨e, no⟩ := specImport_refused (config := config) refused s
+  rw [no] at accepted
+  cases accepted
 
 /-- What one block assumes of the state `s` of the spec that the accepted blocks before it reach. -/
-structure SyncStepNeeds (config : Config) (budget scoreBound : Nat) (s : ForkedBeaconState Preset.mainnet) (b : SyncBlock) : Prop where
+structure SyncStepNeeds (config : Config) (disabledEpoch : types.core.slot_epoch.Epoch) (budget scoreBound : Nat)
+    (s : ForkedBeaconState Preset.mainnet) (b : SyncBlock) : Prop where
   /-- As in `lighthouse_chain`. -/
   block : BlockStepNeeds config budget scoreBound s b.block
-  /-- Only for a block that the node has already. `lighthouse_import` gives this for the import by another route. -/
-  stored : ∀ state, b.seen.stored = some state → Stored config s b.block state
+  /-- Only for a block that the node has already. `lighthouse_import` gives this for the import by another route:
+  `stored_of_import`. -/
+  stored : ∀ state, b.seen.stored = some state → Stored config disabledEpoch s b.block state
 
 /-- What a segment of blocks assumes. `s` is the state of the spec right after the parent of the first block. -/
-structure SegmentNeeds (config : Config) (budget scoreBound : Nat) (s : ForkedBeaconState Preset.mainnet) (blocks : List SyncBlock) :
-    Prop where
+structure SegmentNeeds (config : Config) (disabledEpoch : types.core.slot_epoch.Epoch) (budget scoreBound : Nat)
+    (s : ForkedBeaconState Preset.mainnet) (blocks : List SyncBlock) : Prop where
   /-- Sync gives each block with its root. -/
   hashed : ∀ b ∈ blocks, treeRoot b.block.block.message.abs = ok b.root
   shaped : ∀ b ∈ blocks, BlockShaped b.block.block
@@ -61,7 +91,7 @@ structure SegmentNeeds (config : Config) (budget scoreBound : Nat) (s : ForkedBe
   /-- The time does not reach the end of 64 bits: `SlotsNeeds.time`, for each block. -/
   time : ∀ b ∈ blocks, 1000 * s.state.genesisTime.toNat + b.block.block.abs.message.slot.toNat * config.SLOT_DURATION_MS.toNat < 2 ^ 64
   steps : ∀ before b rest t, blocks = before ++ b :: rest → specBlocks config (before.map (·.block)) s = .ok t →
-    SyncStepNeeds config budget scoreBound t b
+    SyncStepNeeds config disabledEpoch budget scoreBound t b
 
 /-- **What the segment needs of the store.** `x` is the state right after the block `parent`, as an import has stored it. For a child at
 the slot, the store gives that state, or that state after some slots, with right caches: `ImportLoads`. -/

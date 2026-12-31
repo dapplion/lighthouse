@@ -25,7 +25,7 @@ variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scor
 theorem segment_of_allowed (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState config s) (first : SyncBlock) (rest : List SyncBlock)
     {disabledEpoch : types.core.slot_epoch.Epoch} (allowed : ∀ b ∈ first :: rest, b.Allowed disabledEpoch)
-    (needs : SegmentNeeds config budget scoreBound s (first :: rest)) (epoch : ∀ b ∈ rest, b.block.epoch = first.block.epoch)
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s (first :: rest)) (epoch : ∀ b ∈ rest, b.block.epoch = first.block.epoch)
     (start : first.seen.dropped = false) {x : AnyView} {parent : Parent}
     (keep : LoadedKeep first.block.block.abs.message.slot.toNat x.view) (loaded : ImportFrom config s x parent.root)
     (parentIs : s.state.slot = u64 parent.slot) (order : x.view.abs.slot ≤ first.block.block.abs.message.slot ∨ x.forked = s)
@@ -53,7 +53,8 @@ theorem segment_of_allowed (setting : Setting spec config) (ready : ConfigReady 
 theorem segment_epochs_of_allowed (setting : Setting spec config) (ready : ConfigReady config budget scoreBound)
     (cache : Option BuildersCache) {parent : Parent} {x : AnyView} (start : Imported config parent x) (nonzero : NotEmpty (root parent.root))
     (blocks : List SyncBlock) {disabledEpoch : types.core.slot_epoch.Epoch} (allowed : ∀ b ∈ blocks, b.Allowed disabledEpoch)
-    (needs : SegmentNeeds config budget scoreBound x.forked blocks) {load : Loader} (loads : Loads config budget scoreBound load) :
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound x.forked blocks) {load : Loader}
+    (loads : Loads config budget scoreBound load) :
     Corr (importEpochs disabledEpoch cache load spec x.state parent (blocks.map (·.code)))
       (specBlocks config (blocks.map (·.block)) x.forked) (SegmentAccepts config (lastOf parent blocks))
       (SegmentRejects config x.forked (blocks.map (·.block))) := by
@@ -133,30 +134,64 @@ abbrev ImportRejects (config : Config) (disabledEpoch : types.core.slot_epoch.Ep
     (blocks : List SyncBlock) (r : core.result.Result Unit SegmentError × types.state.beacon_state.BeaconState) : Prop :=
   ∃ e, r.1 = .Err e ∧ (StoppedAt config s (blocks.map (·.block)) e ∨ ∃ b ∈ blocks, SlashingsRefused disabledEpoch b.block.block)
 
-/-- The rule of EIP-8560 on both sides of a segment. `asked` is for the blocks that the node has already: the filter does not look at them
-again. -/
+/-- What the spec for the import accepts, the fold of the state transition accepts. -/
+theorem specImports_accepted {disabledEpoch : types.core.slot_epoch.Epoch} :
+    ∀ (blocks : List SyncBlock) {s t : ForkedBeaconState Preset.mainnet}, (∀ b ∈ blocks, treeRoot b.block.block.message.abs = ok b.root) →
+    specImports config disabledEpoch (blocks.map (·.block)) s = .ok t → specBlocks config (blocks.map (·.block)) s = .ok t
+  | [], _, _, _, accepted => by cases accepted; rfl
+  | b :: rest, s, t, hashed, accepted => by
+    rw [List.map_cons, specImports] at accepted
+    cases one : specImport config disabledEpoch s b.block.block with
+    | error e => rw [one] at accepted; cases accepted
+    | ok after =>
+      rw [one] at accepted
+      rw [List.map_cons, specBlocks_cons (specImport_accepted (hashed b List.mem_cons_self) one)]
+      exact specImports_accepted rest (fun c member => hashed c (List.mem_cons_of_mem _ member)) accepted
+
+/-- In a segment that the state transition accepts, EIP-8560 refuses no block: the filter has asked, or an import before. -/
+theorem SegmentNeeds.allowed {disabledEpoch : types.core.slot_epoch.Epoch} {blocks : List SyncBlock}
+    {s t : ForkedBeaconState Preset.mainnet}
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s blocks) (asked : ∀ b ∈ blocks, b.Allowed disabledEpoch)
+    (accepted : specBlocks config (blocks.map (·.block)) s = .ok t) : ∀ b ∈ blocks, ¬ SlashingsRefused disabledEpoch b.block.block := by
+  intro b member
+  obtain ⟨before, rest, split⟩ := List.append_of_mem member
+  obtain ⟨u, reached⟩ : ∃ u, specBlocks config (before.map (·.block)) s = .ok u := by
+    cases result : specBlocks config (before.map (·.block)) s with
+    | ok u => exact ⟨u, rfl⟩
+    | error e =>
+      rw [split, List.map_append, specBlocks_append_error result] at accepted
+      cases accepted
+  have here := (needs.steps before b rest u split reached).stored
+  cases seen : b.seen with
+  | no => exact asked b member (by rw [seen]; rfl)
+  | atImport stored => exact asked b member (by rw [seen]; rfl)
+  | forEnvelope stored => exact (here stored (by rw [seen]; rfl)).allowed
+  | atFilter stored => exact (here stored (by rw [seen]; rfl)).allowed
+
+/-- The rule of EIP-8560 on both sides of a segment. -/
 theorem segment_corr {disabledEpoch : types.core.slot_epoch.Epoch} {blocks : List SyncBlock} {s : ForkedBeaconState Preset.mainnet}
     {parent : Parent} {state : types.state.beacon_state.BeaconState}
     {run : Result (core.result.Result Unit SegmentError × types.state.beacon_state.BeaconState)}
-    (known : ∀ b ∈ blocks, b.seen.asked = false → ¬ SlashingsRefused disabledEpoch b.block.block)
-    (hashed : ∀ b ∈ blocks, treeRoot b.block.block.message.abs = ok b.root)
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s blocks)
     (good : (∀ b ∈ blocks, b.Allowed disabledEpoch) →
       Corr run (specBlocks config (blocks.map (·.block)) s) (SegmentAccepts config parent) (SegmentRejects config s (blocks.map (·.block))))
     (bad : (∃ b ∈ blocks, ¬ b.Allowed disabledEpoch) → ∃ e, run = ok (.Err e, state)) :
     Corr run (specImports config disabledEpoch (blocks.map (·.block)) s) (SegmentAccepts config parent)
       (ImportRejects config disabledEpoch s blocks) := by
-  by_cases all : ∀ b ∈ blocks, ¬ SlashingsRefused disabledEpoch b.block.block
-  · rw [specImports_allowed blocks s hashed all]
-    exact ((good fun b member _ => all b member).mapError _).mono (fun _ _ same => same)
-      fun _ ⟨e, stopped, facts⟩ => ⟨e, stopped, .inl facts⟩
-  · have one : ∃ b ∈ blocks, SlashingsRefused disabledEpoch b.block.block := by
-      simpa only [not_forall, not_not, exists_prop] using all
-    obtain ⟨b, member, refused⟩ := one
-    have asked : b.seen.asked = true := by
-      cases seen : b.seen.asked with
-      | true => rfl
-      | false => exact absurd refused (known b member seen)
-    obtain ⟨e, ran⟩ := bad ⟨b, member, fun allowed => allowed asked refused⟩
+  by_cases asked : ∀ b ∈ blocks, b.Allowed disabledEpoch
+  · rcases good asked with ⟨r, t, ran, accepted, facts⟩ | ⟨r, err, ran, rejected, e, stopped, facts⟩
+    · refine .inl ⟨r, t, ran, ?_, facts⟩
+      rw [specImports_allowed blocks s needs.hashed (needs.allowed asked accepted), accepted]
+      rfl
+    · cases result : specImports config disabledEpoch (blocks.map (·.block)) s with
+      | ok t => cases rejected.symm.trans (specImports_accepted blocks needs.hashed result)
+      | error no => exact .inr ⟨r, no, ran, rfl, e, stopped, .inl facts⟩
+  · have one : ∃ b ∈ blocks, ¬ b.Allowed disabledEpoch := by simpa only [not_forall, exists_prop] using asked
+    obtain ⟨e, ran⟩ := bad one
+    obtain ⟨b, member, no⟩ := one
+    have refused : SlashingsRefused disabledEpoch b.block.block := by
+      by_contra allowed
+      exact no fun _ => allowed
     obtain ⟨err, rejected⟩ := specImports_refused (config := config) blocks s ⟨b, member, refused⟩
     exact .inr ⟨_, err, ran, rejected, e, rfl, .inr ⟨b, member, refused⟩⟩
 
@@ -166,15 +201,14 @@ other (`specImports`), and the last state is then the one of the spec. Else it r
 
 `s` is the state of the spec right after the block `parent`, the parent of the first block. `x` is the state that the import loads: `s`,
 or `s` after some or all of the slots before the first block (`ImportFrom`). If the import stops at a block, that block is the first one
-that the spec rejects (`StoppedAt`). Another route can have imported some of the blocks (`Seen`).
+that the spec rejects (`StoppedAt`), or EIP-8560 refuses a block of the segment.
 
-`known`: the filter does not look for attester slashings in a block that the node has already. The rule was checked when that block was
-imported: `lighthouse_import`. -/
+Another route can have imported some of the blocks (`Seen`). The filter does not look for attester slashings in them again. The state that
+such an import has stored is one that `specImport` accepts (`Stored`), so the rule holds for them too. -/
 theorem lighthouse_segment (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState config s) (first : SyncBlock) (rest : List SyncBlock)
     {disabledEpoch : types.core.slot_epoch.Epoch}
-    (known : ∀ b ∈ first :: rest, b.seen.asked = false → ¬ SlashingsRefused disabledEpoch b.block.block)
-    (needs : SegmentNeeds config budget scoreBound s (first :: rest)) (epoch : ∀ b ∈ rest, b.block.epoch = first.block.epoch)
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s (first :: rest)) (epoch : ∀ b ∈ rest, b.block.epoch = first.block.epoch)
     (start : first.seen.dropped = false) {x : AnyView} {parent : Parent}
     (keep : LoadedKeep first.block.block.abs.message.slot.toNat x.view) (loaded : ImportFrom config s x parent.root)
     (parentIs : s.state.slot = u64 parent.slot) (order : x.view.abs.slot ≤ first.block.block.abs.message.slot ∨ x.forked = s)
@@ -182,7 +216,7 @@ theorem lighthouse_segment (setting : Setting spec config) (ready : ConfigReady 
     Corr (importSegment disabledEpoch cache load spec x.state parent ((first :: rest).map (·.code)))
       (specImports config disabledEpoch ((first :: rest).map (·.block)) s) (SegmentAccepts config (lastOf parent (first :: rest)))
       (ImportRejects config disabledEpoch s (first :: rest)) :=
-  segment_corr known needs.hashed
+  segment_corr needs
     (fun allowed => segment_of_allowed setting ready cache held first rest allowed needs epoch start keep loaded parentIs order loads)
     fun refused => (lighthouse_segment_refused setting disabledEpoch cache load x.state parent _ refused).imp fun _ both => both.1
 
@@ -191,20 +225,19 @@ the state `x` right after the block `parent`, as the store has it, and the accep
 theorem lighthouse_segment_epochs (setting : Setting spec config) (ready : ConfigReady config budget scoreBound)
     (cache : Option BuildersCache) {parent : Parent} {x : AnyView} (start : Imported config parent x) (nonzero : NotEmpty (root parent.root))
     (blocks : List SyncBlock) {disabledEpoch : types.core.slot_epoch.Epoch}
-    (known : ∀ b ∈ blocks, b.seen.asked = false → ¬ SlashingsRefused disabledEpoch b.block.block)
-    (needs : SegmentNeeds config budget scoreBound x.forked blocks) {load : Loader} (loads : Loads config budget scoreBound load) :
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound x.forked blocks) {load : Loader}
+    (loads : Loads config budget scoreBound load) :
     Corr (importEpochs disabledEpoch cache load spec x.state parent (blocks.map (·.code)))
       (specImports config disabledEpoch (blocks.map (·.block)) x.forked) (SegmentAccepts config (lastOf parent blocks))
       (ImportRejects config disabledEpoch x.forked blocks) :=
-  segment_corr known needs.hashed (fun allowed => segment_epochs_of_allowed setting ready cache start nonzero blocks allowed needs loads)
+  segment_corr needs (fun allowed => segment_epochs_of_allowed setting ready cache start nonzero blocks allowed needs loads)
     fun refused => (lighthouse_segment_epochs_refused setting disabledEpoch cache load x.state parent _ refused).imp fun _ both => both.1
 
 /-- **Range sync on mainnet**, with the constants of `ChainSpec::mainnet()`. The rule of EIP-8560 starts at the epoch 501248. -/
 theorem lighthouse_segment_mainnet (h64 : System.Platform.numBits = 64) (others : types.core.chain_spec.ChainSpec)
     (cache : Option BuildersCache) {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState Config.mainnet s)
     (first : SyncBlock) (rest : List SyncBlock)
-    (known : ∀ b ∈ first :: rest, b.seen.asked = false → ¬ SlashingsRefused 501248#u64 b.block.block)
-    (needs : SegmentNeeds Config.mainnet (2 ^ 57) (2 ^ 23) s (first :: rest))
+    (needs : SegmentNeeds Config.mainnet 501248#u64 (2 ^ 57) (2 ^ 23) s (first :: rest))
     (epoch : ∀ b ∈ rest, b.block.epoch = first.block.epoch) (start : first.seen.dropped = false) {x : AnyView} {parent : Parent}
     (keep : LoadedKeep first.block.block.abs.message.slot.toNat x.view)
     (loaded : ImportFrom Config.mainnet s x parent.root) (parentIs : s.state.slot = u64 parent.slot)
@@ -214,21 +247,20 @@ theorem lighthouse_segment_mainnet (h64 : System.Platform.numBits = 64) (others 
       (specImports Config.mainnet 501248#u64 ((first :: rest).map (·.block)) s)
       (SegmentAccepts Config.mainnet (lastOf parent (first :: rest)))
       (ImportRejects Config.mainnet 501248#u64 s (first :: rest)) :=
-  lighthouse_segment ⟨h64, specFits_mainnet others⟩ configReady_mainnet cache held first rest known needs epoch
+  lighthouse_segment ⟨h64, specFits_mainnet others⟩ configReady_mainnet cache held first rest needs epoch
     start keep loaded parentIs order loads
 
 /-- **A segment of many epochs on mainnet.** -/
 theorem lighthouse_segment_epochs_mainnet (h64 : System.Platform.numBits = 64) (others : types.core.chain_spec.ChainSpec)
     (cache : Option BuildersCache) {parent : Parent} {x : AnyView} (start : Imported Config.mainnet parent x)
     (nonzero : NotEmpty (root parent.root)) (blocks : List SyncBlock)
-    (known : ∀ b ∈ blocks, b.seen.asked = false → ¬ SlashingsRefused 501248#u64 b.block.block)
-    (needs : SegmentNeeds Config.mainnet (2 ^ 57) (2 ^ 23) x.forked blocks) {load : Loader}
+    (needs : SegmentNeeds Config.mainnet 501248#u64 (2 ^ 57) (2 ^ 23) x.forked blocks) {load : Loader}
     (loads : Loads Config.mainnet (2 ^ 57) (2 ^ 23) load) :
     Corr (importEpochs 501248#u64 cache load (mainnetSpec others) x.state parent (blocks.map (·.code)))
       (specImports Config.mainnet 501248#u64 (blocks.map (·.block)) x.forked)
       (SegmentAccepts Config.mainnet (lastOf parent blocks))
       (ImportRejects Config.mainnet 501248#u64 x.forked blocks) :=
-  lighthouse_segment_epochs ⟨h64, specFits_mainnet others⟩ configReady_mainnet cache start nonzero blocks known
+  lighthouse_segment_epochs ⟨h64, specFits_mainnet others⟩ configReady_mainnet cache start nonzero blocks
     needs loads
 
 /-- **The segment that EIP-8560 refuses on mainnet.** -/

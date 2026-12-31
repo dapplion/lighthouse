@@ -19,6 +19,7 @@ open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
 open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk LeanLh.Refines.Signatures lean_entry
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
+variable {disabledEpoch : types.core.slot_epoch.Epoch}
 
 /-! ## The steps of the code -/
 
@@ -195,7 +196,8 @@ theorem LiveRun.epoch_first (run : LiveRun config first rest) (states : RunState
 
 /-- All the blocks of a run that the spec accepts have good signatures on the early state. -/
 theorem run_signed {t : ForkedBeaconState Preset.mainnet} (run : LiveRun config first rest)
-    (states : RunStates config s first rest w u) (needs : SegmentNeeds config budget scoreBound s ((first :: rest).map (·.sync)))
+    (states : RunStates config s first rest w u)
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s ((first :: rest).map (·.sync)))
     (versions : Signatures.VersionsOk config u.abs) (old : u.abs.finalizedCheckpoint.epoch ≤ getCurrentEpoch u.abs)
     (accepted : specBlocks config (anys (first :: rest)) s = .ok t) : ∀ b ∈ first :: rest, SignedAt config u.abs b.block := by
   have epoch1 := run.epoch_first states
@@ -224,7 +226,7 @@ theorem run_signed {t : ForkedBeaconState Preset.mainnet} (run : LiveRun config 
 
 /-- **The batch of all the signatures.** If it is good, each block can run with no check. If it is bad, the spec rejects a block. -/
 theorem batch_or_reject (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (held : ChainSpecState config s)
-    (needs : SegmentNeeds config budget scoreBound s ((first :: rest).map (·.sync))) (start : first.seen.dropped = false)
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s ((first :: rest).map (·.sync))) (start : first.seen.dropped = false)
     (run : LiveRun config first rest) (states : RunStates config s first rest w u) :
     (∃ ctxts, checkBlocks w.state (codeBlocks (leftPairs (first :: rest))) spec = ok (.Ok ctxts) ∧
       List.Forall₂ (Batched config spec w u.abs) (leftPairs (first :: rest)) ctxts) ∨
@@ -259,7 +261,7 @@ theorem batch_or_reject (setting : Setting spec config) (ready : ConfigReady con
 
 /-- **The blocks one after the other, with no check of a signature.** `y` is the loaded state after the batch. -/
 theorem after_batch (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
-    (held : ChainSpecState config s) (needs : SegmentNeeds config budget scoreBound s ((first :: rest).map (·.sync)))
+    (held : ChainSpecState config s) (needs : SegmentNeeds config disabledEpoch budget scoreBound s ((first :: rest).map (·.sync)))
     (start : first.seen.dropped = false) (run : LiveRun config first rest) (states : RunStates config s first rest w u) {load : Loader}
     (loads : Loads config budget scoreBound load) (n : Nat) {parent : Parent} {y : AnyView}
     (way : y.forked = ⟨f.fork, u.abs⟩ ∨ processSlotsAcross config .bls y.forked first.block.abs.message.slot = .ok ⟨f.fork, u.abs⟩)
@@ -285,6 +287,7 @@ theorem after_batch (setting : Setting spec config) (ready : ConfigReady config 
       stateTransitionAcross config .bls (.constant true) s first.block.abs true = .ok z.abs ∧
         AfterBlock config u.abs first.block z := fun found =>
     known_step ready held here.block (fun u' slots => by cases states.walked.symm.trans slots; exact .refl _) (here.stored _ found)
+      (needs.hashed first.sync List.mem_cons_self)
   cases seen : first.seen with
   | atFilter stored => rw [seen] at start; exact nomatch start
   | atImport stored =>

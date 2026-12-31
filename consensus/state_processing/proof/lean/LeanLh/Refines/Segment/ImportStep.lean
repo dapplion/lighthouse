@@ -20,6 +20,7 @@ open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
 open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk LeanLh.Refines.Signatures lean_entry
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
+variable {disabledEpoch : types.core.slot_epoch.Epoch}
 
 /-- The state of the batch `w` has the duties of each later state of the epoch. -/
 theorem duties_inside {w : View f} {t1 u : BeaconState Preset.mainnet f.fork} {block : BlockOf f}
@@ -113,10 +114,11 @@ theorem import_step (setting : Setting spec config) (ready : ConfigReady config 
 theorem known_step (ready : ConfigReady config budget scoreBound) {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState config s)
     {block : BlockOf f} (needs : BlockStepNeeds config budget scoreBound s ⟨f, block⟩) {t1 : BeaconState Preset.mainnet f.fork}
     (inside : ∀ u, processSlotsAcross config .bls s block.abs.message.slot = .ok ⟨f.fork, u⟩ → InsideEpoch t1 u)
-    {stored : types.state.beacon_state.BeaconState} (known : Stored config s ⟨f, block⟩ stored) :
+    {stored : types.state.beacon_state.BeaconState} (known : Stored config disabledEpoch s ⟨f, block⟩ stored) {blockRoot : B256}
+    (hashed : treeRoot block.message.abs = ok blockRoot) :
     ∃ z : View f, stored = z.state ∧ stateTransitionAcross config .bls (.constant true) s block.abs true = .ok z.abs ∧
       AfterBlock config t1 block z := by
-  obtain ⟨z, same, accepted, keep⟩ := known
+  obtain ⟨z, same, accepted, keep⟩ := Stored.accepted (b := ⟨f, block⟩) hashed known
   obtain ⟨u, slots, -⟩ := transition_parts accepted
   exact ⟨z, same, accepted, .of_accept ready held needs slots (inside u slots) keep accepted⟩
 

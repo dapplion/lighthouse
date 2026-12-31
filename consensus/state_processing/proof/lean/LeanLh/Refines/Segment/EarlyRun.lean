@@ -19,6 +19,7 @@ open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
 open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk LeanLh.Refines.Signatures lean_entry
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
+variable {disabledEpoch : types.core.slot_epoch.Epoch}
 
 /-- What the batch needs of a state of the chain in the epoch of the block. -/
 theorem signNeeds_held (ready : ConfigReady config budget scoreBound) {v : View f} (held : ChainSpecState config ⟨f.fork, v.abs⟩)
@@ -48,7 +49,7 @@ theorem signNeeds_held (ready : ConfigReady config budget scoreBound) {v : View 
 theorem early_run (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {x : AnyView} (held : ChainSpecState config x.forked) {first : LiveBlock f} {rest : List (LiveBlock f)}
     (run : LiveRun config first rest) (start : first.seen.dropped = false) {limit : Nat} (keep : SlotsKeep limit x.view)
-    (needs : SegmentNeeds config budget scoreBound x.forked ((first :: rest).map (·.sync)))
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound x.forked ((first :: rest).map (·.sync)))
     (before : first.block.abs.message.slot ≤ x.view.abs.slot) {last : B256 × BlockOf f} (lastIn : last ∈ leftPairs (first :: rest))
     (known : Option B256) :
     (∃ e after, signature_state_cached cache x.state known (blockSlot last.2.message) spec = ok (.Err e, after)) ∨
@@ -115,7 +116,7 @@ theorem early_run (setting : Setting spec config) (ready : ConfigReady config bu
 theorem early_rejected (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {x : AnyView} (held : ChainSpecState config x.forked) {first : LiveBlock f} {rest : List (LiveBlock f)}
     (run : LiveRun config first rest) (start : first.seen.dropped = false) {limit : Nat} (keep : SlotsKeep limit x.view)
-    (needs : SegmentNeeds config budget scoreBound x.forked ((first :: rest).map (·.sync)))
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound x.forked ((first :: rest).map (·.sync)))
     (early : ¬ x.forked.state.slot < first.block.abs.message.slot) {parent : Parent} (parentIs : x.forked.state.slot = u64 parent.slot)
     (load : Loader) (n : Nat) :
     ∃ r err, importLoaded cache load spec n x.state parent (codes (first :: rest)) = ok r ∧
@@ -134,7 +135,7 @@ theorem early_rejected (setting : Setting spec config) (ready : ConfigReady conf
   -- The node cannot have the block already: the spec rejects it.
   have fresh : first.seen = .no := by
     have unknown : ∀ stored, first.seen.stored ≠ some stored := fun stored found => by
-      obtain ⟨z, -, accepted, -⟩ := needs.here.stored stored found
+      obtain ⟨z, -, accepted, -⟩ := (needs.here.stored stored found).accepted (needs.hashed first.sync List.mem_cons_self)
       cases rejected.symm.trans accepted
     cases seen : first.seen with
     | no => rfl

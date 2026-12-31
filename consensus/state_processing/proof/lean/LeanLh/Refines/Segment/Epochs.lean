@@ -18,6 +18,7 @@ open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
 open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk LeanLh.Refines.Signatures lean_entry
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
+variable {disabledEpoch : types.core.slot_epoch.Epoch}
 
 /-! ## The cut -/
 
@@ -146,7 +147,7 @@ theorem StoppedFrom.right {a b : List AnyBlock} {s t : ForkedBeaconState Preset.
 /-! ## The conditions on two lists -/
 
 theorem SegmentNeeds.left {s : ForkedBeaconState Preset.mainnet} {a b : List SyncBlock}
-    (needs : SegmentNeeds config budget scoreBound s (a ++ b)) : SegmentNeeds config budget scoreBound s a where
+    (needs : SegmentNeeds config disabledEpoch budget scoreBound s (a ++ b)) : SegmentNeeds config disabledEpoch budget scoreBound s a where
   hashed c member := needs.hashed c (List.mem_append_left _ member)
   shaped c member := needs.shaped c (List.mem_append_left _ member)
   nonzero c member := needs.nonzero c (List.mem_append_left _ member)
@@ -154,15 +155,15 @@ theorem SegmentNeeds.left {s : ForkedBeaconState Preset.mainnet} {a b : List Syn
   steps before c rest t split reached := needs.steps before c (rest ++ b) t (by rw [split, List.append_assoc]; rfl) reached
 
 theorem SegmentNeeds.right (ready : ConfigReady config budget scoreBound) {b : List SyncBlock} (a : List SyncBlock) :
-    ∀ {s t : ForkedBeaconState Preset.mainnet}, ChainSpecState config s → SegmentNeeds config budget scoreBound s (a ++ b) →
-      specBlocks config (a.map (·.block)) s = .ok t → SegmentNeeds config budget scoreBound t b := by
+    ∀ {s t : ForkedBeaconState Preset.mainnet}, ChainSpecState config s → SegmentNeeds config disabledEpoch budget scoreBound s (a ++ b) →
+      specBlocks config (a.map (·.block)) s = .ok t → SegmentNeeds config disabledEpoch budget scoreBound t b := by
   induction a with
   | nil => intro s t _ needs accepted; cases accepted; exact needs
   | cons c a ih =>
     intro s t held needs accepted
     rw [List.map_cons, specBlocks] at accepted
     obtain ⟨after, one, more⟩ := bind_ok_iff.mp accepted
-    have needs : SegmentNeeds config budget scoreBound s (c :: (a ++ b)) := needs
+    have needs : SegmentNeeds config disabledEpoch budget scoreBound s (c :: (a ++ b)) := needs
     exact ih (after_accept ready held needs.here.block one).1 (needs.next ready held one) more
 
 theorem Linked.left {a b : List SyncBlock} (linked : Linked config (a ++ b)) : Linked config a :=
@@ -205,7 +206,7 @@ theorem parentOf_last (run : List SyncBlock) : ∀ parent : Parent,
 theorem importRun_corr (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {load : Loader} (loads : Loads config budget scoreBound load) (run : List SyncBlock) :
     ∀ (n : Nat) (parent : Parent) (x : AnyView), Imported config parent x → NotEmpty (root parent.root) → Linked config run → OneEpoch run →
-      SegmentNeeds config budget scoreBound x.forked run →
+      SegmentNeeds config disabledEpoch budget scoreBound x.forked run →
       Corr (importRun cache load spec n x.state parent (run.map (·.code))) (specBlocks config (run.map (·.block)) x.forked)
         (SegmentAccepts config (lastOf parent run)) (RejectsFrom config x.forked (run.map (·.block)) n) := by
   induction run with
@@ -245,7 +246,7 @@ theorem importRun_corr (setting : Setting spec config) (ready : ConfigReady conf
     | forEnvelope stored => rw [code (by rw [seen]; rfl)]; exact go (by rw [seen]; rfl)
     | atFilter stored =>
       -- The filter has dropped the block: its state is in the store.
-      obtain ⟨z, rfl, accepted, keep⟩ := here.stored stored (by rw [seen]; rfl)
+      obtain ⟨z, rfl, accepted, keep⟩ := (here.stored stored (by rw [seen]; rfl)).accepted (needs.hashed b List.mem_cons_self)
       have code : importRun cache load spec n x.state parent ((b :: rest).map (·.code)) =
           importRun cache load spec (n + 1) z.state b.block.block.parent (rest.map (·.code)) := by
         simp only [List.map_cons, SyncBlock.code, seen, importRun, parentOf_eq, bind_ok]
@@ -265,7 +266,7 @@ theorem importRun_corr (setting : Setting spec config) (ready : ConfigReady conf
 theorem importRuns_corr (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (cache : Option BuildersCache)
     {load : Loader} (loads : Loads config budget scoreBound load) (runs : List (List SyncBlock)) :
     ∀ (n : Nat) (parent : Parent) (x : AnyView), Imported config parent x → NotEmpty (root parent.root) → Linked config runs.flatten →
-      (∀ run ∈ runs, OneEpoch run) → SegmentNeeds config budget scoreBound x.forked runs.flatten →
+      (∀ run ∈ runs, OneEpoch run) → SegmentNeeds config disabledEpoch budget scoreBound x.forked runs.flatten →
       Corr (importRuns cache load spec n x.state parent (runCodes runs)) (specBlocks config (runs.flatten.map (·.block)) x.forked)
         (SegmentAccepts config (lastOf parent runs.flatten)) (RejectsFrom config x.forked (runs.flatten.map (·.block)) n) := by
   induction runs with
