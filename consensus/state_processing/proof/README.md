@@ -22,16 +22,17 @@ and compares the state root.
 the block, and then runs the block with `NoVerification`. `importBlock` (`Bulk/ImportDefs.lean`) calls the translated functions in
 the order of `beacon_chain/src/block_verification.rs`.
 
-- `lighthouse_import`: the import accepts the block exactly when the spec does, with the same state, and does not panic. It covers
-  one block with every signature checked (from the API or the lookup of a single block), and a block from gossip, whose own
-  signature was checked before. The state from the database can be the one of the parent, or that one after some or all of the
-  slots before the block. The cache of builder deposit signatures can hold anything that is right.
-- `lighthouse_import_refused`: a block that Lighthouse refuses because of EIP-8560 (see below).
+- `lighthouse_import`: the import accepts the block exactly when the spec does, with the same state, and does not panic. The side of the
+  spec is `specImport`: the rule of EIP-8560 (`attesterSlashingsAllowed`, from `on_block` of the fork choice) and then
+  `stateTransitionAcross`. It covers one block with every signature checked (from the API or the lookup of a single block), and a
+  block from gossip, whose own signature was checked before. The state from the database can be the one of the parent, or that one after
+  some or all of the slots before the block. The cache of builder deposit signatures can hold anything that is right.
+- `lighthouse_import_refused`: the error for a block that EIP-8560 refuses. The import does not read the state for it.
 - `lighthouse_import_chain` (`Final/ImportChain.lean`): a list of imports, each from the result of the one before.
 - `lighthouse_segment` and `lighthouse_segment_epochs` (`Segment/Segment.lean`): range sync, for one epoch and for a segment of many. It
   checks the signatures of all the blocks of an epoch at once, on a state from before the first one. The segment is accepted exactly
   when the spec accepts each block, with the same last state. Some of the blocks can come by another route while it runs.
-- `lighthouse_segment_refused`: a segment with a block that EIP-8560 refuses.
+- `lighthouse_segment_refused`: with one block that EIP-8560 refuses, no block of the segment is imported.
 - Each has a version with the constants of mainnet (`..._mainnet`).
 - `Bulk/Unchecked.lean` also has `per_block_processing` with the strategy `VerifyBulk`.
 
@@ -40,7 +41,9 @@ the order of `beacon_chain/src/block_verification.rs`.
 Each condition is about the spec state, the block or the configuration, not about how Lighthouse works. The only facts
 about Lighthouse's own data are that the caches which are built are right (`StateKeep`, `LoadedKeep`). Empty caches satisfy that,
 except two at Gloas: the slashings cache, and for the import the cache of the keys. `Final/ImportCaches.lean` shows what goes wrong
-without them. The store builds both when it loads a state. Each block gives the condition again.
+without them. The store builds both when it loads a state. Each block gives the condition again. `StateKeep` also has the lengths of
+three fields in the types of the spec (`BitsShaped`): 4 justification bits, and at Gloas 8192 availability bits and at most 16
+withdrawals for the next payload. The upgrade to Gloas, each slot and each block give them again.
 
 - `ConfigReady`: the configuration is sensible. `configReady_mainnet` proves it for mainnet.
 - `ChainSpecState`: invariants of the spec state. The slots and the block prove them again. Among them:
@@ -63,23 +66,26 @@ without them. The store builds both when it loads a state. Each block gives the 
   `StateKeep` stays too, because it is about the caches of Lighthouse. Nobody has checked in Lean that the state of mainnet comes from
   such a run.
 - `SlotsNeeds`: the validators and the pending deposits together are at most `2^24` (mainnet has 2.43 million), a slot below `2^61`,
-  a time that fits in 64 bits, and a slot before Heze.
+  and a time that fits in 64 bits.
 - `Supplies`, a part of `SlotsNeeds`: at each epoch end before the block (`EpochSupply`)
   - the balances, the effective balances, the pending deposits, the slashed balance and the inactivity scores are far from 64 bits.
     The bound on the stake (`supplied`) has one gap: a registry of more than about 1.4 million ETH with only 1 ETH active;
   - all effective balances together are at most 140 million ETH (mainnet has 44.5 million);
   - the list of historical summaries has room.
   Nothing is assumed about who votes, or how many validators are active.
-- `BlockWellFormed`: the lengths that the Rust types of a decoded block have, and no SHA-256 collision between the
-  attestations of the block, or between its two lists of withdrawals. At Gloas also at most `2^40` builders in the state before it.
+- `BlockWellFormed`: the lengths of the bitfields in the types of the spec (each attestation has at most 131072 aggregation bits), and
+  no SHA-256 collision between the attestations of the block, or between its two lists of withdrawals. At Gloas also at most `2^40`
+  builders in the state before it, and three lists of requests with less than `2^60` entries.
 - `HandsOn`, for the chain only: at most `2^40` builders after each block.
 - For the import only:
   - `ImportFrom`: the state from the database is the state of the spec after the parent, or after some slots more. The root in
     the block of the parent is the root of its state, and it is not zero.
   - The root of the block is right, and for a block from gossip its proposer and its own signature too (`ProposalChecked`).
   - `BlockShaped`: the part of `BlockWellFormed` that is about the block alone.
+  - The epoch of EIP-8560 is the one that the node uses, as an operator can set it. The versions for mainnet have 501248, as EthLib.
 - For range sync only (`Segment/Conditions.lean`): each block comes with its right root, and the store gives the state that the import of
-  the parent has left, or that one after some slots (`Loads`).
+  the parent has left, or that one after some slots (`Loads`). For a block that the node has already, the store has the state that its
+  import has left (`Stored`, which `lighthouse_import` gives). So each such block meets the rule of EIP-8560.
 
 The conditions of `lighthouse_mainnet` do not exclude each other: `Final/Example.lean` proves all of them for one state with one
 validator and one block after the end of an epoch. That block has no valid signature, so the example does not show an accepted block.
@@ -91,9 +97,8 @@ the conditions at later epoch ends are checked with the values of that day.
 ## Where Lighthouse and the spec are not the same
 
 - EIP-8560. From epoch 501248 on mainnet until Izar, the import refuses each block with an attester slashing
-  (`check_block_attester_slashings`). EthLib does not have this rule. The theorems about the import take it as a condition that the
-  block is not refused, and `lighthouse_import_refused` says what happens to the others. In range sync, one such block fails the
-  whole segment, also the good epochs before it. The plain transition does not have the rule.
+  (`check_block_attester_slashings`). EthLib has the same rule in `on_block`. In range sync, one such block fails the whole segment, also
+  the good epochs before it, and the spec imports the blocks before it. The plain transition does not have the rule, on both sides.
 - The order of some checks, so the error can be another one. The theorem compares only success and the state.
 - The engine. Lighthouse asks the execution engine outside of the state transition.
 
@@ -109,7 +114,7 @@ the conditions at later epoch ends are checked with the values of that day.
   Each of these can only refuse a block. `ImportDefs.lean` and `Segment/Defs.lean` name them. For range sync also the payload envelopes
   and the checkpoint block.
 - The strategy `VerifyRandao`, and `VerifyBlockRoot::False`.
-- Other forks than Fulu and Gloas, and other presets than mainnet.
+- Other forks than Fulu and Gloas, and other presets than mainnet. Also a chain config with a date for Heze or Izar (`SpecFits`).
 - `VerifyBulk` with committee caches that are not built: Lighthouse then rejects a good block with attestations. Only tests use
   that strategy, and it is the default of `BlockReplayer`, whose two users turn the signature checks off.
 
@@ -175,8 +180,8 @@ declares.
   - 5,954 random blocks on random changes of these states. For 3,644 the state had all the conditions of the theorem: the same
     answer and the same state for each. Of the others, one gave another state. It had votes of a validator that is not active, which
     no chain can have. The tester names the conditions that a state does not have.
-  - After the move to the present commit, the official blocks again and 1,097 new random ones (672 with all the conditions): no
-    difference.
+  - After the move to the present commits of Lighthouse and EthLib, the official blocks again and 5,239 new random ones. No difference
+    for the 3,189 with all the conditions. Of the others, two gave another state, for the same reason as above.
   - All 18 bugs planted in the Rust are found, each within a minute. The first version of the generator missed four of them, so it was
     changed to aim at these limits. Bugs of another kind can still be missed.
 - Planted bugs in the hand-written import and range sync: the proof failed for each of 14.
@@ -231,7 +236,8 @@ Two examples from `unstable`:
   accessors can now fail and each fork check is new code for Fulu and Gloas too. The repair was about 190 lines in 20 proof files. The
   final theorems and their conditions did not change.
 
-The translation takes about 35 minutes on 8 cores, and the build of the proofs 4 minutes on 20.
+The translation takes about 35 minutes on 8 cores, and the build of the proofs 4 minutes on 20. A build from
+scratch, with EthLib but not Mathlib, takes 27 minutes on 4 cores and 8 GB of memory.
 
 ## Where it comes from
 
