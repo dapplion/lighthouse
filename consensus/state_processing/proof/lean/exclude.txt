@@ -1,0 +1,11 @@
+# Traits to leave out, with their impls: nothing in the transition calls them.
+ssz::encode::Encode
+{impl ssz::encode::Encode for _}
+ssz::decode::Decode
+{impl ssz::decode::Decode for _}
+serde_core::ser::Serialize
+{impl serde_core::ser::Serialize for _}
+serde_core::de::Deserialize
+{impl serde_core::de::Deserialize<_> for _}
+context_deserialize::ContextDeserialize
+{impl context_deserialize::ContextDeserialize<_, _> for _}

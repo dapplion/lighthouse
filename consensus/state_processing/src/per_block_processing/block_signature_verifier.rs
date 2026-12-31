@@ -231,24 +231,19 @@ where
             .sets
             .reserve(block.message().body().proposer_slashings().len() * 2);
 
-        block
-            .message()
-            .body()
-            .proposer_slashings()
-            .iter()
-            .try_for_each(|proposer_slashing| {
-                let (set_1, set_2) = proposer_slashing_signature_set(
-                    self.state,
-                    self.get_pubkey.clone(),
-                    proposer_slashing,
-                    self.spec,
-                )?;
+        for proposer_slashing in block.message().body().proposer_slashings().iter() {
+            let (set_1, set_2) = proposer_slashing_signature_set(
+                self.state,
+                self.get_pubkey.clone(),
+                proposer_slashing,
+                self.spec,
+            )?;
 
-                self.sets.push(set_1);
-                self.sets.push(set_2);
+            self.sets.push(set_1);
+            self.sets.push(set_2);
+        }
 
-                Ok(())
-            })
+        Ok(())
     }
 
     /// Includes all signatures in `self.block.body.attester_slashings` for verification.
@@ -260,23 +255,19 @@ where
             .sets
             .reserve(block.message().body().attester_slashings_len() * 2);
 
-        block
-            .message()
-            .body()
-            .attester_slashings()
-            .try_for_each(|attester_slashing| {
-                let (set_1, set_2) = attester_slashing_signature_sets(
-                    self.state,
-                    self.get_pubkey.clone(),
-                    attester_slashing,
-                    self.spec,
-                )?;
+        for attester_slashing in block.message().body().attester_slashings() {
+            let (set_1, set_2) = attester_slashing_signature_sets(
+                self.state,
+                self.get_pubkey.clone(),
+                attester_slashing,
+                self.spec,
+            )?;
 
-                self.sets.push(set_1);
-                self.sets.push(set_2);
+            self.sets.push(set_1);
+            self.sets.push(set_2);
+        }
 
-                Ok(())
-            })
+        Ok(())
     }
 
     /// Includes all signatures in `self.block.body.attestations` for verification.
@@ -289,22 +280,19 @@ where
             .sets
             .reserve(block.message().body().attestations_len());
 
-        block
-            .message()
-            .body()
-            .attestations()
-            .try_for_each(|attestation| {
-                let indexed_attestation = ctxt.get_indexed_attestation(self.state, attestation)?;
+        for attestation in block.message().body().attestations() {
+            let indexed_attestation = ctxt.get_indexed_attestation(self.state, attestation)?;
 
-                self.sets.push(indexed_attestation_signature_set(
-                    self.state,
-                    self.get_pubkey.clone(),
-                    attestation.signature(),
-                    indexed_attestation,
-                    self.spec,
-                )?);
-                Ok(())
-            })
+            self.sets.push(indexed_attestation_signature_set(
+                self.state,
+                self.get_pubkey.clone(),
+                attestation.signature(),
+                indexed_attestation,
+                self.spec,
+            )?);
+        }
+
+        Ok(())
     }
 
     /// Includes all signatures in `self.block.body.payload_attestations` for verification.
@@ -320,24 +308,20 @@ where
 
         self.sets.sets.reserve(payload_attestations.len());
 
-        payload_attestations
-            .iter()
-            .try_for_each(|payload_attestation| {
-                let indexed_payload_attestation = ctxt.get_indexed_payload_attestation(
-                    self.state,
-                    payload_attestation,
-                    self.spec,
-                )?;
+        for payload_attestation in payload_attestations.iter() {
+            let indexed_payload_attestation =
+                ctxt.get_indexed_payload_attestation(self.state, payload_attestation, self.spec)?;
 
-                self.sets.push(indexed_payload_attestation_signature_set(
-                    self.state,
-                    self.get_pubkey.clone(),
-                    &payload_attestation.signature,
-                    indexed_payload_attestation,
-                    self.spec,
-                )?);
-                Ok(())
-            })
+            self.sets.push(indexed_payload_attestation_signature_set(
+                self.state,
+                self.get_pubkey.clone(),
+                &payload_attestation.signature,
+                indexed_payload_attestation,
+                self.spec,
+            )?);
+        }
+
+        Ok(())
     }
 
     /// Includes all signatures in `self.block.body.voluntary_exits` for verification.
@@ -349,19 +333,13 @@ where
             .sets
             .reserve(block.message().body().voluntary_exits().len());
 
-        block
-            .message()
-            .body()
-            .voluntary_exits()
-            .iter()
-            .try_for_each(|exit| {
-                let exit =
-                    exit_signature_set(self.state, self.get_pubkey.clone(), exit, self.spec)?;
+        for exit in block.message().body().voluntary_exits().iter() {
+            let exit = exit_signature_set(self.state, self.get_pubkey.clone(), exit, self.spec)?;
 
-                self.sets.push(exit);
+            self.sets.push(exit);
+        }
 
-                Ok(())
-            })
+        Ok(())
     }
 
     /// Include the signature of the block's sync aggregate (if it exists) for verification.

@@ -8,7 +8,8 @@ use metrics::set_gauge;
 use tracing::instrument;
 use types::{
     BeaconState, BeaconStateError, ChainSpec, Epoch, EpochTotalBalances, EthSpec,
-    ParticipationFlags, ProgressiveBalancesCache, Validator, is_progressive_balances_enabled,
+    ParticipationFlags, ProgressiveBalancesCache, Validator, consts::altair::NUM_FLAG_INDICES,
+    is_progressive_balances_enabled,
 };
 
 /// Initializes the `ProgressiveBalancesCache` if it is unbuilt.
@@ -80,9 +81,9 @@ fn update_flag_total_balances(
     participation_flags: ParticipationFlags,
     validator: &Validator,
 ) -> Result<(), BeaconStateError> {
-    for (flag, balance) in total_balances.total_flag_balances.iter_mut().enumerate() {
+    for flag in 0..NUM_FLAG_INDICES {
         if participation_flags.has_flag(flag)? {
-            balance.safe_add_assign(validator.effective_balance)?;
+            total_balances.on_new_attestation(false, flag, validator.effective_balance)?;
         }
     }
     Ok(())

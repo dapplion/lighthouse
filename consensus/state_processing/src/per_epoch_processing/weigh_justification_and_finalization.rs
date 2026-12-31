@@ -38,7 +38,7 @@ pub fn weigh_justification_and_finalization<E: EthSpec>(
     }
 
     let bits = state.justification_bits().clone();
-    let all_bits_set = |range: Range<usize>| -> Result<bool, Error> {
+    let all_bits_set = move |range: Range<usize>| -> Result<bool, Error> {
         for i in range {
             if !bits.get(i).map_err(Error::InvalidJustificationBit)? {
                 return Ok(false);

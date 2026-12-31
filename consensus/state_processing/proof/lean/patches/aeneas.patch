@@ -1,0 +1,3250 @@
+diff --git a/src/Config.ml b/src/Config.ml
+index 87e3469c..867b48c5 100644
+--- a/src/Config.ml
++++ b/src/Config.ml
+@@ -625,3 +625,7 @@ let max_recdepth = ref 2048
+ (** If [false], evaluate [drop(p)] as [p := bottom]. Otherwise, evaluate it as a
+     no-op (which means that we do not borrow-check the drops). *)
+ let drop_as_no_op = ref true
++
++(** If [true], replace the shared borrows with the values they point to before
++    the symbolic execution. See {!PrePasses.erase_shared_borrows}. *)
++let erase_shared_borrows = ref false
+diff --git a/src/Main.ml b/src/Main.ml
+index 3ec9bc92..52d027a7 100644
+--- a/src/Main.ml
++++ b/src/Main.ml
+@@ -199,6 +199,11 @@ let () =
+         Arg.Clear recover_joins,
+         " Report an error whenever joining contexts fails rather than \
+          duplicating the code after the branching statement" );
++      ( "-erase-shared-borrows",
++        Arg.Set erase_shared_borrows,
++        " Replace the shared borrows with the values they point to before \
++         evaluating the functions. This relies on the borrow checker of rustc, \
++         and assumes that there is no interior mutability" );
+       ( "-color",
+         Arg.Set log_with_colors,
+         " Use colors when printing log messages" );
+diff --git a/src/Parallel.ml b/src/Parallel.ml
+index 183e7fd9..4f3f76fe 100644
+--- a/src/Parallel.ml
++++ b/src/Parallel.ml
+@@ -124,3 +124,4 @@ let parallel_filter_map_pool f ls =
+ 
+ let parallel_map = parallel_map_pool
+ let parallel_filter_map = parallel_filter_map_pool
++
+diff --git a/src/PrePasses.ml b/src/PrePasses.ml
+index 4bbc0b33..48385ad5 100644
+--- a/src/PrePasses.ml
++++ b/src/PrePasses.ml
+@@ -420,6 +420,805 @@ let update_array_default (crate : crate) : crate =
+     in
+     visitor#visit_crate None crate
+ 
++(** Remove the code that only decides what to drop.
++
++    When a value was maybe moved, or partially moved, rustc generates drop flags
++    and tests before the drops:
++    {[
++      match x { // x: Option<T>, we maybe moved [(x as Some).0]
++        Some => { if drop_flag { drop (x as Some).0 }; return },
++        None => { return },
++      }
++    ]}
++    Here we read the discriminant of a value which is partially moved, which the
++    symbolic execution forbids. As we consider that the drops have no effect
++    beyond ending borrows, we replace all this with [return]. *)
++let remove_drop_tests (_crate : crate) (f : fun_decl) : fun_decl =
++  let update_body (body : expr_body) : expr_body =
++    let drop_flags =
++      LocalId.Set.of_list
++        (List.filter_map
++           (fun (l : local) ->
++             if l.drop_flag_for <> None then Some l.index else None)
++           body.locals.locals)
++    in
++    let is_flag_update (st : statement) : bool =
++      match st.kind with
++      | Assign ({ kind = PlaceLocal id; _ }, Use (Constant _, _)) ->
++          LocalId.Set.mem id drop_flags
++      | _ -> false
++    in
++    (* If the statements only clean up: how they end ([None]: we reach the end
++       of the list) *)
++    let rec clean_up (stl : statement list) : statement_kind option option =
++      match stl with
++      | [] -> Some None
++      | st :: stl -> (
++          match st.kind with
++          | Return | Break _ | Continue _ -> Some (Some st.kind)
++          | Nop
++          | StorageLive _
++          | StorageDead _
++          | Drop (_, _, _, _)
++          | DropEmptyBox (_, _) -> clean_up stl
++          | Assign (_, _) when is_flag_update st -> clean_up stl
++          | Switch (_, bl) -> (
++              match
++                List.sort_uniq compare
++                  (List.map
++                     (fun (b : block) -> clean_up (b.statements @ stl))
++                     bl)
++              with
++              | [ kind ] -> kind
++              | _ -> None)
++          | _ -> None)
++    in
++    let rec update (stl : statement list) : statement list =
++      match stl with
++      | [] -> []
++      | st :: stl' -> (
++          match clean_up stl with
++          | Some (Some kind) -> [ { st with kind } ]
++          | _ -> (
++              let update_block (b : block) : block =
++                { b with statements = update b.statements }
++              in
++              match st.kind with
++              | Assign (_, _) when is_flag_update st -> update stl'
++              | Switch (_, _) when clean_up [ st ] = Some None -> update stl'
++              | Switch (data, bl) ->
++                  { st with kind = Switch (data, List.map update_block bl) }
++                  :: update stl'
++              | Loop b -> { st with kind = Loop (update_block b) } :: update stl'
++              | _ -> st :: update stl'))
++    in
++    {
++      body with
++      body = { body.body with statements = update body.body.statements };
++    }
++  in
++  match f.body with
++  | StructuredBody body -> { f with body = StructuredBody (update_body body) }
++  | _ -> f
++
++(** Inline the calls to [Result::branch] on values which contain borrows:
++    {[
++      c = Result::branch(move r);
++      match c {
++        Continue => A,
++        Break => B,
++      }
++
++        ~>
++
++      match r {
++        Ok => { v = move (r as Ok).0; c = Continue(move v); A },
++        Err => { e = move (r as Err).0; c = Break(Err(move e)); B },
++      }
++    ]}
++
++    This is what [Result::branch] does, by definition. If we leave the call as it
++    is, the borrows of [r] are transferred to the region abstractions introduced
++    by the call, one per region: when we end them, the abstraction which owns the
++    loans receives several given back values for the same symbolic value, which we
++    don't support. This happens with functions which return several mutable
++    borrows with the same lifetime: [let (x, y) = s.get_two_fields_mut()?]. *)
++let inline_result_branch (crate : crate) (f : fun_decl) : fun_decl =
++  let span = f.item_meta.span in
++  let is_branch (id : FunDeclId.id) : bool =
++    match FunDeclId.Map.find_opt id crate.fun_decls with
++    | None -> false
++    | Some d -> (
++        match d.item_meta.name with
++        | PeIdent ("core", _) :: PeIdent ("result", _) :: name ->
++            List.exists
++              (fun (e : path_elem) ->
++                match e with
++                | PeIdent ("branch", _) -> true
++                | _ -> false)
++              name
++        | _ -> false)
++  in
++  let has_borrows (ty : ty) : bool =
++    let visitor =
++      object
++        inherit [_] iter_ty
++        method! visit_region _ _ = raise Found
++      end
++    in
++    try
++      visitor#visit_ty () ty;
++      false
++    with Found -> true
++  in
++  let find_variant (id : TypeDeclId.id) (name : string) : (VariantId.id * ty) option
++      =
++    match TypeDeclId.Map.find_opt id crate.type_decls with
++    | Some { kind = Enum variants; _ } ->
++        Option.map
++          (fun i ->
++            let v = List.nth variants i in
++            (VariantId.of_int i, (List.hd v.fields).field_ty))
++          (List.find_index
++             (fun (v : variant) ->
++               v.variant_name = name && List.length v.fields = 1)
++             variants)
++    | _ -> None
++  in
++  match f.body with
++  | StructuredBody body ->
++      let gen =
++        let _, gen = LocalId.fresh_stateful_generator () in
++        gen
++      in
++      List.iter (fun (_ : local) -> ignore (gen ())) body.locals.locals;
++      let new_locals = ref [] in
++      let fresh (ty : ty) : place =
++        let index = gen () in
++        new_locals :=
++          {
++            index;
++            local_ty = ty;
++            name = None;
++            span;
++            is_mutable = false;
++            borrowck_constraints = [];
++            drop_flag_for = None;
++          }
++          :: !new_locals;
++        { kind = PlaceLocal index; ty }
++      in
++      (* Split the statements which don't do anything *)
++      let rec split_dead (stl : statement list) : statement list * statement list
++          =
++        match stl with
++        | ({ kind = StorageDead _ | StorageLive _ | Nop; _ } as st) :: stl ->
++            let dead, stl = split_dead stl in
++            (st :: dead, stl)
++        | _ -> ([], stl)
++      in
++      let update (st : statement) (call : call) (dest : place) (stl : statement list) :
++          statement list option =
++        match (call.func, call.args, dest) with
++        | ( FnOpRegular { kind = Fun id; _ },
++            [ Move arg ],
++            ({ kind = PlaceLocal dest_id; ty = TAdt cf_ref } as dest) )
++          when is_branch id && has_borrows arg.ty -> begin
++            let dead, stl = split_dead stl in
++            match (arg.ty, cf_ref.generics.types, stl) with
++            | ( TAdt res_ref,
++                [ (TAdt residual_ref as residual_ty); continue_ty ],
++                ({
++                   kind =
++                     Switch
++                       ( ({
++                            scrutinee =
++                              SwitchDiscriminant { kind = PlaceLocal id; _ };
++                            _;
++                          } as data),
++                         blocks );
++                   _;
++                 } as switch)
++                :: stl )
++              when id = dest_id -> begin
++                match
++                  ( find_variant res_ref.id "Ok",
++                    find_variant res_ref.id "Err",
++                    find_variant residual_ref.id "Err",
++                    find_variant cf_ref.id "Continue",
++                    find_variant cf_ref.id "Break",
++                    res_ref.generics.types )
++                with
++                | ( Some (ok, _),
++                    Some (err, _),
++                    Some (residual_err, _),
++                    Some (continue, _),
++                    Some (break, _),
++                    [ ok_ty; err_ty ] )
++                  when ok_ty = continue_ty ->
++                    let mk (kind : statement_kind) : statement =
++                      { st with kind; comments_before = [] }
++                    in
++                    let aggregate dest ref variant v =
++                      mk
++                        (Assign
++                           ( dest,
++                             Aggregate
++                               (AggregatedAdt (ref, Some variant, None), [ Move v ])
++                           ))
++                    in
++                    let read variant ty : place * statement =
++                      let v = fresh ty in
++                      let field : place =
++                        {
++                          kind =
++                            PlaceProjection
++                              (arg, Field (Some variant, FieldId.zero));
++                          ty;
++                        }
++                      in
++                      (v, mk (Assign (v, Use (Move field, NoRetag))))
++                    in
++                    let get_block (variant : VariantId.id) : block =
++                      let branch =
++                        List.find_opt
++                          (fun ((c : constant_expr), _) ->
++                            match c.kind with
++                            | CDiscriminant (_, id) -> id = variant
++                            | _ -> false)
++                          data.branches
++                      in
++                      let id =
++                        match (branch, data.fallback) with
++                        | Some (_, id), _ | None, Some id -> id
++                        | None, None -> [%craise] span "Unreachable"
++                      in
++                      BranchId.nth blocks id
++                    in
++                    let ok_block =
++                      let b = get_block continue in
++                      let v, read = read ok ok_ty in
++                      let cf = aggregate dest cf_ref continue v in
++                      { b with statements = (read :: cf :: dead) @ b.statements }
++                    in
++                    let err_block =
++                      let b = get_block break in
++                      let v, read = read err err_ty in
++                      let r = fresh residual_ty in
++                      let residual = aggregate r residual_ref residual_err v in
++                      let cf = aggregate dest cf_ref break r in
++                      {
++                        b with
++                        statements =
++                          (read :: residual :: cf :: dead) @ b.statements;
++                      }
++                    in
++                    let case id branch : constant_expr * branch_id =
++                      ( {
++                          kind = CDiscriminant (res_ref, id);
++                          ty = TScalar (TInteger (Signed Isize));
++                        },
++                        BranchId.of_int branch )
++                    in
++                    let data =
++                      {
++                        scrutinee = SwitchDiscriminant arg;
++                        branches = [ case ok 0; case err 1 ];
++                        fallback = None;
++                      }
++                    in
++                    Some
++                      ({
++                         switch with
++                         kind = Switch (data, [ ok_block; err_block ]);
++                       }
++                      :: stl)
++                | _ -> None
++              end
++            | _ -> None
++          end
++        | _ -> None
++      in
++      let visitor =
++        object (self)
++          inherit [_] map_statement
++
++          method! visit_block env b =
++            let rec visit stl =
++              match stl with
++              | [] -> []
++              | ({ kind = Call (call, dest, _); _ } as st) :: stl' -> (
++                  match update st call dest stl' with
++                  | Some stl -> visit stl
++                  | None -> self#visit_statement env st :: visit stl')
++              | st :: stl -> self#visit_statement env st :: visit stl
++            in
++            { b with statements = visit b.statements }
++        end
++      in
++      let block = visitor#visit_block () body.body in
++      {
++        f with
++        body =
++          StructuredBody
++            {
++              body with
++              body = block;
++              locals =
++                {
++                  body.locals with
++                  locals = body.locals.locals @ List.rev !new_locals;
++                };
++            };
++      }
++  | _ -> f
++
++(** Give the branches of a switch, and the exits of a loop, a single point where
++    they meet again, even if some of them return early.
++
++    The symbolic execution only joins the contexts after a switch if no branch
++    returns: otherwise it evaluates what follows once per branch. This is what
++    we want for a single [?] (only one of the two branches goes on), but the code
++    is exponential in the number of statements of the form [if b { f()?; }].
++    Similarly, [update_loops] moves what follows a loop inside of the loop when
++    the loop may return early, which it can only do in simple cases.
++
++    We introduce a local variable [ret] of type [Option<T>], where [T] is the
++    output type:
++    {[
++      if b {                          if b {
++        st0;                            st0;
++        if e { _0 = x; return; }        if e { _0 = x; ret = Some(move _0); }
++        st1;                            else { st1; ret = None; }
++      }                         ~~>   } else { ret = None; }
++      st2;                            match ret {
++                                        Some(v) => { _0 = v; return; }
++                                        None => { st2; }
++                                      }
++    ]}
++    and for the loops:
++    {[
++      loop {                          loop {
++        ...                             ...
++        _0 = x; return;                 _0 = x; ret = Some(move _0); break;
++        ...                     ~~>     ...
++        break;                          ret = None; break;
++      }                               }
++      st;                             match ret { ... }
++    ]}
++
++    A return first drops the local variables, which has no effect that we model.
++    We remove those drops, because some of the variables are still needed in the
++    case where we don't return.
++
++    We only update the functions which need it. *)
++let merge_early_returns (crate : crate) (f : fun_decl) : fun_decl =
++  let span = f.item_meta.span in
++  let option_id =
++    let mctx = Charon.NameMatcher.ctx_from_crate crate in
++    let pat = Charon.NameMatcher.parse_pattern "core::option::Option" in
++    let config : Charon.NameMatcher.match_config =
++      { map_vars_to_vars = false; match_with_trait_decl_refs = false }
++    in
++    TypeDeclId.Map.fold
++      (fun id (d : type_decl) acc ->
++        if
++          acc = None
++          && List.length d.generics.types = 1
++          && d.generics.regions = []
++          && d.generics.trait_clauses = []
++          && Charon.NameMatcher.match_name mctx config pat d.item_meta.name
++        then
++          match d.kind with
++          | Enum variants ->
++              let find name =
++                List.find_index
++                  (fun (v : variant) -> v.variant_name = name)
++                  variants
++              in
++              begin
++                match (find "None", find "Some") with
++                | Some none, Some some ->
++                    Some (id, VariantId.of_int none, VariantId.of_int some)
++                | _ -> None
++              end
++          | _ -> None
++        else acc)
++      crate.type_decls None
++  in
++  let has_borrows (ty : ty) : bool =
++    let visitor =
++      object
++        inherit [_] iter_ty
++        method! visit_region _ _ = raise Found
++      end
++    in
++    try
++      visitor#visit_ty () ty;
++      false
++    with Found -> true
++  in
++
++  (* What a list of statements may do, ignoring the nested loops for the breaks
++     and the continues *)
++  let rec has_return (stl : statement list) : bool =
++    List.exists
++      (fun (st : statement) ->
++        match st.kind with
++        | Return -> true
++        | Loop b -> has_return b.statements
++        | Switch (_, bl) ->
++            List.exists (fun (b : block) -> has_return b.statements) bl
++        | _ -> false)
++      stl
++  in
++  let rec has_break ~(continue : bool) (stl : statement list) : bool =
++    List.exists
++      (fun (st : statement) ->
++        match st.kind with
++        | Break _ -> true
++        | Continue _ -> continue
++        | Switch (_, bl) ->
++            List.exists
++              (fun (b : block) -> has_break ~continue b.statements)
++              bl
++        | _ -> false)
++      stl
++  in
++  let has_exit stl = has_return stl || has_break ~continue:true stl in
++  (* Do we reach the end of the list? *)
++  let rec falls (stl : statement list) : bool =
++    match stl with
++    | [] -> true
++    | st :: stl -> (
++        match st.kind with
++        | Return
++        | Break _
++        | Continue _
++        | Panic _
++        | UnwindTerminate _
++        | UnwindResume
++        | UndefinedBehavior -> false
++        | Switch (_, bl) ->
++            List.exists (fun (b : block) -> falls b.statements) bl && falls stl
++        | Loop b -> has_break ~continue:false b.statements && falls stl
++        | _ -> falls stl)
++  in
++  let num_falls (bl : block list) : int =
++    List.length (List.filter (fun (b : block) -> falls b.statements) bl)
++  in
++
++  (* The number of statements, and the number of statements that we evaluate *)
++  let rec size (stl : statement list) : float =
++    List.fold_left
++      (fun n (st : statement) ->
++        n +. 1.
++        +.
++        match st.kind with
++        | Loop b -> size b.statements
++        | Switch (_, bl) ->
++            List.fold_left
++              (fun n (b : block) -> n +. size b.statements)
++              0. bl
++        | _ -> 0.)
++      0. stl
++  in
++  let rec cost (stl : statement list) (after : float) : float =
++    match stl with
++    | [] -> after
++    | st :: stl -> (
++        match st.kind with
++        | Return
++        | Break _
++        | Continue _
++        | Panic _
++        | UnwindTerminate _
++        | UnwindResume
++        | UndefinedBehavior -> 1.
++        | Loop b -> 1. +. cost b.statements 0. +. cost stl after
++        | Switch (_, bl) ->
++            let after = cost stl after in
++            let sum after =
++              List.fold_left
++                (fun n (b : block) -> n +. cost b.statements after)
++                0. bl
++            in
++            if List.exists (fun (b : block) -> has_exit b.statements) bl then
++              1. +. sum after
++            else 1. +. sum 0. +. after
++        | _ -> 1. +. cost stl after)
++  in
++  (* Is there a loop that [update_loops] can't handle? *)
++  let rec has_hard_loop (depth : int) (stl : statement list) : bool =
++    match stl with
++    | [] -> false
++    | st :: stl ->
++        (match st.kind with
++        | Loop b ->
++            has_hard_loop (depth + 1) b.statements
++            || has_return b.statements
++               && (depth > 0
++                  || has_break ~continue:false b.statements
++                     && (List.exists
++                           (fun (st : statement) ->
++                             match st.kind with
++                             | Loop _ -> true
++                             | Switch (_, bl) ->
++                                 List.exists
++                                   (fun (b : block) -> has_return b.statements)
++                                   bl
++                             | _ -> false)
++                           stl
++                        || not
++                             (List.exists
++                                (fun (st : statement) ->
++                                  match st.kind with
++                                  | Return
++                                  | Panic _
++                                  | UnwindTerminate _
++                                  | UndefinedBehavior -> true
++                                  | _ -> false)
++                                stl)))
++        | Switch (_, bl) ->
++            List.exists
++              (fun (b : block) -> has_hard_loop depth b.statements)
++              bl
++        | _ -> false)
++        || has_hard_loop depth stl
++  in
++
++  match (f.body, option_id) with
++  | StructuredBody body, Some (option_id, none_id, some_id)
++    when has_return body.body.statements
++         && (not (has_borrows (List.hd body.locals.locals).local_ty))
++         && (has_hard_loop 0 body.body.statements
++            || cost body.body.statements 0. > 4. *. size body.body.statements)
++    ->
++      let new_locals = ref [] in
++      let _, gen =
++        LocalId.mk_stateful_generator_starting_at_id
++          (LocalId.of_int (List.length body.locals.locals))
++      in
++      let out_local = List.hd body.locals.locals in
++      let out : place =
++        { kind = PlaceLocal out_local.index; ty = out_local.local_ty }
++      in
++      let ret_ref : type_decl_ref =
++        {
++          id = option_id;
++          generics = { empty_generic_args with types = [ out.ty ] };
++          builtin = None;
++        }
++      in
++      let ret_ty = TAdt ret_ref in
++      let fresh_ret () : place =
++        let index = gen () in
++        new_locals :=
++          {
++            index;
++            local_ty = ret_ty;
++            name = Some "ret";
++            span;
++            is_mutable = true;
++            borrowck_constraints = [];
++            drop_flag_for = None;
++          }
++          :: !new_locals;
++        { kind = PlaceLocal index; ty = ret_ty }
++      in
++      let mk (kind : statement_kind) : statement =
++        { span; statement_id = StatementId.zero; kind; comments_before = [] }
++      in
++      let mk_block (statements : statement list) : block =
++        { span; block_id = BlockId.zero; statements }
++      in
++      let set_none (ret : place) : statement =
++        mk
++          (Assign
++             (ret, Aggregate (AggregatedAdt (ret_ref, Some none_id, None), [])))
++      in
++      let set_some (ret : place) (v : place) : statement =
++        mk
++          (Assign
++             ( ret,
++               Aggregate
++                 (AggregatedAdt (ret_ref, Some some_id, None), [ Move v ]) ))
++      in
++      let match_ret (ret : place) ~(some : place -> statement list)
++          ~(none : statement list) : statement =
++        let value : place =
++          {
++            kind = PlaceProjection (ret, Field (Some some_id, FieldId.zero));
++            ty = out.ty;
++          }
++        in
++        let case id branch : constant_expr * branch_id =
++          ( { kind = CDiscriminant (ret_ref, id); ty = TScalar (TInteger (Signed Isize)) },
++            BranchId.of_int branch )
++        in
++        mk
++          (Switch
++             ( {
++                 scrutinee = SwitchDiscriminant ret;
++                 branches = [ case none_id 0; case some_id 1 ];
++                 fallback = None;
++               },
++               [ mk_block none; mk_block (some value) ] ))
++      in
++      let return_value (v : place) : statement list =
++        [ mk (Assign (out, Use (Move v, NoRetag))); mk Return ]
++      in
++
++      let drop_flags =
++        LocalId.Set.of_list
++          (List.filter_map
++             (fun (l : local) ->
++               if l.drop_flag_for <> None then Some l.index else None)
++             body.locals.locals)
++      in
++      (* Do we only clean up, then return? *)
++      let rec only_returns (stl : statement list) : bool =
++        match stl with
++        | [] -> false
++        | st :: stl -> (
++            match st.kind with
++            | Return -> true
++            | Nop
++            | StorageLive _
++            | StorageDead _
++            | Drop (_, _, _, _)
++            | DropEmptyBox (_, _) -> only_returns stl
++            | Assign ({ kind = PlaceLocal id; _ }, Use (Constant _, _))
++              when LocalId.Set.mem id drop_flags -> only_returns stl
++            | Switch (_, bl) ->
++                List.for_all
++                  (fun (b : block) -> only_returns (b.statements @ stl))
++                  bl
++            | _ -> false)
++      in
++
++      (* Update the returns and the breaks of a loop. The nested loops don't
++         contain returns anymore. *)
++      let rec exit_loop (ret : place) (stl : statement list) : statement list =
++        List.concat_map
++          (fun (st : statement) ->
++            match st.kind with
++            | Return -> [ set_some ret out; { st with kind = Break 0 } ]
++            | Break i ->
++                [%cassert] span (i = 0)
++                  "Breaks to outer loops are not supported yet";
++                [ set_none ret; st ]
++            | Switch (data, bl) ->
++                let bl =
++                  List.map
++                    (fun (b : block) ->
++                      { b with statements = exit_loop ret b.statements })
++                    bl
++                in
++                [ { st with kind = Switch (data, bl) } ]
++            | _ -> [ st ])
++          stl
++      in
++      let rec replace_returns (stl : statement list) : statement list =
++        List.map
++          (fun (st : statement) ->
++            match st.kind with
++            | Return -> { st with kind = Break 0 }
++            | Switch (data, bl) ->
++                let bl =
++                  List.map
++                    (fun (b : block) ->
++                      { b with statements = replace_returns b.statements })
++                    bl
++                in
++                { st with kind = Switch (data, bl) }
++            | _ -> st)
++          stl
++      in
++
++      (* [None]: we may return.
++         [Some ret]: we have to write in [ret] whether we return, then to reach
++         the end of the list. *)
++      let rec update (ret : place option) (stl : statement list) :
++          statement list =
++        let return v =
++          match ret with
++          | None -> return_value v
++          | Some ret -> [ set_some ret v ]
++        in
++        let update_blocks ret bl =
++          List.map
++            (fun (b : block) -> { b with statements = update ret b.statements })
++            bl
++        in
++        match stl with
++        | [] -> begin
++            match ret with
++            | None -> []
++            | Some ret -> [ set_none ret ]
++          end
++        | _ when only_returns stl -> begin
++            match ret with
++            | None -> [ mk Return ]
++            | Some ret -> [ set_some ret out ]
++          end
++        | st :: stl -> (
++            match st.kind with
++            | Break _
++            | Continue _
++            | Panic _
++            | UnwindTerminate _
++            | UnwindResume
++            | UndefinedBehavior -> [ st ]
++            | Loop b ->
++                let b = { b with statements = update None b.statements } in
++                if not (has_return b.statements) then
++                  { st with kind = Loop b } :: update ret stl
++                else if not (has_break ~continue:false b.statements) then
++                  let b = { b with statements = replace_returns b.statements } in
++                  { st with kind = Loop b } :: update ret [ mk Return ]
++                else
++                  let ret' = fresh_ret () in
++                  let b = { b with statements = exit_loop ret' b.statements } in
++                  [
++                    { st with kind = Loop b };
++                    match_ret ret' ~some:return ~none:(update ret stl);
++                  ]
++            | Switch (data, bl)
++              when List.exists
++                     (fun (b : block) -> has_return b.statements)
++                     bl ->
++                let has_break =
++                  List.exists
++                    (fun (b : block) -> has_break ~continue:true b.statements)
++                    bl
++                in
++                if num_falls bl <= 1 || stl = [] || has_break then
++                  let bl =
++                    if ret = None && has_break then update_blocks None bl
++                    else
++                      List.map
++                        (fun (b : block) ->
++                          let after = if falls b.statements then stl else [] in
++                          { b with statements = update ret (b.statements @ after) })
++                        bl
++                  in
++                  let after = if ret = None && has_break then update ret stl else [] in
++                  { st with kind = Switch (data, bl) } :: after
++                else
++                  let ret' = fresh_ret () in
++                  [
++                    { st with kind = Switch (data, update_blocks (Some ret') bl) };
++                    match_ret ret' ~some:return ~none:(update ret stl);
++                  ]
++            | Switch (data, bl) when ret = None ->
++                { st with kind = Switch (data, update_blocks None bl) }
++                :: update ret stl
++            | _ -> st :: update ret stl)
++      in
++      let statements = update None body.body.statements in
++      let f =
++        {
++          f with
++          body =
++            StructuredBody
++              {
++                body with
++                body = { body.body with statements };
++                locals =
++                  {
++                    body.locals with
++                    locals = body.locals.locals @ List.rev !new_locals;
++                  };
++              };
++        }
++      in
++      [%ldebug
++        let env = Print.crate_to_fmt_env crate in
++        "After [merge_early_returns]:\n" ^ Print.fun_decl_to_string env "" " " f];
++      f
++  | _ -> f
++
+ exception FoundStatement of statement
+ 
+ (** Check that loops:
+@@ -785,6 +1584,791 @@ let remove_useless_joins (crate : crate) (f : fun_decl) : fun_decl =
+     ^ Print.fun_decl_to_string env "" " " f];
+   f
+ 
++(** Mark the locals as dead as soon as possible before joining contexts.
++
++    When we join two contexts (after a branching, or at the entry or the exit of
++    a loop) we also join the values that we will not use anymore. If those
++    contain borrows this makes the join more complex, and can make it fail. Rustc
++    gives us [StorageDead] statements, but they often come after the join. We
++    compute which locals are live, and insert [StorageDead] statements at the
++    end of the branches and before the breaks and the continues.
++
++    Dropping a value which is not used anymore is sound. Dropping a value which
++    is still borrowed would end the borrow, and make the symbolic execution fail
++    if the borrow is used later. So we only do so if no live local may hold a
++    borrow of this local, or if the first thing we do after the join is to mark
++    it as dead.
++
++    We also use the liveness to complete [merge_early_returns]: a local which is
++    live if we don't return may be uninitialized if we return, in which case the
++    join would lose its value. We then store it in [ret]:
++    {[
++      if b {                          if b {
++        if e { ret = Some(v); }         if e { ret = Break(v); }
++        else { x = ..; ret = None; }    else { x = ..; ret = Continue(move x); }
++      } else {                        } else {
++        x = ..; ret = None;             x = ..; ret = Continue(move x);
++      }                         ~~>   }
++      match ret {                     match ret {
++        Some(v) => { return v; }        Break(v) => { return v; }
++        None => { use(x); }             Continue(y) => { x = move y; use(x); }
++      }                               }
++    ]} *)
++let kill_dead_locals (crate : crate) (f : fun_decl) : fun_decl =
++  let update_body (body : expr_body) : expr_body =
++    let rec place_base (p : place) : LocalId.id option * bool =
++      match p.kind with
++      | PlaceLocal id -> (Some id, false)
++      | PlaceProjection (p, elem) ->
++          let id, deref = place_base p in
++          (id, deref || elem = Deref)
++      | PlaceGlobal _ -> (None, false)
++    in
++    let fixed =
++      LocalId.Set.of_list
++        (List.map
++           (fun (l : local) -> l.index)
++           (Collections.List.prefix (body.locals.arg_count + 1)
++              body.locals.locals))
++    in
++    (* For every local, the locals which may hold a borrow of this local. We
++       compute an over-approximation which doesn't depend on the program point. *)
++    let borrowed_by : LocalId.id -> LocalId.Set.t =
++      let has_borrows (ty : ty) : bool =
++        let visitor =
++          object
++            inherit [_] iter_ty
++            method! visit_region _ _ = raise Found
++            method! visit_TDynTrait _ _ = raise Found
++          end
++        in
++        try
++          visitor#visit_ty () ty;
++          false
++        with Found -> true
++      in
++      let local_ty (id : LocalId.id) : ty =
++        (List.nth body.locals.locals (LocalId.to_int id)).local_ty
++      in
++      let can_hold = Array.make (List.length body.locals.locals) false in
++      List.iteri
++        (fun i (l : local) -> can_hold.(i) <- has_borrows l.local_ty)
++        body.locals.locals;
++      (* What the locals may borrow *)
++      let borrows =
++        Array.make (List.length body.locals.locals) LocalId.Set.empty
++      in
++      let changed = ref true in
++      let get id = borrows.(LocalId.to_int id) in
++      let add id set =
++        if
++          can_hold.(LocalId.to_int id)
++          && not (LocalId.Set.subset set (get id))
++        then (
++          borrows.(LocalId.to_int id) <- LocalId.Set.union set (get id);
++          changed := true)
++      in
++      (* Write a value in a place *)
++      let write (p : place) (set : LocalId.Set.t) =
++        match place_base p with
++        | Some id, deref ->
++            add id set;
++            if deref then LocalId.Set.iter (fun id -> add id set) (get id)
++        | None, _ -> ()
++      in
++      let operand (op : operand) : LocalId.Set.t =
++        match op with
++        | Copy (p, _) | Read p | Move p -> (
++            match place_base p with
++            | Some id, _ -> get id
++            | None, _ -> LocalId.Set.empty)
++        | Constant _ -> LocalId.Set.empty
++      in
++      let visitor =
++        object
++          inherit [_] iter_statement as super
++
++          method! visit_statement env st =
++            (match st.kind with
++            | Assign (dest, (RvRef (p, _, _) | RawPtr (p, _, _))) ->
++                let set =
++                  match place_base p with
++                  | Some id, false -> LocalId.Set.add id (get id)
++                  | Some id, true -> get id
++                  | None, _ -> LocalId.Set.empty
++                in
++                write dest set
++            | Assign (dest, rv) ->
++                let set = ref LocalId.Set.empty in
++                let visitor =
++                  object
++                    inherit [_] iter_statement
++
++                    method! visit_operand _ op =
++                      set := LocalId.Set.union (operand op) !set
++                  end
++                in
++                visitor#visit_rvalue () rv;
++                write dest !set
++            | Call (call, dest, _) ->
++                let set =
++                  List.fold_left
++                    (fun set op -> LocalId.Set.union (operand op) set)
++                    LocalId.Set.empty call.args
++                in
++                write dest set;
++                (* The function may store a borrow in its arguments *)
++                List.iter
++                  (fun (op : operand) ->
++                    match op with
++                    | Copy (p, _) | Read p | Move p -> (
++                        match place_base p with
++                        | Some id, _ -> (
++                            match local_ty id with
++                            | TRef (_, ty, RMut) when has_borrows ty ->
++                                add id set;
++                                LocalId.Set.iter
++                                  (fun id -> add id set)
++                                  (get id)
++                            | _ -> ())
++                        | None, _ -> ())
++                    | Constant _ -> ())
++                  call.args
++            | _ -> ());
++            super#visit_statement env st
++        end
++      in
++      while !changed do
++        changed := false;
++        visitor#visit_block () body.body
++      done;
++      let borrowed_by =
++        Array.make (List.length body.locals.locals) LocalId.Set.empty
++      in
++      Array.iteri
++        (fun i set ->
++          LocalId.Set.iter
++            (fun id ->
++              let j = LocalId.to_int id in
++              borrowed_by.(j) <-
++                LocalId.Set.add (LocalId.of_int i) borrowed_by.(j))
++            set)
++        borrows;
++      fun id ->
++        let i = LocalId.to_int id in
++        (* We may have introduced new locals: see [store_in_ret] *)
++        if i < Array.length borrowed_by then borrowed_by.(i)
++        else LocalId.Set.empty
++    in
++    let uses =
++      let set = ref LocalId.Set.empty in
++      let visitor =
++        object
++          inherit [_] iter_statement
++          method! visit_local_id _ id = set := LocalId.Set.add id !set
++        end
++      in
++      fun (visit : _ -> unit) ->
++        set := LocalId.Set.empty;
++        visit visitor;
++        !set
++    in
++    let assign (dest : place) (live : LocalId.Set.t) (used : LocalId.Set.t) =
++      match dest.kind with
++      | PlaceLocal id -> LocalId.Set.union (LocalId.Set.remove id live) used
++      | _ ->
++          LocalId.Set.union live
++            (LocalId.Set.union used (uses (fun v -> v#visit_place () dest)))
++    in
++
++    (* The locals that we mark as dead first thing in this list *)
++    let rec first_dead (stl : statement list) : LocalId.Set.t =
++      match stl with
++      | { kind = StorageDead id; _ } :: stl ->
++          LocalId.Set.add id (first_dead stl)
++      | { kind = Nop | StorageLive _ | Drop (_, _, _, _); _ } :: stl ->
++          first_dead stl
++      | _ -> LocalId.Set.empty
++    in
++
++    (* The locals that a statement assigns *)
++    let defs =
++      let set = ref LocalId.Set.empty in
++      let visitor =
++        object
++          inherit [_] iter_statement as super
++
++          method! visit_statement env st =
++            (match st.kind with
++            | Assign (dest, _) | Call (_, dest, _) -> (
++                match place_base dest with
++                | Some id, _ -> set := LocalId.Set.add id !set
++                | None, _ -> ())
++            | _ -> ());
++            super#visit_statement env st
++        end
++      in
++      fun (stl : statement list) ->
++        set := LocalId.Set.empty;
++        List.iter (visitor#visit_statement ()) stl;
++        !set
++    in
++
++    (* [seen]: the locals that we assigned so far *)
++    let kill (span : Meta.span) (seen : LocalId.Set.t) (live : LocalId.Set.t)
++        (dead : LocalId.Set.t) : statement list =
++      LocalId.Set.elements seen
++      |> List.filter (fun id ->
++             (not (LocalId.Set.mem id live))
++             && (not (LocalId.Set.mem id fixed))
++             && (LocalId.Set.disjoint (borrowed_by id) live
++                || LocalId.Set.mem id dead))
++      |> List.map (fun id ->
++             {
++               span;
++               statement_id = StatementId.zero;
++               kind = StorageDead id;
++               comments_before = [];
++             })
++    in
++
++    (* [after]: what is live, and what we first mark as dead, after the list.
++       [break], [continue]: same for the innermost loop.
++
++       We return the updated list and what is live before it. *)
++    let rec update (seen : LocalId.Set.t)
++        ~(after : LocalId.Set.t * LocalId.Set.t)
++        ~(break : LocalId.Set.t * LocalId.Set.t)
++        ~(continue : LocalId.Set.t * LocalId.Set.t) (stl : statement list) :
++        statement list * LocalId.Set.t =
++      match stl with
++      | [] -> ([], fst after)
++      | st :: stl -> (
++          let update_tl () =
++            let seen = LocalId.Set.union seen (defs [ st ]) in
++            update seen ~after ~break ~continue stl
++          in
++          match st.kind with
++          | Return -> ([ st ], LocalId.Set.singleton LocalId.zero)
++          | Panic _ | UnwindTerminate _ | UnwindResume | UndefinedBehavior ->
++              ([ st ], LocalId.Set.empty)
++          | Break _ ->
++              (kill st.span seen (fst break) (snd break) @ [ st ], fst break)
++          | Continue _ ->
++              ( kill st.span seen (fst continue) (snd continue) @ [ st ],
++                fst continue )
++          | Nop | StorageLive _ ->
++              let stl, live = update_tl () in
++              (st :: stl, live)
++          (* A local can be live after we mark it as dead because of
++             [merge_early_returns]: the end of a branch which returned is
++             now joined with the other branches. *)
++          | StorageDead id ->
++              let stl, live = update_tl () in
++              ((if LocalId.Set.mem id live then stl else st :: stl), live)
++          | Drop (p, _, _, _) ->
++              let stl, live = update_tl () in
++              let is_live =
++                match place_base p with
++                | Some id, _ -> LocalId.Set.mem id live
++                | None, _ -> false
++              in
++              ((if is_live then stl else st :: stl), live)
++          | Assign (dest, rv) ->
++              let stl, live = update_tl () in
++              ( st :: stl,
++                assign dest live (uses (fun v -> v#visit_rvalue () rv)) )
++          | Call (call, dest, _) ->
++              let stl, live = update_tl () in
++              ( st :: stl,
++                assign dest live (uses (fun v -> v#visit_call () call)) )
++          | Switch (data, bl) ->
++              let dead = first_dead stl in
++              let stl, live = update_tl () in
++              let dead = if stl = [] then snd after else dead in
++              let bl, lives =
++                List.split
++                  (List.map
++                     (fun (b : block) ->
++                       let statements, live_before =
++                         update seen ~after:(live, dead) ~break ~continue
++                           b.statements
++                       in
++                       (* Check whether we reach the end of the branch *)
++                       let rec falls (stl : statement list) =
++                         match stl with
++                         | [] -> true
++                         | st :: stl -> (
++                             match st.kind with
++                             | Return
++                             | Break _
++                             | Continue _
++                             | Panic _
++                             | UnwindTerminate _
++                             | UnwindResume
++                             | UndefinedBehavior -> false
++                             | Switch (_, bl) ->
++                                 List.exists
++                                   (fun (b : block) -> falls b.statements)
++                                   bl
++                                 && falls stl
++                             | _ -> falls stl)
++                       in
++                       let seen = LocalId.Set.union seen (defs b.statements) in
++                       let statements =
++                         if falls statements then
++                           statements @ kill st.span seen live dead
++                         else statements
++                       in
++                       ({ b with statements }, live_before))
++                     bl)
++              in
++              let live =
++                List.fold_left LocalId.Set.union
++                  (uses (fun v -> v#visit_switch_data () data))
++                  lives
++              in
++              ({ st with kind = Switch (data, bl) } :: stl, live)
++          | Loop b ->
++              let dead = first_dead stl in
++              let stl, live = update_tl () in
++              let dead = if stl = [] then snd after else dead in
++              let rec fixed_point (entry : LocalId.Set.t) =
++                let statements, entry' =
++                  update seen
++                    ~after:(entry, LocalId.Set.empty)
++                    ~break:(live, dead)
++                    ~continue:(entry, LocalId.Set.empty)
++                    b.statements
++                in
++                if LocalId.Set.subset entry' entry then (statements, entry)
++                else fixed_point (LocalId.Set.union entry entry')
++              in
++              let statements, live = fixed_point LocalId.Set.empty in
++              ({ st with kind = Loop { b with statements } } :: stl, live)
++          | _ ->
++              let stl, live = update_tl () in
++              ( st :: stl,
++                LocalId.Set.union live
++                  (uses (fun v -> v#visit_statement () st)) ))
++    in
++    let none = (LocalId.Set.empty, LocalId.Set.empty) in
++
++    (* Store in [ret] the locals which are live only if we don't return *)
++    let new_locals = ref [] in
++    let new_types = ref LocalId.Map.empty in
++    let _, gen =
++      LocalId.mk_stateful_generator_starting_at_id
++        (LocalId.of_int (List.length body.locals.locals))
++    in
++    let get_local (id : LocalId.id) : local =
++      List.nth body.locals.locals (LocalId.to_int id)
++    in
++    let is_ret (id : LocalId.id) : bool =
++      let l = get_local id in
++      l.name = Some "ret" && l.span = f.item_meta.span
++      && not (LocalId.Set.mem id fixed)
++    in
++    (* The locals that we move, possibly partially *)
++    let moves (visit : _ -> unit) : LocalId.Set.t =
++      let set = ref LocalId.Set.empty in
++      let visitor =
++        object
++          inherit [_] iter_statement
++
++          method! visit_Move _ p =
++            match place_base p with
++            | Some id, _ -> set := LocalId.Set.add id !set
++            | None, _ -> ()
++        end
++      in
++      visit visitor;
++      !set
++    in
++    (* The locals which are initialized after a statement, and those which are
++       initialized whenever this statement sets [ret] to the given variant.
++
++       We ignore the fact that a local may be marked as dead: see [update]. *)
++    let initialized (ret : (LocalId.id * VariantId.id) option)
++        (init : LocalId.Set.t) (st : statement) :
++        LocalId.Set.t option * LocalId.Set.t option =
++      let inter s0 s1 =
++        match (s0, s1) with
++        | None, s | s, None -> s
++        | Some s0, Some s1 -> Some (LocalId.Set.inter s0 s1)
++      in
++      let result = ref None in
++      (* [None] if we don't reach this point *)
++      let rec walk (breaks : LocalId.Set.t option ref)
++          (init : LocalId.Set.t option) (stl : statement list) :
++          LocalId.Set.t option =
++        match (init, stl) with
++        | None, _ | _, [] -> init
++        | Some init, st :: stl -> (
++            let remove_moved visit =
++              LocalId.Set.diff init (moves visit)
++            in
++            match st.kind with
++            | Assign ({ kind = PlaceLocal id; _ }, rv) ->
++                let init = remove_moved (fun v -> v#visit_rvalue () rv) in
++                (match rv with
++                | Aggregate (AggregatedAdt (_, Some vid, None), _)
++                  when ret = Some (id, vid) ->
++                    result := inter !result (Some init)
++                | _ -> ());
++                walk breaks (Some (LocalId.Set.add id init)) stl
++            | Call (call, dest, _) ->
++                let init = remove_moved (fun v -> v#visit_call () call) in
++                let init =
++                  match dest.kind with
++                  | PlaceLocal id -> LocalId.Set.add id init
++                  | _ -> init
++                in
++                walk breaks (Some init) stl
++            | Return
++            | Continue _
++            | Panic _
++            | UnwindTerminate _
++            | UnwindResume
++            | UndefinedBehavior -> None
++            | Break _ ->
++                breaks := inter !breaks (Some init);
++                None
++            | Switch (data, bl) ->
++                let init =
++                  remove_moved (fun v -> v#visit_switch_data () data)
++                in
++                let init =
++                  List.fold_left
++                    (fun acc (b : block) ->
++                      inter acc (walk breaks (Some init) b.statements))
++                    None bl
++                in
++                walk breaks init stl
++            | Loop b ->
++                let init = remove_moved (fun v -> v#visit_block () b) in
++                let breaks' = ref None in
++                let _ = walk breaks' (Some init) b.statements in
++                walk breaks !breaks' stl
++            | _ ->
++                let init = remove_moved (fun v -> v#visit_statement () st) in
++                walk breaks (Some init) stl)
++      in
++      let init = walk (ref None) (Some init) [ st ] in
++      (init, !result)
++    in
++    let init_after (init : LocalId.Set.t) (st : statement) : LocalId.Set.t =
++      Option.value (fst (initialized None init st)) ~default:LocalId.Set.empty
++    in
++    let store_in_ret (control_flow : type_decl_id * VariantId.id * VariantId.id)
++        (ret : LocalId.id) (xs : local list) (st : statement)
++        (data : switch_data) (none : block) (some : block) :
++        statement * statement_kind =
++      let cf_id, break_id, continue_id = control_flow in
++      let mk (kind : statement_kind) : statement =
++        {
++          span = st.span;
++          statement_id = StatementId.zero;
++          kind;
++          comments_before = [];
++        }
++      in
++      let place (l : local) : place =
++        { kind = PlaceLocal l.index; ty = l.local_ty }
++      in
++      let out_ty = (List.hd body.locals.locals).local_ty in
++      let xs_ty =
++        match xs with
++        | [ x ] -> x.local_ty
++        | _ -> mk_tuple_ty (List.map (fun (x : local) -> x.local_ty) xs)
++      in
++      let ret_ref : type_decl_ref =
++        {
++          id = cf_id;
++          generics = { empty_generic_args with types = [ out_ty; xs_ty ] };
++          builtin = None;
++        }
++      in
++      let ret_ty = TAdt ret_ref in
++      new_types := LocalId.Map.add ret ret_ty !new_types;
++      let ret_place : place = { kind = PlaceLocal ret; ty = ret_ty } in
++      let set variant_id (args : operand list) =
++        mk
++          (Assign
++             ( ret_place,
++               Aggregate (AggregatedAdt (ret_ref, Some variant_id, None), args)
++             ))
++      in
++      let rec update_sets (stl : statement list) : statement list =
++        List.concat_map
++          (fun (st : statement) ->
++            match st.kind with
++            | Assign ({ kind = PlaceLocal id; _ }, Aggregate (_, args))
++              when id = ret -> (
++                match (args, xs) with
++                | [], [ x ] -> [ set continue_id [ Move (place x) ] ]
++                | [], _ ->
++                    let tuple : local =
++                      {
++                        index = gen ();
++                        local_ty = xs_ty;
++                        name = None;
++                        span = st.span;
++                        is_mutable = true;
++                        borrowck_constraints = [];
++                        drop_flag_for = None;
++                      }
++                    in
++                    new_locals := tuple :: !new_locals;
++                    let tuple_ref =
++                      match xs_ty with
++                      | TAdt tref -> tref
++                      | _ -> [%craise] st.span "Unreachable"
++                    in
++                    [
++                      mk
++                        (Assign
++                           ( place tuple,
++                             Aggregate
++                               ( AggregatedAdt (tuple_ref, None, None),
++                                 List.map (fun x -> Move (place x)) xs ) ));
++                      set continue_id [ Move (place tuple) ];
++                    ]
++                | _ -> [ set break_id args ])
++            | Switch (data, bl) ->
++                [ { st with kind = Switch (data, List.map update_block bl) } ]
++            | Loop b -> [ { st with kind = Loop (update_block b) } ]
++            | _ -> [ st ])
++          stl
++      and update_block (b : block) : block =
++        { b with statements = update_sets b.statements }
++      in
++      let st =
++        match update_sets [ st ] with
++        | [ st ] -> st
++        | _ -> [%craise] st.span "Unreachable"
++      in
++      let field variant_id ty : place =
++        {
++          kind =
++            PlaceProjection (ret_place, Field (Some variant_id, FieldId.zero));
++          ty;
++        }
++      in
++      (* The branch where we return: update the accesses to the value *)
++      let visitor =
++        object
++          inherit [_] map_statement as super
++
++          method! visit_place env p =
++            match p.kind with
++            | PlaceProjection ({ kind = PlaceLocal id; _ }, Field _)
++              when id = ret -> field break_id out_ty
++            | _ -> super#visit_place env p
++        end
++      in
++      let some = visitor#visit_block () some in
++      let value = field continue_id xs_ty in
++      let get_xs =
++        List.mapi
++          (fun i (x : local) ->
++            let v : place =
++              match xs with
++              | [ _ ] -> value
++              | _ ->
++                  {
++                    kind =
++                      PlaceProjection (value, Field (None, FieldId.of_int i));
++                    ty = x.local_ty;
++                  }
++            in
++            mk (Assign (place x, Use (Move v, NoRetag))))
++          xs
++      in
++      let none = { none with statements = get_xs @ none.statements } in
++      let case id branch : constant_expr * branch_id =
++        ( {
++            kind = CDiscriminant (ret_ref, id);
++            ty = TScalar (TInteger (Signed Isize));
++          },
++          BranchId.of_int branch )
++      in
++      let data =
++        {
++          data with
++          scrutinee = SwitchDiscriminant ret_place;
++          branches = [ case continue_id 0; case break_id 1 ];
++        }
++      in
++      (st, Switch (data, [ none; some ]))
++    in
++    let rec carry control_flow (init : LocalId.Set.t) ~after ~break ~continue
++        (stl : statement list) : statement list =
++      let live_before ~after stl =
++        snd (update LocalId.Set.empty ~after ~break ~continue stl)
++      in
++      match stl with
++      | [] -> []
++      | ({ kind = Switch _ | Loop _; _ } as st)
++        :: ({
++              kind =
++                Switch
++                  ( ({ scrutinee = SwitchDiscriminant { kind = PlaceLocal ret; _ }; _ }
++                     as data),
++                    [ none; some ] );
++              _;
++            } as match_ret)
++        :: stl
++        when is_ret ret && not (LocalId.Map.mem ret !new_types) ->
++          let none_id, some_id =
++            match data.branches with
++            | [
++             ({ kind = CDiscriminant (_, none_id); _ }, _);
++             ({ kind = CDiscriminant (_, some_id); _ }, _);
++            ] -> (none_id, some_id)
++            | _ -> [%craise] st.span "Unreachable"
++          in
++          (* The liveness analysis doesn't know that we take the branch [none]
++             only if we don't return. We need to update what comes after first,
++             otherwise too many locals are live. *)
++          let init' = init_after init st in
++          let stl = carry control_flow init' ~after ~break ~continue stl in
++          let after' = (live_before ~after stl, LocalId.Set.empty) in
++          let none =
++            {
++              none with
++              statements =
++                carry control_flow init' ~after:after' ~break ~continue
++                  none.statements;
++            }
++          in
++          let live = live_before ~after:after' none.statements in
++          (* Same problem with the initialized locals and what comes before *)
++          let st =
++            let match_ret =
++              { match_ret with kind = Switch (data, [ none; some ]) }
++            in
++            carry_one control_flow init ~after ~break ~continue st
++              (match_ret :: stl)
++          in
++          let xs =
++            match
++              ( snd (initialized (Some (ret, none_id)) init st),
++                snd (initialized (Some (ret, some_id)) init st) )
++            with
++            | Some init_none, Some init_some ->
++                LocalId.Set.diff
++                  (LocalId.Set.diff (LocalId.Set.inter live init_none) init_some)
++                  (LocalId.Set.add ret fixed)
++            | _ -> LocalId.Set.empty
++          in
++          let xs = List.map get_local (LocalId.Set.elements xs) in
++          let st, match_kind =
++            if xs = [] then (st, Switch (data, [ none; some ]))
++            else store_in_ret control_flow ret xs st data none some
++          in
++          st :: { match_ret with kind = match_kind } :: stl
++      | st :: stl ->
++          let stl =
++            carry control_flow (init_after init st) ~after ~break ~continue stl
++          in
++          carry_one control_flow init ~after ~break ~continue st stl :: stl
++    (* [stl]: what comes after the statement *)
++    and carry_one control_flow (init : LocalId.Set.t) ~after ~break ~continue
++        (st : statement) (stl : statement list) : statement =
++      let live_before stl =
++        ( snd (update LocalId.Set.empty ~after ~break ~continue stl),
++          LocalId.Set.empty )
++      in
++      match st.kind with
++      | Switch (data, bl) ->
++          let after = live_before stl in
++          let bl =
++            List.map
++              (fun (b : block) ->
++                {
++                  b with
++                  statements =
++                    carry control_flow init ~after ~break ~continue b.statements;
++                })
++              bl
++          in
++          { st with kind = Switch (data, bl) }
++      | Loop b ->
++          let entry = live_before (st :: stl) in
++          let break = live_before stl in
++          let moved = moves (fun v -> v#visit_block () b) in
++          let init = LocalId.Set.diff init moved in
++          let statements =
++            carry control_flow init ~after:entry ~break ~continue:entry
++              b.statements
++          in
++          { st with kind = Loop { b with statements } }
++      | _ -> st
++    in
++    let control_flow =
++      let mctx = Charon.NameMatcher.ctx_from_crate crate in
++      let pat =
++        Charon.NameMatcher.parse_pattern "core::ops::control_flow::ControlFlow"
++      in
++      let config : Charon.NameMatcher.match_config =
++        { map_vars_to_vars = false; match_with_trait_decl_refs = false }
++      in
++      if List.exists (fun (l : local) -> l.name = Some "ret") body.locals.locals
++      then
++        TypeDeclId.Map.fold
++          (fun id (d : type_decl) acc ->
++            match (acc, d.kind) with
++            | None, Enum variants
++              when List.length d.generics.types = 2
++                   && Charon.NameMatcher.match_name mctx config pat
++                        d.item_meta.name -> (
++                let find name =
++                  List.find_index
++                    (fun (v : variant) -> v.variant_name = name)
++                    variants
++                in
++                match (find "Break", find "Continue") with
++                | Some break, Some continue ->
++                    Some
++                      (id, VariantId.of_int break, VariantId.of_int continue)
++                | _ -> None)
++            | _ -> acc)
++          crate.type_decls None
++      else None
++    in
++    let statements =
++      match control_flow with
++      | None -> body.body.statements
++      | Some control_flow ->
++          let init =
++            LocalId.Set.remove LocalId.zero fixed
++          in
++          carry control_flow init ~after:none ~break:none ~continue:none
++            body.body.statements
++    in
++    let statements, _ =
++      update LocalId.Set.empty ~after:none ~break:none ~continue:none statements
++    in
++    let locals =
++      List.map
++        (fun (l : local) ->
++          match LocalId.Map.find_opt l.index !new_types with
++          | Some local_ty -> { l with local_ty }
++          | None -> l)
++        body.locals.locals
++      @ List.rev !new_locals
++    in
++    {
++      body with
++      body = { body.body with statements };
++      locals = { body.locals with locals };
++    }
++  in
++  match f.body with
++  | StructuredBody body -> { f with body = StructuredBody (update_body body) }
++  | _ -> f
++
+ (** Remove the use of shallow borrows and the storage live/dead instructions.
+ 
+     Storage live/dead instructions are not used by the symbolic/concrete
+@@ -1462,6 +3046,12 @@ let decompose_global_accesses (crate : crate) (f : fun_decl) : fun_decl =
+               inherit [_] map_statement as super
+               method! visit_place _ p = super#visit_place p.ty p
+ 
++              method! visit_rvalue env rv =
++                match rv with
++                (* We evaluate this directly *)
++                | Use (Read { kind = PlaceGlobal _; _ }, _) -> rv
++                | _ -> super#visit_rvalue env rv
++
+               method! visit_PlaceGlobal ty gref =
+                 (* Compute the type of the reference *)
+                 let ref_ty = TRef (RErased, ty, RShared) in
+@@ -1953,7 +3543,8 @@ let simplify_trait_calls (crate : crate) : crate =
+   in
+   FunDeclId.Map.iter
+     (fun _ (f : fun_decl) ->
+-      if f.item_meta.is_local then visitor#visit_fun_decl_id () f.def_id;
++      if f.item_meta.is_local || f.item_meta.started_from then
++        visitor#visit_fun_decl_id () f.def_id;
+       match f.body with
+       | StructuredBody body -> visitor#visit_block () body.body
+       | TargetDispatchBody targets ->
+@@ -2404,8 +3995,277 @@ let fix_anon_const_initializers (crate : crate) (f : fun_decl) : fun_decl =
+     }
+   else f
+ 
++(** Erase the shared borrows: we replace the type [&'a T] with [T], and
++    [&x] with a read of [x].
++
++    The pure translation makes no difference between a shared borrow and the
++    value it points to, and the borrow checker guarantees that the value doesn't
++    change as long as the borrow lives: reading the value when creating the
++    borrow is equivalent. This pass spares the symbolic execution a lot of work
++    (region abstractions for the shared borrows, their joins, etc.), and
++    makes it accept more programs.
++
++    We leave a shared borrow alone if the value it points to contains a mutable
++    borrow: we can't duplicate such values. Also, we remove the region parameters
++    of the ADTs which are not used in mutable borrows. We look at the fields of
++    the ADTs, and rely on the analysis done by Charon for the opaque ADTs.
++
++    Just as for the pure translation, this assumes that there is no interior
++    mutability. *)
++let erase_shared_borrows (crate : crate) : crate =
++  (* The ADTs for which we must preserve the regions *)
++  let fixed = ref TypeDeclId.TreeSet.empty in
++  (* The regions of the ADTs which are used in mutable borrows *)
++  let mut_regions : RegionId.Set.t TypeDeclId.Map.t ref =
++    ref
++      (TypeDeclId.Map.map
++         (fun (d : type_decl) ->
++           match d.kind with
++           | Struct _ | Enum _ | Union _ | Alias _ -> RegionId.Set.empty
++           | _ ->
++               RegionId.Set.of_list
++                 (List.filter_map
++                    (fun (r : region_param) ->
++                      if r.mutability = LtShared then None else Some r.index)
++                    d.generics.regions))
++         crate.type_decls)
++  in
++  let get_mut_regions id =
++    Option.value
++      (TypeDeclId.Map.find_opt id !mut_regions)
++      ~default:RegionId.Set.empty
++  in
++  let changed = ref true in
++  while !changed do
++    changed := false;
++    mut_regions :=
++      TypeDeclId.Map.map
++        (fun (d : type_decl) ->
++          let set = ref (get_mut_regions d.def_id) in
++          let add (r : region) =
++            match r with
++            | RVar (Free id) when not (RegionId.Set.mem id !set) ->
++                set := RegionId.Set.add id !set;
++                changed := true
++            | _ -> ()
++          in
++          let visitor =
++            object
++              inherit [_] iter_crate as super
++              method! visit_item_meta _ _ = ()
++
++              method! visit_TRef env r ty kind =
++                if kind = RMut then add r;
++                super#visit_TRef env r ty kind
++
++              method! visit_type_decl_ref env tref =
++                (match TypeDeclId.Map.find_opt tref.id crate.type_decls with
++                | Some d' when tref.builtin = None ->
++                    let mut_regions = get_mut_regions tref.id in
++                    List.iter2
++                      (fun (p : region_param) r ->
++                        if RegionId.Set.mem p.index mut_regions then add r)
++                      d'.generics.regions tref.generics.regions
++                | _ -> List.iter add tref.generics.regions);
++                super#visit_type_decl_ref env tref
++
++              (* We don't know what is inside *)
++              method! visit_TDynTrait _ dyn =
++                let visitor =
++                  object
++                    inherit [_] iter_ty
++                    method! visit_region _ r = add r
++                  end
++                in
++                visitor#visit_TDynTrait () dyn
++            end
++          in
++          if d.generics.regions <> [] then visitor#visit_type_decl_kind () d.kind;
++          !set)
++        crate.type_decls
++  done;
++  let keep_region (d : type_decl) (r : region_param) : bool =
++    RegionId.Set.mem r.index (get_mut_regions d.def_id)
++    || TypeDeclId.TreeSet.mem d.def_id !fixed
++  in
++  let filter_regions (id : type_decl_id) (regions : region list) : region list =
++    match TypeDeclId.Map.find_opt id crate.type_decls with
++    | Some d when List.length d.generics.regions = List.length regions ->
++        List.filter_map
++          (fun (p, r) -> if keep_region d p then Some r else None)
++          (List.combine d.generics.regions regions)
++    | _ -> regions
++  in
++  (* Does a type (that we already updated) contain borrows? *)
++  let has_borrows (ty : ty) : bool =
++    let visitor =
++      object
++        inherit [_] iter_ty as super
++        method! visit_TRef _ _ _ _ = raise Found
++        method! visit_TDynTrait _ _ = raise Found
++
++        (* We are only interested in the regions of the ADTs *)
++        method! visit_TFnPtr _ _ = ()
++        method! visit_TFnDef _ _ = ()
++
++        method! visit_type_decl_ref env tref =
++          if tref.generics.regions <> [] then raise Found;
++          super#visit_type_decl_ref env tref
++
++        method! visit_trait_ref _ _ = ()
++      end
++    in
++    try
++      visitor#visit_ty () ty;
++      false
++    with Found -> true
++  in
++  let visitor =
++    object (self)
++      inherit [_] map_crate as super
++
++      (* We need the original names *)
++      method! visit_item_meta _ meta = meta
++
++      method! visit_type_decl_ref env tref =
++        let tref = super#visit_type_decl_ref env tref in
++        let regions = filter_regions tref.id tref.generics.regions in
++        { tref with generics = { tref.generics with regions } }
++
++      method! visit_ty env ty =
++        match ty with
++        | TRef (r, ty, RShared) ->
++            let ty = self#visit_ty env ty in
++            if has_borrows ty then TRef (r, ty, RShared) else ty
++        | _ -> super#visit_ty env ty
++
++      method! visit_type_decl env d =
++        let regions = List.filter (keep_region d) d.generics.regions in
++        let d' = super#visit_type_decl env d in
++        if List.length regions = List.length d.generics.regions then d'
++        else
++          (* The indices of the regions must be consecutive *)
++          let map =
++            RegionId.Map.of_list
++              (List.mapi
++                 (fun i (r : region_param) -> (r.index, RegionId.of_int i))
++                 regions)
++          in
++          let rename id = RegionId.Map.find_opt id map in
++          let outlives =
++            List.filter
++              (fun (p : outlives_pred region_binder) ->
++                let r0, r1 = p.binder_value in
++                List.for_all
++                  (fun r ->
++                    match r with
++                    | RVar (Free id) -> rename id <> None
++                    | _ -> true)
++                  [ r0; r1 ])
++              d'.generics.outlives
++          in
++          let regions =
++            List.mapi
++              (fun i (r : region_param) -> { r with index = RegionId.of_int i })
++              regions
++          in
++          let rename_visitor =
++            object
++              inherit [_] map_crate
++              method! visit_item_meta _ meta = meta
++
++              method! visit_RVar _ var =
++                match var with
++                | Free id -> (
++                    match rename id with
++                    | Some id -> RVar (Free id)
++                    | None ->
++                        [%craise] d.item_meta.span
++                          "Erased a region which is still in use")
++                | Bound _ -> RVar var
++            end
++          in
++          let generics = { d'.generics with regions; outlives } in
++          (* The other fields (layout, etc.) are not used after this point *)
++          {
++            d' with
++            generics = rename_visitor#visit_generic_params () generics;
++            kind = rename_visitor#visit_type_decl_kind () d'.kind;
++          }
++
++      method! visit_place env p =
++        match p.kind with
++        | PlaceProjection (({ ty = TRef (_, _, RShared) as ty; _ } as p'), Deref)
++          when not (self#is_ref env ty) ->
++            let p' = self#visit_place env p' in
++            { p' with ty = self#visit_ty env p.ty }
++        | _ -> super#visit_place env p
++
++      (* Does this shared reference remain a reference? *)
++      method is_ref env (ty : ty) : bool =
++        match ty with
++        | TRef (_, ty, RShared) -> has_borrows (self#visit_ty env ty)
++        | _ -> true
++
++      method! visit_operand env op =
++        match op with
++        | Copy (p, _) ->
++            let p' = self#visit_place env p in
++            (* The type of a borrow implements [Copy], but the type of the
++               borrowed value may not *)
++            if self#visit_ty env p.ty = p.ty then super#visit_operand env op
++            else Read p'
++        | _ -> super#visit_operand env op
++
++      method! visit_rvalue env rv =
++        match rv with
++        | RvRef (p, BShared, _) when not (has_borrows (self#visit_ty env p.ty))
++          -> Use (Read (self#visit_place env p), NoRetag)
++        | _ -> super#visit_rvalue env rv
++    end
++  in
++  (* If we keep a shared borrow in an ADT, we need to keep its region: also in
++     the ADTs which mention this ADT *)
++  let rec compute_fixed () =
++    let is_fixed (d : type_decl) : bool =
++      let mentions =
++        object
++          inherit [_] iter_crate
++          method! visit_item_meta _ _ = ()
++
++          method! visit_type_decl_ref _ tref =
++            if TypeDeclId.TreeSet.mem tref.id !fixed then raise Found
++
++          method! visit_TRef _ r ty kind =
++            if kind = RShared && r <> RStatic then
++              if has_borrows (visitor#visit_ty () ty) then raise Found
++        end
++      in
++      d.generics.regions <> []
++      && (not (TypeDeclId.TreeSet.mem d.def_id !fixed))
++      &&
++      try
++        mentions#visit_type_decl_kind () d.kind;
++        false
++      with Found -> true
++    in
++    let ids =
++      List.filter_map
++        (fun (d : type_decl) -> if is_fixed d then Some d.def_id else None)
++        (TypeDeclId.Map.values crate.type_decls)
++    in
++    if ids <> [] then (
++      fixed := TypeDeclId.TreeSet.union (TypeDeclId.TreeSet.of_list ids) !fixed;
++      compute_fixed ())
++  in
++  compute_fixed ();
++  visitor#visit_crate () crate
++
+ let apply_passes (crate : crate) : crate =
+   (* Passes that apply to the whole crate *)
++  let crate =
++    if !Config.erase_shared_borrows then erase_shared_borrows crate else crate
++  in
+   let crate = update_array_default crate in
+   let crate = anon_consts_to_calls crate in
+   (* Passes that apply to individual function bodies *)
+@@ -2416,8 +4276,12 @@ let apply_passes (crate : crate) : crate =
+       ("fix_anon_const_initializers", fix_anon_const_initializers);
+       ("erase_body_regions", erase_body_regions);
+       ("remove_unreachable", remove_unreachable);
++      ("remove_drop_tests", remove_drop_tests);
++      ("inline_result_branch", inline_result_branch);
++      ("merge_early_returns", merge_early_returns);
+       ("update_loop", update_loops);
+       ("remove_useless_joins", remove_useless_joins);
++      ("kill_dead_locals", kill_dead_locals);
+       ( "remove_shallow_borrows_storage_live_dead",
+         remove_shallow_borrows_storage_live_dead );
+       ("simplify_panics", simplify_panics);
+diff --git a/src/Translate.ml b/src/Translate.ml
+index 52e846ba..dda16e81 100644
+--- a/src/Translate.ml
++++ b/src/Translate.ml
+@@ -329,6 +329,17 @@ let translate_crate_to_pure (crate : crate) (marked_ids : marked_ids) :
+       (List.map (fun (def : Pure.type_decl) -> (def.def_id, def)) type_decls)
+   in
+ 
++  (* Remember which type arguments the backend library drops: they can not make
++     a parameter implicit *)
++  PureUtils.kept_type_params :=
++    Pure.TypeDeclId.Map.of_list
++      (List.filter_map
++         (fun (def : Pure.type_decl) ->
++           match def.builtin_info with
++           | Some { keep_params = Some kept; _ } -> Some (def.def_id, kept)
++           | Some { keep_params = None; _ } | None -> None)
++         type_decls);
++
+   (* Translate the globals (remark: this does not translate their *bodies* (i.e.:
+      their initialization functions), that are translated later, at the same time
+      as the "regular" functions) *)
+@@ -950,7 +961,7 @@ let export_functions_group (fmt : Format.formatter) (config : gen_config)
+     let funs_map = builtin_funs_map () in
+     List.map
+       (fun (trans : pure_fun_translation) ->
+-        match_name_find_opt ctx.trans_ctx trans.f.item_meta.name funs_map
++        match_item_find_opt ctx.trans_ctx trans.f.item_meta funs_map
+         <> None)
+       pure_ls
+   in
+@@ -1054,7 +1065,7 @@ let trait_decl_is_builtin (ctx : gen_ctx) (id : Pure.trait_decl_id) : bool =
+   in
+   let open ExtractBuiltin in
+   Option.is_some
+-    (match_name_find_opt ctx.trans_ctx trait_decl.item_meta.name
++    (match_item_find_opt ctx.trans_ctx trait_decl.item_meta
+        (builtin_trait_decls_map ()))
+ 
+ let trait_impl_is_builtin (ctx : gen_ctx) (id : Pure.trait_impl_id) : bool =
+@@ -1151,7 +1162,9 @@ let extract_definitions (fmt : Format.formatter) (config : gen_config)
+             | _ ->
+                 (* Translate *)
+                 export_functions_group [ pure_fun ])
+-        | None -> ())
++        | None ->
++            [%craise_opt_span] None
++              ("No translation for function " ^ FunDeclId.to_string id))
+     | FunGroup (RecGroup ids) ->
+         (* General case of mutually recursive functions *)
+         (* Lookup *)
+@@ -1271,9 +1284,10 @@ let extract_definitions (fmt : Format.formatter) (config : gen_config)
+   List.iter
+     (fun g ->
+       try export_decl_group g
+-      with CFailure _ ->
+-        (* An exception was raised: ignore it *)
+-        ())
++      with CFailure error ->
++        (* An exception was raised: a definition is missing from the output *)
++        [%warn_opt_span] error.span
++          ("A declaration group was not extracted: " ^ error.msg))
+     (Option.get ctx.crate.declarations)
+ 
+ type extract_file_info = {
+@@ -1432,7 +1446,10 @@ let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
+       Printf.fprintf out "val _ = new_theory \"%s\"\n\n" fi.module_name);
+   (* From now onwards, we use the formatter *)
+   (* Set the margin *)
+-  Format.pp_set_margin fmt 80;
++  (* Lean reads the indentation: with a narrow margin, the arguments of an
++     application that is deep in nested expressions end up left of the
++     application itself. *)
++  Format.pp_set_geometry fmt ~max_indent:190 ~margin:220;
+ 
+   (* Create a vertical box *)
+   Format.pp_open_vbox fmt 0;
+diff --git a/src/TranslateCore.ml b/src/TranslateCore.ml
+index 55e2abe8..9fd7ebef 100644
+--- a/src/TranslateCore.ml
++++ b/src/TranslateCore.ml
+@@ -47,6 +47,12 @@ let match_name_find_opt (ctx : trans_ctx) (name : Types.name)
+   let mctx = NameMatcher.ctx_from_crate ctx.crate in
+   ExtractBuiltin.NameMatcherMap.find_opt mctx name m
+ 
++(** Like {!match_name_find_opt}, for the models of functions and traits. *)
++let match_item_find_opt (ctx : trans_ctx) (meta : Types.item_meta)
++    (m : 'a NameMatcher.NameMatcherMap.t) : 'a option =
++  if LlbcAstUtils.is_at_mut_instance meta.attr_info.rename then None
++  else match_name_find_opt ctx meta.name m
++
+ let match_name_with_generics_find_opt (ctx : trans_ctx) (name : Types.name)
+     (generics : Types.generic_args) (m : 'a NameMatcher.NameMatcherMap.t) :
+     'a option =
+diff --git a/src/extract/Extract.ml b/src/extract/Extract.ml
+index 018541a6..27e6ed3a 100644
+--- a/src/extract/Extract.ml
++++ b/src/extract/Extract.ml
+@@ -1825,7 +1825,11 @@ let extract_fun_parameters (space : bool ref) (ctx : extraction_ctx)
+ let extract_fun_input_parameters_types (span : span) (ctx : extraction_ctx)
+     (fmt : F.formatter) (inputs : ty list) : unit =
+   let extract_param (ty : ty) : unit =
+-    let inside = false in
++    let inside =
++      match ty with
++      | TArrow _ -> true
++      | _ -> false
++    in
+     extract_ty span ctx fmt TypeDeclId.TreeSet.empty ~inside ty;
+     F.pp_print_space fmt ();
+     extract_arrow fmt ();
+@@ -2716,6 +2720,14 @@ let extract_trait_decl_register_parent_clause_names (ctx : extraction_ctx)
+             in
+             (c.clause_id, name))
+           trait_decl.parent_clauses
++        (* Several clauses can yield the same name: append an index to the later ones *)
++        |> List.fold_left_map
++             (fun used (cid, name) ->
++               let collision n = Collections.StringSet.mem n used in
++               let name = basename_to_unique_aux collision name_append_index name in
++               (Collections.StringSet.add name used, (cid, name)))
++             Collections.StringSet.empty
++        |> snd
+     | Some info ->
+         [%cassert] trait_decl.item_meta.span
+           (List.length trait_decl.parent_clauses
+diff --git a/src/extract/ExtractBase.ml b/src/extract/ExtractBase.ml
+index f81e6f99..c12f981a 100644
+--- a/src/extract/ExtractBase.ml
++++ b/src/extract/ExtractBase.ml
+@@ -1639,7 +1639,9 @@ let ctx_fun_global_name_to_extract_string (meta : T.item_meta)
+   in
+   let is_blanket = is_blanket_method (LlbcAstUtils.strip_target_suffix fname) in
+   [%ldebug "fname: " ^ name_to_string ctx fname];
+-  let fname = ctx_compute_simple_name meta ctx fname in
++  let fname =
++    ctx_compute_simple_name meta ctx fname
++  in
+   (* Add the blanket path elem if the method is a blanket method *)
+   let fname =
+     if is_blanket then
+@@ -1827,6 +1829,13 @@ let ctx_compute_trait_impl_name_raw (ctx : extraction_ctx)
+ 
+             (* Generate the name for the trait *)
+             let trait_name =
++              (* The name of a specialized trait holds all its arguments,
++                 [Self] included: [args] does not match its parameters. *)
++              let args =
++                match List.rev trait_decl.item_meta.name with
++                | T.PeInstantiated _ :: _ -> TypesUtils.empty_generic_args
++                | _ -> args
++              in
+               name_with_generics_to_simple_name ctx.trans_ctx
+                 trait_decl.item_meta.name params args
+               |> flatten_name_no_sep
+@@ -2111,8 +2120,34 @@ let trait_self_clause_basename = "self_clause"
+ let name_append_index (basename : string) (i : int) : string =
+   basename ^ string_of_int i
+ 
++(** The names of the crates. In Lean, a variable [bytes] hides the namespace of
++    the crate [bytes]: [bytes.buf] then reads as a field of the variable. *)
++let crate_names : StringSet.t option ref = ref None
++
++let get_crate_names (ctx : extraction_ctx) : StringSet.t =
++  match !crate_names with
++  | Some names -> names
++  | None ->
++      let names =
++        Meta.AnyDeclIdHashMap.fold
++          (fun _ (name : Types.name) names ->
++            match name with
++            | PeIdent (s, _) :: _ -> StringSet.add s names
++            | _ -> names)
++          ctx.crate.item_names StringSet.empty
++      in
++      crate_names := Some names;
++      names
++
+ let basename_to_unique (ctx : extraction_ctx) (name : string) =
++  let crate_names =
++    match backend () with
++    | Lean -> get_crate_names ctx
++    | Coq | FStar | HOL4 -> StringSet.empty
++  in
+   let collision s =
++    StringSet.mem s crate_names
++    ||
+     (* Note that we ignore the "unsafe" names which contain in particular
+        field names: we want to allow using field names for variables if
+        the backend allows such collisions *)
+diff --git a/src/extract/ExtractBuiltinLean.ml b/src/extract/ExtractBuiltinLean.ml
+index d287ff62..b1a4bbc5 100644
+--- a/src/extract/ExtractBuiltinLean.ml
++++ b/src/extract/ExtractBuiltinLean.ml
+@@ -1502,10 +1502,6 @@ let lean_builtin_trait_decls =
+       "core.iter.traits.double_ended.DoubleEndedIterator"
+       ~parent_clauses:[ "iteratorInst" ]
+       ~methods:[ ("next_back", "next_back") ];
+-    (* file: "Aeneas/Std/Core/Iter.lean", line: 230 *)
+-    mk_trait_decl "core::iter::traits::exact_size::ExactSizeIterator"
+-      "core.iter.traits.exact_size.ExactSizeIterator"
+-      ~parent_clauses:[ "iteratorInst" ];
+     (* file: "Aeneas/Std/Core/Iter.lean", line: 92 *)
+     mk_trait_decl "core::iter::traits::iterator::Iterator"
+       "core.iter.traits.iterator.Iterator"
+diff --git a/src/extract/ExtractTypes.ml b/src/extract/ExtractTypes.ml
+index b4a90513..71f0802e 100644
+--- a/src/extract/ExtractTypes.ml
++++ b/src/extract/ExtractTypes.ml
+@@ -463,7 +463,12 @@ let rec extract_ty (span : Meta.span) (ctx : extraction_ctx) (fmt : F.formatter)
+   | TLiteral lty -> extract_literal_type ctx fmt lty
+   | TArrow (arg_ty, ret_ty) ->
+       if inside then F.pp_print_string fmt "(";
+-      extract_rec ~inside:false arg_ty;
++      extract_rec
++        ~inside:
++          (match arg_ty with
++          | TArrow _ -> true
++          | _ -> false)
++        arg_ty;
+       F.pp_print_space fmt ();
+       extract_arrow fmt ();
+       F.pp_print_space fmt ();
+@@ -631,6 +636,20 @@ and extract_trait_instance_id (span : Meta.span) (ctx : extraction_ctx)
+         match TraitImplId.Map.find_opt id ctx.trans_trait_impls with
+         | None ->
+             (* The declaration might be missing if there was an error *) None
++        | Some d
++          when backend () = Lean
++               && List.mem name
++                    [ "core.ops.index.IndexArray"; "core.ops.index.IndexMutArray" ]
++          ->
++            (* The Lean library makes the length implicit in these two *)
++            Some
++              {
++                d.explicit_info with
++                explicit_const_generics =
++                  List.map
++                    (fun _ -> Implicit)
++                    d.explicit_info.explicit_const_generics;
++              }
+         | Some d -> Some d.explicit_info
+       in
+       (* We may need to filter the parameters if the trait is builtin.
+diff --git a/src/interp/InterpAbs.ml b/src/interp/InterpAbs.ml
+index 758de2ba..a5171cda 100644
+--- a/src/interp/InterpAbs.ml
++++ b/src/interp/InterpAbs.ml
+@@ -308,7 +308,10 @@ let convert_value_to_output_avalues (span : Meta.span) (ctx : eval_ctx)
+               let ty = TRef (RVar (Free rid), ref_ty, kind) in
+               let value = ABorrow (ASharedBorrow (pm, bid, sid)) in
+               let value : tavalue = { value; ty } in
+-              let ev = mk_etuple ~borrow_proj:true [] in
++              (* A shared borrow gives nothing back. As a field of an ADT
++                 output, it must keep the field's type: the unit tuple would
++                 become a [()] pattern on a field of another type. *)
++              let ev = mk_eignored None proj_ty in
+               ([ value ], ev)
+           | VMutBorrow (bid, bv) ->
+               (* We don't support nested borrows for now *)
+diff --git a/src/interp/InterpBorrows.ml b/src/interp/InterpBorrows.ml
+index 6284f1a8..40a53c73 100644
+--- a/src/interp/InterpBorrows.ml
++++ b/src/interp/InterpBorrows.ml
+@@ -2041,11 +2041,9 @@ let destructure_abs (span : Meta.span) (abs_kind : abs_kind) ~(can_end : bool)
+             (* Nothing specific to do: keep the value as it is *)
+             push av
+         | AIgnoredMutBorrow (opt_bid, child_av) ->
+-            (* We don't support nested borrows for now *)
+-            [%cassert] span
+-              (not
+-                 (ty_has_borrows (Some span) ctx.type_ctx.type_infos child_av.ty))
+-              "Found a case of unsupported nested borrows";
++            (* The type of the child may have borrows, as that of an opaque ADT
++               with regions, as long as the child itself holds none: [push_fail]
++               raises if it does. *)
+             [%sanity_check] span (opt_bid = None);
+             (* Just explore the child *)
+             list_avalues (allow_borrows - 1) push_fail child_av
+@@ -2274,7 +2272,8 @@ let abs_mut_borrows_loans_in_fixed span (ctx : eval_ctx)
+ 
+       method! visit_AProjLoans env proj' =
+         if
+-          proj.sv_id = proj'.proj.sv_id
++          AbsId.Set.mem (Option.get env).abs_id fixed_abs_ids
++          && proj.sv_id = proj'.proj.sv_id
+           && projections_intersect span ctx abs.regions.owned proj.proj_ty
+                (Option.get env).regions.owned proj'.proj.proj_ty
+         then raise Found
+@@ -2282,6 +2281,36 @@ let abs_mut_borrows_loans_in_fixed span (ctx : eval_ctx)
+     end
+   in
+ 
++  (* The joins don't support the projectors which are only partially ended: if the
++     borrows of a symbolic value are spread between several abstractions, we can
++     end one of them only if we can end all of them. *)
++  let check_other_borrows (proj : symbolic_proj) =
++    let borrows_proj (abs' : abs) : bool =
++      let visitor =
++        object
++          inherit [_] iter_tavalue as super
++
++          method! visit_AProjBorrows env proj' =
++            if proj.sv_id = proj'.proj.sv_id then raise Found
++            else super#visit_AProjBorrows env proj'
++        end
++      in
++      try
++        List.iter (visitor#visit_tavalue ()) abs'.avalues;
++        false
++      with Found -> true
++    in
++    AbsId.Map.iter
++      (fun _ (abs' : abs) ->
++        if
++          abs'.abs_id <> abs.abs_id && borrows_proj abs'
++          && (AbsId.Set.mem abs'.abs_id fixed_abs_ids
++             || (not (abs_is_endable ctx abs'))
++             || get_first_non_ignored_aloan_in_abs span abs' 0 (-1) <> None)
++        then raise Found)
++      (ctx_get_abs ctx)
++  in
++
+   let visit_borrows =
+     object
+       inherit [_] iter_eval_ctx as super
+@@ -2316,7 +2345,8 @@ let abs_mut_borrows_loans_in_fixed span (ctx : eval_ctx)
+         super#visit_aproj env proj;
+         match proj with
+         | AProjBorrows proj ->
+-            (visit_proj_loans proj.proj)#visit_eval_ctx None ctx
++            (visit_proj_loans proj.proj)#visit_eval_ctx None ctx;
++            check_other_borrows proj.proj
+         | AProjLoans _ | AEndedProjLoans _ | AEndedProjBorrows _ | AEmpty -> ()
+     end
+   in
+diff --git a/src/interp/InterpExpansion.ml b/src/interp/InterpExpansion.ml
+index ded98d0d..25ea6e24 100644
+--- a/src/interp/InterpExpansion.ml
++++ b/src/interp/InterpExpansion.ml
+@@ -122,7 +122,9 @@ let apply_symbolic_expansion_to_target_aevalues (span : Meta.span)
+                by region abstractions, and is thus inaccessible: such a value can't
+                be expanded)
+             *)
+-            [%cassert] span (loans = []) "Unreachable";
++            [%cassert] span
++              (loans = [] || proj.sv_id <> original_sv.sv_id)
++              "Unreachable";
+             (* Check if this is the symbolic value we are looking for *)
+             if proj.sv_id = original_sv.sv_id then
+               (* Convert the symbolic expansion to a value on which we can
+@@ -184,7 +186,9 @@ let apply_symbolic_expansion_to_target_aevalues (span : Meta.span)
+                by region abstractions, and is thus inaccessible: such a value can't
+                be expanded)
+             *)
+-            [%cassert] span (loans = []) "Unreachable";
++            [%cassert] span
++              (loans = [] || proj.sv_id <> original_sv.sv_id)
++              "Unreachable";
+             (* Check if this is the symbolic value we are looking for *)
+             if proj.sv_id = original_sv.sv_id then
+               (* Convert the symbolic expansion to a value on which we can
+diff --git a/src/interp/InterpExpressions.ml b/src/interp/InterpExpressions.ml
+index eaa86e67..4a10e7dd 100644
+--- a/src/interp/InterpExpressions.ml
++++ b/src/interp/InterpExpressions.ml
+@@ -54,7 +54,9 @@ let read_place_check (span : Meta.span) (access : access_kind) (p : place)
+   (* Check that there are no bottoms in the value *)
+   [%cassert] span
+     (not (bottom_in_value ctx.ended_regions v))
+-    "There should be no bottoms in the value";
++    ("There should be no bottoms in the value: " ^ place_to_string ctx p
++   ^ " -> "
++    ^ tvalue_to_string ~span:(Some span) ctx v);
+   (* Check that there are no reserved borrows in the value *)
+   [%cassert] span
+     (not (reserved_in_value v))
+@@ -163,12 +165,14 @@ let rec copy_value (span : Meta.span) (allow_adt_copy : bool) (config : config)
+       (* Sanity check *)
+       (match v.ty with
+       | TAdt { builtin = Some TBox; _ } ->
+-          [%craise] span "Can't copy an builtin value other than Option"
++          [%cassert] span allow_adt_copy
++            "Can't copy an builtin value other than Option"
+       | TAdt { builtin = None; _ } as ty ->
+           [%sanity_check] span (allow_adt_copy || ty_is_copyable ty)
+       | TAdt { builtin = Some TTuple; _ } -> () (* Ok *)
+       | TArray (ty, _, _) | TSlice (ty, _) ->
+-          [%cassert] span (ty_is_copyable ty)
++          [%cassert] span
++            (allow_adt_copy || ty_is_copyable ty)
+             "The type is not primitively copyable"
+       | _ -> [%craise] span "Unreachable");
+       let (ctx, cc), fields =
+@@ -219,7 +223,7 @@ let rec copy_value (span : Meta.span) (allow_adt_copy : bool) (config : config)
+          thus requires calling the proper function. Here, we copy values
+          for very simple types such as integers, shared borrows, etc. *)
+       [%cassert] span
+-        (ty_is_copyable (Substitute.erase_regions sp.sv_ty))
++        (allow_adt_copy || ty_is_copyable (Substitute.erase_regions sp.sv_ty))
+         "Not primitively copyable";
+       (* Check if the symbolic value contains borrows: if it does, we need to
+          introduce au auxiliary region abstraction (see document of the function) *)
+@@ -573,7 +577,11 @@ let eval_operand_no_reorganize (config : config) (span : Meta.span)
+            (find_first_expandable_sv_with_borrows (Some span)
+               ctx.type_ctx.type_decls ctx.type_ctx.type_infos v));
+       (* Copy the value *)
+-      let allow_adt_copy = false in
++      let allow_adt_copy =
++        match op with
++        | Read _ -> true
++        | _ -> false
++      in
+       let updated_value, copied_value, ctx, cc =
+         copy_value span allow_adt_copy config ctx v
+       in
+diff --git a/src/interp/InterpJoin.ml b/src/interp/InterpJoin.ml
+index 46328d44..26fa9e0f 100644
+--- a/src/interp/InterpJoin.ml
++++ b/src/interp/InterpJoin.ml
+@@ -896,7 +896,25 @@ let join_ctxs (span : Meta.span) (fresh_abs_kind : abs_kind)
+     } =
+       ctx1
+     in
+-    let ended_regions = RegionId.Set.union ended_regions0 ended_regions1 in
++    (* A region may have ended in only one of the two contexts: it is still live
++       in the joined context if one of the abstractions we preserved owns it. We
++       took care of the values which use this region in the context where it
++       ended when joining the values (they are bottoms). *)
++    let live_regions =
++      List.fold_left
++        (fun set (ee : env_elem) ->
++          match ee with
++          | EAbs abs ->
++              RegionId.Set.union set
++                (region_set_get_region_ids abs.regions.owned)
++          | EBinding _ | EFrame -> set)
++        RegionId.Set.empty env
++    in
++    let ended_regions =
++      RegionId.Set.diff
++        (RegionId.Set.union ended_regions0 ended_regions1)
++        live_regions
++    in
+     let ctx : eval_ctx =
+       {
+         ctx0 with
+@@ -961,20 +979,26 @@ let join_ctxs_list (config : config) (span : Meta.span)
+         joined_ctx := nctx;
+         ctx
+     | Error err ->
++        (* Ending a loan may make other loans or abstractions useless: we need
++           to simplify the context again *)
+         let ctx =
+           (* TODO: simplify *)
+           match err with
+           | LoanInRight bid ->
+-              InterpBorrows.end_loan_no_synth config span bid ctx
++              preprocess_ctx
++                (InterpBorrows.end_loan_no_synth config span bid ctx)
+           | LoansInRight bids ->
+-              InterpBorrows.end_loans_no_synth config span bids ctx
++              preprocess_ctx
++                (InterpBorrows.end_loans_no_synth config span bids ctx)
+           | LoanInLeft bid ->
+               joined_ctx :=
+-                InterpBorrows.end_loan_no_synth config span bid !joined_ctx;
++                preprocess_ctx
++                  (InterpBorrows.end_loan_no_synth config span bid !joined_ctx);
+               ctx
+           | LoansInLeft bids ->
+               joined_ctx :=
+-                InterpBorrows.end_loans_no_synth config span bids !joined_ctx;
++                preprocess_ctx
++                  (InterpBorrows.end_loans_no_synth config span bids !joined_ctx);
+               ctx
+           | AbsInRight _ | AbsInLeft _ -> [%craise] span "Unexpected"
+         in
+@@ -1568,7 +1592,9 @@ let match_ctx_with_target (config : config) (span : Meta.span)
+         joined_ctx
+     with
+     | Some ctx -> ctx
+-    | None -> [%craise] span "Could not match the contexts"
++    | None ->
++        [%craise] span
++          ("Could not match the contexts: " ^ !InterpMatchCtxs.last_mismatch)
+   in
+   [%ltrace
+     "The match was successful:" ^ "\n\n- src_ctx: "
+diff --git a/src/interp/InterpMatchCtxs.ml b/src/interp/InterpMatchCtxs.ml
+index 8f208ef9..75bfdbf5 100644
+--- a/src/interp/InterpMatchCtxs.ml
++++ b/src/interp/InterpMatchCtxs.ml
+@@ -19,6 +19,9 @@ module S = SynthesizeSymbolic
+ (** The local logger *)
+ let log = Logging.match_ctxs_log
+ 
++(** Why we could not match two contexts, for the error messages *)
++let last_mismatch = ref ""
++
+ let compute_abs_borrows_loans_maps (span : Meta.span) (explore : abs -> bool)
+     (ctx : eval_ctx) (env : env) : abs_borrows_loans_maps =
+   let abs_ids = ref [] in
+@@ -392,6 +395,10 @@ module MakeMatcher (M : PrimMatcher) : Matcher = struct
+                 M.match_mut_borrows match_rec ctx0 ctx1 ty bid0 bv0 bid1 bv1 bv
+               in
+               VMutBorrow (bid, bv)
++          (* A two-phase borrow taken before a branch and activated after it:
++             [x.f(if x.g() { .. } else { .. })] *)
++          | VReservedMutBorrow (bid0, sid0), VReservedMutBorrow (bid1, sid1)
++            when bid0 = bid1 && sid0 = sid1 -> VReservedMutBorrow (bid0, sid0)
+           | VReservedMutBorrow _, _
+           | _, VReservedMutBorrow _
+           | VSharedBorrow _, VMutBorrow _
+@@ -565,6 +572,23 @@ module MakeMatcher (M : PrimMatcher) : Matcher = struct
+             (* Those should have been filtered when destructuring the abstractions -
+                they are necessary only when there are nested borrows *)
+             [%craise_recover] M.recover M.span "Unreachable"
++        (* The ended loans remain in the abstraction if they are inside an ADT *)
++        | ( AEndedMutLoan
++              { child = child0; given_back = given_back0; given_back_meta },
++            AEndedMutLoan
++              { child = child1; given_back = given_back1; given_back_meta = _ }
++          ) ->
++            let child = match_arec child0 child1 in
++            let given_back = match_arec given_back0 given_back1 in
++            {
++              value =
++                ALoan (AEndedMutLoan { child; given_back; given_back_meta });
++              ty;
++            }
++        | AEndedSharedLoan (sv0, child0), AEndedSharedLoan (sv1, child1) ->
++            let sv = match_rec sv0 sv1 in
++            let child = match_arec child0 child1 in
++            { value = ALoan (AEndedSharedLoan (sv, child)); ty }
+         | _ -> [%craise_recover] M.recover M.span "Unreachable")
+     | ASymbolic (pm0, proj0), ASymbolic (pm1, proj1) -> begin
+         [%ldebug "Matching symbolic avalues"];
+@@ -579,6 +603,10 @@ module MakeMatcher (M : PrimMatcher) : Matcher = struct
+             let proj_ty = M.match_rtys ctx0 ctx1 proj0.proj_ty proj1.proj_ty in
+             M.match_aproj_loans match_rec ctx0 ctx1 v0.ty pm0 ploans0 v1.ty pm1
+               ploans1 ty proj_ty
++        | ( AEndedProjLoans { consumed = []; borrows = []; _ },
++            AEndedProjLoans { consumed = []; borrows = []; _ } )
++        | AEndedProjBorrows { loans = []; _ }, AEndedProjBorrows { loans = []; _ }
++          -> { v0 with ty }
+         | _ -> [%craise_recover] M.recover M.span "Unreachable"
+       end
+     | _ ->
+@@ -1236,6 +1264,11 @@ module MakeJoinMatcher (S : MatchJoinState) : PrimMatcher = struct
+       (_ctx1 : eval_ctx) (ty : ety) (id0 : loan_id) (id1 : loan_id) : tvalue =
+     if id0 = id1 then { value = VLoan (VMutLoan id0); ty }
+     else begin
++      (* We can't join the borrows of a value which contains borrows: we end
++         them. This is always sound: if we use one of the borrows after the
++         join we fail because its value is bottom. *)
++      if not (ty_is_rty ty) then raise (ValueMatchFailure (LoanInLeft id0));
++
+       (* Sanity checks *)
+       [%cassert_recover] S.recover span
+         (not (ety_has_nested_borrows (Some span) ctx0.type_ctx.type_infos ty))
+@@ -1588,13 +1621,23 @@ module MakeJoinMatcher (S : MatchJoinState) : PrimMatcher = struct
+   let match_mut_loan_with_other (_match_rec : tvalue_matcher) (ctx0 : eval_ctx)
+       (ctx1 : eval_ctx) ~(loan_is_left : bool) (ty : ety) (lid : loan_id)
+       (other : tvalue) : tvalue =
++    (* If the value contains borrows we can't join it with the loan. And if it
++       was moved in the other context, we can't use it after the join. In both
++       cases, we end the loan (see [match_mut_loans]). *)
++    let other_ctx = if loan_is_left then ctx1 else ctx0 in
++    if
++      (not (ty_is_rty ty))
++      || tvalue_has_borrows (Some span) ctx0 other
++      || bottom_in_value other_ctx.ended_regions other
++    then
++      raise
++        (ValueMatchFailure
++           (if loan_is_left then LoanInLeft lid else LoanInRight lid));
++
+     (* Sanity checks *)
+     [%cassert_recover] S.recover span
+       (not (ety_has_nested_borrows (Some span) ctx0.type_ctx.type_infos ty))
+       "Nested borrows are not supported yet.";
+-    [%cassert_recover] S.recover span
+-      (not (tvalue_has_borrows (Some span) ctx0 other))
+-      "Not implemented";
+ 
+     let loan_ctx, other_ctx, loan_pm, other_pm =
+       if loan_is_left then (ctx0, ctx1, PLeft, PRight)
+@@ -2443,7 +2486,7 @@ let match_ctxs (span : Meta.span) ~(check_equiv : bool)
+                 match_abstractions ~recover:true abs0 abs1;
+                 [%ltrace "Found matching abs:\n" ^ abs_to_string span ctx1 abs1];
+                 Some abs1
+-              with Distinct _ | Errors.RFailure ->
++              with (Distinct _ | Errors.RFailure) as e ->
+                 (* Restore the state and continue exploring *)
+                 restore_maps maps;
+                 None
+@@ -2611,12 +2654,15 @@ let try_match_ctxs (span : Meta.span) ~(check_equiv : bool)
+          ctx1)
+   with
+   | Distinct msg ->
++      last_mismatch := msg;
+       [%ltrace "distinct: " ^ msg];
+       None
+   | ValueMatchFailure k ->
++      last_mismatch := show_updt_env_kind k;
+       [%ltrace "distinct: ValueMatchFailure" ^ show_updt_env_kind k];
+       None
+   | Errors.RFailure ->
++      last_mismatch := "unexpected failure";
+       [%ltrace "unexpected failure"];
+       None
+ 
+diff --git a/src/interp/InterpMatchCtxs.mli b/src/interp/InterpMatchCtxs.mli
+index d723e599..f843710b 100644
+--- a/src/interp/InterpMatchCtxs.mli
++++ b/src/interp/InterpMatchCtxs.mli
+@@ -61,6 +61,9 @@ module MakeJoinMatcher : functor (_ : MatchJoinState) -> PrimMatcher
+ module MakeCheckEquivMatcher : functor (_ : MatchCheckEquivState) ->
+   CheckEquivMatcher
+ 
++(** Why we could not match two contexts, for the error messages *)
++val last_mismatch : string ref
++
+ (** Compute whether two contexts are equivalent modulo an identifier
+     substitution.
+ 
+diff --git a/src/interp/InterpProjectors.ml b/src/interp/InterpProjectors.ml
+index c360426c..81d9d73f 100644
+--- a/src/interp/InterpProjectors.ml
++++ b/src/interp/InterpProjectors.ml
+@@ -81,6 +81,9 @@ let rec apply_proj_borrows_on_shared_borrow (span : Meta.span) (ctx : eval_ctx)
+           else asb
+         in
+         asb
++    | VLoan (VSharedLoan (_, sv)), _ ->
++        (* A shared loan is transparent to a reader: project the shared value. *)
++        apply_proj_borrows_on_shared_borrow span ctx regions sv ty
+     | VLoan _, _ -> [%craise] span "Unreachable"
+     | VSymbolic s, _ ->
+         [%ldebug "symbolic"];
+diff --git a/src/interp/InterpReduceCollapse.ml b/src/interp/InterpReduceCollapse.ml
+index ae81fd2a..a73f1d00 100644
+--- a/src/interp/InterpReduceCollapse.ml
++++ b/src/interp/InterpReduceCollapse.ml
+@@ -241,6 +241,12 @@ let eliminate_shared_borrow_markers (span : Meta.span)
+ let eliminate_ended_markers (_span : Meta.span) (ctx : eval_ctx) : eval_ctx =
+   (* We also remove the markers from the ended loans/borrows in the evalues *)
+   let update_abs (abs : abs) : abs =
++    let is_shared (ty : ty) : bool =
++      not
++        (ty_has_mut_borrow_for_region_in_pred ctx.type_ctx.type_infos
++           (fun r -> RegionSet.mem r abs.regions.owned)
++           ty)
++    in
+     let visitor =
+       object
+         inherit [_] map_abs as super
+@@ -254,6 +260,13 @@ let eliminate_ended_markers (_span : Meta.span) (ctx : eval_ctx) : eval_ctx =
+           | EEndedProjBorrows { mvalues = _; loans }
+             when List.for_all (fun (_, proj) -> proj = EEmpty) loans ->
+               super#visit_ESymbolic env PNone proj
++          (* The projections of shared borrows don't give anything back, so
++             whether they are only on the left or on the right is irrelevant for
++             the continuation (we handle the avalues in
++             [eliminate_shared_borrow_markers]) *)
++          | EProjLoans { proj = { proj_ty; _ }; _ }
++          | EProjBorrows { proj = { proj_ty; _ }; _ }
++            when is_shared proj_ty -> super#visit_ESymbolic env PNone proj
+           | _ -> super#visit_ESymbolic env pm proj
+       end
+     in
+diff --git a/src/interp/InterpStatements.ml b/src/interp/InterpStatements.ml
+index ccbec4a0..6977a7f2 100644
+--- a/src/interp/InterpStatements.ml
++++ b/src/interp/InterpStatements.ml
+@@ -810,6 +810,11 @@ and eval_rvalue_global (config : config) (span : Meta.span) (dest : place)
+   match rv with
+   | RvRef ({ kind = PlaceGlobal gref; ty = _ }, BShared, _) ->
+       eval_global_ref config span dest gref RShared ctx
++  | Use (Read { kind = PlaceGlobal gref; ty = _ }, _) ->
++      (* See {!PrePasses.erase_shared_borrows} *)
++      let ctx, v, _, cf = eval_global_as_fresh_symbolic_value span gref ctx in
++      let ctx, cc = assign_to_place config span v dest ctx in
++      ([ (ctx, Unit) ], cc_singleton __FILE__ __LINE__ span (cc_comp cf cc))
+   | _ ->
+       [%craise] span
+         ("Unsupported case of rvalue accessing a global:\n"
+diff --git a/src/llbc/LlbcAstUtils.ml b/src/llbc/LlbcAstUtils.ml
+index 8e45fbc2..77313122 100644
+--- a/src/llbc/LlbcAstUtils.ml
++++ b/src/llbc/LlbcAstUtils.ml
+@@ -50,6 +50,22 @@ let fun_decl_is_anon_const_initializer
+       | None -> false)
+   | _ -> false
+ 
++(** Whether an item is an instance at a mutable borrow of a function or a trait
++    of another crate. Such a function also gives a value back when the borrow
++    ends, and such a trait has other parameters, so the model of the original
++    item does not apply. Charon marks it by its name: [_at_mut], followed by a
++    number if there are several. *)
++let is_at_mut_instance (rename : string option) : bool =
++  match rename with
++  | Some rename ->
++      let is_digit c = '0' <= c && c <= '9' in
++      let n = ref (String.length rename) in
++      while !n > 0 && is_digit rename.[!n - 1] do
++        decr n
++      done;
++      String.ends_with ~suffix:"_at_mut" (String.sub rename 0 !n)
++  | None -> false
++
+ (** Return the opaque declarations found in the crate, which are also *not
+     builtin*.
+ 
+@@ -68,7 +84,8 @@ let crate_get_opaque_non_builtin_decls (k : crate) (filter_builtin : bool)
+     && ((not filter_builtin)
+        || (not
+              (NameMatcherMap.mem ctx d.item_meta.name (builtin_globals_map ())))
+-          && not (NameMatcherMap.mem ctx d.item_meta.name (builtin_funs_map ()))
++          && (is_at_mut_instance d.item_meta.attr_info.rename
++             || not (NameMatcherMap.mem ctx d.item_meta.name (builtin_funs_map ())))
+        )
+   in
+   let is_opaque_type (d : type_decl) : bool =
+diff --git a/src/llbc/RegionsHierarchy.ml b/src/llbc/RegionsHierarchy.ml
+index 84b909ed..d06cb3db 100644
+--- a/src/llbc/RegionsHierarchy.ml
++++ b/src/llbc/RegionsHierarchy.ml
+@@ -292,27 +292,8 @@ let compute_regions_hierarchy_for_sig (span : Meta.span option) (crate : crate)
+         (* We can ignore the outer regions *)
+         let { Types.inputs; output; _ } = binder.binder_value in
+         List.iter (explore_ty []) (output :: inputs)
+-    | TFnDef { binder_regions; binder_value = { kind = _; generics }; _ } ->
+-        (* For now we check that there are no regions anywhere.
+-
+-           TODO: the best would be to open all binders and then do a sanity
+-           check (probably that no region bound at the level of the signature
+-           is outlived by a locally bound region).
+-         *)
+-        [%cassert_opt_span] span (binder_regions = []) "Unimplemented";
+-        let visitor =
+-          object
+-            inherit [_] iter_ty
+-            method! visit_region _ _ = raise Utils.Found
+-          end
+-        in
+-        let has_regions =
+-          try
+-            visitor#visit_generic_args () generics;
+-            false
+-          with Utils.Found -> true
+-        in
+-        [%cassert_opt_span] span (not has_regions) "Unimplemented";
++    | TFnDef _ ->
++        (* The type of a function item doesn't contain borrows *)
+         ()
+     | TDynTrait _ ->
+         [%cassert_opt_span] span Config.type_analysis_ignore_dyn "Unimplemented"
+diff --git a/src/llbc/TypesAnalysis.ml b/src/llbc/TypesAnalysis.ml
+index 7b961f1e..039da876 100644
+--- a/src/llbc/TypesAnalysis.ml
++++ b/src/llbc/TypesAnalysis.ml
+@@ -489,27 +489,8 @@ let analyze_full_ty (span : Meta.span option) (updated : bool ref)
+             ty_info inputs
+         in
+         analyze span expl_info ty_info output
+-    | TFnDef { binder_regions; binder_value = { kind = _; generics }; _ } ->
+-        (* For now we check that there are no regions anywhere.
+-
+-           TODO: the best would be to open all binders and then do a sanity
+-           check (probably that no region bound at the level of the signature
+-           is outlived by a locally bound region).
+-         *)
+-        [%cassert_opt_span] span (binder_regions = []) "Unimplemented";
+-        let visitor =
+-          object
+-            inherit [_] iter_ty
+-            method! visit_region _ _ = raise Utils.Found
+-          end
+-        in
+-        let has_regions =
+-          try
+-            visitor#visit_generic_args () generics;
+-            false
+-          with Utils.Found -> true
+-        in
+-        [%cassert_opt_span] span (not has_regions) "Unimplemented";
++    | TFnDef _ ->
++        (* The type of a function item doesn't contain borrows *)
+         ty_info
+     | TError _ ->
+         [%craise_opt_span] span "Found type error in the output of charon"
+diff --git a/src/llbc/TypesUtils.ml b/src/llbc/TypesUtils.ml
+index 4e142188..2ede1d21 100644
+--- a/src/llbc/TypesUtils.ml
++++ b/src/llbc/TypesUtils.ml
+@@ -175,6 +175,9 @@ let ty_has_regions_in_pred_aux (infos : TypesAnalysis.type_infos option)
+       inherit [_] iter_ty as super
+       method! visit_region _ r = if pred r then raise Found
+ 
++      (* A function item holds no borrows *)
++      method! visit_TFnDef _ _ = ()
++
+       method! visit_TAdt env tref =
+         (match infos with
+         | Some infos ->
+@@ -482,6 +485,10 @@ let raise_if_not_rty_visitor =
+   object (self)
+     inherit [_] iter_ty as super
+ 
++    (* A function item is a value of size 0: it holds no borrows, whatever the
++       regions it is instantiated with *)
++    method! visit_TFnDef _ _ = ()
++
+     method! visit_region _ r =
+       match r with
+       | RVar (Bound _) | RErased -> raise Found
+diff --git a/src/pure/PureMicroPasses.ml b/src/pure/PureMicroPasses.ml
+index e2f2c4a0..4f676d3f 100644
+--- a/src/pure/PureMicroPasses.ml
++++ b/src/pure/PureMicroPasses.ml
+@@ -232,6 +232,11 @@ let passes :
+       lift_pure_function_calls );
+     (* Update the matches over [isize] and [usize] *)
+     (None, "update_match_over_isize_usize", update_match_over_isize_usize);
++    (* Undo the let-bindings of [simplify_decompose_struct] which are no longer
++       needed *)
++    ( None,
++      "inline_single_use_decompose_scrutinees",
++      inline_single_use_decompose_scrutinees );
+   ]
+ 
+ (** Apply all the micro-passes to a function.
+diff --git a/src/pure/PureMicroPassesAnnots.ml b/src/pure/PureMicroPassesAnnots.ml
+index d85cc0fc..fc80f273 100644
+--- a/src/pure/PureMicroPassesAnnots.ml
++++ b/src/pure/PureMicroPassesAnnots.ml
+@@ -58,6 +58,97 @@ let add_type_annotations_to_fun_decl (trans_ctx : trans_ctx)
+     { e = Meta (TypeAnnot, e); ty = e.ty }
+   in
+ 
++  let has_hole (ty : ty) : bool =
++    let visitor =
++      object
++        inherit [_] iter_ty as super
++        method! visit_ty env ty =
++          if ty = hole then raise Utils.Found else super#visit_ty env ty
++      end
++    in
++    try
++      visitor#visit_ty () ty;
++      false
++    with Utils.Found -> true
++  in
++  (* Fill the holes of a type with the information of another one *)
++  let rec merge_tys (ty0 : ty) (ty1 : ty) : ty =
++    match (ty0, ty1) with
++    | _ when ty0 = hole -> ty1
++    | TAdt (id0, g0), TAdt (id1, g1)
++      when id0 = id1 && List.length g0.types = List.length g1.types ->
++        TAdt (id0, { g0 with types = List.map2 merge_tys g0.types g1.types })
++    | TArrow (arg0, ret0), TArrow (arg1, ret1) ->
++        TArrow (merge_tys arg0 arg1, merge_tys ret0 ret1)
++    | _ -> ty0
++  in
++  (* The part of the type of an expression that its constructors determine. All
++     the other expressions have a known type. *)
++  let rec known_ty (e : texpr) : ty =
++    match e.e with
++    | Let (_, _, _, next) -> known_ty next
++    | Lambda (_, body) -> TArrow (hole, known_ty body)
++    | Switch (_, If (e1, e2)) -> merge_tys (known_ty e1) (known_ty e2)
++    | Switch (_, Match branches) ->
++        List.fold_left
++          (fun ty (b : match_branch) -> merge_tys ty (known_ty b.branch))
++          hole branches
++    | App _ | Qualif _ -> begin
++        let f, args = destruct_apps e in
++        match (f.e, e.ty) with
++        | ( Qualif { id = AdtCons { adt_id; variant_id = Some variant_id }; _ },
++            TAdt (id, generics) )
++          when id = adt_id ->
++            (* Give each type argument the name of a variable to see which of
++               the fields determine it *)
++            let vars =
++              List.mapi (fun i _ -> TVar (T.Free (TypeVarId.of_int (-2 - i))))
++                generics.types
++            in
++            let field_tys =
++              PureTypeCheck.get_adt_field_types span type_decls adt_id
++                (Some variant_id)
++                { generics with types = vars }
++            in
++            let args_tys = List.map known_ty args in
++            let types =
++              List.map2
++                (fun var (ty : ty) ->
++                  let uses_var (field_ty : ty) : bool =
++                    let visitor =
++                      object
++                        inherit [_] iter_ty as super
++                        method! visit_ty env ty =
++                          if ty = var then raise Utils.Found
++                          else super#visit_ty env ty
++                      end
++                    in
++                    try
++                      visitor#visit_ty () field_ty;
++                      false
++                    with Utils.Found -> true
++                  in
++                  match
++                    List.find_opt
++                      (fun (field_ty, _) -> field_ty = var)
++                      (List.combine
++                         (Collections.List.prefix (List.length args_tys)
++                            field_tys)
++                         args_tys)
++                  with
++                  | Some (_, arg_ty) -> arg_ty
++                  | None -> if List.exists uses_var field_tys then ty else hole)
++                vars generics.types
++            in
++            TAdt (id, { generics with types })
++        | Qualif { id = AdtCons { variant_id = None; _ }; _ }, TAdt (id, generics)
++          when id = TTuple && List.length args = List.length generics.types ->
++            TAdt (id, { generics with types = List.map known_ty args })
++        | _ -> e.ty
++      end
++    | _ -> e.ty
++  in
++
+   let rec visit (ty : ty) (e : texpr) : texpr =
+     [%ldebug "visit:\n- ty: " ^ ty_to_string ty ^ "\n- e: " ^ texpr_to_string e];
+     match e.e with
+@@ -75,6 +166,18 @@ let add_type_annotations_to_fun_decl (trans_ctx : trans_ctx)
+     | Let (monadic, pat, bound, next) ->
+         (* The type of the bound expression is considered as unknown *)
+         let bound = visit hole bound in
++        (* If the branches do not determine the type together, we add an
++           annotation: Lean elaborates a match on the bound variable before the
++           uses that determine the type *)
++        let bound =
++          match bound.e with
++          | Switch _ when Config.backend () = Lean && has_hole (known_ty bound) ->
++              (* The type of the pattern: the micro-passes that split a tuple
++                 do not always update the type of the switch *)
++              let ty = if monadic then mk_result_ty pat.ty else pat.ty in
++              mk_type_annot { bound with ty }
++          | _ -> bound
++        in
+         let next = visit ty next in
+         { e with e = Let (monadic, pat, bound, next) }
+     | Switch (discr, body) ->
+diff --git a/src/pure/PureMicroPassesGeneral.ml b/src/pure/PureMicroPassesGeneral.ml
+index 700129e1..40b379da 100644
+--- a/src/pure/PureMicroPassesGeneral.ml
++++ b/src/pure/PureMicroPassesGeneral.ml
+@@ -192,6 +192,8 @@ let intro_massert = lift_expr_map_visitor intro_massert_visitor
+ 
+     The subsequent passes, in particular the ones which inline the useless
+     assignments, simplify this further. *)
++let decompose_scrutinee_basename = "aeneas#decompose_scrutinee"
++
+ let simplify_decompose_struct_visitor (ctx : ctx) (def : fun_decl) =
+   let span = def.item_meta.span in
+   object
+@@ -229,7 +231,8 @@ let simplify_decompose_struct_visitor (ctx : ctx) (def : fun_decl) =
+                  field.
+                  We use the [dest] variable in order not to have to recompute
+                  the type of the result of the projection... *)
+-            let gen_field_proj (field_id : FieldId.id) (dest : tpat) : texpr =
++            let gen_field_proj (field_id : FieldId.id) (dest : tpat)
++                (scrutinee : texpr) : texpr =
+               let proj_kind = { adt_id = TAdtId adt_id; field_id } in
+               let qualif = { id = Proj proj_kind; generics } in
+               let proj_e = Qualif qualif in
+@@ -240,14 +243,40 @@ let simplify_decompose_struct_visitor (ctx : ctx) (def : fun_decl) =
+             let id_var_pairs =
+               FieldId.mapi (fun fid v -> (fid, v)) adt_pat.fields
+             in
++            (* Project the fields from a variable: a scrutinee projected once
++               per field is duplicated once per field, and nested
++               decompositions then grow exponentially.
++               [inline_single_use_decompose_scrutinees] inlines the variable
++               back where the other passes leave a single use of it. *)
++            let scrutinee_var =
++              if monadic || is_fvar scrutinee then None
++              else
++                Some
++                  {
++                    id = ctx.fresh_fvar_id ();
++                    basename = Some decompose_scrutinee_basename;
++                    ty = scrutinee.ty;
++                  }
++            in
++            let projected =
++              match scrutinee_var with
++              | None -> scrutinee
++              | Some v -> mk_texpr_from_fvar v
++            in
+             let monadic = false in
+             let e =
+               List.fold_right
+                 (fun (fid, pat) e ->
+-                  let field_proj = gen_field_proj fid pat in
++                  let field_proj = gen_field_proj fid pat projected in
+                   mk_opened_let monadic pat field_proj e)
+                 id_var_pairs next
+             in
++            let e =
++              match scrutinee_var with
++              | None -> e
++              | Some v ->
++                  mk_opened_let false (mk_tpat_from_fvar None v) scrutinee e
++            in
+             (super#visit_texpr env e).e
+       | _ -> super#visit_Let env monadic lv scrutinee next
+   end
+@@ -255,6 +284,54 @@ let simplify_decompose_struct_visitor (ctx : ctx) (def : fun_decl) =
+ let simplify_decompose_struct =
+   lift_expr_map_visitor simplify_decompose_struct_visitor
+ 
++(** Inline the variables to which [simplify_decompose_struct] binds its
++    scrutinees, where a single use of them is left. Unmark the others, which
++    keep their let-binding. *)
++let inline_single_use_decompose_scrutinees (ctx : ctx) (def : fun_decl) :
++    fun_decl =
++  let is_marked (v : fvar) = v.basename = Some decompose_scrutinee_basename in
++  map_open_all_fun_decl_body_expr ctx.fresh_fvar_id
++    (fun (e : texpr) ->
++      let uses = ref FVarId.Map.empty in
++      let counter =
++        object
++          inherit [_] iter_expr
++
++          method! visit_FVar _ id =
++            let n = Option.value ~default:0 (FVarId.Map.find_opt id !uses) in
++            uses := FVarId.Map.add id (n + 1) !uses
++        end
++      in
++      counter#visit_texpr () e;
++      let count id = Option.value ~default:0 (FVarId.Map.find_opt id !uses) in
++      let inliner =
++        object (self)
++          inherit [_] map_expr as super
++
++          method! visit_Let env monadic lv re next =
++            match (monadic, lv.pat) with
++            | false, POpen (v, mp) when is_marked v ->
++                let re = self#visit_texpr env re in
++                if count v.id <= 1 then
++                  (self#visit_texpr (FVarId.Map.add v.id re env) next).e
++                else
++                  let v = { v with basename = None } in
++                  Let
++                    ( false,
++                      { lv with pat = POpen (v, mp) },
++                      re,
++                      self#visit_texpr env next )
++            | _ -> super#visit_Let env monadic lv re next
++
++          method! visit_FVar env id =
++            match FVarId.Map.find_opt id env with
++            | Some e -> e.e
++            | None -> super#visit_FVar env id
++        end
++      in
++      inliner#visit_texpr FVarId.Map.empty e)
++    def
++
+ (** Introduce the special structure create/update expressions.
+ 
+     Upon generating the pure code, we introduce structure values by using the
+diff --git a/src/pure/PureUtils.ml b/src/pure/PureUtils.ml
+index 437df96f..3d571ada 100644
+--- a/src/pure/PureUtils.ml
++++ b/src/pure/PureUtils.ml
+@@ -1748,14 +1748,37 @@ let adjust_explicit_info (explicit : explicit_info) (is_trait_method : bool)
+     }
+   else explicit
+ 
++(** The type arguments that the backend library drops from its types, such as
++    the allocator of [Vec]. The key is the type, the value tells which arguments
++    are kept. We set this before translating. *)
++let kept_type_params : bool list TypeDeclId.Map.t ref =
++  ref (TypeDeclId.Map.of_list [])
++
+ let mk_visited_params_visitor () =
+   let tys = ref Pure.TypeVarId.Set.empty in
+   let cgs = ref Pure.ConstGenericVarId.Set.empty in
+   let visitor =
+     object
+-      inherit [_] Pure.iter_type_decl
++      inherit [_] Pure.iter_type_decl as super
+       method! visit_type_var_id _ id = tys := Pure.TypeVarId.Set.add id !tys
+ 
++      (* An argument that the extraction drops tells nothing about a parameter *)
++      method! visit_TAdt env id generics =
++        let kept =
++          match id with
++          | TAdtId id -> TypeDeclId.Map.find_opt id !kept_type_params
++          | TTuple | TBuiltin _ -> None
++        in
++        match kept with
++        | Some kept when List.length kept = List.length generics.types ->
++            let types =
++              List.filter_map
++                (fun (keep, ty) -> if keep then Some ty else None)
++                (List.combine kept generics.types)
++            in
++            super#visit_TAdt env id { generics with types }
++        | Some _ | None -> super#visit_TAdt env id generics
++
+       method! visit_const_generic_var_id _ id =
+         cgs := Pure.ConstGenericVarId.Set.add id !cgs
+     end
+diff --git a/src/symbolic/SymbolicToPure.ml b/src/symbolic/SymbolicToPure.ml
+index 0d3bda61..fcbe466d 100644
+--- a/src/symbolic/SymbolicToPure.ml
++++ b/src/symbolic/SymbolicToPure.ml
+@@ -106,7 +106,7 @@ let translate_fun_decl (ctx : bs_ctx) (body : S.expr option) : fun_decl =
+   (* Check if the function is builtin *)
+   let builtin_info =
+     let funs_map = ExtractBuiltin.builtin_funs_map () in
+-    match_name_find_opt ctx.decls_ctx def.item_meta.name funs_map
++    TranslateCore.match_item_find_opt ctx.decls_ctx def.item_meta funs_map
+   in
+   let def : fun_decl =
+     {
+@@ -218,7 +218,7 @@ let translate_trait_decl (ctx : Contexts.decls_ctx) (trait_decl : A.trait_decl)
+   in
+   (* Lookup the builtin information, if there is *)
+   let builtin_info =
+-    match_name_find_opt ctx trait_decl.item_meta.name
++    TranslateCore.match_item_find_opt ctx trait_decl.item_meta
+       (ExtractBuiltin.builtin_trait_decls_map ())
+   in
+   if (not (T.AssocTypeId.Map.is_empty types)) && builtin_info = None then
+diff --git a/src/symbolic/SymbolicToPureExpressions.ml b/src/symbolic/SymbolicToPureExpressions.ml
+index 677fc95d..6db5e5ea 100644
+--- a/src/symbolic/SymbolicToPureExpressions.ml
++++ b/src/symbolic/SymbolicToPureExpressions.ml
+@@ -204,7 +204,7 @@ let compute_back_fun_name (ctx : bs_ctx) (decl : LlbcAst.fun_decl) : string =
+     if Config.backend () <> Lean then None
+     else
+       match
+-        match_name_find_opt ctx.decls_ctx decl.item_meta.name
++        TranslateCore.match_item_find_opt ctx.decls_ctx decl.item_meta
+           (ExtractBuiltin.builtin_funs_map ())
+       with
+       | Some { extract_name; _ } ->
+@@ -1642,7 +1642,7 @@ and translate_intro_symbolic (ectx : C.eval_ctx) (p : S.mplace option)
+         let generics = ctx_translate_fwd_generic_args ctx generics in
+         let func = Fun (FromLlbc (id, None)) in
+         let qualif = Qualif { id = FunOrOp func; generics } in
+-        let ty =
++        let e =
+           match kind with
+           | T.Fun _ ->
+               let sg =
+@@ -1650,10 +1650,6 @@ and translate_intro_symbolic (ectx : C.eval_ctx) (p : S.mplace option)
+                   (lookup_fn_ptr_sig ctx kind)
+                   "Internal error, please file an issue"
+               in
+-              (* Check that the function lives in the expected effect - otherwise we
+-                 have to lift it *)
+-              [%cassert] ctx.span sg.sg.fwd_info.effect_info.can_fail
+-                "Unimplemented";
+               [%cassert] ctx.span
+                 (RegionGroupId.Map.for_all
+                    (fun _ (e : fun_effect_info) -> not e.can_fail)
+@@ -1661,10 +1657,24 @@ and translate_intro_symbolic (ectx : C.eval_ctx) (p : S.mplace option)
+                 "Unimplemented";
+               (* Substitute *)
+               let subst = make_subst_from_generics sg.sg.generics generics in
+-              ty_substitute subst sg.ty
++              let ty = ty_substitute subst sg.ty in
++              let f : texpr = { e = qualif; ty } in
++              if sg.sg.fwd_info.effect_info.can_fail then f
++              else
++                (* The value has to live in the error monad: lift it *)
++                let inputs = List.map (ty_substitute subst) sg.sg.inputs in
++                let _, vars =
++                  fresh_vars (List.map (fun ty -> (None, ty)) inputs) ctx
++                in
++                let call =
++                  [%add_loc] mk_apps ctx.span f (List.map mk_texpr_from_fvar vars)
++                in
++                mk_closed_lambdas_from_fvars ctx.span vars
++                  (List.map (fun _ -> None) vars)
++                  (mk_result_ok_texpr ctx.span call)
+           | T.TraitMethod _ -> [%craise] ctx.span "Unimplemented"
+         in
+-        ({ e = qualif; ty }, false)
++        (e, false)
+   in
+ 
+   (* Make the let-binding *)
+diff --git a/src/symbolic/SymbolicToPureTypes.ml b/src/symbolic/SymbolicToPureTypes.ml
+index 56dc6dc4..23e5345d 100644
+--- a/src/symbolic/SymbolicToPureTypes.ml
++++ b/src/symbolic/SymbolicToPureTypes.ml
+@@ -334,6 +334,17 @@ let translate_type_id (span : Meta.span option) (tref : T.type_decl_ref) :
+       (* Boxes have to be eliminated: this type id shouldn't be translated *)
+       [%craise_opt_span] span "Unexpected box type"
+ 
++(** The type of a function that we use as a value: such values can always fail. *)
++let lift_fun_ty (sg : fun_sig) (ty : ty) : ty =
++  if sg.fwd_info.effect_info.can_fail then ty
++  else
++    let rec lift (n : int) (ty : ty) : ty =
++      match ty with
++      | TArrow (ty0, ty1) when n > 0 -> TArrow (ty0, lift (n - 1) ty1)
++      | _ -> mk_result_ty ty
++    in
++    lift (List.length sg.inputs) ty
++
+ (** Translate a type, seen as an input/output of a forward function (preserve
+     all borrows, etc.).
+ 
+@@ -394,8 +405,8 @@ let rec translate_fwd_ty (span : Meta.span option) (decls_ctx : C.decls_ctx)
+         "Unimplemented";
+       let trait_ref = translate_fwd_trait_ref span decls_ctx trait_ref in
+       TTraitType (trait_ref, type_name)
+-  | TFnDef { binder_regions; binder_value = { kind; generics }; _ } -> (
+-      [%cassert_opt_span] span (binder_regions = []) "Unimplemented";
++  | TFnDef { binder_value = { kind; generics }; _ } -> (
++      (* The regions don't appear in the pure types *)
+       let generics = translate_fwd_generic_args span decls_ctx generics in
+       match kind with
+       | T.Fun fid ->
+@@ -406,10 +417,6 @@ let rec translate_fwd_ty (span : Meta.span option) (decls_ctx : C.decls_ctx)
+           in
+           let sigs = translate_fun_sigs_from_decl decls_ctx fdecl in
+           let sg = sigs.sg in
+-          (* Check that the function lives in the expected effect - otherwise we
+-                 have to lift it *)
+-          [%cassert_opt_span] span sg.fwd_info.effect_info.can_fail
+-            "Unimplemented";
+           [%cassert_opt_span] span
+             (RegionGroupId.Map.for_all
+                (fun _ (e : fun_effect_info) -> not e.can_fail)
+@@ -417,7 +424,7 @@ let rec translate_fwd_ty (span : Meta.span option) (decls_ctx : C.decls_ctx)
+             "Unimplemented";
+           (* Substitute *)
+           let subst = make_subst_from_generics sg.generics generics in
+-          ty_substitute subst sigs.ty
++          lift_fun_ty sg (ty_substitute subst sigs.ty)
+       | T.TraitMethod _ -> [%craise_opt_span] span "Unimplemented")
+   | TFnPtr _ -> [%craise_opt_span] span "Arrow types are not supported yet"
+   | TDynTrait { binder } ->
+@@ -536,7 +543,10 @@ and compute_back_ty_num_levels (span : Meta.span option)
+           (generics = TypesUtils.empty_generic_args)
+           "Unimplemented";
+         save_count outer_regions
+-    | TFnDef _ | TFnPtr _ ->
++    | TFnDef _ ->
++        (* A function item: it has no fields *)
++        save_count outer_regions
++    | TFnPtr _ ->
+         [%craise_opt_span] span "Arrow types are not supported yet"
+     | TDynTrait _ ->
+         [%craise_opt_span] span "Dynamic trait types are not supported yet"
+@@ -671,7 +681,10 @@ and translate_back_ty_aux (span : Meta.span option) (decls_ctx : C.decls_ctx)
+           (generics = TypesUtils.empty_generic_args)
+           "Unimplemented";
+         stop outer_regions ty
+-    | TFnDef _ | TFnPtr _ ->
++    | TFnDef _ ->
++        (* A function item: it has no fields *)
++        stop outer_regions ty
++    | TFnPtr _ ->
+         [%craise_opt_span] span "Arrow types are not supported yet"
+     | TDynTrait _ ->
+         [%craise_opt_span] span "Dynamic trait types are not supported yet"
+diff --git a/src/symbolic/SymbolicToPureValues.ml b/src/symbolic/SymbolicToPureValues.ml
+index 660efca2..ddc95e0e 100644
+--- a/src/symbolic/SymbolicToPureValues.ml
++++ b/src/symbolic/SymbolicToPureValues.ml
+@@ -735,6 +735,15 @@ let rec tavalue_to_given_back_aux ~(filter : bool) (abs_regions : T.region_set)
+     | ABorrow bc ->
+         aborrow_content_to_given_back_aux ~filter abs_regions abs_level
+           current_level mp bc av.ty ctx
++    | ASymbolic (pm, (AEmpty | AProjLoans _ | AProjBorrows _))
++      when filter
++           && compute_tavalue_proj_kind ctx.span ctx.type_ctx.type_infos
++                abs_regions abs_level current_level av
++              = UnknownProj ->
++        (* Nothing is given back at this level: filter the projection out, as
++           [gtranslate_adt_fields] does for ADT fields. *)
++        [%sanity_check] ctx.span (pm = PNone);
++        (ctx, None)
+     | ASymbolic (pm, aproj) ->
+         [%sanity_check] ctx.span (pm = PNone);
+         aproj_to_given_back_aux abs_level current_level mp aproj av.ty ctx

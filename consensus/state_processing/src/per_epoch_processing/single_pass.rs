@@ -308,9 +308,11 @@ pub fn process_epoch_single_pass<E: EthSpec>(
 
         // `process_registry_updates`
         if conf.registry_updates {
-            let activation_queue_refs = activation_queues
-                .as_mut()
-                .map(|(current_queue, next_queue)| (&*current_queue, next_queue));
+            #[allow(clippy::manual_map)]
+            let activation_queue_refs = match activation_queues.as_mut() {
+                Some((current_queue, next_queue)) => Some((&*current_queue, next_queue)),
+                None => None,
+            };
             process_single_registry_update(
                 &mut validator,
                 validator_info,

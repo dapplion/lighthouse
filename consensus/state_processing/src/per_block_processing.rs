@@ -687,47 +687,51 @@ pub fn apply_parent_execution_payload<E: EthSpec>(
 pub fn verify_execution_request_list_lengths<E: EthSpec>(
     requests: ExecutionRequestsRef<'_, E>,
 ) -> Result<(), BlockProcessingError> {
-    let mut checks = vec![
-        (
-            "withdrawal_requests",
-            requests.withdrawals_gloas()?.len(),
-            E::MaxWithdrawalRequestsPerPayload::to_usize(),
-        ),
-        (
-            "consolidation_requests",
-            requests.consolidations_gloas()?.len(),
-            E::MaxConsolidationRequestsPerPayload::to_usize(),
-        ),
-        (
-            "builder_deposit_requests",
-            requests.builder_deposits()?.len(),
-            E::MaxBuilderDepositRequestsPerPayload::to_usize(),
-        ),
-        (
-            "builder_exit_requests",
-            requests.builder_exits()?.len(),
-            E::MaxBuilderExitRequestsPerPayload::to_usize(),
-        ),
-    ];
+    verify_request_list_length(
+        "withdrawal_requests",
+        requests.withdrawals_gloas()?.len(),
+        E::MaxWithdrawalRequestsPerPayload::to_usize(),
+    )?;
+    verify_request_list_length(
+        "consolidation_requests",
+        requests.consolidations_gloas()?.len(),
+        E::MaxConsolidationRequestsPerPayload::to_usize(),
+    )?;
+    verify_request_list_length(
+        "builder_deposit_requests",
+        requests.builder_deposits()?.len(),
+        E::MaxBuilderDepositRequestsPerPayload::to_usize(),
+    )?;
+    verify_request_list_length(
+        "builder_exit_requests",
+        requests.builder_exits()?.len(),
+        E::MaxBuilderExitRequestsPerPayload::to_usize(),
+    )?;
     // [New in Heze:EIP8483]
     if let ExecutionRequestsRef::Heze(requests) = requests {
-        checks.push((
+        verify_request_list_length(
             "validator_pq_registration_requests",
             requests.validator_pq_registrations.len(),
             E::MaxValidatorPqRegistrationRequestsPerPayload::to_usize(),
-        ));
-        checks.push((
+        )?;
+        verify_request_list_length(
             "builder_pq_registration_requests",
             requests.builder_pq_registrations.len(),
             E::MaxBuilderPqRegistrationRequestsPerPayload::to_usize(),
-        ));
+        )?;
     }
-    for (kind, length, max) in checks {
-        block_verify!(
-            length <= max,
-            BlockProcessingError::OperationListTooLong { kind, length, max }
-        );
-    }
+    Ok(())
+}
+
+fn verify_request_list_length(
+    kind: &'static str,
+    length: usize,
+    max: usize,
+) -> Result<(), BlockProcessingError> {
+    block_verify!(
+        length <= max,
+        BlockProcessingError::OperationListTooLong { kind, length, max }
+    );
     Ok(())
 }
 

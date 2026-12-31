@@ -1,0 +1,9 @@
+[package]
+name = "lean_entry"
+version = "0.1.0"
+edition = { workspace = true }
+publish = false
+
+[dependencies]
+state_processing = { workspace = true }
+types = { workspace = true }

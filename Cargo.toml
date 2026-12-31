@@ -56,6 +56,8 @@ members = [
     "consensus/merkle_proof",
     "consensus/proto_array",
     "consensus/state_processing",
+    "consensus/state_processing/proof/entry",
+    "consensus/state_processing/proof/fuzz",
     "consensus/swap_or_not_shuffle",
     "consensus/types",
     "crypto/bls",
