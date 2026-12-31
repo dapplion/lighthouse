@@ -24,7 +24,7 @@ variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config}
 
 theorem include_block_proposal_many (setting : Setting spec config) (v : View f) (block : BlockOf f) (known : B256) (i : U64)
     (slot : block.message.abs.slot = v.abs.slot) (rooted : treeRoot block.message.abs = ok known)
-    (schedule : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork) (drawn : getBeaconProposerIndex v.abs = .ok (u64 i))
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) (drawn : getBeaconProposerIndex v.abs = .ok (u64 i))
     (sets : alloc.vec.Vec SignatureSet) (few : sets.val.length ≤ 2 ^ 20) :
     Part v spec sets 1 (getBeaconProposerIndex v.abs = .ok block.abs.message.proposerIndex ∧
         checkBlockSignature true config .bls v.abs block.abs = .ok ()) True

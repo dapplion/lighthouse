@@ -66,7 +66,7 @@ theorem verify_exit_skipped (setting : Setting spec config) (v : View f) (now : 
     (good : ∃ x domain r, getValidator v.abs (signedVoluntaryExit signed).message.validatorIndex = .ok x ∧
       voluntaryExitDomain config v.abs (signedVoluntaryExit signed).message.epoch = .ok domain ∧
       computeSigningRoot (signedVoluntaryExit signed).message domain = .ok r ∧
-      SignatureChecks.bls.verify x.pubkey (packBytes r) (signedVoluntaryExit signed).signature = true) :
+      SignatureChecks.bls.verify x.pubkey (bytesOfVector r) (signedVoluntaryExit signed).signature = true) :
     verify_exit.verify_exit v.state now signed .False spec = verify_exit.verify_exit v.state now signed .True spec := by
   obtain ⟨x, domain, r, found, domained, signs, good⟩ := good
   obtain ⟨domain', r', domained', signs', sets⟩ := exit_signature_set_corr setting v signed found
@@ -132,7 +132,7 @@ theorem verify_bls_change_skipped (setting : Setting spec config) (v : View f)
     (good : ∃ domain r, computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE (genesisValidatorsRoot := v.abs.genesisValidatorsRoot) =
         .ok domain ∧
       computeSigningRoot (signedBlsChange signed).message domain = .ok r ∧
-      SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (packBytes r) (signedBlsChange signed).signature = true) :
+      SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (bytesOfVector r) (signedBlsChange signed).signature = true) :
     verify_bls_to_execution_change.verify_bls_to_execution_change v.state signed .False spec =
       verify_bls_to_execution_change.verify_bls_to_execution_change v.state signed .True spec := by
   obtain ⟨domain, r, domained, signs, good⟩ := good

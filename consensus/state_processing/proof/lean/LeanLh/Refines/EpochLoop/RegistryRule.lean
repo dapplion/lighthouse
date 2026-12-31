@@ -22,7 +22,7 @@ structure RegistryEntry where
   earliestExitEpoch : Epoch
   exitBalanceToConsume : Gwei
 
-/-- `exitChurnLimit` for a total active balance. -/
+/-- `exitChurnLimitAtFork` for a total active balance. -/
 def exitChurn (config : Config) (preset : Preset) (fork : Base.Fork) (total : Gwei) :
     Except ArithError Gwei := do
   if .glamsterdam ≤ fork then
@@ -44,7 +44,7 @@ def exitRule (config : Config) (preset : Preset) (fork : Base.Fork) (current : E
   else do
     let firstEpoch ← computeActivationExitEpoch preset current
     let churn ← exitChurn config preset fork total
-    let (exitEpoch, left) ← churnQueue e.earliestExitEpoch firstEpoch churn e.exitBalanceToConsume
+    let (exitEpoch, left) ← placeInChurnQueue e.earliestExitEpoch firstEpoch churn e.exitBalanceToConsume
       e.validator.effectiveBalance
     let withdrawableEpoch ← addChecked exitEpoch config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
     return ⟨{ e.validator with exitEpoch, withdrawableEpoch }, exitEpoch, left⟩
@@ -81,8 +81,8 @@ def writeEntry (state : BeaconState preset fork) (index : Nat) (e : RegistryEntr
 /-- The spec reads the state only for the total active balance. -/
 theorem exitChurnLimit_eq {config : Config} {state : BeaconState preset fork} {total : Gwei}
     (sum : getTotalActiveBalance state = .ok total) :
-    exitChurnLimit config state = liftArith (exitChurn config preset fork total) := by
-  unfold exitChurnLimit exitChurn getActivationExitChurnLimit getExitChurnLimit
+    exitChurnLimitAtFork config state = liftArith (exitChurn config preset fork total) := by
+  unfold exitChurnLimitAtFork exitChurn getActivationExitChurnLimit getExitChurnLimit
     getBalanceChurnLimit
   rw [sum]
   split
@@ -114,7 +114,7 @@ theorem initiateValidatorExit_eq {config : Config} {state : BeaconState preset f
       let e ← liftArith (exitRule config preset fork (getCurrentEpoch state) total
         (readEntry state electra v))
       writeEntry state index.toNat e) := by
-  unfold initiateValidatorExit exitRule exitQueue computeExitEpochAndUpdateChurn
+  unfold initiateValidatorExit exitRule exitEpochAndUpdateChurnAtFork computeExitEpochAndUpdateChurn
   rw [getValidator_eq_getValidatorAt, found, exitChurnLimit_eq sum]
   simp only [dif_pos electra]
   by_cases started : v.exitEpoch != FAR_FUTURE_EPOCH
@@ -131,7 +131,7 @@ theorem initiateValidatorExit_eq {config : Config} {state : BeaconState preset f
       | error => rfl
       | ok churn =>
         dsimp only
-        cases churnQueue (state.earliestExitEpoch electra) first churn
+        cases placeInChurnQueue (state.earliestExitEpoch electra) first churn
           (state.exitBalanceToConsume electra) v.effectiveBalance with
         | error => rfl
         | ok queued =>

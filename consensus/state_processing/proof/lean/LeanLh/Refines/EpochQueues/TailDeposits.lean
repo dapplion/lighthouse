@@ -43,7 +43,7 @@ structure DepositsDone (config : Config) (s : BeaconState Preset.mainnet f.fork)
 
 theorem deposits_phase (setting : Setting spec config) {v : View f} {s : BeaconState Preset.mainnet f.fork} {done : Nat → Bool}
     (ready : QueuesReady s f.altair' f.electra')
-    {churn : Gwei} {finalizedSlot : Consensus.Slot} (churnLimit : depositChurnLimit config s = .ok churn)
+    {churn : Gwei} {finalizedSlot : Consensus.Slot} (churnLimit : depositChurnLimitAtFork config s = .ok churn)
     (finality : computeStartSlotAtEpoch Preset.mainnet s.finalizedCheckpoint.epoch = .ok finalizedSlot)
     (available : (s.depositBalanceToConsume f.electra').toNat + churn.toNat < 2 ^ 64)
     {ctxt : PendingDepositsContext}

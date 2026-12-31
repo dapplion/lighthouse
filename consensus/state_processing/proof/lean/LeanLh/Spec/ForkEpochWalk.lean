@@ -114,7 +114,7 @@ theorem processUpgrades_forkSlotOk {checks : SignatureChecks} {forked after : Fo
       | exact absurd fulu (by decide)
       | exact absurd (by decide) early
       | (simp only [upgradeNext, throw, throwThe, MonadExceptOf.throw, reduceCtorEq] at stepOk; done)
-    simp [upgradeDue, Config.nextFork] at due
+    simp [upgradeDue, Config.nextConsensusFork] at due
     have epoch : (computeEpochAtSlot Preset.mainnet preState.slot).toNat = preState.slot.toNat / 32 := by
       simp only [computeEpochAtSlot, UInt64.toNat_div]
       rfl

@@ -25,7 +25,7 @@ theorem verify_bls_change_ok (setting : Setting spec config) (v : View f)
       (processBlsToExecutionChange config .bls v.abs (signedBlsChange signed))
       (liftAccessor (getValidator v.abs (u64 signed.message.validator_index)) >>= fun x =>
         liftAccessor (v.abs.setValidator (u64 signed.message.validator_index)
-          { x with withdrawalCredentials := executionCredentials (bytes signed.message.to_execution_address) })) := by
+          { x with withdrawalCredentials := eth1WithdrawalCredentials (bytes signed.message.to_execution_address) })) := by
   have h64 := setting.h64
   have place := index_cast_usize h64 signed.message.validator_index
   have read := getValidator_abs h64 v (UScalar.cast .Usize signed.message.validator_index)
@@ -135,7 +135,7 @@ theorem bls_change_round (setting : Setting spec config) (v : View f) (ready : R
     generalize written : ({ x with withdrawal_credentials := c } : types.validator.validator.Validator) = y
     have write := Registry.setValidator_abs h64 v _ y inside
     have same : validator y = { validator x with
-        withdrawalCredentials := executionCredentials (bytes signed.message.to_execution_address) } := by
+        withdrawalCredentials := eth1WithdrawalCredentials (bytes signed.message.to_execution_address) } := by
       rw [← written, ← changed]
       rfl
     rw [place] at write

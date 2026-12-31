@@ -112,7 +112,7 @@ abbrev PayloadSigned (config : Config) (t : BeaconState Preset.mainnet f.fork) (
     indexed.attestingIndices.data.toList.mapM (fun i => (·.pubkey) <$> getValidator t i) = .ok keys ∧
     scheduledDomain config t DOMAIN_PTC_ATTESTER indexed.data.slot = .ok domain ∧
     computeSigningRoot indexed.data domain = .ok r ∧
-    SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) indexed.signature = true
+    SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) indexed.signature = true
 
 /-- The code takes the signature from the attestation, and the spec from the indexed one. The two are equal. -/
 theorem payload_signature_eq {t : BeaconState Preset.mainnet f.fork} {gloas : .glamsterdam ≤ f.fork}

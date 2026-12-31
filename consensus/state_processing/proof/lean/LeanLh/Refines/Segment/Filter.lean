@@ -85,7 +85,7 @@ theorem filterBlocks_corr (setting : Setting spec config) (disabledEpoch : types
       rwa [u64_toU64, ← block_slot_abs] at this)
     have headed : (rest.map (·.code)).head?.map (·.1.2) = rest.head?.map fun c => c.block.block.signed := by
       cases rest <;> rfl
-    by_cases scheduled : config.forkAtEpoch b.block.epoch = b.block.live.fork
+    by_cases scheduled : config.consensusForkAtEpoch b.block.epoch = b.block.live.fork
     swap
     · obtain ⟨e, rfl⟩ := bad scheduled
       refine .inr (.inl ⟨.fork, ?_, trivial, fun linked => scheduled (linked.forks b List.mem_cons_self)⟩)

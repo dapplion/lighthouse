@@ -32,7 +32,7 @@ variable {preset : Preset} {fork : Base.Fork} {f : Live}
 
 /-- The effective balance that the update of the epoch gives a validator with a balance. -/
 def newEffective (preset : Preset) (fork : Base.Fork) (v : Validator) (balance : Gwei) : Gwei :=
-  match updatedEffectiveBalance preset (withdrawalMaxEffectiveBalance preset fork v) balance v.effectiveBalance with
+  match updatedEffectiveBalance preset (maxEffectiveBalanceAtFork preset fork v) balance v.effectiveBalance with
   | .ok e => e
   | .error _ => v.effectiveBalance
 
@@ -94,7 +94,7 @@ structure ContextPlan (plan : DepositPlan) (available : Nat) (ctxt : PendingDepo
 /-- The churn available to the deposits of an epoch. -/
 def depositAvailable (config : Config) (state : BeaconState preset fork) (electra : .pectra ≤ fork) :
     Except AccessorError Gwei := do
-  let churn ← depositChurnLimit config state
+  let churn ← depositChurnLimitAtFork config state
   liftArith (addChecked (state.depositBalanceToConsume electra) churn)
 
 /-! ## The consolidations -/

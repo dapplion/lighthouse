@@ -92,7 +92,7 @@ theorem withdrawal_request_core (setting : Setting spec config)
   obtain ⟨now, is_now, value⟩ : ∃ now, v.currentEpoch = now ∧ getCurrentEpoch v.abs = u64 now :=
     ⟨_, rfl, (u64_currentEpoch v).symm⟩
   simp only [state_processing.per_block_processing.process_operations.process_withdrawal_requests_loop.body, next,
-    current_epoch_eq, is_now, processWithdrawalRequest, canRequest, value]
+    current_epoch_eq, is_now, processWithdrawalRequest, canRequestWithdrawal, value]
   simp only [lh, skip_ite]
   by_cases skip : v.pending_partial_withdrawals.vals.length = 134217728 ∧ ¬ u64 request.amount = FULL_EXIT_REQUEST_AMOUNT
   · rw [ite_eq_left ⟨limit.mpr skip.1, fun h => skip.2 (full.mp h)⟩, ite_eq_left]

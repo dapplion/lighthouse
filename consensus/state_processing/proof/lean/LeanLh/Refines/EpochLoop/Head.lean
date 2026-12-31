@@ -29,7 +29,7 @@ variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config} {
 
 /-- The plan of the deposits, with the numbers that it needs. -/
 structure Planned (config : Config) (env : Env f) (churn : Gwei) (slot : Consensus.Slot) : Prop where
-  limit : depositChurnLimit config env.v.abs = .ok churn
+  limit : depositChurnLimitAtFork config env.v.abs = .ok churn
   first : computeStartSlotAtEpoch Preset.mainnet env.v.abs.finalizedCheckpoint.epoch = .ok slot
   available : (env.v.abs.depositBalanceToConsume f.electra').toNat + churn.toNat < 2 ^ 64
   plan : env.plan = earlyPlan config env.v.abs f.electra' churn slot

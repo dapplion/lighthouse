@@ -62,29 +62,29 @@ theorem congr6 {A B C D E F G : Type} (k : A → B → C → D → E → F → G
   subst h₁ h₂ h₃ h₄ h₅ h₆; rfl
 
 theorem upgraded_abs (setting : Setting spec config) (v : View .fulu) (requestsRoot : B256) :
-    (upgraded spec v requestsRoot).abs = upgradeFields config v.abs (root requestsRoot) := by
-  have versions : forkVersions (upgraded spec v requestsRoot).fork = (upgradeFields config v.abs (root requestsRoot)).forkVersions := by
+    (upgraded spec v requestsRoot).abs = upgradeGloasFields config v.abs (root requestsRoot) := by
+  have versions : forkVersions (upgraded spec v requestsRoot).fork = (upgradeGloasFields config v.abs (root requestsRoot)).forkVersions := by
     show (⟨_, bytes spec.gloas_fork_version, _⟩ : ForkVersions) = _
     rw [setting.fits.gloas_fork_version]
     rfl
   have validators : .ofForkList (progressive validator (upgraded spec v requestsRoot).validators.vals) =
-      (upgradeFields config v.abs (root requestsRoot)).validators := rfl
+      (upgradeGloasFields config v.abs (root requestsRoot)).validators := rfl
   have available : (fun _ => ⟨bitsOf (allButNow v.slot) _⟩ : Since .glamsterdam .glamsterdam _) =
-      (upgradeFields config v.abs (root requestsRoot)).executionPayloadAvailability := by
+      (upgradeGloasFields config v.abs (root requestsRoot)).executionPayloadAvailability := by
     funext _; exact congrArg _ (available_bits v.slot)
   have payments : (fun _ => rooted builderPendingPayment noPayments : Since .glamsterdam .glamsterdam _) =
-      (upgradeFields config v.abs (root requestsRoot)).builderPendingPayments := by
+      (upgradeGloasFields config v.abs (root requestsRoot)).builderPendingPayments := by
     funext _; exact no_payments
   have window : (fun _ => rooted (fixedVec u64) noWindow : Since .glamsterdam .glamsterdam _) =
-      (upgradeFields config v.abs (root requestsRoot)).ptcWindow := by
+      (upgradeGloasFields config v.abs (root requestsRoot)).ptcWindow := by
     funext _; exact no_window
   have offer : (fun _ => bid (firstBid v requestsRoot) : Since .glamsterdam .glamsterdam _) =
-      (upgradeFields config v.abs (root requestsRoot)).latestExecutionPayloadBid := by
+      (upgradeGloasFields config v.abs (root requestsRoot)).latestExecutionPayloadBid := by
     have address : (bytes (Array.repeat 20#usize 0#u8) : Vector UInt8 20) = Vector.replicate 20 0 := by decide
     funext _
     simp only [bid, firstBid, address, Signatures.self_build_eq]
     rfl
-  let fill := fun a b c d e g => ({ upgradeFields config v.abs (root requestsRoot) with
+  let fill := fun a b c d e g => ({ upgradeGloasFields config v.abs (root requestsRoot) with
     forkVersions := a, validators := b, executionPayloadAvailability := c, builderPendingPayments := d, ptcWindow := e,
     latestExecutionPayloadBid := g } : GloasState)
   exact congr6 fill versions validators available payments window offer

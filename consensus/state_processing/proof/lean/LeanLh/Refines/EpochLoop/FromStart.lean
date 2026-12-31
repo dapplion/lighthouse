@@ -48,7 +48,7 @@ theorem Ready.of_start {t : BeaconState Preset.mainnet f.fork} (start : Spec.Epo
   supplied := start.supplied
 
 /-- The fork of the schedule at an epoch has started at that epoch. -/
-theorem started_of_scheduled {epoch : Epoch} (scheduled : config.forkAtEpoch epoch = f.fork) :
+theorem started_of_scheduled {epoch : Epoch} (scheduled : config.consensusForkAtEpoch epoch = f.fork) :
     f.start config ≤ epoch := by
   obtain ⟨first, activation, le⟩ := config.activationEpoch_forkAtEpoch epoch
   rw [scheduled] at activation

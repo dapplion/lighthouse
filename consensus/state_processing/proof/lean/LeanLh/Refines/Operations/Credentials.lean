@@ -90,7 +90,7 @@ theorem change_credentials_ok (setting : Setting spec config) (x : types.validat
     (address : alloy_primitives.bits.address.Address) :
     ∃ c, types.validator.validator.Validator.change_withdrawal_credentials x address spec =
         ok { x with withdrawal_credentials := c } ∧
-      root c = executionCredentials (bytes address) := by
+      root c = eth1WithdrawalCredentials (bytes address) := by
   obtain ⟨a, first, a_eq⟩ := Hashing.spec_imp_exists (Array.update_spec (Array.repeat 32#usize 0#u8) 0#usize
     spec.eth1_address_withdrawal_prefix_byte (by simp))
   obtain ⟨s, back, second, size, write⟩ := index_mut_from a 12#usize (by simp)
@@ -106,7 +106,7 @@ theorem change_credentials_ok (setting : Setting spec config) (x : types.validat
   refine ⟨_, rfl, Vector.ext fun i h => ?_⟩
   have value := write (Array.to_slice address) twenty
   rw [root_get]
-  simp only [value, executionCredentials, Vector.getElem_ofFn, ← setting.fits.eth1_address_withdrawal_prefix_byte]
+  simp only [value, eth1WithdrawalCredentials, Vector.getElem_ofFn, ← setting.fits.eth1_address_withdrawal_prefix_byte]
   by_cases head : i < 12
   · rw [List.getElem_append_left (by simpa using head)]
     by_cases zero : i = 0

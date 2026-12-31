@@ -115,7 +115,7 @@ theorem payload_set_iff (setting : Setting spec config) (v : View f)
       (∃ keys domain r, keysOf v.abs (indexedPayloadAttestation a).attestingIndices.data.toList = .ok keys ∧
         scheduledDomain config v.abs DOMAIN_PTC_ATTESTER (indexedPayloadAttestation a).data.slot = .ok domain ∧
         computeSigningRoot (indexedPayloadAttestation a).data domain = .ok r ∧
-        SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) (indexedPayloadAttestation a).signature = true) := by
+        SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) (indexedPayloadAttestation a).signature = true) := by
   obtain ⟨fork, domain, forked, domained, run⟩ := scheduled_domain_ok (config := config) (kind := .PTCAttester) setting.fits rfl
     setting.fits.domain_ptc_attester v a.data.slot
   obtain ⟨r, signs, run'⟩ := signing_root_ok
@@ -179,7 +179,7 @@ theorem bid_set_iff (setting : Setting spec config) (v : View .gloas) (gloas : .
         getBuilder v.abs gloas (signedBid signed).message.builderIndex = .ok builder ∧
         scheduledDomain config v.abs DOMAIN_BEACON_BUILDER (signedBid signed).message.slot = .ok domain ∧
         computeSigningRoot (signedBid signed).message domain = .ok r ∧
-        SignatureChecks.bls.verify builder.pubkey (packBytes r) (signedBid signed).signature = true) := by
+        SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) (signedBid signed).signature = true) := by
   rw [bid_set_copy]
   by_cases self : (signedBid signed).message.builderIndex = BUILDER_INDEX_SELF_BUILD
   · exact .inl ⟨execution_payload_bid_signature_set_self v signed self, fun other => absurd self other⟩
@@ -190,12 +190,12 @@ theorem bid_set_iff (setting : Setting spec config) (v : View .gloas) (gloas : .
     (bid_sized setting.h64 signed.message) domain rfl
   have code := execution_payload_bid_signature_set_eq v signed self forked run run'
   have condition (b : Prop) (same : (∃ builder, getBuilder v.abs gloas (signedBid signed).message.builderIndex = .ok builder ∧
-        SignatureChecks.bls.verify builder.pubkey (packBytes r) (signedBid signed).signature = true) ↔ b) :
+        SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) (signedBid signed).signature = true) ↔ b) :
       ((signedBid signed).message.builderIndex ≠ BUILDER_INDEX_SELF_BUILD → ∃ builder domain r,
         getBuilder v.abs gloas (signedBid signed).message.builderIndex = .ok builder ∧
         scheduledDomain config v.abs DOMAIN_BEACON_BUILDER (signedBid signed).message.slot = .ok domain ∧
         computeSigningRoot (signedBid signed).message domain = .ok r ∧
-        SignatureChecks.bls.verify builder.pubkey (packBytes r) (signedBid signed).signature = true) ↔ b := by
+        SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) (signedBid signed).signature = true) ↔ b := by
     rw [← same]
     constructor
     · intro h
@@ -258,7 +258,7 @@ theorem sync_set_iff (setting : Setting spec config) (v : View f) (aggregate : t
         syncParticipantPubkeys (v.abs.currentSyncCommittee f.altair).value (syncAggregate aggregate).syncCommitteeBits = .ok keys ∧
         getDomain config v.abs DOMAIN_SYNC_COMMITTEE (some (computeEpochAtSlot Preset.mainnet (saturatingSub v.abs.slot 1))) = .ok domain ∧
         computeSigningRoot (root b) domain = .ok r ∧
-        syncAggregateVerify .bls keys (packBytes r) (syncAggregate aggregate).syncCommitteeSignature = true) := by
+        syncAggregateVerify .bls keys (bytesOfVector r) (syncAggregate aggregate).syncCommitteeSignature = true) := by
   subst same
   rw [sync_set_copy]
   obtain ⟨keys, domain, r, participants, domained, signs, ⟨run, good⟩ | ⟨set, run, good⟩⟩ :=

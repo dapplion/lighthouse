@@ -223,7 +223,7 @@ theorem Registry.initiate_validator_exit_kept (setting : Setting spec config)
       rw [View.abs_with_exit_cache] at queue
       have far' : ((validator x).exitEpoch != FAR_FUTURE_EPOCH) = false := by simp [validator, far]
       have eb : (validator x).effectiveBalance = u64 x.effective_balance := rfl
-      simp only [far, built, lh, get_effective_balance_eq, found1, far', exitQueue, f.electra, ↓reduceDIte, eb,
+      simp only [far, built, lh, get_effective_balance_eq, found1, far', exitEpochAndUpdateChurnAtFork, f.electra, ↓reduceDIte, eb,
         ne_eq, not_true_eq_false, ↓reduceIte, Bool.false_eq_true]
       refine Corr.bind queue.keep_spec (fun _ _ ⟨⟨epoch, left, run, value, ready2⟩, computed⟩ => ?_) fun r ⟨e, stopped⟩ => ?_
       · subst run; subst value

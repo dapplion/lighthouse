@@ -106,7 +106,7 @@ theorem slashings_few (body : BodyOf f) : body.attesterSlashings.length ≤ 1 :=
 abbrev ExitSigned (config : Config) (t : BeaconState Preset.mainnet f.fork) (e : SignedVoluntaryExit) : Prop :=
   ∃ validator domain r, getValidator t e.message.validatorIndex = .ok validator ∧
     voluntaryExitDomain config t e.message.epoch = .ok domain ∧ computeSigningRoot e.message domain = .ok r ∧
-    SignatureChecks.bls.verify validator.pubkey (packBytes r) e.signature = true
+    SignatureChecks.bls.verify validator.pubkey (bytesOfVector r) e.signature = true
 
 theorem include_exits_corr (setting : Setting spec config) (v : View f) (block : BlockOf f) (sets : alloc.vec.Vec SignatureSet)
     (few : sets.val.length ≤ 1000) :
@@ -145,7 +145,7 @@ theorem include_exits_corr (setting : Setting spec config) (v : View f) (block :
 abbrev ChangeSigned (config : Config) (t : BeaconState Preset.mainnet f.fork) (c : SignedBLSToExecutionChange) : Prop :=
   ∃ domain r, computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE (genesisValidatorsRoot := t.genesisValidatorsRoot) = .ok domain ∧
     computeSigningRoot c.message domain = .ok r ∧
-    SignatureChecks.bls.verify c.message.fromBlsPubkey (packBytes r) c.signature = true
+    SignatureChecks.bls.verify c.message.fromBlsPubkey (bytesOfVector r) c.signature = true
 
 theorem include_changes_corr (setting : Setting spec config) (v : View f) (block : BlockOf f) (sets : alloc.vec.Vec SignatureSet)
     (few : sets.val.length ≤ 1000) :

@@ -6,7 +6,7 @@ public import LeanLh.Refines.Withdrawals.Predicates
 /-!
 # The fork at an epoch
 
-`fork_name_at_epoch` is the spec's `forkAtEpoch`. The state of a view on the schedule passes the check `fork_name`.
+`fork_name_at_epoch` is the spec's `consensusForkAtEpoch`. The state of a view on the schedule passes the check `fork_name`.
 -/
 
 @[expose] public section
@@ -99,10 +99,10 @@ theorem started_iff {epoch : types.core.slot_epoch.Epoch} (known : epoch.val < 2
     simp only [started, forkEpoch, late, decide_false]
   | some first => rfl
 
-/-- `fork_name_at_epoch` is the spec's `forkAtEpoch`. -/
+/-- `fork_name_at_epoch` is the spec's `consensusForkAtEpoch`. -/
 theorem fork_name_at_epoch_ok (setting : Setting spec config) {epoch : types.core.slot_epoch.Epoch}
     (known : epoch.val < 2 ^ 64 - 1) :
-    ChainSpec.fork_name_at_epoch spec epoch = ok (nameOf (config.forkAtEpoch (u64 epoch))) := by
+    ChainSpec.fork_name_at_epoch spec epoch = ok (nameOf (config.consensusForkAtEpoch (u64 epoch))) := by
   have fits := setting.fits
   simp only [ChainSpec.fork_name_at_epoch, lh, core.slice.Slice.iter, fork_name_loop_ok, List.drop_zero, to_slice_val,
     Array.make, Array.from_val]
@@ -111,7 +111,7 @@ theorem fork_name_at_epoch_ok (setting : Setting spec config) {epoch : types.cor
     started_iff known fits.fulu_fork_epoch, started_iff known fits.electra_fork_epoch,
     started_iff known fits.deneb_fork_epoch, started_iff known fits.capella_fork_epoch,
     started_iff known fits.bellatrix_fork_epoch, started_iff known fits.altair_fork_epoch, Bool.false_eq_true,
-    ↓reduceIte, decide_eq_true_eq, Config.forkAtEpoch]
+    ↓reduceIte, decide_eq_true_eq, Config.consensusForkAtEpoch]
   repeat' split
   all_goals rfl
 
@@ -120,7 +120,7 @@ theorem fork_name_eq_self (label : ForkName) : ForkName.Insts.CoreCmpPartialEqFo
 
 /-- `fork_name` accepts a state of the fork of the schedule. -/
 theorem fork_name_ok (setting : Setting spec config) (v : View f)
-    (now : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork) :
+    (now : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) :
     types.state.beacon_state.BeaconState.fork_name v.state spec = ok (.Ok f.forkName) := by
   have small := getCurrentEpoch_lt v.abs
   have same : u64 v.currentEpoch = getCurrentEpoch v.abs := u64_currentEpoch v

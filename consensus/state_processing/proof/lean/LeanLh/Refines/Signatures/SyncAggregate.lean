@@ -72,11 +72,11 @@ theorem sync_aggregate_signature_set_corr (setting : Setting spec config) (v : V
       ((sync_aggregate_signature_set
             altair.sync_committee.process_sync_aggregate.closure.Insts.CoreOpsFunctionFnTupleGenericPublicKeyBytesPublicKeyOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey
             () aggregate v.slot b v.state spec = ok (.Ok none) ∧
-          syncAggregateVerify .bls keys (packBytes r) (syncAggregate aggregate).syncCommitteeSignature = true) ∨
+          syncAggregateVerify .bls keys (bytesOfVector r) (syncAggregate aggregate).syncCommitteeSignature = true) ∨
         ∃ set, sync_aggregate_signature_set
             altair.sync_committee.process_sync_aggregate.closure.Insts.CoreOpsFunctionFnTupleGenericPublicKeyBytesPublicKeyOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey
             () aggregate v.slot b v.state spec = ok (.Ok (some set)) ∧
-          syncAggregateVerify .bls keys (packBytes r) (syncAggregate aggregate).syncCommitteeSignature = valid set) := by
+          syncAggregateVerify .bls keys (bytesOfVector r) (syncAggregate aggregate).syncCommitteeSignature = valid set) := by
   have committee : (v.abs.currentSyncCommittee since).value = syncCommittee v.current_sync_committee.value := by
     rw [View.abs_current_sync_committee]
     rfl
@@ -118,7 +118,7 @@ theorem sync_aggregate_signature_set_corr (setting : Setting spec config) (v : V
     rfl
   let set : SignatureSet := ⟨aggregate.sync_committee_signature.bytes, ks.val.map Model.cowKey, toRoot r⟩
   have verified : valid set = SignatureChecks.bls.fastAggregateVerify
-      ((signed v.current_sync_committee.value aggregate.sync_committee_bits.bits).map pubkey).toArray (packBytes r)
+      ((signed v.current_sync_committee.value aggregate.sync_committee_bits.bits).map pubkey).toArray (bytesOfVector r)
       (syncAggregate aggregate).syncCommitteeSignature := by
     rw [valid_multiple, message, root_toRoot, value, List.map_map, List.map_map]
     rfl
@@ -162,7 +162,7 @@ theorem sync_aggregate_signature_set_corr (setting : Setting spec config) (v : V
       rw [collected]
       simp only [lh, run, run']
       rfl
-  have unfolded : syncAggregateVerify .bls keys (packBytes r) (syncAggregate aggregate).syncCommitteeSignature =
+  have unfolded : syncAggregateVerify .bls keys (bytesOfVector r) (syncAggregate aggregate).syncCommitteeSignature =
       ((keys.isEmpty && decide (aggregate.sync_committee_signature.bytes = Model.infinitySignature)) || valid set) := by
     have same : decide (aggregate.sync_committee_signature.bytes = Model.infinitySignature) =
         decide ((syncAggregate aggregate).syncCommitteeSignature = Cryptography.Bls.Signatures.G2_POINT_AT_INFINITY) :=

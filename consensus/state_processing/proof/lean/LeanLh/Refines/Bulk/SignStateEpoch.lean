@@ -87,8 +87,8 @@ theorem exitEpoch (electra : .pectra ≤ fork) (amount : Gwei) :
   roots_frame []
 
 theorem exits (amount : Gwei) :
-    exitQueue config (withRoots a b s) amount = (exitQueue config s amount).map (fun p => (withRoots a b p.1, p.2)) := by
-  unfold exitQueue
+    exitEpochAndUpdateChurnAtFork config (withRoots a b s) amount = (exitEpochAndUpdateChurnAtFork config s amount).map (fun p => (withRoots a b p.1, p.2)) := by
+  unfold exitEpochAndUpdateChurnAtFork
   split
   · exact exitEpoch a b s config _ amount
   · roots_frame []

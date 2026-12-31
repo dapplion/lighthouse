@@ -167,6 +167,6 @@ theorem upgradeToGloas_ptcWindowInside {config : Config} {checks : SignatureChec
   obtain ⟨window, windowOk, onboarded⟩ := bind_ok_iff.mp rest
   obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
   rw [liftAccessor_ok] at windowOk
-  exact initializePtcWindow_inside (s := upgradeFields config pre root) within nonempty windowOk
+  exact initializePtcWindow_inside (s := upgradeGloasFields config pre root) within nonempty windowOk
 
 end LeanLh.Spec

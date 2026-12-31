@@ -141,7 +141,7 @@ theorem Turn.tests (setting : Setting spec config) {next : U64}
 theorem per_slot_epoch_err (setting : Setting spec config) (v : View f)
     (passed : Option (alloy_primitives.bits.fixed.FixedBytes 32#usize))
     (gloas_context : state_processing.upgrade.gloas.GloasVerificationContext)
-    (now : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork)
+    (now : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork)
     (room : v.slot.val + 1 < 2 ^ 64) (last : (v.slot.val + 1) % 32 = 0) {c : View f} (slot : c.slot = v.slot)
     (run : cache_state v.state passed = ok (.Ok (), c.state)) {e state}
     (epoch : state_processing.per_epoch_processing.process_epoch c.state spec = ok (.Err e, state)) :
@@ -163,7 +163,7 @@ theorem per_slot_epoch_err (setting : Setting spec config) (v : View f)
 theorem per_slot_last_same (setting : Setting spec config) (v : View f)
     (passed : Option (alloy_primitives.bits.fixed.FixedBytes 32#usize))
     (gloas_context : state_processing.upgrade.gloas.GloasVerificationContext)
-    (now : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork)
+    (now : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork)
     (room : v.slot.val + 1 < 2 ^ 64) (last : (v.slot.val + 1) % 32 = 0) {c w : View f} (slot : c.slot = v.slot)
     (slot' : w.slot = v.slot) (bits : BitsShaped w)
     (run : cache_state v.state passed = ok (.Ok (), c.state)) {summary}

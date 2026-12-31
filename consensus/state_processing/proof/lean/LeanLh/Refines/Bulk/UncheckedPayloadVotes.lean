@@ -27,7 +27,7 @@ def PayloadVoteGood (config : Config) (t : BeaconState Preset.mainnet Live.gloas
   ∃ keys domain r, indexed.attestingIndices.data.toList.mapM (fun i => (·.pubkey) <$> getValidator t i) = .ok keys ∧
     scheduledDomain config t DOMAIN_PTC_ATTESTER indexed.data.slot = .ok domain ∧
     computeSigningRoot indexed.data domain = .ok r ∧
-    SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) indexed.signature = true
+    SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) indexed.signature = true
 
 /-- `is_valid_indexed_payload_attestation` with good signers: the check of the signature changes nothing. -/
 theorem is_valid_indexed_payload_attestation_skipped (setting : Setting spec config) (v : View .gloas)

@@ -32,7 +32,7 @@ theorem processBlsToExecutionChange_of_checks {fork : Fork} {config : Config}
       (Cryptography.Hash.Sha256.hash32 ⟨signed.message.fromBlsPubkey.bytes.toArray⟩)[i.val + 1]) :
     processBlsToExecutionChange config .acceptAll state signed =
       liftAccessor (state.setValidator signed.message.validatorIndex
-        { validator with withdrawalCredentials := executionCredentials signed.message.toExecutionAddress }) := by
+        { validator with withdrawalCredentials := eth1WithdrawalCredentials signed.message.toExecutionAddress }) := by
   obtain ⟨domain, hdomain⟩ := computeDomain_total config DOMAIN_BLS_TO_EXECUTION_CHANGE config.GENESIS_FORK_VERSION
     state.genesisValidatorsRoot
   obtain ⟨root, hroot⟩ := computeSigningRoot_total signed.message (SszType.sized_of_countsBounded (by decide) _) domain

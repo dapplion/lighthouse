@@ -100,11 +100,11 @@ theorem firstStarted_cons {epoch : types.core.slot_epoch.Epoch} (near : u64 epoc
   | none => simp [firstStarted]
   | some e => simp [firstStarted]
 
-/-- `fork_name_at_epoch` is `forkAtEpoch`. The fork has started. -/
+/-- `fork_name_at_epoch` is `consensusForkAtEpoch`. The fork has started. -/
 theorem fork_name_at_epoch_ok {config : Config} {spec : types.core.chain_spec.ChainSpec} (fits : SpecFits spec config)
     {epoch : types.core.slot_epoch.Epoch} (near : u64 epoch ≠ FAR_FUTURE_EPOCH) :
     ∃ called, types.core.chain_spec.ChainSpec.fork_name_at_epoch spec epoch = ok called ∧
-      forkOf called = config.forkAtEpoch (u64 epoch) ∧ called ≠ .Izar ∧
+      forkOf called = config.consensusForkAtEpoch (u64 epoch) ∧ called ≠ .Izar ∧
       ∃ first, types.core.chain_spec.ChainSpec.fork_epoch spec called = ok (some first) ∧ u64 first ≤ u64 epoch := by
   have never : ¬ FAR_FUTURE_EPOCH ≤ u64 epoch := mt (forkEpoch_le_iff (first := none) near).mp (by simp)
   have run : types.core.chain_spec.ChainSpec.fork_name_at_epoch spec epoch =
@@ -130,7 +130,7 @@ theorem fork_name_at_epoch_ok {config : Config} {spec : types.core.chain_spec.Ch
       ∃ first, o = some first ∧ u64 first ≤ u64 epoch :=
     (forkEpoch_le_iff near).mp (same ▸ le)
   refine ⟨_, run, ?_⟩
-  unfold Config.forkAtEpoch
+  unfold Config.consensusForkAtEpoch
   repeat' split
   all_goals refine ⟨rfl, nofun, ?_⟩
   all_goals simp only [types.core.chain_spec.ChainSpec.fork_epoch, lh, Result.ok.injEq]

@@ -95,7 +95,7 @@ end Steps
 structure LiveRun (config : Config) (first : LiveBlock f) (rest : List (LiveBlock f)) : Prop where
   epoch : ∀ b ∈ first :: rest, computeEpochAtSlot Preset.mainnet b.block.abs.message.slot =
     computeEpochAtSlot Preset.mainnet first.block.abs.message.slot
-  scheduled : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet first.block.abs.message.slot) = f.fork
+  scheduled : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet first.block.abs.message.slot) = f.fork
   up : GoUp first.block.abs.message.slot rest
   few : (first :: rest).length ≤ 32
   lowest : ∀ b ∈ first :: rest, (blockSlot first.block.message).val ≤ (blockSlot b.block.message).val
@@ -159,7 +159,7 @@ theorem signNeeds_later {t1 : BeaconState Preset.mainnet f.fork} {first block : 
     (epoch : computeEpochAtSlot Preset.mainnet block.abs.message.slot = getCurrentEpoch t1) (shaped : BlockShaped block) :
     SignNeeds config { t1 with slot := block.abs.message.slot } block where
   body := shaped.body
-  schedule := (congrArg config.forkAtEpoch epoch).trans needs.schedule
+  schedule := (congrArg config.consensusForkAtEpoch epoch).trans needs.schedule
   versionsOk := by
     have now : getCurrentEpoch ({ t1 with slot := block.abs.message.slot } : BeaconState Preset.mainnet f.fork) =
         getCurrentEpoch t1 := epoch

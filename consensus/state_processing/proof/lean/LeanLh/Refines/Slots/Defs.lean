@@ -69,7 +69,7 @@ def PubkeysBuilt (v : View f) : Prop := v.pubkey_cache.len.val = v.validators.va
 The transition covers Fulu and Gloas, so the first slot of Heze is not reached. -/
 structure OnSchedule (config : Config) (t : BeaconState Preset.mainnet fork) : Prop where
   ordered : config.ForkEpochsOrdered
-  now : config.forkAtEpoch (getCurrentEpoch t) = fork
+  now : config.consensusForkAtEpoch (getCurrentEpoch t) = fork
   heze : t.slot.toNat + 1 < config.HEZE_FORK_EPOCH.toNat * 32
 
 /-- The slot of the state is the last one of its epoch. -/

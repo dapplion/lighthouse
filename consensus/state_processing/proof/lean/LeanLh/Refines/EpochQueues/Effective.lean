@@ -67,7 +67,7 @@ theorem newEffective_eq (fork : Fork) (v : Validator) (balance : Gwei) {down up 
     newEffective Preset.mainnet fork v balance =
       if balance + down < v.effectiveBalance ∨ v.effectiveBalance + up < balance then
         min (balance - balance % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT)
-          (withdrawalMaxEffectiveBalance Preset.mainnet fork v) else v.effectiveBalance := by
+          (maxEffectiveBalanceAtFork Preset.mainnet fork v) else v.effectiveBalance := by
   subst downEq upEq
   rw [down_val] at low
   rw [up_val] at high

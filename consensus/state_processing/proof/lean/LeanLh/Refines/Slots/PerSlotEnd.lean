@@ -25,7 +25,7 @@ variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config}
 theorem per_slot_upgrade_err (setting : Setting spec config) (v : View .fulu)
     (passed : Option (alloy_primitives.bits.fixed.FixedBytes 32#usize))
     (gloas_context : state_processing.upgrade.gloas.GloasVerificationContext)
-    (now : config.forkAtEpoch (getCurrentEpoch v.abs) = .fusaka)
+    (now : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = .fusaka)
     (room : v.slot.val + 1 < 2 ^ 64) (last : (v.slot.val + 1) % 32 = 0) {c w : View .fulu} (slot : c.slot = v.slot)
     (slot' : w.slot = v.slot)
     (run : cache_state v.state passed = ok (.Ok (), c.state)) {summary}
@@ -56,7 +56,7 @@ theorem per_slot_upgrade_err (setting : Setting spec config) (v : View .fulu)
 theorem per_slot_upgrade_ok (setting : Setting spec config) (v : View .fulu)
     (passed : Option (alloy_primitives.bits.fixed.FixedBytes 32#usize))
     (gloas_context : state_processing.upgrade.gloas.GloasVerificationContext)
-    (now : config.forkAtEpoch (getCurrentEpoch v.abs) = .fusaka)
+    (now : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = .fusaka)
     (room : v.slot.val + 1 < 2 ^ 64) (last : (v.slot.val + 1) % 32 = 0) {c w : View .fulu} (slot : c.slot = v.slot)
     (slot' : w.slot = v.slot)
     (run : cache_state v.state passed = ok (.Ok (), c.state)) {summary}

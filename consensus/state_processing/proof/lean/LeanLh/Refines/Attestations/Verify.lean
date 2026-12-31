@@ -97,7 +97,7 @@ theorem fork_at_attestation (setting : Setting spec config) (v : View f) (fit : 
   have schedule := fit.schedule
   subst fulu
   refine congrArg ok (decide_eq_false fun later => ?_)
-  unfold Config.forkAtEpoch at schedule later
+  unfold Config.consensusForkAtEpoch at schedule later
   rw [UInt64.le_iff_toNat_le] at le
   simp only [UInt64.le_iff_toNat_le] at schedule later
   split at schedule

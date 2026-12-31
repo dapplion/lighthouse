@@ -471,7 +471,7 @@ private theorem room_inside {frame : ChainFrame} {spent : ChainSpend} {st u : Be
     omega
   exact ⟨reached, ⟨baseRun.configPositive.exitQuotient, registryLe, increment, baseRun.minimum, baseRun.maximum,
     by decide, moved.frame.balancesMatch holds.invariant.balancesMatch, period, firstReached,
-    final.exitQueue electra, final.consolidationQueue electra, exitsReached, carried, by omega⟩, by omega,
+    final.exitEpochAndUpdateChurnAtFork electra, final.consolidationQueue electra, exitsReached, carried, by omega⟩, by omega,
     by omega⟩
 
 /-- Starting an exit succeeds at a state inside a block.
@@ -486,7 +486,7 @@ private theorem exit_total {frame : ChainFrame} {spent : ChainSpend} {st u : Bea
     ∃ exited, initiateValidatorExit config u index = .ok exited := by
   obtain ⟨reached, facts, -, -⟩ := room_inside fulu chain moved 0 (by simpa using costLe)
   exact initiateValidatorExit_total_of_electra (Nat.le_trans (by decide) fulu) facts.quotient facts.within
-    facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitQueue facts.exits
+    facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitEpochAndUpdateChurnAtFork facts.exits
     facts.carried facts.room
 
 /-- The supply at a state inside a block is within the budget.

@@ -30,7 +30,7 @@ def SignedBy {α : Type} [SszType α] (config : Config) (t : BeaconState Preset.
     indices.mapM (fun i => (·.pubkey) <$> getValidator t i) = .ok keys ∧
     getDomain config t kind epoch = .ok domain ∧
     computeSigningRoot object domain = .ok r ∧
-    SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) signature = true
+    SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) signature = true
 
 /-- The attestation is for the previous or the current epoch, and has one bit for each member of its committees. The spec asks
 this in `processAttestation`. Lighthouse needs it to find the attesters, so its bulk check fails without it. -/
@@ -60,7 +60,7 @@ theorem bidSignature_iff {t : BeaconState Preset.mainnet f.fork} (versionsOk : S
       getBuilder t gloas signed.message.builderIndex = .ok builder ∧
       scheduledDomain config t DOMAIN_BEACON_BUILDER signed.message.slot = .ok domain ∧
       computeSigningRoot signed.message domain = .ok r ∧
-      SignatureChecks.bls.verify builder.pubkey (packBytes r) signed.signature = true := by
+      SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) signed.signature = true := by
   have now : computeEpochAtSlot Preset.mainnet signed.message.slot = getCurrentEpoch t := by rw [slot]; rfl
   rw [scheduledDomain_eq versionsOk (by rw [now]; exact getPreviousEpoch_le t) (by rw [now]; exact UInt64.le_refl _), now]
   have same : getDomain config t DOMAIN_BEACON_BUILDER (some (getCurrentEpoch t)) = getDomain config t DOMAIN_BEACON_BUILDER := rfl
@@ -102,11 +102,11 @@ structure BodySigned (config : Config) (t : BeaconState Preset.mainnet f.fork)
     getValidator t e.message.validatorIndex = .ok validator ∧
     voluntaryExitDomain config t e.message.epoch = .ok domain ∧
     computeSigningRoot e.message domain = .ok r ∧
-    SignatureChecks.bls.verify validator.pubkey (packBytes r) e.signature = true
+    SignatureChecks.bls.verify validator.pubkey (bytesOfVector r) e.signature = true
   changes : ∀ capella, ∀ c ∈ (signed.message.body.blsToExecutionChanges capella).data.toList, ∃ domain r,
     computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE (genesisValidatorsRoot := t.genesisValidatorsRoot) = .ok domain ∧
     computeSigningRoot c.message domain = .ok r ∧
-    SignatureChecks.bls.verify c.message.fromBlsPubkey (packBytes r) c.signature = true
+    SignatureChecks.bls.verify c.message.fromBlsPubkey (bytesOfVector r) c.signature = true
   /-- The bulk check takes the root of the parent from the block. The header check says that it is the one of the state. -/
   sync : ∃ keys domain r,
     syncParticipantPubkeys (t.currentSyncCommittee f.altair).value (signed.message.body.syncAggregate f.altair).syncCommitteeBits =
@@ -114,7 +114,7 @@ structure BodySigned (config : Config) (t : BeaconState Preset.mainnet f.fork)
     getDomain config t DOMAIN_SYNC_COMMITTEE (some (computeEpochAtSlot Preset.mainnet (saturatingSub t.slot 1))) =
       .ok domain ∧
     computeSigningRoot signed.message.parentRoot domain = .ok r ∧
-    syncAggregateVerify .bls keys (packBytes r) (signed.message.body.syncAggregate f.altair).syncCommitteeSignature = true
+    syncAggregateVerify .bls keys (bytesOfVector r) (signed.message.body.syncAggregate f.altair).syncCommitteeSignature = true
   /-- A proposer that builds its own payload does not sign the bid. The bid can be for another slot: the block is then not
   valid, but the bulk check does not see it. -/
   bid : ∀ gloas, (signed.message.body.signedExecutionPayloadBid gloas).message.builderIndex ≠ BUILDER_INDEX_SELF_BUILD →
@@ -122,13 +122,13 @@ structure BodySigned (config : Config) (t : BeaconState Preset.mainnet f.fork)
       getBuilder t gloas (signed.message.body.signedExecutionPayloadBid gloas).message.builderIndex = .ok builder ∧
       scheduledDomain config t DOMAIN_BEACON_BUILDER (signed.message.body.signedExecutionPayloadBid gloas).message.slot = .ok domain ∧
       computeSigningRoot (signed.message.body.signedExecutionPayloadBid gloas).message domain = .ok r ∧
-      SignatureChecks.bls.verify builder.pubkey (packBytes r) (signed.message.body.signedExecutionPayloadBid gloas).signature = true
+      SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) (signed.message.body.signedExecutionPayloadBid gloas).signature = true
   payloadAttestations : ∀ gloas, ∀ a ∈ (signed.message.body.payloadAttestations gloas).data.toList, ∃ indexed keys domain r,
     getIndexedPayloadAttestation config t gloas a = .ok indexed ∧
     indexed.attestingIndices.data.toList.mapM (fun i => (·.pubkey) <$> getValidator t i) = .ok keys ∧
     scheduledDomain config t DOMAIN_PTC_ATTESTER indexed.data.slot = .ok domain ∧
     computeSigningRoot indexed.data domain = .ok r ∧
-    SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) indexed.signature = true
+    SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) indexed.signature = true
 
 /-- Each signature of the block is good, and the block names the proposer of the slot. -/
 structure BlockSigned (config : Config) (t : BeaconState Preset.mainnet f.fork)
@@ -203,7 +203,7 @@ structure SignReady (v : View f) : Prop where
 structure SignNeeds (config : Config) (t : BeaconState Preset.mainnet f.fork) (block : BlockOf f) : Prop where
   body : BodyShaped block.message.body
   /-- Lighthouse reads the schedule for the type of the block. -/
-  schedule : config.forkAtEpoch (getCurrentEpoch t) = f.fork
+  schedule : config.consensusForkAtEpoch (getCurrentEpoch t) = f.fork
   versionsOk : Signatures.VersionsOk config t
   syncKeys : Signatures.SyncKeysOk (t.currentSyncCommittee f.altair).value
   roots : RootsDiffer (block.message.body.attestations.map AttestationOf.abs)

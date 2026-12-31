@@ -49,7 +49,7 @@ theorem deposit_message_ok {kind : types.core.chain_spec.Domain} {constant : U32
       types.core.signing_data.SignedRoot.signing_root
         types.deposit.deposit_message.DepositMessage.Insts.TypesCoreSigning_dataSignedRoot m domain = ok (toRoot r) ∧
       isValidDepositMessageSignature config .bls domainType (depositMessage m).pubkey (depositMessage m).withdrawalCredentials
-        (depositMessage m).amount s = .ok (SignatureChecks.bls.verify (depositMessage m).pubkey (packBytes r) s) := by
+        (depositMessage m).amount s = .ok (SignatureChecks.bls.verify (depositMessage m).pubkey (bytesOfVector r) s) := by
   obtain ⟨domain, same, run⟩ := compute_domain_ok (config := config) is le spec.genesis_fork_version (Aeneas.Std.Array.repeat 32#usize 0#u8)
   obtain ⟨r, signs, run'⟩ := signing_root_ok
     types.deposit.deposit_message.DepositMessage.Insts.TypesCoreSigning_dataSignedRoot (x := m)
@@ -97,7 +97,7 @@ theorem is_valid_deposit_signature_corr (setting : Setting spec config) (d : typ
         types.deposit.deposit_data.DepositData.as_deposit_message, core.option.Option.ok_or_else,
         alloy_primitives.bits.fixed.FixedBytes.Insts.Fixed_bytesFixedBytesExtended.zero, errors.BlockOperationError.invalid]
       rw [message, root_toRoot]
-      cases accepts : SignatureChecks.bls.verify (specKey d.pubkey.bytes) (packBytes r) (pointSignature ⟨d.signature.bytes⟩) with
+      cases accepts : SignatureChecks.bls.verify (specKey d.pubkey.bytes) (bytesOfVector r) (pointSignature ⟨d.signature.bytes⟩) with
       | true => exact .inl ⟨rfl, accepts⟩
       | false => exact .inr ⟨_, rfl, accepts⟩
     · refine .inr ?_

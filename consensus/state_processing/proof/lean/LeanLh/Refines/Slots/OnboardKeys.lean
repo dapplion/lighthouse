@@ -65,7 +65,7 @@ theorem signature_ok (setting : Setting spec config) (cache) (d : types.deposit.
     have no : valid config (pendingDeposit d) = false := by
       refine Except.ok.inj (run.symm.trans (same.trans (congrArg Except.ok ?_)))
       rw [show signature d.signature = bytes d.signature.bytes from rfl, empty]
-      exact Signatures.verify_noSignature (pubkey d.pubkey) (packBytes r)
+      exact Signatures.verify_noSignature (pubkey d.pubkey) (bytesOfVector r)
     rw [no]; rfl
   · simp [empty]
 

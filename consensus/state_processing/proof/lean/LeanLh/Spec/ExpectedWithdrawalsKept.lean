@@ -113,7 +113,7 @@ theorem envelopeKept_decreaseBalance {index : ValidatorIndex} {delta : Gwei}
   .of_writes (writesRegistry_decreaseBalance computed)
 
 theorem envelopeKept_exitQueue {exitBalance : Gwei} {exitEpoch : Epoch}
-    (computed : exitQueue config state exitBalance = .ok (after, exitEpoch)) :
+    (computed : exitEpochAndUpdateChurnAtFork config state exitBalance = .ok (after, exitEpoch)) :
     EnvelopeKept state after :=
   .of_writes (writesRegistry_exitQueue computed)
 

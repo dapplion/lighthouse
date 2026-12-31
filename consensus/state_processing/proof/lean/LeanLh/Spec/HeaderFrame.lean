@@ -69,8 +69,8 @@ theorem computeConsolidationEpochAndUpdateChurn_withHeader (config : Config) (h 
 
 theorem exitQueue_withHeader (config : Config) (h : BeaconBlockHeader) (s : BeaconState Preset.mainnet fork)
     (b : Gwei) :
-    exitQueue config (withHeader h s) b = (exitQueue config s b).map (fun p => (withHeader h p.1, p.2)) := by
-  unfold exitQueue
+    exitEpochAndUpdateChurnAtFork config (withHeader h s) b = (exitEpochAndUpdateChurnAtFork config s b).map (fun p => (withHeader h p.1, p.2)) := by
+  unfold exitEpochAndUpdateChurnAtFork
   split
   · exact computeExitEpochAndUpdateChurn_withHeader config h s _ b
   · header_frame []

@@ -109,10 +109,10 @@ theorem slashing {x : ProposerSlashing}
 theorem exit {x : SignedVoluntaryExit}
     (signed : ∃ validator domain r, getValidator s x.message.validatorIndex = .ok validator ∧
       voluntaryExitDomain config s x.message.epoch = .ok domain ∧ computeSigningRoot x.message domain = .ok r ∧
-      SignatureChecks.bls.verify validator.pubkey (packBytes r) x.signature = true) :
+      SignatureChecks.bls.verify validator.pubkey (bytesOfVector r) x.signature = true) :
     ∃ validator domain r, getValidator t x.message.validatorIndex = .ok validator ∧
       voluntaryExitDomain config t x.message.epoch = .ok domain ∧ computeSigningRoot x.message domain = .ok r ∧
-      SignatureChecks.bls.verify validator.pubkey (packBytes r) x.signature = true := by
+      SignatureChecks.bls.verify validator.pubkey (bytesOfVector r) x.signature = true := by
   obtain ⟨v, domain, r, found, domainOk, rootOk, good⟩ := signed
   obtain ⟨v', found', same⟩ := h.validator found
   refine ⟨v', domain, r, found', ?_, rootOk, by rw [same]; exact good⟩
@@ -135,12 +135,12 @@ theorem payloadAttestation {gloas : .glamsterdam ≤ f.fork} {a : PayloadAttesta
       indexed.attestingIndices.data.toList.mapM (fun i => (·.pubkey) <$> getValidator s i) = .ok keys ∧
       scheduledDomain config s DOMAIN_PTC_ATTESTER indexed.data.slot = .ok domain ∧
       computeSigningRoot indexed.data domain = .ok r ∧
-      SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) indexed.signature = true) :
+      SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) indexed.signature = true) :
     ∃ indexed keys domain r, getIndexedPayloadAttestation config t gloas a = .ok indexed ∧
       indexed.attestingIndices.data.toList.mapM (fun i => (·.pubkey) <$> getValidator t i) = .ok keys ∧
       scheduledDomain config t DOMAIN_PTC_ATTESTER indexed.data.slot = .ok domain ∧
       computeSigningRoot indexed.data domain = .ok r ∧
-      SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) indexed.signature = true := by
+      SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) indexed.signature = true := by
   simpa only [h.payloadIndexed, h.key, h.scheduled] using signed
 
 /-- A bid moves when its builder has the same key. -/
@@ -149,10 +149,10 @@ theorem bid {gloas : .glamsterdam ≤ f.fork} {x : SignedExecutionPayloadBid Pre
       ∃ b', getBuilder t gloas x.message.builderIndex = .ok b' ∧ b'.pubkey = b.pubkey)
     (signed : ∃ builder domain r, getBuilder s gloas x.message.builderIndex = .ok builder ∧
       scheduledDomain config s DOMAIN_BEACON_BUILDER x.message.slot = .ok domain ∧ computeSigningRoot x.message domain = .ok r ∧
-      SignatureChecks.bls.verify builder.pubkey (packBytes r) x.signature = true) :
+      SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) x.signature = true) :
     ∃ builder domain r, getBuilder t gloas x.message.builderIndex = .ok builder ∧
       scheduledDomain config t DOMAIN_BEACON_BUILDER x.message.slot = .ok domain ∧ computeSigningRoot x.message domain = .ok r ∧
-      SignatureChecks.bls.verify builder.pubkey (packBytes r) x.signature = true := by
+      SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) x.signature = true := by
   obtain ⟨b, domain, r, found, domainOk, rootOk, good⟩ := signed
   obtain ⟨b', found', same⟩ := builder b found
   exact ⟨b', domain, r, found', by rw [h.scheduled]; exact domainOk, rootOk, by rw [same]; exact good⟩
@@ -169,7 +169,7 @@ theorem body {x : SignedBeaconBlock Preset.mainnet f.fork}
         getBuilder t gloas (x.message.body.signedExecutionPayloadBid gloas).message.builderIndex = .ok builder ∧
         scheduledDomain config t DOMAIN_BEACON_BUILDER (x.message.body.signedExecutionPayloadBid gloas).message.slot = .ok domain ∧
         computeSigningRoot (x.message.body.signedExecutionPayloadBid gloas).message domain = .ok r ∧
-        SignatureChecks.bls.verify builder.pubkey (packBytes r) (x.message.body.signedExecutionPayloadBid gloas).signature = true)
+        SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) (x.message.body.signedExecutionPayloadBid gloas).signature = true)
     (signed : BodySigned config s x) : BodySigned config t x where
   randao := by
     obtain ⟨i, read, good⟩ := signed.randao

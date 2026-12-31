@@ -81,7 +81,7 @@ theorem initiate_validator_exit_corr (setting : Setting spec config) {ctx : Stat
     intro α β a b c k; cases a <;> cases b <;> rfl
   have split := shape (computeActivationExitEpoch Preset.mainnet (u64 ctx.current_epoch))
     (exitChurn config Preset.mainnet f.fork (u64 ctx.total_active_balance))
-    (fun first churn => churnQueue (u64 earliest) first churn (u64 left) (validator x).effectiveBalance)
+    (fun first churn => placeInChurnQueue (u64 earliest) first churn (u64 left) (validator x).effectiveBalance)
     (fun q => do
       let withdrawableEpoch ← addChecked q.1 config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
       return ⟨{ validator x with exitEpoch := q.1, withdrawableEpoch }, q.1, q.2⟩)

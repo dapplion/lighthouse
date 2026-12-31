@@ -150,7 +150,7 @@ theorem advanceSlotsAcross_notGloasYet {checks : SignatureChecks} :
     rw [slotKept]
     show run.result.slot.toNat / 32 < _
     rw [slot]
-    simp [upgradeDue, Config.nextFork] at notDue
+    simp [upgradeDue, Config.nextConsensusFork] at notDue
     dsimp only at summed before
     have one : UInt64.toNat 1 = 1 := rfl
     have epoch : (computeEpochAtSlot Preset.mainnet run.next).toNat = run.next.toNat / 32 := by

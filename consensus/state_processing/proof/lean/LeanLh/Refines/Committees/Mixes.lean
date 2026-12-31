@@ -137,7 +137,7 @@ theorem update_randao_mix_ok (setting : Setting spec config) (v : View f) (epoch
     (known : epoch.val ≤ (getCurrentEpoch v.abs).toNat) (kept : (getCurrentEpoch v.abs).toNat < epoch.val + 65536) :
     ∃ old mix, BeaconState.update_randao_mix v.state epoch signature = ok (.Ok (), (v.withMix epoch.val mix).state) ∧
       getRandaoMix v.abs (u64 epoch) = .ok old ∧
-      root mix = Vector.zipWith (· ^^^ ·) old (Cryptography.Hash.Sha256.hash32 (packBytes (pointSignature signature))) := by
+      root mix = Vector.zipWith (· ^^^ ·) old (Cryptography.Hash.Sha256.hash32 (bytesOfVector (pointSignature signature))) := by
   obtain ⟨old, read, same⟩ := get_randao_mix_ok setting v epoch known kept
   obtain ⟨before, entry⟩ := fixed_entry v.randao_mixes (i := epoch.val % 65536) (Nat.mod_lt _ (by decide))
   obtain ⟨mix, mixed, value⟩ := root_xor old (toRoot (Model.sha256 signature.bytes.val))

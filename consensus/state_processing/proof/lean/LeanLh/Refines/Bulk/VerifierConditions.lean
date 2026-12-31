@@ -72,7 +72,7 @@ theorem exit_set_iff (setting : Setting spec config) (v : View f) (signed : type
       (∃ validator domain r, getValidator v.abs (signedVoluntaryExit signed).message.validatorIndex = .ok validator ∧
         voluntaryExitDomain config v.abs (signedVoluntaryExit signed).message.epoch = .ok domain ∧
         computeSigningRoot (signedVoluntaryExit signed).message domain = .ok r ∧
-        SignatureChecks.bls.verify validator.pubkey (packBytes r) (signedVoluntaryExit signed).signature = true) := by
+        SignatureChecks.bls.verify validator.pubkey (bytesOfVector r) (signedVoluntaryExit signed).signature = true) := by
   have index : (signedVoluntaryExit signed).message.validatorIndex = u64 signed.message.validator_index := rfl
   cases found : getValidator v.abs (u64 signed.message.validator_index) with
   | error e =>
@@ -99,7 +99,7 @@ theorem change_set_iff (setting : Setting spec config) (v : View f)
       (∃ domain r, computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE
           (genesisValidatorsRoot := v.abs.genesisValidatorsRoot) = .ok domain ∧
         computeSigningRoot (signedBlsChange signed).message domain = .ok r ∧
-        SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (packBytes r) (signedBlsChange signed).signature = true) := by
+        SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (bytesOfVector r) (signedBlsChange signed).signature = true) := by
   obtain ⟨domain, r, domained, signs, sets⟩ := bls_execution_change_signature_set_corr setting v signed
   refine sets.iff ⟨fun good => ⟨domain, r, domained, signs, good⟩, ?_⟩
   rintro ⟨domain', r', domained', signs', good⟩
@@ -154,7 +154,7 @@ theorem randao_set_iff (setting : Setting spec config) (v : View f) (block : Mes
 /-- The signature of the block. The code also compares the proposer that the block names with the one of the slot. -/
 theorem proposal_set_iff (setting : Setting spec config) (v : View f) (block : BlockOf f) (known : B256) (i : U64)
     (slot : block.message.abs.slot = v.abs.slot) (rooted : treeRoot block.message.abs = ok known)
-    (schedule : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork) (drawn : getBeaconProposerIndex v.abs = .ok (u64 i)) :
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) (drawn : getBeaconProposerIndex v.abs = .ok (u64 i)) :
     SetIff (block_proposal_signature_set.per_block_processing Keys v.state v.state block.signed (some known) (some i) spec)
       (getBeaconProposerIndex v.abs = .ok block.abs.message.proposerIndex ∧
         checkBlockSignature true config .bls v.abs block.abs = .ok ()) := by
@@ -183,7 +183,7 @@ theorem proposal_set_iff (setting : Setting spec config) (v : View f) (block : B
   | ok p =>
     obtain ⟨domain, r, domained, signs, sets⟩ := block_proposal_signature_set_corr setting v block known slot rooted schedule found
     have equation : verifyBlockSignature config .bls v.abs block.abs =
-        .ok (SignatureChecks.bls.verify p.pubkey (packBytes r) block.abs.signature) := by
+        .ok (SignatureChecks.bls.verify p.pubkey (bytesOfVector r) block.abs.signature) := by
       simp only [verifyBlockSignature, signed_abs_message, found, domained, signs, liftAccessor, liftSsz, Except.mapError,
         Bind.bind, Except.bind]
       rfl

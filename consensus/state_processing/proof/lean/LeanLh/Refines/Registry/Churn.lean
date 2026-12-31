@@ -134,12 +134,12 @@ alone from Gloas. -/
 theorem get_activation_exit_churn_limit_corr (setting : Setting spec config) (v : View f) (caches : CachesOk v)
     (total : TotalBuilt v) :
     ReadCorr (types.state.beacon_state.BeaconState.get_activation_exit_churn_limit v.state spec)
-      (depositChurnLimit config v.abs) (fun x y => u64 x = y) := by
+      (depositChurnLimitAtFork config v.abs) (fun x y => u64 x = y) := by
   have churn := get_balance_churn_limit_corr setting v caches total
   simp only [types.state.beacon_state.BeaconState.get_activation_exit_churn_limit, lh]
   cases f with
   | fulu =>
-    simp only [depositChurnLimit, show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide, decide_false, lh,
+    simp only [depositChurnLimitAtFork, show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide, decide_false, lh,
       Bool.false_eq_true, ↓reduceIte, getActivationExitChurnLimit,
       ← setting.fits.max_per_epoch_activation_exit_churn_limit]
     refine Corr.read churn (fun x y same => ?_) fun e => ⟨.Err e, by simp only [lh], e, rfl⟩
@@ -147,7 +147,7 @@ theorem get_activation_exit_churn_limit_corr (setting : Setting spec config) (v 
     simp only [lh]
     exact .inl ⟨_, _, rfl, rfl, _, rfl, rfl⟩
   | gloas =>
-    simp only [depositChurnLimit, show Fork.glamsterdam ≤ Live.gloas.fork by decide, decide_true, lh,
+    simp only [depositChurnLimitAtFork, show Fork.glamsterdam ≤ Live.gloas.fork by decide, decide_true, lh,
       ↓reduceIte, getActivationChurnLimit,
       ← setting.fits.max_per_epoch_activation_churn_limit_gloas]
     refine Corr.read churn (fun x y same => ?_) fun e => ⟨.Err e, by simp only [lh], e, rfl⟩
@@ -167,7 +167,7 @@ theorem get_consolidation_churn_limit_corr (setting : Setting spec config) (v : 
     simp only [show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide, decide_false, lh, Bool.false_eq_true, ↓reduceIte]
       at shared ⊢
     rcases churn with ⟨_, _, run, spec_run, x, rfl, rfl⟩ | ⟨_, err, run, spec_run, e, rfl⟩
-    · simp only [depositChurnLimit, show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide, ↓reduceIte,
+    · simp only [depositChurnLimitAtFork, show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide, ↓reduceIte,
         getActivationExitChurnLimit, spec_run] at shared
       obtain ⟨_, run', z, rfl, value⟩ := shared.of_spec_ok rfl
       have less : subChecked (u64 x) (u64 z) = .ok (u64 x - u64 z) := by

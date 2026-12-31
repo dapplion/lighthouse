@@ -22,7 +22,7 @@ variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scor
 
 /-- What the batch needs of a state of the chain in the epoch of the block. -/
 theorem signNeeds_held (ready : ConfigReady config budget scoreBound) {v : View f} (held : ChainSpecState config ⟨f.fork, v.abs⟩)
-    (schedule : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork) (notHeze : getCurrentEpoch v.abs < config.HEZE_FORK_EPOCH)
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) (notHeze : getCurrentEpoch v.abs < config.HEZE_FORK_EPOCH)
     {block : BlockOf f} (shaped : BlockShaped block)
     (epoch : computeEpochAtSlot Preset.mainnet (u64 (blockSlot block.message)) = getCurrentEpoch v.abs) :
     SignNeeds config { v.abs with slot := u64 (blockSlot block.message) } block := by
@@ -85,7 +85,7 @@ theorem early_run (setting : Setting spec config) (ready : ConfigReady config bu
     have := needs1.heze
     rw [← epoch, slot_div]
     omega
-  have schedule : config.forkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks ⟨started, notHeze⟩
+  have schedule : config.consensusForkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks ⟨started, notHeze⟩
   have scheduled := run.scheduled
   rw [epoch] at scheduled
   obtain rfl : live = f := Live.fork_injective (schedule.symm.trans scheduled)

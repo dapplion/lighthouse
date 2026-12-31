@@ -124,7 +124,7 @@ structure RequestRoom (config : Config) (s : BeaconState preset fork) (electra :
   matched : BalancesMatch s
   period : (getCurrentEpoch s).toNat + config.SHARD_COMMITTEE_PERIOD.toNat < 2 ^ 64
   first : (getCurrentEpoch s).toNat + 1 + preset.MAX_SEED_LOOKAHEAD.toNat ≤ bound
-  exitQueue : (s.earliestExitEpoch electra).toNat ≤ bound
+  exitEpochAndUpdateChurnAtFork : (s.earliestExitEpoch electra).toNat ≤ bound
   consolidationQueue : (s.earliestConsolidationEpoch electra).toNat ≤ bound
   exits : ExitsBelow s bound
   carried : (s.exitBalanceToConsume electra).toNat + 3 * exitChurnCeiling config s < 2 ^ 64
@@ -186,8 +186,8 @@ theorem processDepositRequest_total {s : BeaconState preset fork} {electra : .pe
 /-- The check on who may send a request succeeds for an epoch that leaves room for the committee period. -/
 theorem canRequest_total {s : BeaconState preset fork} (validator : Validator)
     (period : (getCurrentEpoch s).toNat + config.SHARD_COMMITTEE_PERIOD.toNat < 2 ^ 64) :
-    ∃ allowed, canRequest config s validator = .ok allowed := by
-  unfold canRequest
+    ∃ allowed, canRequestWithdrawal config s validator = .ok allowed := by
+  unfold canRequestWithdrawal
   dsimp only
   split
   · exact ⟨_, rfl⟩
@@ -228,7 +228,7 @@ theorem churnQueue_total {earliest first churn left amount : UInt64} {bound incr
     (positive : 0 < increment) (least : increment ≤ churn.toNat) (earliestLe : earliest.toNat ≤ bound)
     (firstLe : first.toNat ≤ bound) (room : bound + (amount.toNat / increment + 1) < 2 ^ 64)
     (churnRoom : amount.toNat + churn.toNat ≤ 2 ^ 64) :
-    ∃ epoch rest, churnQueue earliest first churn left amount = .ok (epoch, rest) ∧
+    ∃ epoch rest, placeInChurnQueue earliest first churn left amount = .ok (epoch, rest) ∧
       epoch.toNat ≤ bound + (amount.toNat / increment + 1) := by
   have shares : amount.toNat / churn.toNat ≤ amount.toNat / increment := Nat.div_le_div_left least positive
   have openLe : (max earliest first).toNat ≤ bound := by
@@ -271,7 +271,7 @@ theorem computeExitEpochAndUpdateChurn_total {s : BeaconState preset fork} {elec
   obtain ⟨firstEpoch, firstOk, firstLe⟩ := computeActivationExitEpoch_total facts.first (by omega)
   obtain ⟨epoch, left, queueOk, epochLe⟩ := churnQueue_total (earliest := s.earliestExitEpoch electra)
     (first := firstEpoch) (churn := churn) (left := s.exitBalanceToConsume electra) (amount := amount)
-    (UInt64.lt_iff_toNat_lt.mp facts.increment) churnLower facts.exitQueue firstLe room (by omega)
+    (UInt64.lt_iff_toNat_lt.mp facts.increment) churnLower facts.exitEpochAndUpdateChurnAtFork firstLe room (by omega)
   exact ⟨epoch, left, computeExitEpochAndUpdateChurn_eq_result
     { firstEpoch, firstEpochOk := firstOk, perEpochChurn := churn, perEpochChurnOk := churnOk, epoch, left,
       placed := queueOk }, epochLe⟩
@@ -384,7 +384,7 @@ theorem processWithdrawalRequest_total {s : BeaconState preset fork} {electra : 
         split
         · split
           · obtain ⟨exited, exitedOk⟩ := initiateValidatorExit_total_of_electra electra facts.quotient facts.within
-              facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitQueue
+              facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitEpochAndUpdateChurnAtFork
               facts.exits facts.carried facts.room
             exact ⟨exited, liftAccessor_ok.mpr exitedOk⟩
           · exact ⟨_, rfl⟩

@@ -213,7 +213,7 @@ theorem plan (h : Slashed config t s1 s2 total sum w s4) (constants : ConfigRead
     (ready : Ready config budget scoreBound t) (inactivity : processInactivityUpdates config t (late_altair f) = .ok s1)
     (rewards : processRewardsAndPenalties config s1 = .ok s2) (churn : Gwei) (slot : Consensus.Slot) :
     specPlan s4 f.electra' churn slot = earlyPlan config t f.electra' churn slot ∧
-      depositChurnLimit config s4 = depositChurnLimit config t ∧ s4.finalizedCheckpoint = t.finalizedCheckpoint ∧
+      depositChurnLimitAtFork config s4 = depositChurnLimitAtFork config t ∧ s4.finalizedCheckpoint = t.finalizedCheckpoint ∧
       s4.depositBalanceToConsume = t.depositBalanceToConsume ∧ s4.pendingDeposits = t.pendingDeposits := by
   obtain ⟨s3, registry, slashings⟩ := h.passes
   exact specPlan_eq_earlyPlan f.electra' ⟨constants.ejection, constants.delay⟩ ready.ordered
@@ -232,7 +232,7 @@ theorem queuePasses_error {checks : SignatureChecks} {s : BeaconState Preset.mai
     cases next : addChecked (getCurrentEpoch s) 1 with
     | error => exact ⟨_, rfl⟩
     | ok n =>
-      cases churn : depositChurnLimit config s with
+      cases churn : depositChurnLimitAtFork config s with
       | error => exact ⟨_, rfl⟩
       | ok c =>
         rw [churn] at failed

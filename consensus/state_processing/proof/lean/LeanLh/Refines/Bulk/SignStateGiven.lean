@@ -36,7 +36,7 @@ theorem next_checked {c v : View f} (slot : c.slot = v.slot) (room : v.slot.val 
 
 theorem slotRest_eq {v c : View f} (slot : c.slot = v.slot) (room : v.slot.val + 1 < 2 ^ 64) {next : U64}
     (value : next.val = v.slot.val + 1) : slotRest config .bls c.abs = processNextPayloadAvailability c.abs >>= fun t =>
-      epochIfLast config .bls (u64 next) t >>= fun t => pure { t with slot := u64 next } := by
+      processEpochIfLastSlot config .bls (u64 next) t >>= fun t => pure { t with slot := u64 next } := by
   unfold slotRest
   rw [next_checked slot room value]
   rfl
@@ -46,7 +46,7 @@ theorem slotRest_inside_eq {v c : View f} (slot : c.slot = v.slot) (bits : BitsS
     slotRest config .bls c.abs = .ok ({ c.nextUnset with slot := next } : View f).abs := by
   have notFirst : ¬ u64 next % Preset.mainnet.SLOTS_PER_EPOCH = 0 := fun h =>
     inside (by rw [← value]; exact (slot_mod_iff _).mp h)
-  rw [slotRest_eq slot room value, nextUnset_abs c bits (by rw [slot]; exact room), except_ok_bind, epochIfLast,
+  rw [slotRest_eq slot room value, nextUnset_abs c bits (by rw [slot]; exact room), except_ok_bind, processEpochIfLastSlot,
     ite_eq_right notFirst]
   exact congrArg Except.ok (with_slot_abs c.nextUnset next).symm
 
@@ -58,7 +58,7 @@ theorem slotRest_last_eq {v c : View f} (slot : c.slot = v.slot) (bits : BitsSha
     show next.val % 32 = 0; rw [value]; exact last)
   have order := processEpoch_nextUnset config c bits (by rw [slot]; exact room)
   rw [slotRest_eq slot room value]
-  simp only [epochIfLast, first, ↓reduceIte]
+  simp only [processEpochIfLastSlot, first, ↓reduceIte]
   rw [← bind_assoc, order, bind_assoc]
 
 /-! ## The code -/

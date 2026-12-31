@@ -54,10 +54,10 @@ theorem activation_ok {current first : Epoch} (h : computeActivationExitEpoch Pr
     omega
 
 theorem churnQueue_ge {earliest first churn left amount epoch rest : UInt64}
-    (h : churnQueue earliest first churn left amount = .ok (epoch, rest)) : first.toNat ≤ epoch.toNat := by
+    (h : placeInChurnQueue earliest first churn left amount = .ok (epoch, rest)) : first.toNat ≤ epoch.toNat := by
   have base : first.toNat ≤ (max earliest first).toNat := by
     rw [Committees.toNat_max]; exact Nat.le_max_right _ _
-  unfold churnQueue at h
+  unfold placeInChurnQueue at h
   dsimp only at h
   generalize max earliest first = start at h base
   generalize (if earliest < start then churn else left) = available at h

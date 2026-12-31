@@ -60,7 +60,7 @@ structure EpochReady (config : Config) (budget scoreBound : Nat) (v : View f) : 
   /-- Only active validators have participation flags. -/
   flags : Consensus.FlagsActive v.abs
   /-- The schedule has the fork of the state at this epoch. Else the code returns `InconsistentStateFork`. -/
-  scheduled : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork
+  scheduled : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork
   lastSlot : LastSlot v.abs
   /-- The epoch does not reach the end of 64 bits. -/
   early : v.abs.slot.toNat + 2 ^ 32 < 2 ^ 64

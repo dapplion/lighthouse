@@ -145,7 +145,7 @@ theorem SetCorr.single {E : Type} {k : bls.generic_public_key_bytes.GenericPubli
     {run : Result (core.result.Result SignatureSet E)} {s : Aeneas.Std.Array U8 96#usize} {r : Root}
     (yes : decoded k = some (.Owned ⟨k.bytes⟩) → run = ok (.Ok ⟨s, [k.bytes], toRoot r⟩))
     (no : decoded k = none → ∃ e, run = ok (.Err e)) :
-    SetCorr run (SignatureChecks.bls.verify (pubkey k) (packBytes r) (bytes s)) := by
+    SetCorr run (SignatureChecks.bls.verify (pubkey k) (bytesOfVector r) (bytes s)) := by
   cases read : decoded k with
   | none =>
     obtain ⟨e, run_eq⟩ := no read

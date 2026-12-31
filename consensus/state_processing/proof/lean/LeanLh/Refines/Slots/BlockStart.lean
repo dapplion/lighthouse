@@ -19,8 +19,8 @@ open LeanLh.StateAbs LeanLh.Spec lean_entry
 
 variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config}
 
-theorem started_of_schedule {epoch : Epoch} (schedule : config.forkAtEpoch epoch = f.fork) : f.start config ≤ epoch := by
-  unfold Config.forkAtEpoch at schedule
+theorem started_of_schedule {epoch : Epoch} (schedule : config.consensusForkAtEpoch epoch = f.fork) : f.start config ≤ epoch := by
+  unfold Config.consensusForkAtEpoch at schedule
   cases f <;> simp only [Live.start] <;> (repeat' split at schedule) <;>
     first | assumption | exact absurd schedule (by decide)
 

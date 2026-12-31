@@ -117,7 +117,7 @@ theorem isValidIndexedAttestation_eq (v : View f) (a : IndexedOf f) {domain : Do
     (domained : getDomain config v.abs DOMAIN_BEACON_ATTESTER (some a.abs.data.target.epoch) = .ok domain)
     (signs : computeSigningRoot a.abs.data domain = .ok r) :
     isValidIndexedAttestation config .bls v.abs a.abs =
-      (lookKeys v a.indices.val).map fun keys => SignatureChecks.bls.fastAggregateVerify keys (packBytes r) a.abs.signature := by
+      (lookKeys v a.indices.val).map fun keys => SignatureChecks.bls.fastAggregateVerify keys (bytesOfVector r) a.abs.signature := by
   have most : maxAttesters Preset.mainnet f.fork = 131072 := by cases f <;> decide
   have shape : ¬ (a.indices.val.map u64 = [] ∨ a.indices.val.map u64 ≠ sortedSet (a.indices.val.map u64) ∨
       (.glamsterdam ≤ f.fork ∧ maxAttesters Preset.mainnet f.fork < (a.indices.val.map u64).length)) := by
@@ -192,11 +192,11 @@ theorem is_valid_indexed_attestation_corr (setting : Setting spec config) (v : V
     · rcases lookKeys_corr setting.h64 v a.indices.val with ⟨keys', all', looks⟩ | ⟨missing, -⟩
       · obtain rfl : keys = keys' := Option.some.inj (all.symm.trans all')
         have same : valid ⟨(indexedSignature a).bytes, keys.map Model.cowKey, toRoot r⟩ =
-            SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (packBytes r) a.abs.signature := by
+            SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (bytesOfVector r) a.abs.signature := by
           rw [valid_multiple, message, root_toRoot, indexed_abs_signature]
         rw [looks]
         simp only [verify_true, lh, run, ↓reduceIte, same, Except.map]
-        cases accepts : SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (packBytes r) a.abs.signature with
+        cases accepts : SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (bytesOfVector r) a.abs.signature with
         | true => exact .inl ⟨rfl, rfl⟩
         | false => exact .inr ⟨_, rfl, by simp⟩
       · rw [missing] at all; cases all

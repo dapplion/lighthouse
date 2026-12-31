@@ -145,7 +145,7 @@ theorem process_single_effective_balance_update_ok (setting : Setting spec confi
   · have below' : toU64 (u64 balance + u64 band.downward_threshold) < x.effective_balance := below
     rw [ite_eq_left (.inl below)] at value
     obtain ⟨y, cache', progressive', new, run, facts⟩ := write (toU64 (min (u64 balance - u64 balance % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT)
-      (withdrawalMaxEffectiveBalance Preset.mainnet f.fork (validator x)))) value.symm
+      (maxEffectiveBalanceAtFork Preset.mainnet f.fork (validator x)))) value.symm
     refine ⟨y, cache', progressive', ?_, facts⟩
     simp only [below', ↓reduceIte, remainder, lh, u64_toU64, round, run]
     split at new
@@ -156,7 +156,7 @@ theorem process_single_effective_balance_update_ok (setting : Setting spec confi
   · have above' : toU64 (u64 x.effective_balance + u64 band.upward_threshold) < balance := above
     rw [ite_eq_left (.inr above)] at value
     obtain ⟨y, cache', progressive', new, run, facts⟩ := write (toU64 (min (u64 balance - u64 balance % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT)
-      (withdrawalMaxEffectiveBalance Preset.mainnet f.fork (validator x)))) value.symm
+      (maxEffectiveBalanceAtFork Preset.mainnet f.fork (validator x)))) value.symm
     refine ⟨y, cache', progressive', ?_, facts⟩
     simp only [below', above', ↓reduceIte, remainder, lh, u64_toU64, round, run]
     split at new

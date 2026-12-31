@@ -54,7 +54,7 @@ theorem signedBy_of_run {α : Type} [SszType α] {kind : DomainType} {epoch : Ep
       let keys ← indices.toArray.mapM fun i => do return (← liftAccessor (getValidator s i)).pubkey
       let domain ← liftAccessor (getDomain config s kind (some epoch))
       let r ← liftSsz (computeSigningRoot object domain)
-      return SignatureChecks.bls.fastAggregateVerify keys (packBytes r) signature : Except TransitionError Bool) = .ok true) :
+      return SignatureChecks.bls.fastAggregateVerify keys (bytesOfVector r) signature : Except TransitionError Bool) = .ok true) :
     SignedBy config s kind (some epoch) indices object signature := by
   obtain ⟨keys, read, ran⟩ := bind_ok_iff.mp ran
   simp only [bind_ok_iff, Consensus.liftAccessor_ok, liftSsz_ok, pure, Except.pure, Except.ok.injEq] at ran
@@ -119,17 +119,17 @@ structure OperationsSigned (config : Config) (s : BeaconState Preset.mainnet f.f
     getValidator s e.message.validatorIndex = .ok validator ∧
     voluntaryExitDomain config s e.message.epoch = .ok domain ∧
     computeSigningRoot e.message domain = .ok r ∧
-    SignatureChecks.bls.verify validator.pubkey (packBytes r) e.signature = true
+    SignatureChecks.bls.verify validator.pubkey (bytesOfVector r) e.signature = true
   changes : ∀ capella, ∀ c ∈ (body.blsToExecutionChanges capella).data.toList, ∃ domain r,
     computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE (genesisValidatorsRoot := s.genesisValidatorsRoot) = .ok domain ∧
     computeSigningRoot c.message domain = .ok r ∧
-    SignatureChecks.bls.verify c.message.fromBlsPubkey (packBytes r) c.signature = true
+    SignatureChecks.bls.verify c.message.fromBlsPubkey (bytesOfVector r) c.signature = true
   payloadAttestations : ∀ gloas, ∀ a ∈ (body.payloadAttestations gloas).data.toList, ∃ indexed keys domain r,
     getIndexedPayloadAttestation config s gloas a = .ok indexed ∧
     indexed.attestingIndices.data.toList.mapM (fun i => (·.pubkey) <$> getValidator s i) = .ok keys ∧
     scheduledDomain config s DOMAIN_PTC_ATTESTER indexed.data.slot = .ok domain ∧
     computeSigningRoot indexed.data domain = .ok r ∧
-    SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) indexed.signature = true
+    SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) indexed.signature = true
 
 section Folds
 
@@ -180,7 +180,7 @@ theorem attestations_back {items : List (Attestation Preset.mainnet f.fork)}
 theorem exits_back {items : List SignedVoluntaryExit} (ran : items.foldlM (processVoluntaryExit config .bls) t = .ok u) :
     ∀ x ∈ items, ∃ validator domain r, getValidator s x.message.validatorIndex = .ok validator ∧
       voluntaryExitDomain config s x.message.epoch = .ok domain ∧ computeSigningRoot x.message domain = .ok r ∧
-      SignatureChecks.bls.verify validator.pubkey (packBytes r) x.signature = true :=
+      SignatureChecks.bls.verify validator.pubkey (bytesOfVector r) x.signature = true :=
   fold_back step (fun _ _ _ ok => signerStep_processVoluntaryExit ok) ran fun _ _ _ fields passed => by
     have back := fields.symm.facts (config := config)
     obtain ⟨validator, found, -, -, -, -, -, domain, r, domainOk, rootOk, good⟩ := processVoluntaryExit_checks passed
@@ -191,7 +191,7 @@ theorem changes_back {items : List SignedBLSToExecutionChange}
     ∀ c ∈ items, ∃ domain r,
       computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE (genesisValidatorsRoot := s.genesisValidatorsRoot) = .ok domain ∧
       computeSigningRoot c.message domain = .ok r ∧
-      SignatureChecks.bls.verify c.message.fromBlsPubkey (packBytes r) c.signature = true :=
+      SignatureChecks.bls.verify c.message.fromBlsPubkey (bytesOfVector r) c.signature = true :=
   fold_back step (fun _ _ _ ok => signerStep_processBlsToExecutionChange ok) ran fun _ _ _ fields passed => by
     have back := fields.symm.facts (config := config)
     obtain ⟨run, -⟩ := processBlsToExecutionChange_ok passed
@@ -205,7 +205,7 @@ theorem payloadAttestations_back (versionsOk : Signatures.VersionsOk config s) {
       indexed.attestingIndices.data.toList.mapM (fun i => (·.pubkey) <$> getValidator s i) = .ok keys ∧
       scheduledDomain config s DOMAIN_PTC_ATTESTER indexed.data.slot = .ok domain ∧
       computeSigningRoot indexed.data domain = .ok r ∧
-      SignatureChecks.bls.fastAggregateVerify keys.toArray (packBytes r) indexed.signature = true :=
+      SignatureChecks.bls.fastAggregateVerify keys.toArray (bytesOfVector r) indexed.signature = true :=
   fold_back step (fun _ _ _ ok => signerStep_processPayloadAttestation ok) ran fun a m _ fields passed => by
     have back := fields.symm.facts (config := config)
     simp only [processPayloadAttestation, bind_ok_iff, ensure_ok_iff, Consensus.liftAccessor_ok] at passed

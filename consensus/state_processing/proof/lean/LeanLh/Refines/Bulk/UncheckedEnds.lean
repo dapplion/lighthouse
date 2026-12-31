@@ -34,9 +34,9 @@ theorem randaoRevealChecked_good {t : BeaconState Preset.mainnet f.fork} {signed
   | error e => simp [found] at read
   | ok proposer =>
     have key_ : proposer.pubkey = key := by simpa [found] using read
-    have valid : SignatureChecks.bls.verify proposer.pubkey (packBytes r) signed.message.body.randaoReveal = true := by
+    have valid : SignatureChecks.bls.verify proposer.pubkey (bytesOfVector r) signed.message.body.randaoReveal = true := by
       rw [key_]
-      exact (fastAggregateVerify_single key (packBytes r) signed.message.body.randaoReveal).symm.trans valid
+      exact (fastAggregateVerify_single key (bytesOfVector r) signed.message.body.randaoReveal).symm.trans valid
     simp only [randaoRevealChecked, drawn, found, domained, signs, liftAccessor, liftSsz, Except.mapError, Bind.bind, Except.bind,
       valid, ensure, ↓reduceIte]
 

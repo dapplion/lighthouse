@@ -95,9 +95,9 @@ theorem has_execution_withdrawal_credential_eq (setting : Setting spec config)
 theorem get_max_effective_balance_eq (setting : Setting spec config) (f : Live)
     (x : types.validator.validator.Validator) :
     types.validator.validator.Validator.get_max_effective_balance x spec f.forkName =
-      ok (toU64 (withdrawalMaxEffectiveBalance Preset.mainnet f.fork (validator x))) := by
+      ok (toU64 (maxEffectiveBalanceAtFork Preset.mainnet f.fork (validator x))) := by
   simp only [types.validator.validator.Validator.get_max_effective_balance,
-    has_compounding_withdrawal_credential_eq setting, lh, withdrawalMaxEffectiveBalance, f.electra,
+    has_compounding_withdrawal_credential_eq setting, lh, maxEffectiveBalanceAtFork, f.electra,
     getMaxEffectiveBalance, ↓reduceIte, ← setting.fits.max_effective_balance_electra,
     ← setting.fits.min_activation_balance]
   cases hasCompoundingWithdrawalCredential (validator x) <;> rfl
@@ -129,7 +129,7 @@ theorem is_partially_withdrawable_validator_eq (setting : Setting spec config) (
   cases hasExecutionWithdrawalCredential (validator x) with
   | false => rfl
   | true =>
-    generalize withdrawalMaxEffectiveBalance Preset.mainnet f.fork (validator x) = largest
+    generalize maxEffectiveBalanceAtFork Preset.mainnet f.fork (validator x) = largest
     simp only [validator, gt_iff_lt, lt_iff_u64, eq_iff_u64, u64_toU64, ↓reduceIte, Bool.true_and]
     by_cases same : u64 x.effective_balance = largest <;> simp [same]
 

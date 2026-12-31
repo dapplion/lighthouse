@@ -147,8 +147,8 @@ theorem processWithdrawals_leaves {capella : .shapella ≤ fork} (electra : .pec
       · simp only [isPartiallyWithdrawableValidator, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at excess
         rw [amount, UInt64.toNat_sub_of_le _ _ (UInt64.le_of_lt excess.2)] at total
         have above := UInt64.lt_iff_toNat_lt.mp excess.2
-        have most : 32 * 10 ^ 9 ≤ (withdrawalMaxEffectiveBalance Preset.mainnet fork val).toNat := by
-          simp only [withdrawalMaxEffectiveBalance, electra, ↓reduceIte, getMaxEffectiveBalance]
+        have most : 32 * 10 ^ 9 ≤ (maxEffectiveBalanceAtFork Preset.mainnet fork val).toNat := by
+          simp only [maxEffectiveBalanceAtFork, electra, ↓reduceIte, getMaxEffectiveBalance]
           split <;> decide
         omega
     · have zero : withdrawnFrom sweep v = 0 := withdrawnFrom_eq_zero fun w member same => by

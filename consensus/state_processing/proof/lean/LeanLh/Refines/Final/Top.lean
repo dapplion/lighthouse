@@ -174,7 +174,7 @@ theorem other_fork_error (setting : Setting spec config) {live : Live} {x : AnyV
     rw [← slot]; rfl
   have number : (getCurrentEpoch v.abs).toNat = block.abs.message.slot.toNat / 32 := by
     rw [← slot]; exact getCurrentEpoch_toNat v.abs
-  have scheduled : config.forkAtEpoch (getCurrentEpoch v.abs) = live.fork :=
+  have scheduled : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = live.fork :=
     forkAtEpoch_of_tracks held.tracks ⟨held.started, by rw [number]; omega⟩
   obtain ⟨e, applied⟩ := per_block_processing_wrong_fork setting block
     (by

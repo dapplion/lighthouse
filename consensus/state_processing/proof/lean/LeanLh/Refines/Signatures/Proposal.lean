@@ -84,7 +84,7 @@ theorem randao_signature_set_corr (setting : Setting spec config) (v : View f) (
       SetCorr (randao_signature_set
           process_randao.closure.Insts.CoreOpsFunctionFnTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey
           v.state v.state block.ref (some i) spec)
-        (SignatureChecks.bls.verify proposer.pubkey (packBytes r) block.body.abs.randaoReveal) := by
+        (SignatureChecks.bls.verify proposer.pubkey (bytesOfVector r) block.body.abs.randaoReveal) := by
   obtain ⟨w, at_index, rfl⟩ := getValidator_ok_iff.mp found
   have now : computeEpochAtSlot Preset.mainnet (u64 (blockSlot block)) = getCurrentEpoch v.abs := by
     rw [← block_abs_slot, slot]; rfl
@@ -115,7 +115,7 @@ theorem forkName_eq_iff (f : Live) {called : types.fork.fork_name.ForkName} (for
 
 /-- The fork of the block is that of its slot. -/
 theorem block_fork_name_ok (fits : SpecFits spec config) (m : MessageOf f)
-    (schedule : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet m.abs.slot) = f.fork) :
+    (schedule : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet m.abs.slot) = f.fork) :
     types.block.beacon_block.BeaconBlockRef.fork_name m.ref spec = ok (.Ok f.forkName) := by
   obtain ⟨called, run, forked, -, -⟩ := fork_name_at_epoch_ok fits (epoch_of_slot_near (blockSlot m))
   rw [u64_toU64, ← block_abs_slot, schedule] at forked
@@ -127,14 +127,14 @@ theorem block_fork_name_ok (fits : SpecFits spec config) (m : MessageOf f)
 theorem block_proposal_signature_set_corr (setting : Setting spec config) (v : View f) (block : BlockOf f) (known : B256)
     {proposer : Validator} (slot : block.message.abs.slot = v.abs.slot)
     (rooted : treeRoot block.message.abs = ok known)
-    (schedule : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork)
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork)
     (found : getValidator v.abs block.message.abs.proposerIndex = .ok proposer) :
     ∃ domain r, getDomain config v.abs DOMAIN_BEACON_PROPOSER = .ok domain ∧
       computeSigningRoot block.message.abs domain = .ok r ∧
       SetCorr (block_proposal_signature_set
           verify_block_signature.closure.Insts.CoreOpsFunctionFnTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey
           v.state v.state block.signed (some known) (some (blockProposer block.message)) spec)
-        (SignatureChecks.bls.verify proposer.pubkey (packBytes r) block.abs.signature) := by
+        (SignatureChecks.bls.verify proposer.pubkey (bytesOfVector r) block.abs.signature) := by
   have at_index' := found
   rw [block_abs_proposer] at at_index'
   obtain ⟨w, at_index, rfl⟩ := getValidator_ok_iff.mp at_index'
@@ -178,7 +178,7 @@ theorem block_proposal_signature_set_corr (setting : Setting spec config) (v : V
 /-- The code rejects a proposer that is not in the registry. -/
 theorem block_proposal_signature_set_unknown (setting : Setting spec config) (v : View f) (block : BlockOf f) (known : B256)
     {fault : AccessorError} (slot : block.message.abs.slot = v.abs.slot)
-    (schedule : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork)
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork)
     (missing : getValidator v.abs block.message.abs.proposerIndex = .error fault) :
     ∃ e, block_proposal_signature_set
           verify_block_signature.closure.Insts.CoreOpsFunctionFnTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey
@@ -249,7 +249,7 @@ theorem verify_block_signature_corr (setting : Setting spec config) (v : View f)
     (sized : ∀ a ∈ block.message.body.attestations, a.Sized)
     (slot : block.abs.message.slot = v.abs.slot)
     (proposer : getBeaconProposerIndex v.abs = .ok block.abs.message.proposerIndex)
-    (schedule : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork) :
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) :
     ∃ r ctxt', verify_block_signature v.state block.signed ctxt spec = ok (r, ctxt') ∧
       ((r = .Ok () ∧ verifyBlockSignature config .bls v.abs block.abs = .ok true) ∨
         ∃ e, r = .Err e ∧ verifyBlockSignature config .bls v.abs block.abs ≠ .ok true) ∧
@@ -287,7 +287,7 @@ theorem verify_block_signature_corr (setting : Setting spec config) (v : View f)
   | ok p =>
     obtain ⟨domain, r, domained, signs, sets⟩ := block_proposal_signature_set_corr setting v block known slot rooted schedule found
     have equation : verifyBlockSignature config .bls v.abs block.abs =
-        .ok (SignatureChecks.bls.verify p.pubkey (packBytes r) block.abs.signature) := by
+        .ok (SignatureChecks.bls.verify p.pubkey (bytesOfVector r) block.abs.signature) := by
       simp only [verifyBlockSignature, signed_abs_message, found, domained, signs, liftAccessor, liftSsz, Except.mapError,
         Bind.bind, Except.bind]
       rfl

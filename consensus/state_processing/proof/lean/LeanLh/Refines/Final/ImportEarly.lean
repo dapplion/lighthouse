@@ -43,7 +43,7 @@ theorem early_steps (setting : Setting spec config) (ready : ConfigReady config 
     (before : block.abs.message.slot ≤ x.view.abs.slot)
     (heze : block.abs.message.slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32)
     (time : 1000 * x.view.abs.genesisTime.toNat + block.abs.message.slot.toNat * config.SLOT_DURATION_MS.toNat < 2 ^ 64)
-    (scheduled : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork)
+    (scheduled : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork)
     (known : Option B256) {blockRoot : B256} (hashed : treeRoot block.message.abs = ok blockRoot) (proposer : U64) :
     (∃ e after, signature_state_cached cache x.state known (blockSlot block.message) spec = ok (.Err e, after)) ∨
     ∃ w y ctxt r ctxt1 paid, signature_state_cached cache x.state known (blockSlot block.message) spec = ok (.Ok w, y) ∧
@@ -78,7 +78,7 @@ theorem early_steps (setting : Setting spec config) (ready : ConfigReady config 
   rw [blockEpoch, stateEpoch] at number
   have started : config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch z.abs).toNat := held.started
   have notHeze : (getCurrentEpoch z.abs).toNat < config.HEZE_FORK_EPOCH.toNat := by omega
-  have schedule : config.forkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks ⟨started, notHeze⟩
+  have schedule : config.consensusForkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks ⟨started, notHeze⟩
   rw [at_slot, epoch] at scheduled
   obtain rfl : live = f := Live.fork_injective (schedule.symm.trans scheduled)
   obtain ⟨w₁, w₂, run₁, run₂, -, same, -, -, both⟩ := build_both_ok setting z (ChainSpecState.registryFits held few) keep

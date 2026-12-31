@@ -25,7 +25,7 @@ structure InScope (config : Config) (epoch : Epoch) : Prop where
   heze : epoch.toNat < config.HEZE_FORK_EPOCH.toNat
 
 theorem forkAtEpoch_of_tracks {f : Live} {t : BeaconState Preset.mainnet f.fork} (tracks : ForkTracks config ⟨f.fork, t⟩)
-    (scope : InScope config (getCurrentEpoch t)) : config.forkAtEpoch (getCurrentEpoch t) = f.fork := by
+    (scope : InScope config (getCurrentEpoch t)) : config.consensusForkAtEpoch (getCurrentEpoch t) = f.fork := by
   have now : (getCurrentEpoch t).toNat = t.slot.toNat / 32 := getCurrentEpoch_toNat t
   have heze : ¬ config.HEZE_FORK_EPOCH ≤ getCurrentEpoch t := by
     rw [UInt64.le_iff_toNat_le]; have := scope.heze; omega
@@ -33,7 +33,7 @@ theorem forkAtEpoch_of_tracks {f : Live} {t : BeaconState Preset.mainnet f.fork}
   have gloas : config.GLOAS_FORK_EPOCH ≤ getCurrentEpoch t ↔ .glamsterdam ≤ f.fork := by
     rw [UInt64.le_iff_toNat_le, now]
     exact tracks.gloas_iff (by cases f <;> decide)
-  unfold Config.forkAtEpoch
+  unfold Config.consensusForkAtEpoch
   simp only [heze, fulu, gloas, ↓reduceIte]
   cases f <;> rfl
 

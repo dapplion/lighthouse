@@ -68,13 +68,13 @@ theorem gloas_not_due {t : BeaconState Preset.mainnet .glamsterdam}
     (heze : config.HEZE_FORK_EPOCH ≠ computeEpochAtSlot Preset.mainnet t.slot) :
     processUpgrades config .bls ⟨.glamsterdam, t⟩ = .ok ⟨.glamsterdam, t⟩ := by
   refine processUpgrades_of_not_due ?_
-  simp only [upgradeDue, Config.nextFork, Option.any_some, beq_eq_false_iff_ne.mpr (Ne.symm heze), Bool.and_false]
+  simp only [upgradeDue, Config.nextConsensusFork, Option.any_some, beq_eq_false_iff_ne.mpr (Ne.symm heze), Bool.and_false]
 
 /-- At the first slot of an epoch, the upgrade of a Fulu state is due when Gloas starts there. -/
 theorem fulu_due {t : BeaconState Preset.mainnet .fusaka} (first : t.slot % Preset.mainnet.SLOTS_PER_EPOCH = 0) :
     upgradeDue config ⟨.fusaka, t⟩ =
       decide (config.GLOAS_FORK_EPOCH = computeEpochAtSlot Preset.mainnet t.slot) := by
-  simp only [upgradeDue, Config.nextFork, Option.any_some, first, beq_self_eq_true, Bool.true_and]
+  simp only [upgradeDue, Config.nextConsensusFork, Option.any_some, first, beq_self_eq_true, Bool.true_and]
   exact Bool.eq_iff_iff.mpr (by simp only [beq_iff_eq, decide_eq_true_eq]; exact eq_comm)
 
 end LeanLh.Refines

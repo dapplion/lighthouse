@@ -26,7 +26,7 @@ theorem effective_le_of_capped {s : BeaconState Preset.mainnet fork} (held : Eff
   have small : Preset.mainnet.MAX_EFFECTIVE_BALANCE.toNat ≤ 2048 * 10 ^ 9 := by decide
   have large : Preset.mainnet.MAX_EFFECTIVE_BALANCE_ELECTRA.toNat ≤ 2048 * 10 ^ 9 := by decide
   have least : Preset.mainnet.MIN_ACTIVATION_BALANCE.toNat ≤ 2048 * 10 ^ 9 := by decide
-  unfold withdrawalMaxEffectiveBalance getMaxEffectiveBalance at le
+  unfold maxEffectiveBalanceAtFork getMaxEffectiveBalance at le
   split at le
   · split at le <;> omega
   · omega

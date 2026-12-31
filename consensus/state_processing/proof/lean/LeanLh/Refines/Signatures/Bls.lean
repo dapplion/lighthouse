@@ -58,7 +58,7 @@ theorem fastAggregateVerify_noSignature (keys : Array BLSPubkey) (message : Byte
 def specKey (k : Aeneas.Std.Array U8 48#usize) : BLSPubkey := ⟨bytes k⟩
 
 /-- The message of the spec: the bytes of the root. -/
-def message (m : B256) : ByteArray := packBytes (root m)
+def message (m : B256) : ByteArray := bytesOfVector (root m)
 
 /-- `GenericSignature::verify` is `verify`. -/
 theorem model_verify_eq (key : Aeneas.Std.Array U8 48#usize) (m : B256) (s : Aeneas.Std.Array U8 96#usize) :

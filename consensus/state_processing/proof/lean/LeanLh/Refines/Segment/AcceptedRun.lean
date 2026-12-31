@@ -70,7 +70,7 @@ def LinkedTo (b c : SyncBlock) : Prop :=
 
 /-- What the filter of range sync checks, but for the attester slashings. -/
 structure Linked (config : Config) (blocks : List SyncBlock) : Prop where
-  forks : ∀ b ∈ blocks, config.forkAtEpoch b.block.epoch = b.block.live.fork
+  forks : ∀ b ∈ blocks, config.consensusForkAtEpoch b.block.epoch = b.block.live.fork
   chain : blocks.IsChain LinkedTo
 
 /-- The state right after a good block: the slot, the root and the header are the ones of the block. -/
@@ -190,7 +190,7 @@ theorem accepted_chain (ready : ConfigReady config budget scoreBound) (blocks : 
       RightAfter x b.block.block → treeRoot b.block.block.message.abs = ok b.root → NotEmpty b.block.block.abs.message.stateRoot →
       ChainSpecState config ⟨b.block.live.fork, x⟩ → SegmentNeeds config budget scoreBound ⟨b.block.live.fork, x⟩ blocks →
       specBlocks config (blocks.map (·.block)) ⟨b.block.live.fork, x⟩ = .ok t →
-      (∀ c ∈ blocks, config.forkAtEpoch c.block.epoch = c.block.live.fork) ∧ (b :: blocks).IsChain LinkedTo := by
+      (∀ c ∈ blocks, config.consensusForkAtEpoch c.block.epoch = c.block.live.fork) ∧ (b :: blocks).IsChain LinkedTo := by
   induction blocks with
   | nil =>
     intro b x t _ _ _ _ _ _

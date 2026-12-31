@@ -761,7 +761,7 @@ structure DepositInputs (config : Config) (state : BeaconState preset fork)
   balances : BalancesMatch state
   registry : state.validators.data.size < 2 ^ 64
   nextEpoch : (getCurrentEpoch state).toNat + 1 < 2 ^ 64
-  churnLimit : depositChurnLimit config state = .ok churn
+  churnLimit : depositChurnLimitAtFork config state = .ok churn
   finality : computeStartSlotAtEpoch preset state.finalizedCheckpoint.epoch = .ok finalizedSlot
   available : (state.depositBalanceToConsume electra).toNat + churn.toNat < 2 ^ 64
   /-- All the pending deposits together fit. -/

@@ -134,8 +134,8 @@ def maxBalance (spec : types.core.chain_spec.ChainSpec) (v : types.validator.val
 theorem pectra_le (f : Live) : Fork.pectra ≤ f.fork := by cases f <;> decide
 
 theorem u64_maxBalance (setting : Setting spec config) (v : types.validator.validator.Validator) :
-    u64 (maxBalance spec v) = withdrawalMaxEffectiveBalance Preset.mainnet f.fork (validator v) := by
-  simp only [maxBalance, withdrawalMaxEffectiveBalance, pectra_le, ↓reduceIte, getMaxEffectiveBalance]
+    u64 (maxBalance spec v) = maxEffectiveBalanceAtFork Preset.mainnet f.fork (validator v) := by
+  simp only [maxBalance, maxEffectiveBalanceAtFork, pectra_le, ↓reduceIte, getMaxEffectiveBalance]
   split
   · exact setting.fits.max_effective_balance_electra
   · exact setting.fits.min_activation_balance

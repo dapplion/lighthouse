@@ -34,7 +34,7 @@ theorem message_ref_slot (block : BlockOf f) :
 theorem block_fork_checked (setting : Setting spec config) (block : BlockOf f) :
     ∃ r, types.block.signed_beacon_block.SignedBeaconBlock.fork_name block.signed spec = ok r ∧
       ((r = .Ok f.forkName) ∨
-        ((∃ e, r = .Err e) ∧ config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) ≠ f.fork)) := by
+        ((∃ e, r = .Err e) ∧ config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) ≠ f.fork)) := by
   obtain ⟨slot, read, isSlot⟩ := message_ref_slot block
   have own : types.block.beacon_block.BeaconBlockRef.fork_name_unchecked block.message.ref = ok f.forkName := by
     cases f <;> rfl
@@ -51,13 +51,13 @@ theorem block_fork_checked (setting : Setting spec config) (block : BlockOf f) :
   simp only [types.block.signed_beacon_block.SignedBeaconBlock.fork_name, signed_message_ref,
     types.block.beacon_block.BeaconBlockRef.fork_name, types.core.chain_spec.ChainSpec.fork_name_at_slot, lh, read, own,
     isSlot, scheduled]
-  by_cases now : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork
+  by_cases now : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork
   · simp only [now, nameOf_live, fork_name_eq_self, lh, ↓reduceIte]
     exact ⟨_, rfl, .inl rfl⟩
   · have other : types.fork.fork_name.ForkName.Insts.CoreCmpPartialEqForkName.eq
-        (nameOf (config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot))) f.forkName = ok false := by
+        (nameOf (config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot))) f.forkName = ok false := by
       revert now
-      generalize config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = g
+      generalize config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = g
       cases f <;> cases g <;>
         simp [nameOf, Live.fork, Live.forkName, types.fork.fork_name.ForkName.Insts.CoreCmpPartialEqForkName.eq,
           types.fork.fork_name.ForkName.read_discriminant]

@@ -103,7 +103,7 @@ theorem process_randao_corr (setting : Setting spec config) (v : View f) (caches
   | ok proposer =>
     obtain ⟨domain, r, domained, signs, sets⟩ := randao_signature_set_corr setting v block i slot found
     have equation : randaoRevealChecked config .bls v.abs block.body.abs =
-        ensure (SignatureChecks.bls.verify proposer.pubkey (packBytes r) block.body.abs.randaoReveal = true)
+        ensure (SignatureChecks.bls.verify proposer.pubkey (bytesOfVector r) block.body.abs.randaoReveal = true)
           (.invalidRandaoReveal (u64 i) (getCurrentEpoch v.abs)) := by
       simp only [randaoRevealChecked, spec_i, found, domained, signs, liftAccessor, liftSsz, Except.mapError, Bind.bind,
         Except.bind]

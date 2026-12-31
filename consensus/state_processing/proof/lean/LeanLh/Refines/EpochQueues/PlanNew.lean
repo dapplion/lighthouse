@@ -163,7 +163,7 @@ theorem PendingDepositsContext.new_corr (setting : Setting spec config) (v : Vie
     (conf : SinglePassConfig) (registry : conf.registry_updates = true)
     (supply : pendingDepositSum v.abs < 2 ^ 64) (finalized : v.finalized_checkpoint.epoch.val ≤ v.currentEpoch.val) :
     ReadCorr (PendingDepositsContext.new v.state spec conf) (depositAvailable config v.abs f.electra')
-      (fun ctxt available => ∃ churn finalizedSlot, depositChurnLimit config v.abs = .ok churn ∧
+      (fun ctxt available => ∃ churn finalizedSlot, depositChurnLimitAtFork config v.abs = .ok churn ∧
         computeStartSlotAtEpoch Preset.mainnet v.abs.finalizedCheckpoint.epoch = .ok finalizedSlot ∧
         available.toNat = (v.abs.depositBalanceToConsume f.electra').toNat + churn.toNat ∧
         ContextPlan (earlyPlan config v.abs f.electra' churn finalizedSlot) available.toNat ctxt) := by

@@ -63,9 +63,9 @@ theorem versionsKept_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
       rw [same] at next
       cases found : pre.fork <;> rw [found] at next fulu <;> first
         | exact absurd fulu (by decide)
-        | exact absurd next (by simp [Config.nextFork])
+        | exact absurd next (by simp [Config.nextConsensusFork])
     have epoch : getCurrentEpoch pre.state = config.GLOAS_FORK_EPOCH := by
-      simp only [upgradeDue, before, Config.nextFork, Bool.and_eq_true, Option.any_some, beq_iff_eq] at due
+      simp only [upgradeDue, before, Config.nextConsensusFork, Bool.and_eq_true, Option.any_some, beq_iff_eq] at due
       exact due.2
     rw [versions, held.fulu before, same, epoch]
     rfl
@@ -100,10 +100,10 @@ theorem currentEpoch_toNat (s : BeaconState Preset.mainnet fork) : (getCurrentEp
 /-- Before Heze, the fork of a state of Fulu or of Gloas is the fork of the schedule at its epoch. -/
 theorem forkAtEpoch_current {s : BeaconState Preset.mainnet fork} (consensus : fork = .fusaka ∨ fork = .glamsterdam)
     (tracks : ForkTracks config ⟨fork, s⟩) (held : VersionsKept config ⟨fork, s⟩)
-    (heze : getCurrentEpoch s < config.HEZE_FORK_EPOCH) : config.forkAtEpoch (getCurrentEpoch s) = fork := by
+    (heze : getCurrentEpoch s < config.HEZE_FORK_EPOCH) : config.consensusForkAtEpoch (getCurrentEpoch s) = fork := by
   have notHeze := UInt64.not_le.mpr heze
   have epoch := currentEpoch_toNat s
-  unfold Config.forkAtEpoch
+  unfold Config.consensusForkAtEpoch
   rcases consensus with rfl | rfl
   · have early := tracks.early.2 rfl
     dsimp only at early
@@ -150,7 +150,7 @@ theorem versionAt_schedule {s : BeaconState Preset.mainnet fork} (consensus : fo
   have notHeze : ¬ config.HEZE_FORK_EPOCH ≤ epoch := by
     rw [UInt64.le_iff_toNat_le]
     omega
-  unfold ForkVersions.versionAt Config.computeForkVersion Config.forkAtEpoch
+  unfold ForkVersions.versionAt Config.computeForkVersion Config.consensusForkAtEpoch
   rcases consensus with rfl | rfl
   · have early := tracks.early.2 rfl
     dsimp only at early

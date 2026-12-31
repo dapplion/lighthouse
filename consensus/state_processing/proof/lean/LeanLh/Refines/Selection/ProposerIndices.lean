@@ -41,7 +41,7 @@ theorem fulu_at_epoch (setting : Setting spec config) (epoch : types.core.slot_e
   have later : Signatures.forkOf called = .hegota ∨ Signatures.forkOf called = .glamsterdam ∨
       Signatures.forkOf called = .fusaka := by
     rw [same]
-    unfold Config.forkAtEpoch
+    unfold Config.consensusForkAtEpoch
     split
     · exact .inl rfl
     · split

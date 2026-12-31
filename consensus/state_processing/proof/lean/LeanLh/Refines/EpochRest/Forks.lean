@@ -44,7 +44,7 @@ theorem max_effective_balance_ok {spec : types.core.chain_spec.ChainSpec} {confi
   obtain ⟨called, run, same, _⟩ := Signatures.fork_name_at_epoch_ok fits near
   refine ⟨called, run, ?_⟩
   have late : called = .Fulu ∨ called = .Gloas ∨ called = .Heze ∨ called = .Izar := by
-    unfold Config.forkAtEpoch at same
+    unfold Config.consensusForkAtEpoch at same
     cases f <;> simp only [Live.start] at started <;> simp only [started, ↓reduceIte] at same <;>
       (cases called <;> simp only [Signatures.forkOf, reduceCtorEq, or_false, or_true] at same ⊢ <;>
         (repeat' split at same) <;> cases same)
@@ -55,7 +55,7 @@ theorem max_effective_balance_ok {spec : types.core.chain_spec.ChainSpec} {confi
 
 /-- `BeaconState::fork_name` is `Ok` when the schedule has the fork of the state. -/
 theorem fork_name_ok {spec : types.core.chain_spec.ChainSpec} {config : Config} (setting : Setting spec config) {f : Live} (v : View f)
-    (now : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork) (near : getCurrentEpoch v.abs ≠ FAR_FUTURE_EPOCH) :
+    (now : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) (near : getCurrentEpoch v.abs ≠ FAR_FUTURE_EPOCH) :
     types.state.beacon_state.BeaconState.fork_name v.state spec = ok (.Ok f.forkName) := by
   obtain ⟨called, run, same, _⟩ := Signatures.fork_name_at_epoch_ok setting.fits (epoch := v.currentEpoch)
     (by rw [u64_currentEpoch]; exact near)

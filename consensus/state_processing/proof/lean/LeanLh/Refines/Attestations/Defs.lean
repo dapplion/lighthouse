@@ -146,7 +146,7 @@ structure VotesFit {fork : Fork} (config : Config) (t : BeaconState Preset.mainn
   always read a block root for. -/
   slot : t.slot.toNat + 8192 < 2 ^ 64
   /-- The fork of the state is the one of the schedule. Lighthouse reads the schedule at the slot of a vote. -/
-  schedule : config.forkAtEpoch (getCurrentEpoch t) = fork
+  schedule : config.consensusForkAtEpoch (getCurrentEpoch t) = fork
   /-- No effective balance is above 2048 ETH. Lighthouse has a table of base rewards up to there. -/
   capped : ∀ validator ∈ t.validators.data, validator.effectiveBalance.toNat ≤ 2048 * 10 ^ 9
   /-- The effective balances sum to less than `2^64` Gwei. The totals of the attesting balances add them. -/

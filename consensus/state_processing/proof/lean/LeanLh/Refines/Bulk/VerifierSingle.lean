@@ -41,7 +41,7 @@ theorem proposer_from_epoch_ok (setting : Setting spec config) (v : View f) (ctx
 
 theorem include_block_proposal_corr (setting : Setting spec config) (v : View f) (block : BlockOf f) (known : B256) (i : U64)
     (slot : block.message.abs.slot = v.abs.slot) (rooted : treeRoot block.message.abs = ok known)
-    (schedule : config.forkAtEpoch (getCurrentEpoch v.abs) = f.fork) (drawn : getBeaconProposerIndex v.abs = .ok (u64 i))
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) (drawn : getBeaconProposerIndex v.abs = .ok (u64 i))
     (sets : alloc.vec.Vec SignatureSet) (few : sets.val.length ≤ 1000) :
     Part v spec sets 1 (getBeaconProposerIndex v.abs = .ok block.abs.message.proposerIndex ∧
         checkBlockSignature true config .bls v.abs block.abs = .ok ()) True
@@ -91,7 +91,7 @@ abbrev SyncSigned (config : Config) (t : BeaconState Preset.mainnet f.fork) (par
     syncParticipantPubkeys (t.currentSyncCommittee f.altair).value aggregate.syncCommitteeBits = .ok keys ∧
     getDomain config t DOMAIN_SYNC_COMMITTEE (some (computeEpochAtSlot Preset.mainnet (saturatingSub t.slot 1))) = .ok domain ∧
     computeSigningRoot parent domain = .ok r ∧
-    syncAggregateVerify .bls keys (packBytes r) aggregate.syncCommitteeSignature = true
+    syncAggregateVerify .bls keys (bytesOfVector r) aggregate.syncCommitteeSignature = true
 
 theorem include_sync_corr (setting : Setting spec config) (v : View f) (block : BlockOf f)
     (needs : SignNeeds config v.abs block) (slot : block.message.abs.slot = v.abs.slot)
@@ -128,7 +128,7 @@ abbrev BidSigned (config : Config) (t : BeaconState Preset.mainnet f.fork) (gloa
     getBuilder t gloas signed.message.builderIndex = .ok builder ∧
     scheduledDomain config t DOMAIN_BEACON_BUILDER signed.message.slot = .ok domain ∧
     computeSigningRoot signed.message domain = .ok r ∧
-    SignatureChecks.bls.verify builder.pubkey (packBytes r) signed.signature = true
+    SignatureChecks.bls.verify builder.pubkey (bytesOfVector r) signed.signature = true
 
 theorem include_bid_corr (setting : Setting spec config) (v : View f) (block : BlockOf f)
     (sets : alloc.vec.Vec SignatureSet) (few : sets.val.length ≤ 1000) :

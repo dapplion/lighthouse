@@ -101,7 +101,7 @@ theorem advanceSlots_inside {fork : Base.Fork} : ∀ (count : Nat) {s t : Beacon
       rw [UInt64.toNat_mod, length] at zero
       have : (0 : UInt64).toNat = 0 := rfl
       omega
-    simp only [epochIfLast, middle, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at epoch
+    simp only [processEpochIfLastSlot, middle, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at epoch
     subst epoch
     obtain ⟨w, rfl⟩ := processSlot_ok cachedOk
     obtain ⟨w', written⟩ := advanceSlots_inside count (by

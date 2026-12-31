@@ -71,7 +71,7 @@ theorem block_header_signature_set_ok (fits : SpecFits spec config) (v : View f)
         (some (computeEpochAtSlot Preset.mainnet (header signed.message).slot)) = .ok domain ∧
       computeSigningRoot (header signed.message) domain = .ok r ∧
       block_header_signature_set v.state signed (.Owned ⟨key⟩) spec = ok set ∧
-      valid set = SignatureChecks.bls.verify ⟨bytes key⟩ (packBytes r) (signedHeader signed).signature := by
+      valid set = SignatureChecks.bls.verify ⟨bytes key⟩ (bytesOfVector r) (signedHeader signed).signature := by
   obtain ⟨domain, same, run⟩ := get_domain_ok (config := config) (kind := .BeaconProposer) rfl fits.domain_beacon_proposer v
     (toU64 (computeEpochAtSlot Preset.mainnet (u64 signed.message.slot)))
   obtain ⟨r, signs, run'⟩ := signing_root_ok
@@ -89,7 +89,7 @@ theorem checkHeaderSignature_eq (config : Config) {t : BeaconState Preset.mainne
     (same : getDomain config t DOMAIN_BEACON_PROPOSER (some (computeEpochAtSlot Preset.mainnet signed.message.slot)) = .ok domain)
     (signs : computeSigningRoot signed.message domain = .ok r) :
     checkHeaderSignature config .bls t key signed =
-      if SignatureChecks.bls.verify key (packBytes r) signed.signature then .ok ()
+      if SignatureChecks.bls.verify key (bytesOfVector r) signed.signature then .ok ()
       else .error (.invalidHeaderSignature signed.message.proposerIndex r) := by
   simp only [checkHeaderSignature, same, signs, liftAccessor, liftSsz, Except.mapError, ensure, Bind.bind, Except.bind]
 
@@ -154,7 +154,7 @@ theorem exit_signature_set_corr (setting : Setting spec config) (v : View f)
       SetCorr (exit_signature_set
           verify_exit.verify_exit.closure_1.Insts.CoreOpsFunctionFnTupleUsizeOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey
           v.state v.state signed spec)
-        (SignatureChecks.bls.verify val.pubkey (packBytes r) (signedVoluntaryExit signed).signature) := by
+        (SignatureChecks.bls.verify val.pubkey (bytesOfVector r) (signedVoluntaryExit signed).signature) := by
   obtain ⟨w, at_index, rfl⟩ := getValidator_ok_iff.mp found
   obtain ⟨domain, same, run⟩ := compute_domain_ok (config := config) (kind := .VoluntaryExit) rfl
     setting.fits.domain_voluntary_exit spec.capella_fork_version v.genesis_validators_root
@@ -182,7 +182,7 @@ theorem bls_execution_change_signature_set_corr (setting : Setting spec config) 
         (genesisValidatorsRoot := v.abs.genesisValidatorsRoot) = .ok domain ∧
       computeSigningRoot (blsChange signed.message) domain = .ok r ∧
       SetCorr (bls_execution_change_signature_set v.state signed spec)
-        (SignatureChecks.bls.verify (blsChange signed.message).fromBlsPubkey (packBytes r)
+        (SignatureChecks.bls.verify (blsChange signed.message).fromBlsPubkey (bytesOfVector r)
           (signedBlsChange signed).signature) := by
   obtain ⟨domain, same, run⟩ := compute_domain_ok (config := config) (kind := .BlsToExecutionChange) rfl
     setting.fits.domain_bls_to_execution_change spec.genesis_fork_version v.genesis_validators_root
@@ -315,7 +315,7 @@ theorem execution_payload_bid_signature_set_corr (setting : Setting spec config)
   have key : v.extra.builders.vals[(UScalar.cast .Usize signed.message.builder_index).val]? = some w := by
     rw [cast_index setting.h64]
     exact at_index
-  refine ⟨SignatureChecks.bls.verify (pubkey w.pubkey) (packBytes r) (bytes signed.signature.bytes), ?_, ?_⟩
+  refine ⟨SignatureChecks.bls.verify (pubkey w.pubkey) (bytesOfVector r) (bytes signed.signature.bytes), ?_, ?_⟩
   · rw [now] at same
     have here : getDomain config v.abs DOMAIN_BEACON_BUILDER = .ok domain := same
     have signs' : computeSigningRoot (signedBid signed).message domain = .ok r := signs

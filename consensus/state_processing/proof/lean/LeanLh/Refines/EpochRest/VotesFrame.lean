@@ -179,7 +179,7 @@ theorem processPendingDeposits_votes (electra : .pectra ≤ fork) :
       (processPendingDeposits config checks s electra).map (withVotes votes) := by
   have altair : Fork.altair ≤ fork := Nat.le_trans (by decide) electra
   have epoch : getCurrentEpoch (withVotes votes s) = getCurrentEpoch s := rfl
-  have churn : depositChurnLimit config (withVotes votes s) = depositChurnLimit config s := rfl
+  have churn : depositChurnLimitAtFork config (withVotes votes s) = depositChurnLimitAtFork config s := rfl
   have carried : (withVotes votes s).depositBalanceToConsume = s.depositBalanceToConsume := rfl
   have finalized : (withVotes votes s).finalizedCheckpoint = s.finalizedCheckpoint := rfl
   have waits : depositWaits (withVotes votes s) = depositWaits s := rfl

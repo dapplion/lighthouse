@@ -26,7 +26,7 @@ def randaoRevealChecked {preset : Preset} {fork : Fork} (config : Config) (check
   let proposer ← liftAccessor (getValidator state index)
   let domain ← liftAccessor (getDomain config state DOMAIN_RANDAO)
   let signingRoot ← liftSsz (computeSigningRoot epoch domain)
-  ensure (checks.verify proposer.pubkey (packBytes signingRoot) body.randaoReveal = true)
+  ensure (checks.verify proposer.pubkey (bytesOfVector signingRoot) body.randaoReveal = true)
     (.invalidRandaoReveal index epoch)
 
 /-- With every signature accepted, the check passes once the proposer is in the registry. -/
@@ -46,7 +46,7 @@ def randaoMixed {preset : Preset} {fork : Fork} (state : BeaconState preset fork
   let epoch := getCurrentEpoch state
   let mix ← liftAccessor (getRandaoMix state epoch)
   let mix :=
-    Vector.zipWith (· ^^^ ·) mix (Cryptography.Hash.Sha256.hash32 (packBytes body.randaoReveal))
+    Vector.zipWith (· ^^^ ·) mix (Cryptography.Hash.Sha256.hash32 (bytesOfVector body.randaoReveal))
   let randaoMixes ← liftAccessor (writeCircularRooted state.randaoMixes epoch mix)
   return { state with randaoMixes }
 

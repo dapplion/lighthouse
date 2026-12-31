@@ -151,7 +151,7 @@ theorem updateRegistryEntryElectra_step (electra : .pectra ≤ fork)
       exact ⟨⟨_, _, _, rfl⟩, v', inside, same, rfl, by simp [before], Iff.rfl⟩
     · obtain ⟨left, earliest, rfl⟩ := exitQueue_eq queue
       obtain ⟨_, rfl⟩ := setValidator_ok set
-      unfold exitQueue at queue
+      unfold exitEpochAndUpdateChurnAtFork at queue
       simp only [electra, dite_eq_left] at queue
       have first := (computeExitEpochAndUpdateChurn_first queue).1
       obtain ⟨fits, total⟩ := addChecked_ok_iff.mp sum
@@ -258,9 +258,9 @@ theorem getTotalActiveBalance_processRegistryUpdates {state after : BeaconState 
 
 theorem depositChurnLimit_processRegistryUpdates {state after : BeaconState preset fork}
     (ok : processRegistryUpdates config state = .ok after) :
-    depositChurnLimit config after = depositChurnLimit config state := by
+    depositChurnLimitAtFork config after = depositChurnLimitAtFork config state := by
   have total := getTotalActiveBalance_processRegistryUpdates ok
-  simp only [depositChurnLimit, getActivationChurnLimit, getExitChurnLimit,
+  simp only [depositChurnLimitAtFork, getActivationChurnLimit, getExitChurnLimit,
     getActivationExitChurnLimit, getBalanceChurnLimit, total]
 
 /-- Steps that write only balances, inactivity scores or deposit votes. The plan reads none of
@@ -286,7 +286,7 @@ theorem specPlan_eq_earlyPlan (electra : .pectra ≤ fork) (facts : EarlyFacts p
     (after : BalanceStep registered ready) (churn : Gwei) (finalizedSlot : Consensus.Slot) :
     specPlan ready electra churn finalizedSlot =
         earlyPlan config start electra churn finalizedSlot ∧
-      depositChurnLimit config ready = depositChurnLimit config start ∧
+      depositChurnLimitAtFork config ready = depositChurnLimitAtFork config start ∧
       ready.finalizedCheckpoint = start.finalizedCheckpoint ∧
       ready.depositBalanceToConsume = start.depositBalanceToConsume ∧
       ready.pendingDeposits = start.pendingDeposits := by
@@ -355,7 +355,7 @@ theorem epoch_specPlan_eq_earlyPlan (electra : .pectra ≤ fork) {altair : .alta
       else pure slashed) = .ok ready) (churn : Gwei) (finalizedSlot : Consensus.Slot) :
     specPlan ready electra churn finalizedSlot =
         earlyPlan config justified electra churn finalizedSlot ∧
-      depositChurnLimit config ready = depositChurnLimit config justified ∧
+      depositChurnLimitAtFork config ready = depositChurnLimitAtFork config justified ∧
       ready.finalizedCheckpoint = justified.finalizedCheckpoint := by
   have last : BalanceStep slashed ready := by
     split at votes

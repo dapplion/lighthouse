@@ -80,7 +80,7 @@ theorem stays_of_cap {f h : Fork} {s : BeaconState Preset.mainnet f} {t : Beacon
   refine ⟨w, found', ?_⟩
   have electra' : .pectra ≤ h := Nat.le_trans electra step.forks
   by_contra other
-  simp only [withdrawalMaxEffectiveBalance, electra, electra', ↓reduceIte, getMaxEffectiveBalance, compounding, other,
+  simp only [maxEffectiveBalanceAtFork, electra, electra', ↓reduceIte, getMaxEffectiveBalance, compounding, other,
     Bool.false_eq_true] at cap
   exact absurd cap (by decide)
 

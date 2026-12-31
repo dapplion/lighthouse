@@ -250,7 +250,7 @@ theorem process_sync_aggregate_corr (setting : Setting spec config) (v : View f)
     simp only [state_processing.per_block_processing.altair.sync_committee.process_sync_aggregate.closure_1.Insts.CoreOpsFunctionFnOnceTupleGenericSignatureSetPublicKeyBlstAggregatePublicKeySignatureBlstAggregateSignatureBool.call_once, lh]
     rfl
   /- The signature. -/
-  have checked_ : syncAggregateVerify .bls keys (packBytes r) (syncAggregate aggregate).syncCommitteeSignature = false →
+  have checked_ : syncAggregateVerify .bls keys (bytesOfVector r) (syncAggregate aggregate).syncCommitteeSignature = false →
       ∃ set, state_processing.per_block_processing.signature_sets.sync_aggregate_signature_set
             state_processing.per_block_processing.altair.sync_committee.process_sync_aggregate.closure.Insts.CoreOpsFunctionFnTupleGenericPublicKeyBytesPublicKeyOptionCowGenericPublicKeyPublicKeyGenericPublicKeyPublicKey
             () aggregate v.slot b v.state spec = ok (.Ok (some set)) ∧ Signatures.valid set = false := by
@@ -259,7 +259,7 @@ theorem process_sync_aggregate_corr (setting : Setting spec config) (v : View f)
     · rw [no] at yes; cases yes
     · exact ⟨set, built, by rw [← same, no]⟩
   simp only [View.abs_slot, all, domained, read, read', signs, lh, ↓reduceIte]
-  cases good : syncAggregateVerify .bls keys (packBytes r) (syncAggregate aggregate).syncCommitteeSignature with
+  cases good : syncAggregateVerify .bls keys (bytesOfVector r) (syncAggregate aggregate).syncCommitteeSignature with
   | false =>
     obtain ⟨set, built, bad⟩ := checked_ good
     simp only [built, core.option.Option.is_some_and, is_valid, bad, Bool.not_false, lh, ↓reduceIte, ensure,

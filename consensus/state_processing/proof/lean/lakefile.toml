@@ -14,7 +14,7 @@ rev = "v4.36.0"
 [[require]]
 name = "EthLib"
 git = "https://github.com/ethereum/EthLib"
-rev = "fab9af364cd892d7f560030fdd5384dfbdb0eaed"
+rev = "14a3773c7487179f8d55040ea14564d8e445dfb2"
 
 # The Aeneas release whose Charon and Aeneas generate `LeanLh/Extracted/`.
 [[require]]

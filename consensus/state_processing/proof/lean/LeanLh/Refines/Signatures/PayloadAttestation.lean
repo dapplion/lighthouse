@@ -106,7 +106,7 @@ theorem is_valid_indexed_payload_attestation_corr (setting : Setting spec config
       · exact unsorted (sorted.mp rfl)
     have equation : isValidIndexedPayloadAttestation config .bls v.abs (indexedPayloadAttestation a) =
         (lookKeys v a.attesting_indices.vec.val).map fun keys =>
-          SignatureChecks.bls.fastAggregateVerify keys (packBytes r) (bytes a.signature.bytes) := by
+          SignatureChecks.bls.fastAggregateVerify keys (bytesOfVector r) (bytes a.signature.bytes) := by
       unfold isValidIndexedPayloadAttestation
       rw [there, ite_eq_right shape]
       change (lookKeys v a.attesting_indices.vec.val >>= _) = _
@@ -125,11 +125,11 @@ theorem is_valid_indexed_payload_attestation_corr (setting : Setting spec config
     · rcases lookKeys_corr setting.h64 v a.attesting_indices.vec.val with ⟨keys', all', looks⟩ | ⟨missing, -⟩
       · obtain rfl : keys = keys' := Option.some.inj (all.symm.trans all')
         have same : valid ⟨a.signature.bytes, keys.map Model.cowKey, toRoot r⟩ =
-            SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (packBytes r) (bytes a.signature.bytes) := by
+            SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (bytesOfVector r) (bytes a.signature.bytes) := by
           rw [valid_multiple, message, root_toRoot]
         rw [looks]
         simp only [verify_true, lh, run, ↓reduceIte, same, Except.map]
-        cases accepts : SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (packBytes r) (bytes a.signature.bytes) with
+        cases accepts : SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (bytesOfVector r) (bytes a.signature.bytes) with
         | true => exact .inl ⟨rfl, rfl⟩
         | false => exact .inr ⟨_, rfl, by simp⟩
       · rw [missing] at all; cases all

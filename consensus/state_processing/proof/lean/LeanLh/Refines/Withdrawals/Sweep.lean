@@ -121,7 +121,7 @@ theorem sweep_loop_corr (setting : Setting spec config) (v : View f) (epoch : ty
       obtain ⟨all', pushed, items⟩ := push_vec all ⟨index, at_, addressOf x, toU64 (u64 b - u64 (maxBalance spec x))⟩ (by omega)
       have paid : withdrawal ⟨index, at_, addressOf x, toU64 (u64 b - u64 (maxBalance spec x))⟩ =
           ⟨u64 index, u64 at_, credentialAddress (validator x).withdrawalCredentials,
-            u64 b - withdrawalMaxEffectiveBalance Preset.mainnet f.fork (validator x)⟩ := by
+            u64 b - maxEffectiveBalanceAtFork Preset.mainnet f.fork (validator x)⟩ := by
         simp only [withdrawal, addressOf_bytes, u64_toU64, u64_maxBalance (f := f) setting]
       simp only [whole, excess, Bool.false_eq_true, ↓reduceIte, lh, get_address_eq setting, address.1,
         get_max_effective_balance_eq setting, over, pushed, appendWithdrawal, ← part.index]

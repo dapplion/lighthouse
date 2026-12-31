@@ -199,7 +199,7 @@ def Model.verify (key : Array Std.U8 48#usize) (message : StateAbs.B256) (signat
     Bool :=
   signature ≠ Model.noSignature ∧
     EthLib.Consensus.SignatureChecks.bls.verify ⟨StateAbs.bytes key⟩
-      (EthLib.Base.packBytes (StateAbs.root message)) (StateAbs.bytes signature)
+      (EthLib.Base.bytesOfVector (StateAbs.root message)) (StateAbs.bytes signature)
 
 /-- Several keys and one message. No keys and the empty signature never verify. -/
 def Model.fastAggregateVerify (keys : List (Array Std.U8 48#usize)) (message : StateAbs.B256)
@@ -207,7 +207,7 @@ def Model.fastAggregateVerify (keys : List (Array Std.U8 48#usize)) (message : S
   keys ≠ [] ∧ signature ≠ Model.noSignature ∧
     EthLib.Consensus.SignatureChecks.bls.fastAggregateVerify
       (keys.map fun k => ⟨StateAbs.bytes k⟩).toArray
-      (EthLib.Base.packBytes (StateAbs.root message)) (StateAbs.bytes signature)
+      (EthLib.Base.bytesOfVector (StateAbs.root message)) (StateAbs.bytes signature)
 
 open Classical in
 /-- Replaces the value of a key, or adds the key. -/

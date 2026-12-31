@@ -139,7 +139,7 @@ theorem exit_churn_corr (setting : Setting spec config) {ctx : StateContext} (na
 
 /-! ## The queue -/
 
-/-- One place in the queue. The code for the churn `available`, against `churnQueue`. From the area `Registry`. -/
+/-- One place in the queue. The code for the churn `available`, against `placeInChurnQueue`. From the area `Registry`. -/
 local macro "queue_place" balance:term:max perEpoch:ident old:term:max start:ident available:term:max : tactic => `(tactic| (
   by_cases within : u64 $balance ≤ $available
   · have fits : subChecked $available (u64 $balance) = .ok ($available - u64 $balance) := ite_eq_left within
@@ -177,7 +177,7 @@ local macro "queue_place" balance:term:max perEpoch:ident old:term:max start:ide
             simp only [lh, u64_toU64, covered _ _ _ quotient productRun sumRun]
             exact .inl ⟨_, _, rfl, rfl, _, _, rfl, rfl⟩))
 
-/-- An exit takes the place in the queue that `churnQueue` gives. -/
+/-- An exit takes the place in the queue that `placeInChurnQueue` gives. -/
 theorem compute_exit_epoch_corr (setting : Setting spec config) {ctx : StateContext}
     (named : ctx.fork_name = f.forkName) (x : types.validator.validator.Validator)
     (earliest : types.core.slot_epoch.Epoch) (left : U64) :
@@ -185,7 +185,7 @@ theorem compute_exit_epoch_corr (setting : Setting spec config) {ctx : StateCont
       (do
         let first ← computeActivationExitEpoch Preset.mainnet (u64 ctx.current_epoch)
         let churn ← exitChurn config Preset.mainnet f.fork (u64 ctx.total_active_balance)
-        churnQueue (u64 earliest) first churn (u64 left) (u64 x.effective_balance))
+        placeInChurnQueue (u64 earliest) first churn (u64 left) (u64 x.effective_balance))
       (fun r q => ∃ e l, r = (.Ok e, ⟨x⟩, e, l) ∧ q = (u64 e, u64 l)) (fun r => ∃ e, r.1 = .Err e) := by
   have first := activation_exit_epoch_corr setting ctx.current_epoch
   have churn := exit_churn_corr setting named
@@ -199,7 +199,7 @@ theorem compute_exit_epoch_corr (setting : Setting spec config) {ctx : StateCont
         ↓reduceIte]
       refine Corr.bind churn (fun _ b ⟨perEpoch, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
       · subst h; subst same
-        simp only [lh, churnQueue, u64_toU64]
+        simp only [lh, placeInChurnQueue, u64_toU64]
         by_cases later : u64 earliest < max (u64 earliest) (u64 start)
         · simp only [later, ↓reduceIte]
           queue_place (x.effective_balance) perEpoch earliest start (u64 perEpoch)
@@ -213,7 +213,7 @@ theorem compute_exit_epoch_corr (setting : Setting spec config) {ctx : StateCont
       simp only [lh, enabled, show Fork.glamsterdam ≤ Live.gloas.fork by decide, decide_true, ↓reduceIte]
       refine Corr.bind churn (fun _ b ⟨perEpoch, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
       · subst h; subst same
-        simp only [lh, churnQueue, u64_toU64]
+        simp only [lh, placeInChurnQueue, u64_toU64]
         by_cases later : u64 earliest < max (u64 earliest) (u64 start)
         · simp only [later, ↓reduceIte]
           queue_place (x.effective_balance) perEpoch earliest start (u64 perEpoch)

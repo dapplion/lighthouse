@@ -28,7 +28,7 @@ theorem previousActive_of_genesis_run (ordered : config.ForkEpochsOrdered) (alta
     (later : config.FULU_FORK_EPOCH < getCurrentEpoch x.state) : PreviousActive x.state := by
   have fulu {y : ForkedBeaconState Preset.mainnet} (run : Run config checks g y)
       (started : config.FULU_FORK_EPOCH ≤ getCurrentEpoch y.state) : .fusaka ≤ y.fork := by
-    have scheduled : y.fork = config.forkAtEpoch (getCurrentEpoch y.state) := onSchedule_of_genesis_run ordered altair genesis run
+    have scheduled : y.fork = config.consensusForkAtEpoch (getCurrentEpoch y.state) := onSchedule_of_genesis_run ordered altair genesis run
     rw [scheduled]
     exact Config.le_forkAtEpoch rfl started
   induction run with

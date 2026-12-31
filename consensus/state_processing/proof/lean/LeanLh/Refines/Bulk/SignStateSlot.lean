@@ -71,7 +71,7 @@ theorem SameButRoots.toGloas {s t : BeaconState Preset.mainnet .fusaka} (same : 
   unfold upgradeToGloas
   refine SameOutcome.bind (SameOutcome.refl (R := Eq) (fun _ => rfl) _) ?_
   rintro root _ rfl
-  refine SameOutcome.bind (R := Eq) (SameOutcome.refl (R := Eq) (fun _ => rfl) (liftAccessor (initializePtcWindow (upgradeFields config s root)))) ?_
+  refine SameOutcome.bind (R := Eq) (SameOutcome.refl (R := Eq) (fun _ => rfl) (liftAccessor (initializePtcWindow (upgradeGloasFields config s root)))) ?_
   rintro window _ rfl
   exact IgnoresRoots.same (step := onboardBuildersFromPendingDeposits config checks) (fun a b s => Roots.onboard config checks a b s)
     ⟨rfl, fun _ => count⟩
@@ -122,7 +122,7 @@ decreasing_by
 def slotRest (state : BeaconState Preset.mainnet fork) : Except TransitionError (BeaconState Preset.mainnet fork) := do
   let next ← liftAccessor (liftArith (addChecked state.slot 1))
   let state ← processNextPayloadAvailability state
-  let state ← epochIfLast config checks next state
+  let state ← processEpochIfLastSlot config checks next state
   return { state with slot := next }
 
 /-- The same with the upgrades. -/
@@ -157,7 +157,7 @@ theorem SameButRoots.slotRest {s t : BeaconState Preset.mainnet fork} (same : Sa
   refine (IgnoresRoots.same (step := processNextPayloadAvailability) (fun a b s => Roots.availability a b s) same).bind
     fun s t same => ?_
   refine SameOutcome.bind (R := SameButRoots) ?_ fun s t same => ?_
-  · unfold epochIfLast
+  · unfold processEpochIfLastSlot
     split
     · exact same.epoch config checks fulu
     · exact same

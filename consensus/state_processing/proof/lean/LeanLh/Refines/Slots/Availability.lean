@@ -102,8 +102,8 @@ theorem exitEpoch (electra : .pectra ≤ fork) (b : Gwei) :
   avail_frame []
 
 theorem exits (b : Gwei) :
-    exitQueue config (withAvail a s) b = (exitQueue config s b).map (fun p => (withAvail a p.1, p.2)) := by
-  unfold exitQueue
+    exitEpochAndUpdateChurnAtFork config (withAvail a s) b = (exitEpochAndUpdateChurnAtFork config s b).map (fun p => (withAvail a p.1, p.2)) := by
+  unfold exitEpochAndUpdateChurnAtFork
   split
   · exact exitEpoch a s config _ b
   · avail_frame []

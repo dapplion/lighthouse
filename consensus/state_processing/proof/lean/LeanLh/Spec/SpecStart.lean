@@ -41,10 +41,10 @@ theorem processSlotsAcross_short_of_heze {checks : SignatureChecks} {s t : Forke
       have next := upgradeNext_fork step
       have slot := (upgradeFrame_upgradeNext step).slot
       rw [slot] at small
-      rcases held small with same | same <;> rw [congrArg config.nextFork same] at next
+      rcases held small with same | same <;> rw [congrArg config.nextConsensusFork same] at next
       · exact .inr (Option.some.inj next).symm
       · have epoch : computeEpochAtSlot Preset.mainnet pre.state.slot = config.HEZE_FORK_EPOCH := by
-          simp only [upgradeDue, same, Config.nextFork, Bool.and_eq_true, Option.any_some, beq_iff_eq] at due
+          simp only [upgradeDue, same, Config.nextConsensusFork, Bool.and_eq_true, Option.any_some, beq_iff_eq] at due
           exact due.2
         have : pre.state.slot.toNat / 32 = config.HEZE_FORK_EPOCH.toNat := by
           rw [← epoch]

@@ -76,9 +76,9 @@ theorem run_walk {property : ForkedBeaconState Preset.mainnet → Prop} (start :
 theorem not_since_of_genesis (genesis : Genesis config checks g) {later : Fork} (altair : .altair ≤ later) : ¬ later ≤ g.fork :=
   fun since => Nat.not_le_of_lt genesis.before (Nat.le_trans altair since)
 
-theorem nextFork_not_gloas {one two : Fork} (next : (config.nextFork one).map Prod.fst = some two) (before : ¬ .fusaka ≤ one) :
+theorem nextFork_not_gloas {one two : Fork} (next : (config.nextConsensusFork one).map Prod.fst = some two) (before : ¬ .fusaka ≤ one) :
     ¬ .glamsterdam ≤ two := by
-  cases one <;> simp only [Config.nextFork, Option.map_some, Option.map_none, Option.some.injEq, reduceCtorEq] at next <;>
+  cases one <;> simp only [Config.nextConsensusFork, Option.map_some, Option.map_none, Option.some.injEq, reduceCtorEq] at next <;>
     first
       | (subst next; decide)
       | exact absurd (by decide) before
@@ -173,7 +173,7 @@ theorem windowOk_and_paymentsOk_of_genesis_run (ordered : config.ForkEpochsOrder
           rw [scheduled] at early
           exact early (Config.le_forkAtEpoch rfl started)
         have big : config.GLOAS_FORK_EPOCH ≤ computeEpochAtSlot Preset.mainnet last.state.slot := by
-          have same : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet last.state.slot) = .glamsterdam := by
+          have same : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet last.state.slot) = .glamsterdam := by
             rw [← reached]
             exact eq_gloas gloas notHeze
           exact ((Config.forkAtEpoch_eq_glamsterdam_iff _).mp same).1
@@ -248,10 +248,10 @@ theorem versionsKept_of_genesis_run (genesis : Genesis config checks g) (run : R
         rw [same] at next
         cases found : pre.fork <;> rw [found] at next <;> first
           | rfl
-          | exact absurd next (by simp [Config.nextFork])
+          | exact absurd next (by simp [Config.nextConsensusFork])
       have epoch : getCurrentEpoch pre.state = config.FULU_FORK_EPOCH := by
         have now := scheduled.2
-        simp only [before, Config.nextFork, Option.any_some, beq_iff_eq] at now
+        simp only [before, Config.nextConsensusFork, Option.any_some, beq_iff_eq] at now
         exact now
       rw [versions, held.2, congrArg config.forkVersion before, congrArg config.forkVersion same, epoch]
       rfl
@@ -259,10 +259,10 @@ theorem versionsKept_of_genesis_run (genesis : Genesis config checks g) (run : R
         rw [same] at next
         cases found : pre.fork <;> rw [found] at next <;> first
           | rfl
-          | exact absurd next (by simp [Config.nextFork])
+          | exact absurd next (by simp [Config.nextConsensusFork])
       have epoch : getCurrentEpoch pre.state = config.GLOAS_FORK_EPOCH := by
         have now := scheduled.2
-        simp only [before, Config.nextFork, Option.any_some, beq_iff_eq] at now
+        simp only [before, Config.nextConsensusFork, Option.any_some, beq_iff_eq] at now
         exact now
       rw [versions, held.2, congrArg config.forkVersion before, congrArg config.forkVersion same, epoch]
       rfl
@@ -399,7 +399,7 @@ theorem forkTracks_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair :
     (genesis : Genesis config checks g) (run : Run config checks g x)
     (two : x.fork = .fusaka ∨ x.fork = .glamsterdam) :
     ForkTracks config x ∧ config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch x.state).toNat := by
-  have scheduled : x.fork = config.forkAtEpoch (getCurrentEpoch x.state) := onSchedule_of_genesis_run ordered altair genesis run
+  have scheduled : x.fork = config.consensusForkAtEpoch (getCurrentEpoch x.state) := onSchedule_of_genesis_run ordered altair genesis run
   have epoch : (getCurrentEpoch x.state).toNat = x.state.slot.toNat / 32 := getCurrentEpoch_toNat x.state
   obtain ⟨first, starts, started⟩ := Config.activationEpoch_forkAtEpoch (config := config) (getCurrentEpoch x.state)
   rw [← scheduled] at starts

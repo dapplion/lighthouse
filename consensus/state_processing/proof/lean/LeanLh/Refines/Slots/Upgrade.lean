@@ -43,7 +43,7 @@ theorem upgradeToGloas_eq (setting : Setting spec config) {requestsRoot : B256}
       (onboardBuildersFromPendingDeposits config .bls (upgraded spec v requestsRoot).abs).map (withWindow fun _ => window)) := by
   unfold upgradeToGloas
   rw [rooted, upgraded_abs setting]
-  exact congrArg (liftAccessor (initializePtcWindow (upgradeFields config v.abs (root requestsRoot))) >>= ·)
+  exact congrArg (liftAccessor (initializePtcWindow (upgradeGloasFields config v.abs (root requestsRoot))) >>= ·)
     (funext fun window => onboard_window (fun _ => window) _ config .bls)
 
 /-- The state after the onboarding has the same registry. -/

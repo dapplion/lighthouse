@@ -78,7 +78,7 @@ theorem set_refreshed {preset : Preset} {state : BeaconState preset fork} {n : N
 /-- One update. -/
 theorem updateEffectiveBalance_refreshed {preset : Preset} {state : BeaconState preset fork} {n : Nat} {x : Validator} {b : Gwei} (found : state.validators.data[n]? = some x)
     (owned : state.balances.data[n]? = some b)
-    (value : updatedEffectiveBalance preset (withdrawalMaxEffectiveBalance preset fork x) b x.effectiveBalance =
+    (value : updatedEffectiveBalance preset (maxEffectiveBalanceAtFork preset fork x) b x.effectiveBalance =
       .ok (newEffective preset fork x b)) :
     updateEffectiveBalance (refreshed (fun i => decide (i < n)) state) n = .ok (refreshed (fun i => decide (i < n + 1)) state) := by
   have inside := (Array.getElem?_eq_some_iff.mp found).1

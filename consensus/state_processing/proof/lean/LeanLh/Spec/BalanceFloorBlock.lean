@@ -444,7 +444,7 @@ theorem FloorStep.attesterSlashing (electra : .pectra ≤ fork) {slashing : Atte
 
 theorem FloorStep.credentials {position : ℕ} {old new : Validator} {address : ExecutionAddress}
     (found : getValidatorAt s position = .ok old) (set : s.setValidatorAt position new = .ok t)
-    (credentials : new = { old with withdrawalCredentials := executionCredentials address }) : FloorStep config 0 s t := by
+    (credentials : new = { old with withdrawalCredentials := eth1WithdrawalCredentials address }) : FloorStep config 0 s t := by
   refine .setValidatorAt found set ?_
   subst credentials
   exact ⟨rfl, id, fun waits => ⟨waits.1, waits.2⟩, fun _ later => later⟩

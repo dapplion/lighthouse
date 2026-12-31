@@ -6,7 +6,7 @@ public import LeanLh.Refines.Registry.Churn
 # Registry: the queues of exits and of consolidations
 
 `compute_exit_epoch_and_update_churn` and `compute_consolidation_epoch_and_update_churn` find the epoch of an
-amount in a queue, and write the churn that is left. Both do what `churnQueue` of the spec does.
+amount in a queue, and write the churn that is left. Both do what `placeInChurnQueue` of the spec does.
 -/
 
 @[expose] public section
@@ -88,7 +88,7 @@ theorem queue_fits {available amount churn : UInt64} (above : ¬ amount ≤ avai
 
 end Registry
 
-/-- One place in the queue: the code for the churn `available`, against `churnQueue`. -/
+/-- One place in the queue: the code for the churn `available`, against `placeInChurnQueue`. -/
 local macro "queue_place" balance:ident perEpoch:ident old:term:max start:ident available:term:max keep:term:max : tactic => `(tactic| (
   by_cases within : u64 $balance ≤ $available
   · have fits : subChecked $available (u64 $balance) = .ok ($available - u64 $balance) := ite_eq_left within
@@ -145,14 +145,14 @@ theorem compute_exit_epoch_and_update_churn_corr (setting : Setting spec config)
   | fulu =>
     have churn := get_activation_exit_churn_limit_corr setting v ready.caches ready.total
     simp only [show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide, decide_false, Bool.false_eq_true, ↓reduceIte,
-      exitChurnLimit, depositChurnLimit, types.state.beacon_state.BeaconState.get_exit_churn_limit, state_fulu] at churn ⊢
+      exitChurnLimitAtFork, depositChurnLimitAtFork, types.state.beacon_state.BeaconState.get_exit_churn_limit, state_fulu] at churn ⊢
     simp only [← state_fulu] at churn ⊢
     refine Corr.bind first.lift_arith (fun _ b ⟨start, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
     · subst h; subst same
       simp only [lh]
       refine Corr.bind churn (fun _ b ⟨perEpoch, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
       · subst h; subst same
-        simp only [lh, churnQueue, u64_toU64]
+        simp only [lh, placeInChurnQueue, u64_toU64]
         by_cases later : u64 v.earliest_exit_epoch < max (u64 v.earliest_exit_epoch) (u64 start)
         · simp only [later, ↓reduceIte]
           queue_place balance perEpoch v.earliest_exit_epoch start (u64 perEpoch) keep
@@ -163,14 +163,14 @@ theorem compute_exit_epoch_and_update_churn_corr (setting : Setting spec config)
   | gloas =>
     have churn := get_balance_churn_limit_corr setting v ready.caches ready.total
     simp only [show Fork.glamsterdam ≤ Live.gloas.fork by decide, decide_true, ↓reduceIte,
-      exitChurnLimit, depositChurnLimit, types.state.beacon_state.BeaconState.get_exit_churn_limit, state_gloas] at churn ⊢
+      exitChurnLimitAtFork, depositChurnLimitAtFork, types.state.beacon_state.BeaconState.get_exit_churn_limit, state_gloas] at churn ⊢
     simp only [← state_gloas] at churn ⊢
     refine Corr.bind first.lift_arith (fun _ b ⟨start, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
     · subst h; subst same
       simp only [lh]
       refine Corr.bind churn (fun _ b ⟨perEpoch, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
       · subst h; subst same
-        simp only [lh, churnQueue, u64_toU64]
+        simp only [lh, placeInChurnQueue, u64_toU64]
         by_cases later : u64 v.earliest_exit_epoch < max (u64 v.earliest_exit_epoch) (u64 start)
         · simp only [later, ↓reduceIte]
           queue_place balance perEpoch v.earliest_exit_epoch start (u64 perEpoch) keep
@@ -204,7 +204,7 @@ theorem compute_consolidation_epoch_and_update_churn_corr (setting : Setting spe
       simp only [lh]
       refine Corr.bind churn (fun _ b ⟨perEpoch, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
       · subst h; subst same
-        simp only [lh, churnQueue, u64_toU64]
+        simp only [lh, placeInChurnQueue, u64_toU64]
         by_cases later : u64 v.earliest_consolidation_epoch < max (u64 v.earliest_consolidation_epoch) (u64 start)
         · simp only [later, ↓reduceIte]
           queue_place balance perEpoch v.earliest_consolidation_epoch start (u64 perEpoch) keep
@@ -221,7 +221,7 @@ theorem compute_consolidation_epoch_and_update_churn_corr (setting : Setting spe
       simp only [lh]
       refine Corr.bind churn (fun _ b ⟨perEpoch, h, same⟩ => ?_) fun _ ⟨e, h⟩ => ?_
       · subst h; subst same
-        simp only [lh, churnQueue, u64_toU64]
+        simp only [lh, placeInChurnQueue, u64_toU64]
         by_cases later : u64 v.earliest_consolidation_epoch < max (u64 v.earliest_consolidation_epoch) (u64 start)
         · simp only [later, ↓reduceIte]
           queue_place balance perEpoch v.earliest_consolidation_epoch start (u64 perEpoch) keep

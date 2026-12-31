@@ -121,14 +121,14 @@ theorem proposer_pass (setting : Setting spec config) (v : View f) (indices : Sl
 theorem proposerDraw_of_ok {random : Bytes32} {fork : Fork} (pectra : .pectra ≤ fork) {i : Nat} {balance : UInt64}
     {accepted : Bool}
     (h : accepts Preset.mainnet.MAX_EFFECTIVE_BALANCE_ELECTRA balance (drawValue (seedHash random (i / 16)) i) =
-      .ok accepted) : proposerDraw Preset.mainnet fork random i balance = .ok accepted := by
-  rw [proposerDraw, drawHash_eq pectra]; exact drawAccepts_of_ok pectra h
+      .ok accepted) : proposerDrawAccepts Preset.mainnet fork random i balance = .ok accepted := by
+  rw [proposerDrawAccepts, drawHash_eq pectra]; exact drawAccepts_of_ok pectra h
 
 theorem proposerDraw_of_error {random : Bytes32} {fork : Fork} (pectra : .pectra ≤ fork) {i : Nat} {balance : UInt64}
     {err : ArithError}
     (h : accepts Preset.mainnet.MAX_EFFECTIVE_BALANCE_ELECTRA balance (drawValue (seedHash random (i / 16)) i) =
-      .error err) : ∃ err', proposerDraw Preset.mainnet fork random i balance = .error err' := by
-  rw [proposerDraw, drawHash_eq pectra]; exact drawAccepts_of_error pectra h
+      .error err) : ∃ err', proposerDrawAccepts Preset.mainnet fork random i balance = .error err' := by
+  rw [proposerDrawAccepts, drawHash_eq pectra]; exact drawAccepts_of_error pectra h
 
 theorem proposer_loop (setting : Setting spec config) (v : View f) (indices : Slice Usize) (seed : Slice U8)
     (hseed : seed.val.length = 32) (few : indices.val.length ≤ 2 ^ 24) (pos : 0 < indices.val.length)

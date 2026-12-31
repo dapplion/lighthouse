@@ -37,7 +37,7 @@ theorem scheduled_after_slots {s : ForkedBeaconState Preset.mainnet} {slot : Con
     {t : BeaconState Preset.mainnet live.fork} (held : ChainSpecState config s)
     (needs : SlotsNeeds config budget scoreBound s slot)
     (walked : processSlotsAcross config .bls s slot = .ok ⟨live.fork, t⟩) :
-    config.forkAtEpoch (computeEpochAtSlot Preset.mainnet slot) = live.fork := by
+    config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet slot) = live.fork := by
   have after : ChainSpecState config ⟨live.fork, t⟩ := held.after_slots needs live.notHeze walked
   have reached : t.slot = slot := processSlotsAcross_slot walked
   have number : (getCurrentEpoch t).toNat = slot.toNat / 32 := by rw [← reached]; exact getCurrentEpoch_toNat t
@@ -277,7 +277,7 @@ theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady c
                 exact ahead
               exact absurd (UInt64.lt_of_lt_of_le ahead below) later
           · exact same
-        have scheduled : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork := by
+        have scheduled : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork := by
           by_contra other
           obtain ⟨e, same⟩ := bad other
           cases same
@@ -320,9 +320,9 @@ theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady c
     | Ok called => exact .inr ⟨_, err, importBlock_signature_state_error allowed read signing, rejected, _, rfl⟩
   rw [← at_slot] at walked signer advanced way
   have walked : processSlotsAcross config .bls s block.abs.message.slot = .ok ⟨live.fork, u.abs⟩ := walked
-  have schedule : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = live.fork :=
+  have schedule : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = live.fork :=
     scheduled_after_slots held needs walked
-  by_cases scheduled : config.forkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork
+  by_cases scheduled : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork
   swap
   · -- The block is of another fork.
     obtain ⟨e, rfl⟩ := bad scheduled

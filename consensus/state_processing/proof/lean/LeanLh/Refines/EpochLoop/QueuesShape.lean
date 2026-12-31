@@ -39,7 +39,7 @@ theorem payments_availability (setting : Setting spec config) {y z : View .gloas
 /-- With the hypotheses of `afterLoop_ok`. -/
 theorem afterLoop_shaped (setting : Setting spec config) {v : View f} {s : BeaconState Preset.mainnet f.fork}
     (ready : QueuesReady s f.altair' f.electra')
-    {churn : Gwei} {finalizedSlot : Consensus.Slot} (churnLimit : depositChurnLimit config s = .ok churn)
+    {churn : Gwei} {finalizedSlot : Consensus.Slot} (churnLimit : depositChurnLimitAtFork config s = .ok churn)
     (finality : computeStartSlotAtEpoch Preset.mainnet s.finalizedCheckpoint.epoch = .ok finalizedSlot)
     (available : (s.depositBalanceToConsume f.electra').toNat + churn.toNat < 2 ^ 64)
     {ctxt : PendingDepositsContext}
