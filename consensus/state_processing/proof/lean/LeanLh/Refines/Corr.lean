@@ -56,6 +56,12 @@ theorem bind_right {x : Result γ} {l : β → Except ε δ} {Rel' : γ → δ �
     (h : y = .ok b) (next : Corr x (l b) Rel' Stop') : Corr x (y >>= l) Rel' Stop' := by
   subst h; exact next
 
+/-- Another name for the error of the spec. -/
+theorem mapError (h : Corr x y Rel Stop) (g : ε → ε') : Corr x (y.mapError g) Rel Stop := by
+  rcases h with ⟨a, b, rfl, rfl, rel⟩ | ⟨a, err, rfl, rfl, stopped⟩
+  · exact .inl ⟨a, b, rfl, rfl, rel⟩
+  · exact .inr ⟨a, g err, rfl, rfl, stopped⟩
+
 theorem mono {Rel' : α → β → Prop} {Stop' : α → Prop} (h : Corr x y Rel Stop)
     (rel : ∀ a b, Rel a b → Rel' a b) (stopped : ∀ a, Stop a → Stop' a) : Corr x y Rel' Stop' := by
   rcases h with ⟨a, b, run, spec, r⟩ | ⟨a, err, run, spec, s⟩

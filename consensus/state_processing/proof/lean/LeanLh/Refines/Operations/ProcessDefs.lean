@@ -27,7 +27,7 @@ variable {f : Live}
 structure OperationsFit (config : Config) (v : View f) (body : BodyOf f) : Prop where
   /-- 256 on mainnet. With 0 an exit epoch could be `FAR_FUTURE_EPOCH`, which means that the validator does not exit. -/
   delay : config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY ≠ 0
-  /-- The Rust types give the lengths of the bitfields. The model of a bitfield does not. -/
+  /-- The lengths of the bitfields that the spec's types give. The model of a bitfield keeps no length. -/
   shaped : BodyShaped body
   /-- The deposits of the eth1 chain have ended, as on mainnet. -/
   deposits : DepositsEnded v.abs

@@ -52,8 +52,9 @@ structure ChainSpecState (config : Config) (s : ForkedBeaconState Preset.mainnet
 
 /-- What one state of a chain hands to the next.
 
-`keep`: the caches of Lighthouse are right where they are built. A Fulu state with empty caches has it. A Gloas state also needs the
-cache of the slashed validators: the epoch transition of Gloas returns an error without it, and the latest block builds it. -/
+`keep`: the caches of Lighthouse are right where they are built, and three fields have the lengths of the spec's types (`BitsShaped`). A
+Fulu state with empty caches has it. A Gloas state also needs the cache of the slashed validators: the epoch transition of Gloas returns an
+error without it, and the latest block builds it. -/
 structure ChainState (config : Config) (x : AnyView) : Prop where
   keep : StateKeep x.view
   spec : ChainSpecState config x.forked
@@ -86,7 +87,7 @@ structure SlotsNeeds (config : Config) (budget scoreBound : Nat) (s : ForkedBeac
   few : registryLoad s.state ≤ 2 ^ 24
   supplies : Supplies config budget scoreBound s slot.toNat
 
-/-- What a decoded block says of itself: lengths that the Rust types give, and no collision of SHA-256.
+/-- What a decoded block says of itself: lengths that the spec's types give, and no collision of SHA-256.
 
 `t` is the state after the slots before the block. -/
 structure BlockWellFormed (config : Config) {f : Live} (t : BeaconState Preset.mainnet f.fork) (block : BlockOf f) : Prop where

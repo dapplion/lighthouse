@@ -20,9 +20,9 @@ That crate is not translated: it also has the database, the fork choice and the 
 functions of `state_processing` in the same order. The definitions here, and
 `signature_state_cached`, are written by hand after the Rust, line by line.
 
-The first check is a rule of the import and not of the spec: from the epoch `attester_slashings_disabled_epoch` (EIP-8560, 501248 on
-mainnet) until the fork Izar, Lighthouse refuses each block with an attester slashing. EthLib does not have this rule. So from that
-epoch `importBlock` can refuse a block that the spec accepts.
+The first check is EIP-8560: from the epoch `attester_slashings_disabled_epoch` (501248 on mainnet) until the fork Izar, Lighthouse
+refuses each block with an attester slashing. The spec has this rule in `on_block` of the fork choice, and not in the state transition. So
+the theorems compare `importBlock` with `specImport`, which has the two.
 
 ## What is different here
 

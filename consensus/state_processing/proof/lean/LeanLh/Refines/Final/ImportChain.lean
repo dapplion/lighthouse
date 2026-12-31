@@ -239,13 +239,11 @@ theorem Imported.loads (setting : Setting spec config) (ready : ConfigReady conf
     exact importLoads_advanced setting ready cache start.keep start.spec start.slot start.right nonzero needs count (by rw [here]; exact upTo)
 
 /-- What one import of a chain assumes. `s` is the state of the spec after the parent, and `parent` is of the block of the parent. -/
-structure ImportStepNeeds (config : Config) (budget scoreBound : Nat) (disabledEpoch : types.core.slot_epoch.Epoch)
-    (s : ForkedBeaconState Preset.mainnet) (parent : Parent) (step : ImportStep) : Prop where
+structure ImportStepNeeds (config : Config) (budget scoreBound : Nat) (s : ForkedBeaconState Preset.mainnet)
+    (parent : Parent) (step : ImportStep) : Prop where
   /-- As in `lighthouse_chain`. -/
   block : BlockStepNeeds config budget scoreBound s step.block
   shaped : BlockShaped step.block.block
-  /-- EIP-8560 does not refuse the block. Else the chain of imports stops there, whatever the spec says: `lighthouse_import_refused`. -/
-  allowed : ¬ SlashingsRefused disabledEpoch step.block.block
   /-- The import knows the root of the block. -/
   hashed : treeRoot step.block.block.message.abs = ok step.blockRoot
   /-- Gossip has checked the slot, the proposer and the signature of the block. -/
@@ -260,6 +258,14 @@ structure ImportStepNeeds (config : Config) (budget scoreBound : Nat) (disabledE
 def lastParent : Parent → List ImportStep → Parent
   | parent, [] => parent
   | _, step :: rest => lastParent step.block.block.parent rest
+
+/-- The spec for the import, on a list of blocks: `specBlocks` with the rule of EIP-8560 for each block. -/
+def specImports (config : Config) (disabledEpoch : types.core.slot_epoch.Epoch) :
+    List AnyBlock → ForkedBeaconState Preset.mainnet → Except ForkChoiceError (ForkedBeaconState Preset.mainnet)
+  | [], s => .ok s
+  | b :: rest, s => do
+    let after ← specImport config disabledEpoch s b.block
+    specImports config disabledEpoch rest ⟨b.live.fork, after⟩
 
 /-- The root of the state after a block that the spec accepts is the one in the block. -/
 theorem stateRoot_of_accept {fork : Base.Fork} {s : ForkedBeaconState Preset.mainnet} {engine : ExecutionEngine Preset.mainnet fork}
@@ -276,31 +282,32 @@ reach. The result is again the start of a chain. -/
 theorem lighthouse_import_chain (setting : Setting spec config) (ready : ConfigReady config budget scoreBound)
     (disabledEpoch : types.core.slot_epoch.Epoch) (cache : Option BuildersCache) :
     ∀ (steps : List ImportStep) (parent : Parent) (x : AnyView), Imported config parent x →
-      (∀ before step rest s, steps = before ++ step :: rest → specBlocks config (before.map (·.block)) x.forked = .ok s →
-        ImportStepNeeds config budget scoreBound disabledEpoch s (lastParent parent before) step) →
-      Corr (importBlocks disabledEpoch cache spec steps parent x.state) (specBlocks config (steps.map (·.block)) x.forked)
+      (∀ before step rest s, steps = before ++ step :: rest → specImports config disabledEpoch (before.map (·.block)) x.forked = .ok s →
+        ImportStepNeeds config budget scoreBound s (lastParent parent before) step) →
+      Corr (importBlocks disabledEpoch cache spec steps parent x.state) (specImports config disabledEpoch (steps.map (·.block)) x.forked)
         (fun r t => ∃ w : AnyView, r = (.Ok (), w.state) ∧ w.forked = t ∧ Imported config (lastParent parent steps) w)
         (fun r => ∃ e, r.1 = .Err e)
   | [], parent, x, start, _ => .inl ⟨_, _, rfl, rfl, x, rfl, rfl, start⟩
   | step :: rest, parent, x, start, needs => by
-    have here : ImportStepNeeds config budget scoreBound disabledEpoch x.forked parent step := needs [] step rest x.forked rfl rfl
+    have here : ImportStepNeeds config budget scoreBound x.forked parent step := needs [] step rest x.forked rfl rfl
     obtain ⟨y, load, loaded, keep, order⟩ := here.loads x rfl start
     have order : y.view.abs.slot ≤ step.block.block.abs.message.slot ∨ y.forked = x.forked := order.imp_left fun le => by
       rw [UInt64.le_iff_toNat_le, View.abs_slot, u64_toNat]; exact le
-    rcases lighthouse_import setting ready cache step.route start.spec step.block.block here.allowed here.block.slots here.shaped
+    rcases lighthouse_import setting ready cache step.route start.spec step.block.block here.block.slots here.shaped
         here.block.formed keep loaded start.slot order here.hashed here.proposal with
       ⟨r, t, ran, accepted, w, rfl, rfl, kept⟩ | ⟨⟨r, after⟩, err, ran, rejected, e, stopped⟩
-    · obtain ⟨hashes, reached⟩ := stateRoot_of_accept accepted
+    · have accepted' := specImport_accepted here.hashed accepted
+      obtain ⟨hashes, reached⟩ := stateRoot_of_accept accepted'
       have same : root step.block.block.parent.root = step.block.block.abs.message.stateRoot ∧
           u64 step.block.block.parent.slot = step.block.block.abs.message.slot := by
         obtain ⟨⟨live, block⟩, _, _, _⟩ := step
         cases live <;> exact ⟨rfl, rfl⟩
       have next : Imported config step.block.block.parent ⟨step.block.live, w⟩ :=
-        ⟨kept, start.spec.after_transition ready here.block.slots accepted here.block.hands,
+        ⟨kept, start.spec.after_transition ready here.block.slots accepted' here.block.hands,
           reached.trans same.2.symm, by rw [same.1]; exact hashes⟩
       have tail := lighthouse_import_chain setting ready disabledEpoch cache rest step.block.block.parent ⟨step.block.live, w⟩ next
         fun before step' rest' s split reached => needs (step :: before) step' rest' s (by rw [split]; rfl) (by
-          rw [List.map_cons, specBlocks]
+          rw [List.map_cons, specImports]
           exact bind_ok_iff.mpr ⟨_, accepted, reached⟩)
       have run : importBlocks disabledEpoch cache spec (step :: rest) parent x.state =
           importBlocks disabledEpoch cache spec rest step.block.block.parent w.state := by
@@ -312,28 +319,27 @@ theorem lighthouse_import_chain (setting : Setting spec config) (ready : ConfigR
         obtain ⟨message, read, slot, root⟩ := message
         rw [importBlocks, load, bind_ok, ran]
         simp only [lh, read, slot, root]
-      have spec_ : specBlocks config ((step :: rest).map (·.block)) x.forked =
-          specBlocks config (rest.map (·.block)) ⟨step.block.live.fork, w.abs⟩ := by
-        rw [List.map_cons, specBlocks]
+      have spec_ : specImports config disabledEpoch ((step :: rest).map (·.block)) x.forked =
+          specImports config disabledEpoch (rest.map (·.block)) ⟨step.block.live.fork, w.abs⟩ := by
+        rw [List.map_cons, specImports]
         exact congrArg (· >>= _) accepted
       rw [run, spec_]
       exact tail
     · dsimp only at stopped
       subst stopped
       refine .inr ⟨(.Err e, after), err, by rw [importBlocks, load, bind_ok, ran]; simp only [lh], ?_, e, rfl⟩
-      rw [List.map_cons, specBlocks]
+      rw [List.map_cons, specImports]
       exact congrArg (· >>= _) rejected
 
-/-- **A chain of imports on mainnet**, with the constants of `ChainSpec::mainnet()`. From the epoch 501248 `ImportStepNeeds.allowed` asks
-for blocks with no attester slashing. -/
+/-- **A chain of imports on mainnet**, with the constants of `ChainSpec::mainnet()`. The rule of EIP-8560 starts at the epoch 501248. -/
 theorem lighthouse_import_chain_mainnet (h64 : System.Platform.numBits = 64) (rest : types.core.chain_spec.ChainSpec)
     (cache : Option BuildersCache) (steps : List ImportStep) (parent : Parent) (x : AnyView)
     (start : Imported Config.mainnet parent x)
     (needs : ∀ before step rest s, steps = before ++ step :: rest →
-      specBlocks Config.mainnet (before.map (·.block)) x.forked = .ok s →
-        ImportStepNeeds Config.mainnet (2 ^ 57) (2 ^ 23) 501248#u64 s (lastParent parent before) step) :
+      specImports Config.mainnet 501248#u64 (before.map (·.block)) x.forked = .ok s →
+        ImportStepNeeds Config.mainnet (2 ^ 57) (2 ^ 23) s (lastParent parent before) step) :
     Corr (importBlocks 501248#u64 cache (mainnetSpec rest) steps parent x.state)
-      (specBlocks Config.mainnet (steps.map (·.block)) x.forked)
+      (specImports Config.mainnet 501248#u64 (steps.map (·.block)) x.forked)
       (fun r t => ∃ w : AnyView, r = (.Ok (), w.state) ∧ w.forked = t ∧
         Imported Config.mainnet (lastParent parent steps) w)
       (fun r => ∃ e, r.1 = .Err e) :=

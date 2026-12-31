@@ -80,7 +80,7 @@ inductive SegmentError where
   | parentRoot
   /-- `NonLinearSlots`: a block is not after the block before it. -/
   | slotOrder
-  /-- A block has an attester slashing, and they are disabled in its epoch: EIP-8560. This is a rule of the import, not of the spec. -/
+  /-- A block has an attester slashing, and they are disabled in its epoch: EIP-8560. -/
   | attesterSlashingsDisabled
   | signatureState (e : StateTransitionError)
   /-- The batch of all the signatures of a run. No block of the run is imported. -/

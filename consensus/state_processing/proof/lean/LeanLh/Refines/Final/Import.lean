@@ -12,9 +12,9 @@ public import LeanLh.Refines.Bulk.ImportSlashings
 `lighthouse_transition` checks each signature where the spec does. The import checks them all at once before, on a cheap state,
 and then runs the block with no check: `importBlock`. This is the same theorem for that route.
 
-The import has one rule that the spec does not have. From the epoch of EIP-8560 (501248 on mainnet) it refuses each block with an
-attester slashing. So there are two theorems: `lighthouse_import` for a block that this rule lets through, and
-`lighthouse_import_refused` for a block that it refuses, which can be one that the spec accepts.
+The import has one more rule. From the epoch of EIP-8560 (501248 on mainnet) it refuses each block with an attester slashing. The spec has
+this rule in `on_block` of the fork choice, and not in the state transition. So the side of the spec is `specImport`, which has both.
+`lighthouse_import_refused` says which error the import gives for such a block.
 -/
 
 @[expose] public section
@@ -31,6 +31,68 @@ variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scor
 abbrev ImportAccepts (r : core.result.Result Unit ImportError × types.state.beacon_state.BeaconState)
     (t : BeaconState Preset.mainnet f.fork) : Prop :=
   ∃ w : View f, r = (.Ok (), w.state) ∧ w.abs = t ∧ BlockKeep w
+
+/-- **The spec for the import**: the two checks of `on_block` that this proof is about, in its order. The first is the rule of EIP-8560
+from the epoch `disabledEpoch`, and the second the state transition from the state `s` after the parent. `on_block` also has checks of the
+store, which `Bulk/ImportDefs.lean` names. -/
+def specImport (config : Config) (disabledEpoch : types.core.slot_epoch.Epoch) (s : ForkedBeaconState Preset.mainnet) (block : BlockOf f) :
+    Except ForkChoiceError (BeaconState Preset.mainnet f.fork) := do
+  let blockRoot ← (SszType.hashTreeRoot block.abs.message).mapError .ssz
+  unless attesterSlashingsAllowed (withDisabledEpoch config disabledEpoch) block.abs.message do
+    throw (.attesterSlashingsDisabled blockRoot)
+  (stateTransitionAcross config .bls (.constant true) s block.abs true).mapError .transition
+
+theorem specImport_refused {disabledEpoch : types.core.slot_epoch.Epoch} {block : BlockOf f}
+    (refused : SlashingsRefused disabledEpoch block)
+    (s : ForkedBeaconState Preset.mainnet) : ∃ e, specImport config disabledEpoch s block = .error e := by
+  have no : attesterSlashingsAllowed (withDisabledEpoch config disabledEpoch) block.abs.message = false :=
+    Bool.eq_false_iff.mpr fun yes => (attesterSlashingsAllowed_iff config disabledEpoch block).mp yes refused
+  unfold specImport
+  cases SszType.hashTreeRoot block.abs.message with
+  | error e => exact ⟨_, rfl⟩
+  | ok r => exact ⟨.attesterSlashingsDisabled r,
+      by simp [no, Except.mapError, Bind.bind, Except.bind, throw, throwThe, MonadExceptOf.throw]⟩
+
+theorem specImport_allowed {disabledEpoch : types.core.slot_epoch.Epoch} {block : BlockOf f}
+    (allowed : ¬ SlashingsRefused disabledEpoch block)
+    {blockRoot : B256} (hashed : treeRoot block.message.abs = ok blockRoot) (s : ForkedBeaconState Preset.mainnet) :
+    specImport config disabledEpoch s block =
+      (stateTransitionAcross config .bls (.constant true) s block.abs true).mapError .transition := by
+  have yes := (attesterSlashingsAllowed_iff config disabledEpoch block).mpr allowed
+  have message : block.abs.message = block.message.abs := by cases f <;> rfl
+  unfold treeRoot at hashed
+  unfold specImport
+  rw [message] at yes ⊢
+  cases root : SszType.hashTreeRoot block.message.abs with
+  | error e => rw [root] at hashed; exact absurd hashed (by simp)
+  | ok r => simp [yes, Except.mapError, Bind.bind, Except.bind, pure, Except.pure]
+
+/-- The spec for the import accepts a block exactly when `attesterSlashingsAllowed` and the state transition do. -/
+theorem specImport_ok_iff {disabledEpoch : types.core.slot_epoch.Epoch}
+    (rule : u64 disabledEpoch = config.ATTESTER_SLASHINGS_DISABLED_EPOCH)
+    {block : BlockOf f} {blockRoot : B256} (hashed : treeRoot block.message.abs = ok blockRoot) {s : ForkedBeaconState Preset.mainnet}
+    {t : BeaconState Preset.mainnet f.fork} :
+    specImport config disabledEpoch s block = .ok t ↔
+      attesterSlashingsAllowed config block.abs.message = true ∧
+        stateTransitionAcross config .bls (.constant true) s block.abs true = .ok t := by
+  have same : withDisabledEpoch config disabledEpoch = config := by rw [withDisabledEpoch, rule]
+  have rule := attesterSlashingsAllowed_iff config disabledEpoch block
+  rw [same] at rule
+  by_cases refused : SlashingsRefused disabledEpoch block
+  · obtain ⟨e, no⟩ := specImport_refused (config := config) refused s
+    rw [no]
+    exact ⟨nofun, fun ⟨yes, _⟩ => absurd refused (rule.mp yes)⟩
+  · rw [specImport_allowed refused hashed, mapError_ok_iff]
+    exact (and_iff_right (rule.mpr refused)).symm
+
+theorem specImport_accepted {disabledEpoch : types.core.slot_epoch.Epoch} {block : BlockOf f} {blockRoot : B256}
+    (hashed : treeRoot block.message.abs = ok blockRoot) {s : ForkedBeaconState Preset.mainnet} {t : BeaconState Preset.mainnet f.fork}
+    (accepted : specImport config disabledEpoch s block = .ok t) :
+    stateTransitionAcross config .bls (.constant true) s block.abs true = .ok t := by
+  by_cases refused : SlashingsRefused disabledEpoch block
+  · obtain ⟨e, no⟩ := specImport_refused (config := config) refused s
+    rw [no] at accepted; cases accepted
+  · rwa [specImport_allowed refused hashed, mapError_ok_iff] at accepted
 
 /-- After the slots, the state has the fork of the schedule. -/
 theorem scheduled_after_slots {s : ForkedBeaconState Preset.mainnet} {slot : Consensus.Slot} {live : Live}
@@ -196,9 +258,8 @@ theorem Route.checksBlock (setting : Setting spec config) (route : Route) {v w :
   | whole => exact bulk_then_block setting states start
   | gossip => exact body_then_block setting states start (proposal rfl)
 
-/-- **EIP-8560: the import refuses a block with an attester slashing** from the epoch `disabledEpoch`, before it reads the state. This
-is a deliberate rule of the import and not of the spec: the theorem holds whatever the spec says of the block, also when
-`stateTransitionAcross` accepts it. -/
+/-- **EIP-8560: the import refuses a block with an attester slashing** from the epoch `disabledEpoch`, before it reads the state. The
+theorem holds also when `stateTransitionAcross` accepts the block, as the spec has the rule in `on_block`: `specImport`. -/
 theorem lighthouse_import_refused (setting : Setting spec config) (cache : Option BuildersCache) (route : Route) (block : BlockOf f)
     {disabledEpoch : types.core.slot_epoch.Epoch} (refused : SlashingsRefused disabledEpoch block) (x : AnyView)
     (parentSlot : types.core.slot_epoch.Slot) (stateRoot blockRoot : B256) :
@@ -206,24 +267,8 @@ theorem lighthouse_import_refused (setting : Setting spec config) (cache : Optio
       ok (.Err .attesterSlashingsDisabled, x.state) :=
   importBlock_refused ((refusesSlashings_eq setting.fits disabledEpoch block).trans (by simp [refused]))
 
-/-- **The import of a block is the spec's transition.** Lighthouse checks the signatures in bulk on a cheap state, and then runs
-the block with no check. It accepts the block exactly when the spec does, and the state is then the one of the spec. It never
-panics. This holds for each `cache` of deposit signatures, on the trusted model that it only holds right answers.
-
-`s` is the state of the spec right after the parent. `x` is the state that the import loads: `s`, or `s` after some or all of
-the slots before the block (`ImportFrom`).
-
-- `allowed`: the rule of EIP-8560 does not refuse the block, which is true of each block with no attester slashing, and of each block
-  before the epoch `disabledEpoch`. `lighthouse_import_refused` has the other blocks.
-- `needs`, `formed`: as in `lighthouse_transition`.
-- `shaped`: the part of `formed` that needs no state. `formed` says nothing of a block that is not after its parent, as no slots lead
-  to it, and the import checks the signatures of such a block too.
-- `keep`: the caches of the loaded state. The store gives them.
-- `order`: `get_advanced_hot_state` gives a state that is not after the block, or else the one right after the parent.
-- `hashed`: the import knows the root of the block.
-- `proposal`: for a block from gossip, `GossipVerifiedBlock::new` has checked that it is after its parent, that its proposer is right, and
-  the signature of the proposer. -/
-theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady config budget scoreBound)
+/-- `lighthouse_import` for a block that the rule of EIP-8560 lets through. -/
+theorem import_of_allowed (setting : Setting spec config) (ready : ConfigReady config budget scoreBound)
     (cache : Option BuildersCache) (route : Route)
     {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState config s) (block : BlockOf f)
     {disabledEpoch : types.core.slot_epoch.Epoch} (allowed : ¬ SlashingsRefused disabledEpoch block)
@@ -411,12 +456,47 @@ theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady c
     rw [rejected]
     exact .inr ⟨_, err, rest.trans (importVerified_block_error paid after between ran built applied), rfl, _, rfl⟩
 
-/-- **The import of a block on mainnet**, with the constants of `ChainSpec::mainnet()`. From the epoch 501248 it is only for a block with no attester
-slashing: `lighthouse_import_mainnet_refused` has the others. -/
+/-- **The import of a block is the spec's transition**, after the rule of EIP-8560: `specImport`. Lighthouse checks the signatures in bulk
+on a cheap state, and then runs the block with no check. It accepts the block exactly when the spec does, and the state is then the one of
+the spec. It never panics. This holds for each `cache` of deposit signatures, on the trusted model that it only holds right answers.
+
+`s` is the state of the spec right after the parent. `x` is the state that the import loads: `s`, or `s` after some or all of
+the slots before the block (`ImportFrom`).
+
+- `needs`, `formed`: as in `lighthouse_transition`.
+- `shaped`: the part of `formed` that needs no state. `formed` says nothing of a block that is not after its parent, as no slots lead
+  to it, and the import checks the signatures of such a block too.
+- `keep`: the caches of the loaded state. The store gives them.
+- `order`: `get_advanced_hot_state` gives a state that is not after the block, or else the one right after the parent.
+- `hashed`: the import knows the root of the block.
+- `proposal`: for a block from gossip, `GossipVerifiedBlock::new` has checked that it is after its parent, that its proposer is right, and
+  the signature of the proposer. -/
+theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady config budget scoreBound)
+    (cache : Option BuildersCache) (route : Route)
+    {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState config s) (block : BlockOf f)
+    {disabledEpoch : types.core.slot_epoch.Epoch}
+    (needs : SlotsNeeds config budget scoreBound s block.abs.message.slot) (shaped : BlockShaped block)
+    (formed : ∀ t, processSlotsAcross config .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ → BlockWellFormed config t block)
+    {x : AnyView} {parentSlot : types.core.slot_epoch.Slot} {stateRoot blockRoot : B256}
+    (keep : LoadedKeep block.abs.message.slot.toNat x.view)
+    (loaded : ImportFrom config s x stateRoot) (parent : s.state.slot = u64 parentSlot)
+    (order : x.view.abs.slot ≤ block.abs.message.slot ∨ x.forked = s)
+    (hashed : treeRoot block.message.abs = ok blockRoot)
+    (proposal : route = .gossip → s.state.slot < block.abs.message.slot ∧
+      ∀ t, processSlotsAcross config .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ → ProposalChecked config t block) :
+    Corr (importBlock disabledEpoch cache route x.state parentSlot stateRoot blockRoot block.signed spec)
+      (specImport config disabledEpoch s block) ImportAccepts (fun r => ∃ e, r.1 = .Err e) := by
+  by_cases refused : SlashingsRefused disabledEpoch block
+  · obtain ⟨err, rejected⟩ := specImport_refused (config := config) refused s
+    exact .inr ⟨_, err, lighthouse_import_refused setting cache route block refused x parentSlot stateRoot blockRoot, rejected, _, rfl⟩
+  · rw [specImport_allowed refused hashed]
+    exact (import_of_allowed setting ready cache route held block refused needs shaped formed keep loaded parent order
+      hashed proposal).mapError _
+
+/-- **The import of a block on mainnet**, with the constants of `ChainSpec::mainnet()`. The rule of EIP-8560 starts at the epoch 501248. -/
 theorem lighthouse_import_mainnet (h64 : System.Platform.numBits = 64) (rest : types.core.chain_spec.ChainSpec)
     (cache : Option BuildersCache) (route : Route) {s : ForkedBeaconState Preset.mainnet}
     (held : ChainSpecState Config.mainnet s) (block : BlockOf f)
-    (allowed : ¬ SlashingsRefused 501248#u64 block)
     (needs : SlotsNeeds Config.mainnet (2 ^ 57) (2 ^ 23) s block.abs.message.slot) (shaped : BlockShaped block)
     (formed : ∀ t, processSlotsAcross Config.mainnet .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ →
       BlockWellFormed Config.mainnet t block)
@@ -429,13 +509,20 @@ theorem lighthouse_import_mainnet (h64 : System.Platform.numBits = 64) (rest : t
       ∀ t, processSlotsAcross Config.mainnet .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ →
         ProposalChecked Config.mainnet t block) :
     Corr (importBlock 501248#u64 cache route x.state parentSlot stateRoot blockRoot block.signed (mainnetSpec rest))
-      (stateTransitionAcross Config.mainnet .bls (.constant true) s block.abs true) ImportAccepts
+      (specImport Config.mainnet 501248#u64 s block) ImportAccepts
       (fun r => ∃ e, r.1 = .Err e) :=
-  lighthouse_import ⟨h64, specFits_mainnet rest⟩ configReady_mainnet cache route held block allowed needs shaped formed keep
+  lighthouse_import ⟨h64, specFits_mainnet rest⟩ configReady_mainnet cache route held block needs shaped formed keep
     loaded parent order hashed proposal
 
-/-- **The attester slashings on mainnet**: from the epoch 501248, the import refuses each block that has one, whatever the spec
-says. `rest` has the field `attester_slashings_disabled_epoch` too; its value on mainnet is this number. -/
+/-- The epoch of EIP-8560 on mainnet is the one of the spec. -/
+theorem specImport_mainnet_ok_iff {block : BlockOf f} {blockRoot : B256} (hashed : treeRoot block.message.abs = ok blockRoot)
+    {s : ForkedBeaconState Preset.mainnet} {t : BeaconState Preset.mainnet f.fork} :
+    specImport Config.mainnet 501248#u64 s block = .ok t ↔ attesterSlashingsAllowed Config.mainnet block.abs.message = true ∧
+      stateTransitionAcross Config.mainnet .bls (.constant true) s block.abs true = .ok t :=
+  specImport_ok_iff (by decide) hashed
+
+/-- **The attester slashings on mainnet**: from the epoch 501248, the import refuses each block that has one, before it reads the
+state. -/
 theorem lighthouse_import_mainnet_refused (h64 : System.Platform.numBits = 64) (rest : types.core.chain_spec.ChainSpec)
     (cache : Option BuildersCache) (route : Route) (block : BlockOf f) (some : block.message.body.attesterSlashings ≠ [])
     (late : 501248 ≤ computeEpochAtSlot Preset.mainnet block.abs.message.slot) (x : AnyView)

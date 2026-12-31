@@ -13,7 +13,7 @@ public import LeanLh.Spec.PendingSum
 # One block: the conditions, and what it keeps
 
 `BlockReadyStart v` is about the caches of Lighthouse, and `build_caches` gives it. `BlockNeeds` is about the state of
-the spec, the block and the configuration. `BodyShaped` is what the Rust types of a decoded body say and the model of a
+the spec, the block and the configuration. `BodyShaped` is what the spec's types of a decoded body say and the model of a
 bitfield does not.
 -/
 
@@ -45,7 +45,7 @@ def payloadVotes : {f : Live} → BodyOf f → List types.attestation.payload_at
 
 end BodyOf
 
-/-- The bitfields of a decoded body have the length of their Rust type. -/
+/-- The bitfields of a decoded body have the lengths of the spec's types. An attestation has at most 131072 aggregation bits. -/
 structure BodyShaped (body : BodyOf f) : Prop where
   attestations : ∀ a ∈ body.attestations, a.Sized
   /-- One bit for each member of the sync committee. -/
@@ -76,7 +76,7 @@ def ForkNeeds (config : Config) : {f : Live} → View f → BodyOf f → Prop
 
 /-- What one block needs of the state of the spec, the block and the configuration. -/
 structure BlockNeeds (config : Config) (v : View f) (block : BlockOf f) : Prop where
-  /-- The Rust types give the lengths of the bitfields. The model of a bitfield does not. -/
+  /-- The lengths of the bitfields that the spec's types give. The model of a bitfield keeps no length. -/
   body : BodyShaped block.message.body
   /-- The slot is far from `2^64`, the fork is the one of the schedule, no effective balance is above 2048 ETH, and their
   sum is less than `2^64` Gwei. Lighthouse reads the schedule for the fork, has a table of rewards up to 2048 ETH, and

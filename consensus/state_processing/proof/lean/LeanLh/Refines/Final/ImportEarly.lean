@@ -23,7 +23,7 @@ open LeanLh.StateAbs LeanLh.Spec LeanLh.Refines.Bulk LeanLh.Refines.Signatures l
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
 
-/-- What a decoded block says of itself, with no state: the lengths that the Rust types give, and no collision of SHA-256. -/
+/-- What a decoded block says of itself, with no state: the lengths that the spec's types give, and no collision of SHA-256. -/
 structure BlockShaped (block : BlockOf f) : Prop where
   body : BodyShaped block.message.body
   roots : RootsDiffer (block.message.body.attestations.map AttestationOf.abs)

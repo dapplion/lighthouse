@@ -241,7 +241,7 @@ theorem get_current_block_root_ok (h64 : System.Platform.numBits = 64) (v : View
 
 /-- `verify_block_signature`, after `process_block_header`, which checks the slot and the proposer.
 
-`cached`: the root that the caller gives in the context is the root of the block. `sized`: the Rust types give these
+`cached`: the root that the caller gives in the context is the root of the block. `sized`: the spec's types give these
 lengths. `schedule`: `per_block_processing` checks it before, with `fork_name` of the block. -/
 theorem verify_block_signature_corr (setting : Setting spec config) (v : View f) (block : BlockOf f)
     (ctxt : state_processing.consensus_context.ConsensusContext) (context : ContextOk v ctxt)
