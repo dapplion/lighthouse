@@ -42,7 +42,7 @@ pub fn plain(
 
 /// The route of `beacon_chain/src/block_verification.rs`: all the signatures at once on a cheap state of the epoch, then the
 /// block with no check of signatures. The rule that refuses attester slashings from an epoch on (EIP-8560) is left out: EthLib
-/// does not have it.
+/// has it in `on_block`, and `fuzz.py` calls the state transition.
 pub fn import(
     mut state: BeaconState<E>,
     block: &SignedBeaconBlock<E>,

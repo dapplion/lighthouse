@@ -188,6 +188,7 @@ pub fn broken(state: &BeaconState<E>, spec: &ChainSpec) -> Vec<&'static str> {
     }
     if let BeaconState::Gloas(s) = state {
         check("ForkTracks", gloas <= now.as_u64());
+        check("BitsShaped", s.payload_expected_withdrawals.len() <= 16);
         check(
             "VersionsKept",
             versions(

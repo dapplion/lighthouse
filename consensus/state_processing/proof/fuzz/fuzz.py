@@ -14,7 +14,7 @@ from ethlib import consensus
 
 FAR = 2**64 - 1
 EPOCH = 32
-MAINNET_GLOAS = 505600  # The epoch in Lighthouse. EthLib does not have it yet.
+MAINNET_GLOAS = 505600
 SUITES = ("sanity/blocks", "random/random", "finality/finality", "transition/core")
 NAMES = {"fulu": "fusaka", "gloas": "glamsterdam"}
 ARGS = None
@@ -60,6 +60,9 @@ def ethlib(gloas, pre, block):
     """`gloas` is the epoch of Gloas. The other forks are at epoch 0, or at their epochs of mainnet."""
     config = {} if gloas == MAINNET_GLOAS else {
         f"{f}_FORK_EPOCH": 0 for f in ("ALTAIR", "BELLATRIX", "CAPELLA", "DENEB", "ELECTRA", "FULU")}
+    if config:
+        # Its entries must not be before Gloas. The state transition does not read it.
+        config["GAS_LIMIT_SCHEDULE"] = []
     config["GLOAS_FORK_EPOCH"] = gloas
     fork = lambda slot: NAMES["gloas" if slot // EPOCH >= gloas else "fulu"]
     try:
