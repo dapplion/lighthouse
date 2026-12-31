@@ -176,14 +176,14 @@ theorem state_injective {v w : View f} (h : v.state = w.state) : v = w := by
 
 /-- A list of the state that Gloas makes progressive, in the spec state. -/
 def vals {α β : Type} {N : Nat} (g : α → β) :
-    {f : Live} → Model.BoundedList (f.limit N) α → ForkList .glamsterdam f.fork β N
+    {f : Live} → Model.BoundedList (f.limit N) α → ForkList .glamsterdam f.fork β N none
   | .fulu, xs => before g xs
   | .gloas, xs => progressive g xs.vals
 
 @[simp] theorem vals_data {α β : Type} {N : Nat} (g : α → β) (xs : Model.BoundedList (f.limit N) α) :
     (vals g xs).data = (xs.vals.map g).toArray := by cases f <;> rfl
 
-theorem forkList_ext {switch fork : Fork} {β : Type} {N : Nat} {xs ys : ForkList switch fork β N}
+theorem forkList_ext {switch fork : Fork} {β : Type} {N : Nat} {later : Option Nat} {xs ys : ForkList switch fork β N later}
     (h : xs.data = ys.data) : xs = ys := by cases xs; cases ys; cases h; rfl
 
 /-! ## Each field of the spec state -/

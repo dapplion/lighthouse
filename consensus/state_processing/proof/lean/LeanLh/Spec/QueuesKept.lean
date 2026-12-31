@@ -262,11 +262,8 @@ theorem queuesKept_action {stage : EpochStage} {s t : BeaconState preset fork}
   · subst voting
     have edge := action_cases.mp computed
     simp only [Edge] at edge
-    split at edge
-    · rw [processEth1DataReset_frame edge]
-      rfl
-    · subst edge
-      rfl
+    rw [processEth1DataReset_frame edge]
+    rfl
   · exact (epochKept_action other voting computed).toQueues
 
 end LeanLh.Spec

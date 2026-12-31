@@ -22,7 +22,7 @@ variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scor
 
 /-- What the batch needs of a state of the chain in the epoch of the block. -/
 theorem signNeeds_held (ready : ConfigReady config budget scoreBound) {v : View f} (held : ChainSpecState config ⟨f.fork, v.abs⟩)
-    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork) (notHeze : getCurrentEpoch v.abs < config.HEZE_FORK_EPOCH)
+    (schedule : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = f.fork)
     {block : BlockOf f} (shaped : BlockShaped block)
     (epoch : computeEpochAtSlot Preset.mainnet (u64 (blockSlot block.message)) = getCurrentEpoch v.abs) :
     SignNeeds config { v.abs with slot := u64 (blockSlot block.message) } block := by
@@ -31,7 +31,7 @@ theorem signNeeds_held (ready : ConfigReady config budget scoreBound) {v : View 
   have last : getPreviousEpoch ({ v.abs with slot := u64 (blockSlot block.message) } : BeaconState Preset.mainnet f.fork) =
       getPreviousEpoch v.abs := by simp only [getPreviousEpoch, now]
   have consensus : f.fork = .fusaka ∨ f.fork = .glamsterdam := by cases f; exact .inl rfl; exact .inr rfl
-  have versions : VersionsOk config v.abs := Signatures.versionsOk_of_kept consensus held.tracks held.facts.versions notHeze
+  have versions : VersionsOk config v.abs := Signatures.versionsOk_of_kept consensus held.tracks held.facts.versions
     ready.electra ready.apart
   exact {
     body := shaped.body
@@ -81,11 +81,7 @@ theorem early_run (setting : Setting spec config) (ready : ConfigReady config bu
     simp [signature_state_mainnet, lh, apart, after]
   -- The epoch of the state: the blocks are of its fork.
   have started : config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch z.abs).toNat := held.started
-  have notHeze : (getCurrentEpoch z.abs).toNat < config.HEZE_FORK_EPOCH.toNat := by
-    have := needs1.heze
-    rw [← epoch, slot_div]
-    omega
-  have schedule : config.consensusForkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks ⟨started, notHeze⟩
+  have schedule : config.consensusForkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks started
   have scheduled := run.scheduled
   rw [epoch] at scheduled
   obtain rfl : live = f := Live.fork_injective (schedule.symm.trans scheduled)
@@ -96,7 +92,7 @@ theorem early_run (setting : Setting spec config) (ready : ConfigReady config bu
     obtain ⟨b, inside, rfl⟩ := mem_leftPairs member
     refine ⟨by rw [block_slot_abs, same]; exact epochs b inside, ?_, needs.hashed b.sync (List.mem_map_of_mem inside)⟩
     rw [show (w₂.forBlock b.block).abs = { w₂.abs with slot := u64 (blockSlot b.block.message) } from with_slot_abs w₂ _, same]
-    exact signNeeds_held ready held schedule (UInt64.lt_iff_toNat_lt.mpr notHeze) (needs.shaped b.sync (List.mem_map_of_mem inside))
+    exact signNeeds_held ready held schedule (needs.shaped b.sync (List.mem_map_of_mem inside))
       (epochs b inside)
   obtain ⟨r, checked, some_⟩ : ∃ r, checkBlocks w₂.state (codeBlocks (leftPairs (first :: rest))) spec = ok r ∧
       ∀ ctxts, r = .Ok ctxts → ∃ ctxt more, ctxts = ctxt :: more := by

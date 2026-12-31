@@ -48,11 +48,12 @@ theorem partials_loop_corr (setting : Setting spec config) (v : View f) (epoch :
     (limit : Usize) (small : limit.val < 16) (prior : Array Withdrawal) (stop : Nat) (same : stop = limit.val)
     (queue : List types.withdrawal.pending_partial_withdrawal.PendingPartialWithdrawal) (address : HaveAddress v queue)
     (index : U64) (all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal) (count : U64) (bound : Nat)
-    (s : Array Withdrawal × WithdrawalIndex × Nat) (part : Part prior limit.val index all count s)
+    (s : WithdrawalsPart) (part : Part prior limit.val index all count s)
     (few : count.val + queue.length ≤ bound) (fits : bound < 2 ^ 64) :
     PartCorr prior limit.val bound
       (partialsLoop v.state spec epoch limit (View.iterOf f queue) index all count)
-      (getPendingPartialWithdrawals.loop v.abs prior (u64 epoch) stop (queue.map pendingPartialWithdrawal) s.1 s.2.1 s.2.2) := by
+      (getPendingPartialWithdrawals.loop v.abs prior (u64 epoch) stop (queue.map pendingPartialWithdrawal)
+        s.withdrawals s.withdrawalIndex s.processedCount) := by
   induction queue generalizing index all count s with
   | nil =>
     rw [partials_step]
@@ -75,11 +76,11 @@ theorem partials_loop_corr (setting : Setting spec config) (v : View f) (epoch :
     have early' : ¬ u64 epoch < u64 pending.withdrawable_epoch := UInt64.not_lt.mpr early
     by_cases full : limit.val ≤ all.val.length
     · have full' : alloc.vec.Vec.len all ≥ limit := by scalar_tac
-      have full'' : stop ≤ prior.size + s.1.size := by omega
+      have full'' : stop ≤ prior.size + s.withdrawals.size := by omega
       simp only [early, full', full'', decide_true, or_true, ↓reduceIte, lh]
       exact .both ⟨count, rfl, by omega, part⟩
     have full' : ¬ alloc.vec.Vec.len all ≥ limit := by scalar_tac
-    have full'' : ¬ stop ≤ prior.size + s.1.size := by omega
+    have full'' : ¬ stop ≤ prior.size + s.withdrawals.size := by omega
     obtain ⟨count', counted, more⟩ := bump count (by omega)
     have named : (pendingPartialWithdrawal pending).validatorIndex = u64 pending.validator_index := rfl
     simp only [early, early', full', full'', decide_true, or_false, ↓reduceIte, lh, get_validator_eq,
@@ -169,7 +170,7 @@ theorem get_pending_partial_withdrawals_corr (setting : Setting spec config) (v 
     Nat.lt_of_le_of_lt v.pending_partial_withdrawals.len_le_max (usize_max setting.h64)
   have run := partials_loop_corr setting v v.currentEpoch limit (by omega) (absList all.val)
     (min ((absList all.val).size + 8) 15) (by omega) v.pending_partial_withdrawals.vals (haveAddress_of setting v address)
-    index all 0#u64 v.pending_partial_withdrawals.vals.length (#[], u64 index, 0)
+    index all 0#u64 v.pending_partial_withdrawals.vals.length ⟨#[], u64 index, 0⟩
     ⟨by simp, rfl, rfl, by omega⟩ (by simp) most
   rw [View.abs_pending_partial_withdrawals_data]
   exact run.mono (fun _ _ ⟨count, value, few, part⟩ =>

@@ -146,9 +146,9 @@ theorem proposer_loop (setting : Setting spec config) (v : View f) (indices : Sl
     rw [Shuffle.shuffledIndex] at place
     obtain ⟨j, found⟩ : ∃ j, indices.val[LeanLh.Spec.shuffleOrder (sliceBytes seed hseed) indices.val.length
         (n % indices.val.length)]? = some j := ⟨_, List.getElem?_eq_getElem place⟩
-    have takes : (indices.val.map index).toArray.getD (LeanLh.Spec.shuffleOrder (sliceBytes seed hseed)
-        indices.val.length (n % (indices.val.map index).toArray.size)) 0 = index j := by
-      simp [Array.getD_eq_getD_getElem?, found]
+    have takes : (indices.val.map index).toArray[LeanLh.Spec.shuffleOrder (sliceBytes seed hseed)
+        indices.val.length (n % (indices.val.map index).toArray.size)]? = some (index j) := by
+      simp [found]
     have member := List.mem_of_getElem? found
     have inside := known j member
     have entry : v.abs.validators.data[(index j).toNat]? = some v.abs.validators.data[j.val] := by
@@ -205,7 +205,7 @@ theorem compute_proposer_index_corr (setting : Setting spec config) (v : View f)
       simp [core.slice.Slice.is_empty, empty]
     simp only [filled, fork_name_state, max_effective_balance_eq, electra_enabled_eq, max_random_value_eq, bind_ok,
       Bool.false_eq_true, ↓reduceIte, count, empty, small, show ¬ 2 ^ 40 < indices.val.length by omega,
-      LeanLh.Spec.shuffle_round_count]
+      and_false, LeanLh.Spec.shuffle_round_count, show ¬ 256 < 90 by decide]
     exact run
 
 end LeanLh.Refines.Selection

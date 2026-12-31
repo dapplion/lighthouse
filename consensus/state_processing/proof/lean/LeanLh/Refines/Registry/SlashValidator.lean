@@ -197,6 +197,7 @@ theorem slash_validator_corr (setting : Setting spec config)
       have penalty : divChecked (u64 x.effective_balance) (u64 spec.min_slashing_penalty_quotient_electra) =
           .ok (u64 x.effective_balance / 4096) := by
         rw [setting.fits.min_slashing_penalty_quotient_electra]; exact ite_eq_right (by decide)
+      have quarter : divChecked (u64 x.effective_balance) 4096 = .ok (u64 x.effective_balance / 4096) := ite_eq_right (by decide)
       have reward : divChecked (u64 x.effective_balance) (u64 spec.whistleblower_reward_quotient_electra) =
           .ok (u64 x.effective_balance / 4096) := by
         rw [setting.fits.whistleblower_reward_quotient_electra]; exact ite_eq_right (by decide)
@@ -218,7 +219,8 @@ theorem slash_validator_corr (setting : Setting spec config)
       have context5 : ContextOk w5 ctxt :=
         context_congr context (by rw [hw5, hw4, hw3, hw2, shape]; rfl) (by rw [hw5, hw4, hw3, hw2, shape]; rfl)
       obtain ⟨proposer, askRun, askSpec, contextNew⟩ := get_proposer_index_ok setting w5 ctxt context5
-      simp only [write, writeSpec, lh, abs2, penalty, (parameters_eq f).1, (parameters_eq f).2, lowerRun, lowerSpec,
+      simp only [write, writeSpec, lh, abs2, penalty, quarter, Consensus.whistleblowerReward, balance,
+        (parameters_eq f).1, (parameters_eq f).2, lowerRun, lowerSpec,
         progressiveRun, record, ← hw5, abs5, askRun, askSpec, reward, f.altair, ↓reduceIte, u64_toU64]
       generalize whole : core.option.Option.unwrap_or whistleblower (UScalar.cast UScalarTy.Usize proposer) = j
       have named : (whistleblower.map index).getD (u64 proposer) = index j := by

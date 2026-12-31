@@ -34,7 +34,7 @@ structure Closed (w : View f) (next : types.core.slot_epoch.Epoch) (r : SinglePa
     total_active_balance := some (next, total), epoch_cache := epochs, proposer_lookahead := lookahead, extra := extra } ∧
     total.val = max (10 ^ 9) (activeSum w.abs.validators.data.toList (getCurrentEpoch w.abs + 1)) ∧
     EpochCacheOk w.abs epochs ∧ ∃ inner, epochs.inner = some inner ∧ u64 inner.value.key.epoch = getCurrentEpoch w.abs + 1
-  shaped : AvailabilityShaped w → AvailabilityShaped x
+  shaped : GloasShaped w → GloasShaped x
   lookahead : match f with
     | .fulu => r.lookahead_committee_cache = none
     | .gloas => ∃ cache, r.lookahead_committee_cache = some cache ∧ CacheFor x.abs (getCurrentEpoch x.abs + 2) cache.value
@@ -77,7 +77,7 @@ theorem active_of_lookahead {fork : Fork} {s t : BeaconState Preset.mainnet fork
 
 theorem closing_corr (setting : Setting spec config) (w : View f) (cache : state_processing.epoch_cache.PreEpochCache)
     (next : types.core.slot_epoch.Epoch) (summary : Summary) (ready : LookaheadReady config w)
-    (registry : w.abs.RegistryWithinLimit)
+    (registry : w.abs.RegistryWithinLimit) (early : w.slot.val + 8192 < 2 ^ 64)
     (key : u64 cache.epoch_key.epoch = getCurrentEpoch w.abs + 1)
     (full : NextCacheOk w.abs.validators.data.toList (getCurrentEpoch w.abs + 1) cache) :
     StepCorr (closing spec allOn summary f.forkName next none w.state cache)
@@ -154,7 +154,7 @@ theorem closing_corr (setting : Setting spec config) (w : View f) (cache : state
     have fits' : ActiveFits ({ x with proposer_lookahead := lookahead } : View .gloas).abs
         (getCurrentEpoch ({ x with proposer_lookahead := lookahead } : View .gloas).abs + 2) := by
       obtain ⟨a, b⟩ := fits; exact ⟨a, b⟩
-    have window := process_ptc_window_corr setting { x with proposer_lookahead := lookahead } registry' fits' (by decide)
+    have window := process_ptc_window_corr setting { x with proposer_lookahead := lookahead } registry' fits' (by decide) early
     have specEq : EpochStage.action config SignatureChecks.bls .ptcWindow ({ x with proposer_lookahead := lookahead } : View .gloas).abs =
         liftAccessor (processPtcWindow ({ x with proposer_lookahead := lookahead } : View .gloas).abs (by decide)) := by
       rw [EpochStage.action, dif_pos (by decide)]

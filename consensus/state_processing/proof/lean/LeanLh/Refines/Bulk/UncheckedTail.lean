@@ -54,7 +54,7 @@ theorem codeTail_unchecked_corr (setting : Setting spec config) (delay : config.
     BlockStepCorr (BlockCode.codeTail v.state block.message.ref block.message.body.ref p parent_slot .False .False ctxt spec)
       (do
         let t ← processRandao config .bls v.abs block.message.body.abs
-        let t ← processEth1Data f.beforeHeze t block.message.body.abs
+        let t ← processEth1Data t block.message.body.abs
         let t ← processOperations config .bls t block.message.body.abs parentSlot
         processSyncAggregate config .bls t f.altair (block.message.body.abs.syncAggregate f.altair))
       (fun _ w _ => BlockKeep w) := by
@@ -69,7 +69,7 @@ theorem codeTail_unchecked_corr (setting : Setting spec config) (delay : config.
   have h1 : Midway config w p := h.votes_step caches ⟨mixes, _, _, changed⟩
   have same1 : SameSigners config v.abs w.abs := sameSigners_processRandao value
   have known1 := known.step setting shaped.payloadVotes (by rw [changed]) (.of_eq (by rw [changed])) same1.payloadIndexed rfl rfl
-  obtain ⟨data, read, voted⟩ := process_eth1_data_corr setting w caches block.message.body f.beforeHeze
+  obtain ⟨data, read, voted⟩ := process_eth1_data_corr setting w caches block.message.body
   rcases voted with ⟨_, t, run2, value2, x2, w2, rfl, rfl, ⟨new, votes, changed2⟩, caches2⟩ | ⟨⟨r, s⟩, err, run2, value2, e, failed⟩
   swap
   · subst failed

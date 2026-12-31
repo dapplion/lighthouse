@@ -63,11 +63,9 @@ def committeeBits : {f : Live} → AttestationOf f → ssz.bitfield.Bitfield ssz
   | .fulu, a => types.attestation.attestation.AttestationElectra.committee_bits a
   | .gloas, a => types.attestation.attestation.AttestationGloas.committee_bits a
 
-/-- The lengths that the Rust types give. The model of a bitfield keeps no bound, so a theorem takes them.
-Every decoded attestation has them. -/
+/-- The lengths that the spec's types give. The model of a bitfield keeps no bound, so a theorem takes them. -/
 structure Sized {f : Live} (a : AttestationOf f) : Prop where
-  bits : a.bits.length ≤ f.limit 131072
-  bits' : a.bits.length ≤ Usize.max
+  bits : a.bits.length ≤ 131072
   committees : a.committeeBits.bits.length = 64
 
 end AttestationOf

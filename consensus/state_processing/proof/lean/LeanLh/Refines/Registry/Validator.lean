@@ -147,7 +147,7 @@ theorem from_deposit_ok (setting : Setting spec config) (f : Live)
     (key : bls.generic_public_key_bytes.GenericPublicKeyBytes blst.min_pk.PublicKey)
     (credentials : alloy_primitives.bits.fixed.FixedBytes 32#usize) (amount : U64) :
     ∃ x, types.validator.validator.Validator.from_deposit key credentials amount f.forkName spec = ok x ∧
-      validator x = getValidatorFromDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount) := by
+      validator x = validatorOfDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount) := by
   obtain ⟨rest, run1, rest_val⟩ := Hashing.spec_imp_exists (U64.rem_spec amount (increment_ne_zero setting))
   have le : rest.val ≤ amount.val := by rw [rest_val]; exact Nat.mod_le _ _
   obtain ⟨whole, run2, whole_val, -⟩ := Hashing.spec_imp_exists (U64.sub_spec le)
@@ -162,7 +162,7 @@ theorem from_deposit_ok (setting : Setting spec config) (f : Live)
     simp only [types.validator.validator.Validator.from_deposit, get_max_effective_balance_eq setting, lh, run1,
       run2]
     rfl, ?_⟩
-  simp only [validator, getValidatorFromDeposit, u64_toU64, same, setting.fits.far_future_epoch]
+  simp only [validator, validatorOfDeposit, u64_toU64, same, setting.fits.far_future_epoch]
   rfl
 
 end LeanLh.Refines

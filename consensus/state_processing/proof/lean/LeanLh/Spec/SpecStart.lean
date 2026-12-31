@@ -12,7 +12,7 @@ import LeanLh.Spec.LookaheadBound
 the state that the block runs on, and `SpecStart.after_transition` gives `SpecStart` again after the block.
 
 It is the part about the spec of `BlockStart` in `Refines/BlockStart.lean` of the Silver proof. There, the fork after
-the slots comes from the proof about the client. Here `processSlotsAcross_short_of_heze` proves it for the spec alone.
+the slots comes from the proof about the client. Here `processSlotsAcross_consensus` proves it for the spec alone.
 -/
 
 @[expose] public section
@@ -25,34 +25,19 @@ variable {config : Config}
 
 /-! ## The slots before a block -/
 
-/-- Before the Heze fork epoch, the slots before a block end at Fulu or at Gloas. -/
-theorem processSlotsAcross_short_of_heze {checks : SignatureChecks} {s t : ForkedBeaconState Preset.mainnet} {slot : Slot}
-    (consensus : s.fork = .fusaka ∨ s.fork = .glamsterdam) (ok : processSlotsAcross config checks s slot = .ok t)
-    (before : slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32) : t.fork = .fusaka ∨ t.fork = .glamsterdam := by
+/-- From Fulu or Gloas, the slots before a block end at Fulu or at Gloas. -/
+theorem processSlotsAcross_consensus {checks : SignatureChecks} {s t : ForkedBeaconState Preset.mainnet} {slot : Slot}
+    (consensus : s.fork = .fusaka ∨ s.fork = .glamsterdam) (ok : processSlotsAcross config checks s slot = .ok t) :
+    t.fork = .fusaka ∨ t.fork = .glamsterdam := by
   have fulu : .fusaka ≤ s.fork := by rcases consensus with same | same <;> rw [same] <;> decide
-  have walked := (processSlotsAcross_walk
-    (property := fun st => st.state.slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32 →
-      st.fork = .fusaka ∨ st.fork = .glamsterdam)
-    (fun _ step held small => held (by
-      have moved := advanceSlot_slot step
-      dsimp only at small ⊢
-      omega))
-    (fun {pre post} _ due step held small => by
+  exact (processSlotsAcross_walk (property := fun st => st.fork = .fusaka ∨ st.fork = .glamsterdam)
+    (fun _ _ held => held)
+    (fun {pre post} _ _ step held => by
       have next := upgradeNext_fork step
-      have slot := (upgradeFrame_upgradeNext step).slot
-      rw [slot] at small
-      rcases held small with same | same <;> rw [congrArg config.nextConsensusFork same] at next
+      rcases held with same | same <;> rw [congrArg config.nextConsensusFork same] at next
       · exact .inr (Option.some.inj next).symm
-      · have epoch : computeEpochAtSlot Preset.mainnet pre.state.slot = config.HEZE_FORK_EPOCH := by
-          simp only [upgradeDue, same, Config.nextConsensusFork, Bool.and_eq_true, Option.any_some, beq_iff_eq] at due
-          exact due.2
-        have : pre.state.slot.toNat / 32 = config.HEZE_FORK_EPOCH.toNat := by
-          rw [← epoch]
-          simp only [computeEpochAtSlot, UInt64.toNat_div]
-          rfl
-        omega)
-    fulu ok (fun _ => consensus)).2
-  exact walked (by rw [processSlotsAcross_slot ok]; exact before)
+      · cases next)
+    fulu ok consensus).2
 
 /-- The slots before a block keep the slot of the latest header. -/
 theorem processSlotsAcross_headerSlot {checks : SignatureChecks} {s t : ForkedBeaconState Preset.mainnet} {slot : Slot}
@@ -62,13 +47,12 @@ theorem processSlotsAcross_headerSlot {checks : SignatureChecks} {s t : ForkedBe
   obtain ⟨_, _, advanced⟩ := ok
   exact advanceSlotsAcross_headerSlot advanced
 
-/-- The slots before a block keep `Carried`, from Fulu and short of Heze.
+/-- The slots before a block keep `Carried`, from Fulu.
 
 `EpochChain` holds at each epoch boundary on the way. -/
 theorem Carried.after_slots {fork bf : Fork} {budget scoreBound : Nat} {s : BeaconState Preset.mainnet fork}
     {st : BeaconState Preset.mainnet bf} {slot : Slot} (held : Carried ⟨fork, s⟩)
-    (slots : processSlotsAcross config .bls ⟨fork, s⟩ slot = .ok ⟨bf, st⟩) (fulu : .fusaka ≤ fork)
-    (notHeze : bf < .hegota) (load : registryLoad s < 2 ^ 32)
+    (slots : processSlotsAcross config .bls ⟨fork, s⟩ slot = .ok ⟨bf, st⟩) (fulu : .fusaka ≤ fork) (load : registryLoad s < 2 ^ 32)
     (chains : ∀ m f w (c : BeaconState Preset.mainnet f), advanceSlotsAcross config .bls m ⟨fork, s⟩ = .ok ⟨f, w⟩ →
       processSlot w = .ok c → (c.slot.toNat + 1) % 32 = 0 → c.slot.toNat < slot.toNat →
       ∃ bound, EpochChain config budget scoreBound bound c) : Carried ⟨bf, st⟩ := by
@@ -79,7 +63,7 @@ theorem Carried.after_slots {fork bf : Fork} {budget scoreBound : Nat} {s : Beac
   obtain ⟨_, later, advanced⟩ := walked
   refine ⟨processSlotsAcross_shaped slots held.shaped, advanceSlotsAcross_keys advanced held.keys,
     advanceSlotsAcross_invariant advanced held.invariant, processSlotsAcross_windowOk slots within held.nonempty held.window,
-    processSlotsAcross_effectiveFits slots rfl fulu notHeze held.effective held.shaped held.keys load held.invariant chains,
+    processSlotsAcross_effectiveFits slots rfl fulu held.effective held.shaped held.keys load held.invariant chains,
     Nat.lt_of_lt_of_le held.nonempty (processSlotsAcross_registryGrows slots),
     processSlotsAcross_paymentsOk slots held.payments, processSlotsAcross_queuesOk slots held.queues,
     processSlotsAcross_lookaheadActive slots held.lookahead, processSlotsAcross_envelopeOk slots held.envelope, ?_,
@@ -139,13 +123,13 @@ theorem SpecStart.slots_ok {slot : Slot} (start : SpecStart config frame spent f
     ∃ after, processSlotsAcross config .bls ⟨fork, s⟩ slot = .ok after :=
   start.chain.slots_ok (Nat.le_trans (by decide) start.fulu) later inside signers draws sized
 
-/-- Before Heze, the fork after the slots before a block is Gloas from the Gloas fork epoch, and Fulu before it. -/
+/-- The fork after the slots before a block is Gloas from the Gloas fork epoch, and Fulu before it. -/
 theorem SpecStart.slots_fork {checks : SignatureChecks} {slot : Slot} {after : ForkedBeaconState Preset.mainnet}
-    (start : SpecStart config frame spent fork s) (heze : slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32)
+    (start : SpecStart config frame spent fork s)
     (slots : processSlotsAcross config checks ⟨fork, s⟩ slot = .ok after) :
     (config.GLOAS_FORK_EPOCH.toNat ≤ slot.toNat / 32 → after.fork = .glamsterdam) ∧
       (slot.toNat / 32 < config.GLOAS_FORK_EPOCH.toNat → after.fork = .fusaka) := by
-  have two := processSlotsAcross_short_of_heze start.consensus slots heze
+  have two := processSlotsAcross_consensus start.consensus slots
   have tracks := start.tracks.after_slots slots
   have late := tracks.late.2
   have early := tracks.early.2
@@ -164,7 +148,7 @@ theorem SpecStart.slots_fork {checks : SignatureChecks} {slot : Slot} {after : F
 
 `EpochSupply` holds at each epoch boundary on the way. -/
 theorem SpecStart.after_slots {budget scoreBound : Nat} {st : BeaconState Preset.mainnet bf} {slot : Slot}
-    (start : SpecStart config frame spent fork s) (heze : slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32)
+    (start : SpecStart config frame spent fork s)
     (load : registryLoad s < 2 ^ 32)
     (supplies : ∀ m f w (c : BeaconState Preset.mainnet f) (altair : .altair ≤ f),
       advanceSlotsAcross config .bls m ⟨fork, s⟩ = .ok ⟨f, w⟩ →
@@ -176,14 +160,13 @@ theorem SpecStart.after_slots {budget scoreBound : Nat} {st : BeaconState Preset
     (sized : StatesSized config .bls ⟨fork, s⟩ (slot.toNat - s.slot.toNat))
     (slots : processSlotsAcross config .bls ⟨fork, s⟩ slot = .ok ⟨bf, st⟩) : SpecAt config frame spent slot bf st := by
   have held := start.carried
-  have consensus : bf = .fusaka ∨ bf = .glamsterdam := processSlotsAcross_short_of_heze start.consensus slots heze
-  have notHeze : bf < .hegota := by rcases consensus with rfl | rfl <;> decide
+  have consensus : bf = .fusaka ∨ bf = .glamsterdam := processSlotsAcross_consensus start.consensus slots
   have landed : st.slot = slot := processSlotsAcross_slot slots
   have later : s.slot < slot := by
     simp only [processSlotsAcross, bind_ok_iff, ensure_ok_iff] at slots
     obtain ⟨_, later, _⟩ := slots
     exact later
-  have carried := held.after_slots slots start.fulu notHeze load
+  have carried := held.after_slots slots start.fulu load
     (chains_of_supplies held start.facts.floor start.fulu supplies)
   have header : st.latestBlockHeader.slot = s.latestBlockHeader.slot := processSlotsAcross_headerSlot slots
   have tracks := start.tracks.after_slots slots
@@ -198,13 +181,13 @@ theorem SpecStart.after_slots {budget scoreBound : Nat} {st : BeaconState Preset
 The block carries no deposit. From Gloas, `builderRoom` keeps the registry of builders within `2 ^ 40` entries. -/
 theorem SpecStart.after_transition {budget scoreBound : Nat} {st d : BeaconState Preset.mainnet bf}
     {engine : ExecutionEngine Preset.mainnet bf} {block : BeaconBlock Preset.mainnet bf}
-    (start : SpecStart config frame spent fork s) (heze : block.slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32)
+    (start : SpecStart config frame spent fork s)
     (load : registryLoad s < 2 ^ 32)
     (supplies : ∀ m f w (c : BeaconState Preset.mainnet f) (altair : .altair ≤ f),
       advanceSlotsAcross config .bls m ⟨fork, s⟩ = .ok ⟨f, w⟩ →
       processSlot w = .ok c → (c.slot.toNat + 1) % 32 = 0 → c.slot.toNat < block.slot.toNat →
       ∃ bound, EpochSupply config budget scoreBound bound c altair)
-    (none : ∀ notHeze : bf < .hegota, (block.body.deposits notHeze).data.size = 0)
+    (none : block.body.deposits.data.size = 0)
     (builderRoom : ∀ gloas : .glamsterdam ≤ bf, (st.builders gloas).data.size +
       ((block.body.parentExecutionRequests gloas).builderDeposits gloas).data.size ≤ 2 ^ 40)
     (inside : block.slot.toNat / 32 ≤ frame.startEpoch + frame.epochs) (bounded : BlockBounded frame.limits block.body)
@@ -214,9 +197,8 @@ theorem SpecStart.after_transition {budget scoreBound : Nat} {st d : BeaconState
     (applied : processBlock config .bls engine st block = .ok d) :
     SpecStart config frame (spent + blockSpend block.body) bf d := by
   have held := start.carried
-  have consensus : bf = .fusaka ∨ bf = .glamsterdam := processSlotsAcross_short_of_heze start.consensus slots heze
-  have notHeze : bf < .hegota := by rcases consensus with rfl | rfl <;> decide
-  exact ⟨held.after_transition slots applied start.fulu notHeze (none notHeze) load
+  have consensus : bf = .fusaka ∨ bf = .glamsterdam := processSlotsAcross_consensus start.consensus slots
+  exact ⟨held.after_transition slots applied start.fulu none load
       (chains_of_supplies held start.facts.floor start.fulu supplies) builderRoom
       (fun _ => ⟨start.schedule, start.electraBlobs⟩),
     start.facts.after_transition start.fulu held.invariant (held.within start.fulu load slots) slots applied, start.tracks.after_transition slots applied, consensus,

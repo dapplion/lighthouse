@@ -150,7 +150,7 @@ theorem BalancesRoom.of_ledger {s t : BeaconState Preset.mainnet fork} {conv : F
     {slash : ValidatorIndex → Nat} (before : fork < .glamsterdam) (h : BlockLedger.Ledger s t ∅ conv 0 0 slash) (hs : BalancesRoom s) :
     BalancesRoom t := by
   refine BalancesRoom.of_ledger_sized ?_ h hs
-  have := t.balances.bound before
+  have := t.balances.size_le before
   have h40 : Preset.mainnet.VALIDATOR_REGISTRY_LIMIT.toNat < 2 ^ 64 := by decide
   omega
 

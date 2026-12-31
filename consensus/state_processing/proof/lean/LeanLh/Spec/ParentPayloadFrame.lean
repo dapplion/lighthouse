@@ -80,7 +80,7 @@ theorem builderWithdrawals_initiateValidatorExit {config : Config} {s t : Beacon
     {index : ValidatorIndex} (ok : initiateValidatorExit config s index = .ok t) : t.builderPendingWithdrawals = s.builderPendingWithdrawals := by
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok ok
   · rfl
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     rfl
 
@@ -229,7 +229,7 @@ theorem parentPayloadFrame {config : Config} {checks : SignatureChecks} {s t : B
       exact fit
   have h1 : RequestLoopKept s settled gloas deposited :=
     foldlM_ok_invariant (RequestLoopKept s settled gloas) (fun u _ u' h ok => by
-      obtain ⟨-, hv, hbal, -⟩ := processDepositRequest_ok ok
+      obtain ⟨-, hv, hbal, -⟩ := depositRequest_ok ok
       exact ⟨h.1.trans ⟨by rw [hv], by rw [hbal]⟩, fun fit => queuesFit_depositRequest ok (h.2.1 fit),
         (builderWithdrawals_depositRequest ok).trans h.2.2.1, (builders_depositRequest ok).trans h.2.2.2⟩) h0 hd
   have h2 : RequestLoopKept s settled gloas withdrawn :=
@@ -343,10 +343,10 @@ theorem participationKept_parentPayload {config : Config} {checks : SignatureChe
     (ParticipationKept.foldlM (fun _ _ _ ok => participationKept_withdrawalRequest ok) hw).trans <|
     (ParticipationKept.foldlM (fun _ _ _ ok => participationKept_consolidationRequest ok) hc).trans <|
     (ParticipationKept.foldlM (fun _ _ _ ok => by
-      obtain ⟨_, rfl⟩ := processBuilderDepositRequest_eq ok
+      obtain ⟨_, rfl⟩ := processBuilderDepositRequest_builders ok
       exact ⟨rfl, rfl⟩) hb).trans <|
     (ParticipationKept.foldlM (fun _ _ _ ok => by
-      obtain ⟨_, rfl⟩ := processBuilderExitRequest_eq ok
+      obtain ⟨_, rfl⟩ := processBuilderExitRequest_builders ok
       exact ⟨rfl, rfl⟩) he).trans ⟨rfl, rfl⟩
 
 /-- The payload of the parent keeps the participation flags and the slashed flags. -/

@@ -79,8 +79,10 @@ theorem slot_members_ok {t : BeaconState Preset.mainnet fork} {epoch : Epoch} {c
     have low : ci < 2 ^ 64 := by have := (getCommitteeCountPerSlot t epoch).toNat_lt; omega
     have same : u64 committee.index = ci.toUInt64 := UInt64.toNat_inj.mp (by
       rw [u64_toNat, place]; exact (UInt64.toNat_ofNat_of_lt' low).symm)
-    simp only [getBeaconCommittee, here, shuffle, same] at value
-    have cut : beaconCommitteeOf Preset.mainnet (u64 slot) ci.toUInt64 (getCommitteeCountPerSlot t epoch) active shuffled =
+    subst here
+    rw [same, getBeaconCommittee_of_shuffle shuffle] at value
+    have cut : beaconCommitteeOf Preset.mainnet (u64 slot) ci.toUInt64
+      (getCommitteeCountPerSlot t (computeEpochAtSlot Preset.mainnet (u64 slot))) active shuffled =
       .ok (committee.committee.val.map index).toArray := value
     rw [cut]
     simp only [part, found, Option.map_some, Option.getD_some]

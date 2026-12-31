@@ -60,7 +60,7 @@ theorem withdrawals_bytes_length (ws : List Withdrawal) : (ws.flatMap withdrawal
     rw [List.flatMap_cons, List.length_append, ih, withdrawalBytes_length, List.length_cons]
     omega
 
-theorem forkList_eq_of_toList {α : Type} {switch fork : Fork} {limit : Nat} {a b : ForkList switch fork α limit}
+theorem forkList_eq_of_toList {α : Type} {switch fork : Fork} {limit : Nat} {later : Option Nat} {a b : ForkList switch fork α limit later}
     (h : a.data.toList = b.data.toList) : a = b := by
   obtain ⟨da, ba⟩ := a
   obtain ⟨db, bb⟩ := b

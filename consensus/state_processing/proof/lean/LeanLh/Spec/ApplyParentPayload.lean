@@ -73,7 +73,7 @@ theorem builders_initiateValidatorExit {config : Config} {s t : BeaconState Pres
     {index : ValidatorIndex} (ok : initiateValidatorExit config s index = .ok t) : t.builders = s.builders := by
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok ok
   · rfl
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     rfl
 

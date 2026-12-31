@@ -62,7 +62,7 @@ theorem deltas (x y : Array Gwei) (i : Nat) :
   unfold applyDeltas
   roots_frame [increase, decrease, ← liftAccessor_map]
 
-theorem allDeltas (x : Array Gwei × Array Gwei) :
+theorem allDeltas (x : RewardsAndPenalties) :
     applyAllDeltas (withRoots a b s) x = (applyAllDeltas s x).map (withRoots a b) :=
   foldlM_map (withRoots a b) (deltas a b · _ _) _ s
 
@@ -87,7 +87,8 @@ theorem exitEpoch (electra : .pectra ≤ fork) (amount : Gwei) :
   roots_frame []
 
 theorem exits (amount : Gwei) :
-    exitEpochAndUpdateChurnAtFork config (withRoots a b s) amount = (exitEpochAndUpdateChurnAtFork config s amount).map (fun p => (withRoots a b p.1, p.2)) := by
+    exitEpochAndUpdateChurnAtFork config (withRoots a b s) amount =
+      (exitEpochAndUpdateChurnAtFork config s amount).map (fun p => (withRoots a b p.1, p.2)) := by
   unfold exitEpochAndUpdateChurnAtFork
   split
   · exact exitEpoch a b s config _ amount
@@ -132,8 +133,8 @@ theorem slashings (electra : .pectra ≤ fork) :
   simp only [electra, ↓reduceIte]
   roots_frame [slashingLoop]
 
-theorem eth1Reset (before : fork < .hegota) :
-    processEth1DataReset before (withRoots a b s) = (processEth1DataReset before s).map (withRoots a b) := by
+theorem eth1Reset :
+    processEth1DataReset (withRoots a b s) = (processEth1DataReset s).map (withRoots a b) := by
   unfold processEth1DataReset
   roots_frame []
 
@@ -268,6 +269,8 @@ theorem SameButRoots.summary (same : SameButRoots s t) (capella : .shapella ≤ 
   unfold processHistoricalSummariesUpdate
   refine SameOutcome.bind (R := Eq) (SameOutcome.refl (fun _ => rfl) (liftAccessor (liftArith (addChecked (getCurrentEpoch s) 1)))) ?_
   rintro next _ rfl
+  rw [ite_eq_right (show ¬ Preset.mainnet.SLOTS_PER_HISTORICAL_ROOT / Preset.mainnet.SLOTS_PER_EPOCH = 0 by decide),
+    ite_eq_right (show ¬ Preset.mainnet.SLOTS_PER_HISTORICAL_ROOT / Preset.mainnet.SLOTS_PER_EPOCH = 0 by decide)]
   split
   · simp only [blocksOk, oneOk, twoOk, liftSsz, Except.mapError]
     show SameOutcome _ (if fits : _ then _ else _) (if fits : _ then _ else _)
@@ -293,11 +296,7 @@ theorem SameButRoots.epoch (same : SameButRoots s t) (fulu : .fusaka ≤ fork) :
   refine (IgnoresRoots.same (step := processRewardsAndPenalties config) (fun a b s => Roots.rewards a b s config) same).bind fun _ _ same => ?_
   refine (IgnoresRoots.same (step := processRegistryUpdates config) (fun a b s => Roots.registry a b s config electra) same).bind fun _ _ same => ?_
   refine (IgnoresRoots.same (step := processSlashings) (fun a b s => Roots.slashings a b s electra) same).bind fun _ _ same => ?_
-  refine SameOutcome.bind (R := SameButRoots) ?_ fun _ _ same => ?_
-  · by_cases before : fork < .hegota
-    · rw [dite_eq_left before, dite_eq_left before]
-      exact IgnoresRoots.same (step := processEth1DataReset before) (fun a b s => Roots.eth1Reset a b s before) same
-    · rw [dite_eq_right before, dite_eq_right before]; exact same
+  refine (IgnoresRoots.same (step := processEth1DataReset) (fun a b s => Roots.eth1Reset a b s) same).bind fun _ _ same => ?_
   refine (IgnoresRoots.same (step := processPendingBalances config checks) (fun a b s => Roots.pendingBalances a b s config checks) same).bind fun _ _ same => ?_
   refine SameOutcome.bind (R := SameButRoots) ?_ fun _ _ same => ?_
   · by_cases gloas : .glamsterdam ≤ fork

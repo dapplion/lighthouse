@@ -161,14 +161,14 @@ theorem bind_ok_congr {ε α β : Type} {x y : Except ε α} (h : ∀ a, x = .ok
 Silver runs the header, then the payload of the parent with the slot of the parent given. -/
 theorem processBlockAltair_gloas (config : Config) (checks : SignatureChecks)
     (engine : ExecutionEngine Preset.mainnet fork) (s : BeaconState Preset.mainnet fork)
-    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork) (before : fork < .hegota)
+    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork)
     (after : BeaconState Preset.mainnet fork) :
     processBlockAltair config checks engine s block (Nat.le_trans (by decide) gloas) = .ok after ↔
       (processBlockHeader s block >>= fun headed =>
         processParentExecutionPayloadAt config checks headed gloas block.body s.latestBlockHeader.slot >>= fun t =>
         processBlockExecution config checks engine t block.body (Nat.le_trans (by decide) gloas) >>= fun t0 =>
         processRandao config checks t0 block.body >>= fun t1 =>
-        processEth1Data before t1 block.body >>= fun t2 =>
+        processEth1Data t1 block.body >>= fun t2 =>
         processOperations config checks t2 block.body s.latestBlockHeader.slot >>= fun t3 =>
         processSyncAggregate config checks t3 (Nat.le_trans (by decide) gloas)
           (block.body.syncAggregate (Nat.le_trans (by decide) gloas))) = .ok after := by
@@ -177,12 +177,12 @@ theorem processBlockAltair_gloas (config : Config) (checks : SignatureChecks)
       ((processParentExecutionPayload config checks s gloas block.body >>= (processBlockHeader · block)) >>= fun t =>
         processBlockExecution config checks engine t block.body (Nat.le_trans (by decide) gloas) >>= fun t0 =>
         processRandao config checks t0 block.body >>= fun t1 =>
-        processEth1Data before t1 block.body >>= fun t2 =>
+        processEth1Data t1 block.body >>= fun t2 =>
         processOperations config checks t2 block.body s.latestBlockHeader.slot >>= fun t3 =>
         processSyncAggregate config checks t3 (Nat.le_trans (by decide) gloas)
           (block.body.syncAggregate (Nat.le_trans (by decide) gloas))) := by
     unfold processBlockAltair stateBeforeOperations
-    simp only [gloas, hbel, before, ↓reduceDIte, bind_assoc]
+    simp only [gloas, hbel, ↓reduceDIte, bind_assoc]
   rw [hspec, bind_ok_congr (parent_payload_header_swap config checks s gloas block), bind_assoc]
 
 end LeanLh.Spec

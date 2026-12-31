@@ -34,10 +34,9 @@ theorem next_checked {fork : Fork} (t : BeaconState Preset.mainnet fork) :
 
 /-- The votes start anew each 64 epochs. Lighthouse looks at the next slot, and the spec at the next epoch: these
 tests agree in the last slot of an epoch. -/
-theorem process_eth1_data_reset_ok (v : View f) (last : LastSlot v.abs) (early : v.slot.val + 8192 < 2 ^ 64)
-    (before : f.fork < .hegota) :
+theorem process_eth1_data_reset_ok (v : View f) (last : LastSlot v.abs) (early : v.slot.val + 8192 < 2 ^ 64) :
     ∃ votes, process_eth1_data_reset v.state = ok (.Ok (), View.state { v with eth1_data_votes := votes }) ∧
-      processEth1DataReset before v.abs = .ok ({ v with eth1_data_votes := votes } : View f).abs := by
+      processEth1DataReset v.abs = .ok ({ v with eth1_data_votes := votes } : View f).abs := by
   have now := getCurrentEpoch_val v
   have next := next_toNat v.abs
   have ended : (v.slot.val + 1) % 32 = 0 := by simpa only [LastSlot, View.abs_slot, u64_toNat] using last
@@ -49,6 +48,7 @@ theorem process_eth1_data_reset_ok (v : View f) (last : LastSlot v.abs) (early :
     rw [← UInt64.toNat_inj, UInt64.toNat_mod, next, now]
     show (v.slot.val / 32 + 1) % 64 = 0 ↔ _
     omega
+  have voting : ¬ Preset.mainnet.EPOCHS_PER_ETH1_VOTING_PERIOD = 0 := by decide
   have length : typenum.uint.Unsigned.to_u64.U1024_U0 = ok 2048#u64 := rfl
   have rest : remChecked (u64 v.slot + 1) (u64 2048#u64) = .ok ((u64 v.slot + 1) % 2048) := rfl
   have test : (u64 v.slot + 1) % 2048 = 0 ↔ (v.slot.val + 1) % 2048 = 0 := by
@@ -57,11 +57,11 @@ theorem process_eth1_data_reset_ok (v : View f) (last : LastSlot v.abs) (early :
   · refine ⟨Model.BoundedList.empty 2048 _, ?_, ?_⟩
     · simp only [process_eth1_data_reset, length, lh, sum, rest, u64_toU64, test, due, ↓reduceIte, milhouse.list.List.empty.U2048]
     · refine Eq.trans ?_ (congrArg Except.ok (View.abs_with_eth1_data_votes v _).symm)
-      simp only [processEth1DataReset, next_checked, period, due, ↓reduceIte, lh]
+      simp only [processEth1DataReset, next_checked, voting, period, due, ↓reduceIte, lh]
       rfl
   · refine ⟨v.eth1_data_votes, ?_, ?_⟩
     · simp only [process_eth1_data_reset, length, lh, sum, rest, u64_toU64, test, due, ↓reduceIte]
-    · simp only [processEth1DataReset, next_checked, period, due, ↓reduceIte, lh]
+    · simp only [processEth1DataReset, next_checked, voting, period, due, ↓reduceIte, lh]
 
 /-! ## The slashed balances -/
 

@@ -115,6 +115,7 @@ theorem committeesOf_intro {t : BeaconState Preset.mainnet fork} {slot : Consens
       rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
     have made := Committees.beaconCommitteeOf_eq (slot := slot) (positions := positions) (i := i.toUInt64)
       (perSlot := getCommitteeCountPerSlot t (computeEpochAtSlot Preset.mainnet slot)) (by rw [small, ← count]; exact inside) most few
+      (Committees.attesterShuffle_inBounds shuffle)
     have place : slot.toNat % 32 * (getCommitteeCountPerSlot t (computeEpochAtSlot Preset.mainnet slot)).toNat +
         (i.toUInt64).toNat = slot.toNat % 32 * committees.val.length + i := by rw [small, count]
     have same := ((cut i inside).symm.trans made).trans (congrArg Except.ok ((congrArg₂ (Committees.cutAt active positions)
@@ -155,7 +156,6 @@ theorem committees_of_slot_ok (setting : Setting spec config) (v : View f) (cach
     · exact recent_epochOf v.abs .Previous
     · exact recent_epochOf v.abs .Current
   obtain ⟨committees, run, count, each⟩ := get_beacon_committees_at_slot_ok setting v caches slot recent built
-  have least := UInt64.le_iff_toNat_le.mp (one_le_getCommitteeCountPerSlot v.abs (computeEpochAtSlot Preset.mainnet (u64 slot)))
   have most : (getCommitteeCountPerSlot v.abs (computeEpochAtSlot Preset.mainnet (u64 slot))).toNat ≤ 64 := by
     have limit : (Preset.mainnet.MAX_COMMITTEES_PER_SLOT : UInt64).toNat = 64 := rfl
     simp only [getCommitteeCountPerSlot, committeeCountOf, Committees.toNat_max, Committees.toNat_min, limit, UInt64.toNat_one]
@@ -173,12 +173,8 @@ theorem committees_of_slot_ok (setting : Setting spec config) (v : View f) (cach
     rw [number] at read
     rw [read]
     simp [membersAt, List.getElem?_eq_getElem inside]
-  obtain ⟨active, positions, shuffle⟩ : ∃ active positions,
-      attesterShuffle v.abs (computeEpochAtSlot Preset.mainnet (u64 slot)) = .ok (active, positions) := by
-    have first := each' 0 (by rw [same, count]; exact least)
-    rw [getBeaconCommittee, bind_ok_iff] at first
-    obtain ⟨⟨active, positions⟩, shuffle, -⟩ := first
-    exact ⟨active, positions, shuffle⟩
+  obtain ⟨_, -, holds⟩ := committee_cache_at_slot_ok v caches slot recent built
+  obtain ⟨active, positions, shuffle, -⟩ := holds.shuffle
   exact ⟨committees, run, committeesOf_intro shuffle (by rw [same, count]) most each'⟩
 
 end LeanLh.Refines.Attestations

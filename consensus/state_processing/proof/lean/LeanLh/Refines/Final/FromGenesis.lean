@@ -30,7 +30,7 @@ theorem previousActive_of_genesis_run (ordered : config.ForkEpochsOrdered) (alta
       (started : config.FULU_FORK_EPOCH ≤ getCurrentEpoch y.state) : .fusaka ≤ y.fork := by
     have scheduled : y.fork = config.consensusForkAtEpoch (getCurrentEpoch y.state) := onSchedule_of_genesis_run ordered altair genesis run
     rw [scheduled]
-    exact Config.le_forkAtEpoch rfl started
+    exact Config.le_consensusForkAtEpoch rfl started
   induction run with
   | nil => exact absurd (fulu .nil (UInt64.le_of_lt later)) (not_since_of_genesis genesis (by decide))
   | @snoc middle last pre step held =>
@@ -73,13 +73,12 @@ theorem chainSpecState_of_genesis_run (ready : ConfigReady config budget scoreBo
     {g x : ForkedBeaconState Preset.mainnet} (genesis : Genesis config .bls g) (run : Run config .bls g x)
     (needs : GenesisRunNeeds config x) : ChainSpecState config x := by
   have fulu : .fusaka ≤ x.fork := by rcases needs.fork with same | same <;> rw [same] <;> decide
-  have notHeze : x.fork < .hegota := by rcases needs.fork with same | same <;> rw [same] <;> decide
   have tracks := forkTracks_of_genesis_run ready.ordered altair genesis run needs.fork
   exact
     { started := tracks.2
       previous := needs.previous.elim (previousActive_of_genesis_run ready.ordered altair genesis run) id
       carried := carried_of_genesis_run ready.ordered altair ready.apart ready.schedule ready.electraBlobs genesis run fulu
-        notHeze needs.registries needs.effective
+        needs.registries needs.effective
       tracks := tracks.1
       facts := carriedFacts_of_genesis_run ready.constants.delay genesis run fulu needs.registries.1
       deposits := needs.deposits }

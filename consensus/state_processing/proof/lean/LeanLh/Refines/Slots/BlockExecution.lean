@@ -52,14 +52,12 @@ theorem Midway.withdrawals {v w : View f} {p : U64} (h : Midway config v p) (kee
     cases f with
     | fulu => trivial
     | gloas =>
-      obtain ⟨_, _, _, _, same⟩ := extra
-      show w.extra.execution_payload_availability.bits.length = 8192
-      rw [same]
-      exact shaped
+      obtain ⟨_, _, _, _, same, short⟩ := extra
+      exact ⟨by rw [same]; exact shaped.1, by rw [same]; exact short shaped.2⟩
 
 /-- The payload of the block, or the bid, changes only the fields of the fork. -/
 theorem Midway.extra_step {v w : View f} {p : U64} (h : Midway config v p) (same : ∃ extra, w = { v with extra := extra })
-    (availability : AvailabilityShaped v → AvailabilityShaped w) : Midway config w p := by
+    (availability : GloasShaped v → GloasShaped w) : Midway config w p := by
   obtain ⟨extra, rfl⟩ := same
   refine h.step (h.ready.caches.with_extra _) ⟨_, _, _, _, _, _, _, _, rfl⟩ rfl availability ?_ ?_ ?_
   · have := h.state.queues
@@ -148,7 +146,7 @@ theorem codeExecution_gloas (setting : Setting spec config) (v : View .gloas) (p
       obtain ⟨_, _, _, _, _, rfl⟩ := keep.same
       exact ⟨_, _, _, _, _, _, _, _, rfl⟩
     have latest : u64 w.extra.latest_execution_payload_bid.slot = parentSlot := by
-      obtain ⟨_, _, _, _, same⟩ := keep.extra
+      obtain ⟨_, _, _, _, same, -⟩ := keep.extra
       rw [same]
       exact parent
     rw [value]

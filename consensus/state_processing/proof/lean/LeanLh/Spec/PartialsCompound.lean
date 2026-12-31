@@ -1,5 +1,6 @@
 module
 
+public import LeanLh.Spec.Lemmas
 public import EthLib.Consensus.Proofs.Transition.BlockStep
 public import EthLib.Consensus.Proofs.Transition.BlockLedger
 public import EthLib.Consensus.Proofs.Transition.BuilderRequests
@@ -106,7 +107,7 @@ theorem exit {s t : BeaconState Preset.mainnet fork} {index : ValidatorIndex}
   queue electra _ entry member := .inl (by
     obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok ok
     · exact member
-    · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+    · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
       obtain ⟨_, rfl⟩ := setValidator_ok set
       exact member)
 
@@ -120,7 +121,7 @@ theorem slash {s t : BeaconState Preset.mainnet fork} {index : ValidatorIndex} {
   rw [same] at member
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok exitedOk
   · exact member
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     exact member
 
@@ -154,7 +155,7 @@ theorem withdrawalRequest {s t : BeaconState Preset.mainnet fork} {electra : .pe
 
 theorem depositRequest {s t : BeaconState Preset.mainnet fork} {electra : .pectra ≤ fork} {request : DepositRequest}
     (ok : processDepositRequest s electra request = .ok t) : CompoundStep s t := by
-  obtain ⟨-, -, -, _, _, rfl⟩ := processDepositRequest_ok ok
+  obtain ⟨-, -, -, _, _, rfl⟩ := depositRequest_ok ok
   exact of_validators rfl fun _ _ => id
 
 theorem consolidationRequest {s t : BeaconState Preset.mainnet fork} {electra : .pectra ≤ fork}
@@ -338,13 +339,11 @@ theorem partialsCompound_upgradeNext {s : ForkedBeaconState Preset.mainnet}
   cases fork <;> first | exact absurd fulu' (by decide) | skip
   all_goals simp only [upgradeNext, bind_ok_iff, pure, Except.pure, Except.ok.injEq] at ok
   all_goals first | (cases ok; done) | obtain ⟨_, upgraded, rfl⟩ := ok
-  · unfold upgradeToGloas at upgraded
-    obtain ⟨_, -, rest⟩ := bind_ok_iff.mp upgraded
-    obtain ⟨_, -, onboarded⟩ := bind_ok_iff.mp rest
-    obtain ⟨⟨_, _, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-    exact member
-  · obtain rfl := upgradeToHeze_ok_iff.mp upgraded
-    exact member
+  unfold upgradeToGloas at upgraded
+  obtain ⟨_, -, rest⟩ := bind_ok_iff.mp upgraded
+  obtain ⟨_, -, onboarded⟩ := bind_ok_iff.mp rest
+  obtain ⟨⟨_, _, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
+  exact member
 
 /-- The upgrades due at a slot keep the property. -/
 theorem partialsCompound_processUpgrades {s t : ForkedBeaconState Preset.mainnet} (fulu : .fusaka ≤ s.fork)

@@ -63,7 +63,8 @@ theorem congr6 {A B C D E F G : Type} (k : A → B → C → D → E → F → G
 
 theorem upgraded_abs (setting : Setting spec config) (v : View .fulu) (requestsRoot : B256) :
     (upgraded spec v requestsRoot).abs = upgradeGloasFields config v.abs (root requestsRoot) := by
-  have versions : forkVersions (upgraded spec v requestsRoot).fork = (upgradeGloasFields config v.abs (root requestsRoot)).forkVersions := by
+  have versions : forkVersions (upgraded spec v requestsRoot).fork =
+      (upgradeGloasFields config v.abs (root requestsRoot)).forkVersions := by
     show (⟨_, bytes spec.gloas_fork_version, _⟩ : ForkVersions) = _
     rw [setting.fits.gloas_fork_version]
     rfl

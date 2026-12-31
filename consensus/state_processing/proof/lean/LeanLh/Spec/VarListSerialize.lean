@@ -152,8 +152,8 @@ theorem serializeEach_map {α : Type} (element : Desc) (toValue : α → Value) 
       Except.bind]
 
 /-- A list of variable-size elements is written as an offset table followed by the elements. -/
-theorem forkList_variable_encode {α : Type} [SszType α] {switch fork : Fork} {limit : Nat} (f : α → List UInt8)
-    (hvariable : (SszType.desc α).isFixed = false) (l : ForkList switch fork α limit)
+theorem forkList_variable_encode {α : Type} [SszType α] {switch fork : Fork} {limit : Nat} {later : Option Nat} (f : α → List UInt8)
+    (hvariable : (SszType.desc α).isFixed = false) (l : ForkList switch fork α limit later)
     (hf : ∀ x ∈ l.data.toList,
       Serialization.Ssz.serialize (SszType.desc α) (SszType.toValue x) = .ok ⟨(f x).toArray⟩)
     (hsmall : (varListBytes (l.data.toList.map f)).length < 2 ^ 32) :
@@ -165,11 +165,14 @@ theorem forkList_variable_encode {α : Type} [SszType α] {switch fork : Fork} {
     Serialization.Ssz.serialize (if switch ≤ fork then _ else _) (.seq (l.data.toList.map SszType.toValue))) = _
   simp only [hvariable, Bool.false_eq_true, ↓reduceIte]
   split
-  · unfold Serialization.Ssz.serialize
-    simp [boundCheck, hparts, assembleSequence, hvariable, Bind.bind, Except.bind, Function.comp_def] at hlayout ⊢
+  · rename_i after
+    have within := l.bound
+    rw [forkLimit_of_switch after] at within
+    unfold Serialization.Ssz.serialize
+    simp [boundCheck_of_withinBound _ _ within, hparts, assembleSequence, hvariable, Bind.bind, Except.bind, Function.comp_def] at hlayout ⊢
     exact hlayout
   · rename_i h
-    have hbound := l.bound (Nat.not_le.mp h)
+    have hbound := l.size_le (Nat.not_le.mp h)
     unfold Serialization.Ssz.serialize
     simp [hbound, hparts, assembleSequence, hvariable, Bind.bind, Except.bind, Function.comp_def] at hlayout ⊢
     exact hlayout
@@ -348,10 +351,10 @@ theorem assemble_fixed (parts : List (List UInt8)) (hsmall : parts.flatten.lengt
   simp [ByteArray.emptyWithCapacity]
   rfl
 
-theorem agrees_forkList_fixed {α : Type} [SszType α] {switch fork : Fork} {limit : Nat} (f : α → List UInt8)
+theorem agrees_forkList_fixed {α : Type} [SszType α] {switch fork : Fork} {limit : Nat} {later : Option Nat} (f : α → List UInt8)
     (width : Nat) (hf : ∀ x : α, SszType.encode x = .ok ⟨(f x).toArray⟩) (hagree : ∀ x : α, Agrees x)
     (hwidth : ∀ x, (f x).length = width) (hfixed : (SszType.desc α).isFixed = true)
-    (l : ForkList switch fork α limit) (hsize : width * l.data.size < 2 ^ 32) : Agrees l := by
+    (l : ForkList switch fork α limit later) (hsize : width * l.data.size < 2 ^ 32) : Agrees l := by
   have hparts := serializeEach_map (SszType.desc α) SszType.toValue (fun x => ⟨(f x).toArray⟩) l.data.toList
     (fun x _ => (hagree x).trans (hf x))
   have hlayout := assemble_fixed (l.data.toList.map f)
@@ -361,11 +364,14 @@ theorem agrees_forkList_fixed {α : Type} [SszType α] {switch fork : Fork} {lim
     SszType.encode l
   rw [forkList_fixed_encode f width hf hwidth hfixed l hsize]
   split
-  · unfold Serialization.Ssz.serialize
-    simp [boundCheck, hparts, assembleSequence, hfixed, Bind.bind, Except.bind, Function.comp_def] at hlayout ⊢
+  · rename_i after
+    have within := l.bound
+    rw [forkLimit_of_switch after] at within
+    unfold Serialization.Ssz.serialize
+    simp [boundCheck_of_withinBound _ _ within, hparts, assembleSequence, hfixed, Bind.bind, Except.bind, Function.comp_def] at hlayout ⊢
     exact hlayout
   · rename_i h
-    have hbound := l.bound (Nat.not_le.mp h)
+    have hbound := l.size_le (Nat.not_le.mp h)
     unfold Serialization.Ssz.serialize
     simp [hbound, hparts, assembleSequence, hfixed, Bind.bind, Except.bind, Function.comp_def] at hlayout ⊢
     exact hlayout
@@ -383,8 +389,8 @@ theorem agrees_attesterSlashing {fork : Fork} (x : AttesterSlashing Preset.mainn
   agrees_container _ _ _ (fieldsAgree_prod (agrees_indexedAttestation _ hfirst)
     (fieldsAgree_last (agrees_indexedAttestation _ hsecond)))
 
-theorem attesterSlashings_serialize {fork : Fork} {limit : Nat}
-    (l : ForkList .glamsterdam fork (AttesterSlashing Preset.mainnet fork) limit)
+theorem attesterSlashings_serialize {fork : Fork} {limit : Nat} {later : Option Nat}
+    (l : ForkList .glamsterdam fork (AttesterSlashing Preset.mainnet fork) limit later)
     (hindices : ∀ x ∈ l.data.toList, x.attestation1.attestingIndices.data.size < 2 ^ 27 ∧
       x.attestation2.attestingIndices.data.size < 2 ^ 27)
     (hsmall : (varListBytes (l.data.toList.map attesterSlashingBytes)).length < 2 ^ 32) :
@@ -393,8 +399,8 @@ theorem attesterSlashings_serialize {fork : Fork} {limit : Nat}
     (fun x hx => (agrees_attesterSlashing x (by have := hindices x hx; omega) (by have := hindices x hx; omega)).trans
       (attesterSlashingBytes_serialize x (hindices x hx).1 (hindices x hx).2)) hsmall
 
-theorem attestations_serialize {fork : Fork} {limit : Nat}
-    (l : ForkList .glamsterdam fork (Attestation Preset.mainnet fork) limit) (electra : .pectra ≤ fork)
+theorem attestations_serialize {fork : Fork} {limit : Nat} {later : Option Nat}
+    (l : ForkList .glamsterdam fork (Attestation Preset.mainnet fork) limit later) (electra : .pectra ≤ fork)
     (hbits : ∀ a ∈ l.data.toList, a.aggregationBits.bits.size < 2 ^ 32)
     (hsmall : (varListBytes (l.data.toList.map (attestationBytes · electra))).length < 2 ^ 32) :
     SszType.serialize l = .ok ⟨(varListBytes (l.data.toList.map (attestationBytes · electra))).toArray⟩ :=

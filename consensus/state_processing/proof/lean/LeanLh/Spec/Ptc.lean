@@ -1,6 +1,7 @@
 module
 
 public import LeanLh.Spec.Lemmas
+public import LeanLh.Spec.Shuffling
 public import EthLib.Base.Proofs.Bytes
 public import EthLib.Consensus.Proofs.Accessors
 public import EthLib.Consensus.Proofs.Shuffle
@@ -49,11 +50,8 @@ theorem startOf_le (n c j ci : Nat) (hc : 0 < c) (hj : j < 32) (hci : ci ≤ c) 
         Nat.div_le_div_right (Nat.mul_le_mul_left _ (by nlinarith))
     _ = n := Nat.mul_div_cancel _ (by omega)
 
-/-- The validator at shuffled position `x`, as EthLib reads it. -/
-def memberAt (active shuffled : Array UInt64) (x : Nat) : UInt64 := active.getD (shuffled.getD x 0).toNat 0
-
 theorem committee_eth (slot c : UInt64) (hc : 0 < c.toNat) (hc64 : c.toNat ≤ 64) (ci : Nat) (hci : ci < c.toNat)
-    (active shuffled : Array UInt64) (hL : active.size < 2 ^ 40) :
+    (active shuffled : Array UInt64) (hL : active.size < 2 ^ 40) (bounded : Shuffle.InBounds active.size shuffled) :
     beaconCommitteeOf Preset.mainnet slot ci.toUInt64 c active shuffled =
       .ok ((List.range' (startOf active.size c.toNat (slot.toNat % 32) ci)
         (startOf active.size c.toNat (slot.toNat % 32) (ci + 1) - startOf active.size c.toNat (slot.toNat % 32) ci)).map
@@ -76,27 +74,16 @@ theorem committee_eth (slot c : UInt64) (hc : 0 < c.toNat) (hc64 : c.toNat ≤ 6
   have hm2 : mulChecked c Preset.mainnet.SLOTS_PER_EPOCH = .ok cnt := by
     rw [mulChecked_ok_iff, hspe, hcnt]
     exact ⟨by simp; omega, by simp⟩
-  have hcnt0 : cnt ≠ 0 := by
-    intro h
-    rw [h] at hcnt
-    simp at hcnt
-    omega
-  have hle := startOf_le active.size c.toNat (slot.toNat % 32) (ci + 1) hc hj (by omega)
+  have hlt : slot.toNat % 32 * c.toNat + c.toNat ≤ 32 * c.toNat := by
+    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
   unfold beaconCommitteeOf
   simp only [liftArith, hm1, ha1, hm2, Except.mapError, Bind.bind, Except.bind]
-  unfold shuffledCommittee
-  have hfit : p2.toNat + 1 < 2 ^ 64 ∧ active.size * (p2.toNat + 1) < 2 ^ 64 := by
-    rw [hp2]
-    constructor <;> nlinarith
-  simp only [hcnt0, hfit, ↓reduceIte, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  rw [shuffledCommittee_of_inBounds (by rw [hp2, hcnt]; omega) (by rw [hp2]; nlinarith) bounded]
   have hstop : active.size * (p2.toNat + 1) / cnt.toNat = startOf active.size c.toNat (slot.toNat % 32) (ci + 1) := by
     rw [hp2, hcnt, startOf, Nat.add_assoc]
   have hstart : active.size * p2.toNat / cnt.toNat = startOf active.size c.toNat (slot.toNat % 32) ci := by
     rw [hp2, hcnt, startOf]
   rw [hstop, hstart]
-  have hno : ¬ (startOf active.size c.toNat (slot.toNat % 32) ci < startOf active.size c.toNat (slot.toNat % 32) (ci + 1) ∧
-      active.size < startOf active.size c.toNat (slot.toNat % 32) (ci + 1)) := by omega
-  simp only [hno, ↓reduceIte]
   rw [List.range'_eq_map_range, List.map_map]
   rfl
 
@@ -150,7 +137,7 @@ theorem members_fold (c : Nat) (f : Array UInt64 → Nat → Except AccessorErro
     simp [List.flatMap_cons, _root_.Array.append_assoc]
 
 theorem members_eth (slot c : UInt64) (hc : 0 < c.toNat) (hc64 : c.toNat ≤ 64) (active shuffled : Array UInt64)
-    (hL : active.size < 2 ^ 40) :
+    (hL : active.size < 2 ^ 40) (bounded : Shuffle.InBounds active.size shuffled) :
     slotCommitteeMembersOf Preset.mainnet slot c active shuffled =
       .ok ((slotPositions active.size c.toNat (slot.toNat % 32) 0).map (memberAt active shuffled)).toArray := by
   unfold slotCommitteeMembersOf
@@ -159,7 +146,7 @@ theorem members_eth (slot c : UInt64) (hc : 0 < c.toNat) (hc64 : c.toNat ≤ 64)
       (startOf active.size c.toNat (slot.toNat % 32) (ci + 1) - startOf active.size c.toNat (slot.toNat % 32) ci)).map
         (memberAt active shuffled))
     (fun acc ci hci => by
-      simp only [committee_eth slot c hc hc64 ci hci active shuffled hL, Bind.bind, Except.bind, Pure.pure,
+      simp only [committee_eth slot c hc hc64 ci hci active shuffled hL bounded, Bind.bind, Except.bind, Pure.pure,
         Except.pure])
     _ 0 _ (by omega)]
   simp [slotPositions, List.map_flatMap]

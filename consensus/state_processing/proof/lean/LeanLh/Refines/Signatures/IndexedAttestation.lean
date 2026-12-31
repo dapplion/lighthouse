@@ -111,21 +111,24 @@ theorem verify_true : VerifySignatures.is_true .True = ok true := by
 
 theorem length_limit (n : Usize) : n ≤ Usize.ofNat (2 * 65536 + 0) ↔ n.val ≤ 131072 := Iff.rfl
 
+/-- The type of the message bounds the indices. -/
+theorem indexed_len_le (a : IndexedOf f) : a.indices.val.length ≤ 131072 := by
+  cases f with
+  | fulu => exact (types.attestation.indexed_attestation.IndexedAttestationElectra.attesting_indices a).len_le
+  | gloas => exact (types.attestation.indexed_attestation.IndexedAttestationGloas.attesting_indices a).len_le
+
 /-- What the spec does after the order of the indices. -/
 theorem isValidIndexedAttestation_eq (v : View f) (a : IndexedOf f) {domain : Domain} {r : Root}
-    (signers : a.indices.val ≠ []) (sorted : a.indices.val.IsChain (·.val < ·.val)) (short : a.indices.val.length ≤ 131072)
+    (signers : a.indices.val ≠ []) (sorted : a.indices.val.IsChain (·.val < ·.val))
     (domained : getDomain config v.abs DOMAIN_BEACON_ATTESTER (some a.abs.data.target.epoch) = .ok domain)
     (signs : computeSigningRoot a.abs.data domain = .ok r) :
     isValidIndexedAttestation config .bls v.abs a.abs =
       (lookKeys v a.indices.val).map fun keys => SignatureChecks.bls.fastAggregateVerify keys (bytesOfVector r) a.abs.signature := by
-  have most : maxAttesters Preset.mainnet f.fork = 131072 := by cases f <;> decide
-  have shape : ¬ (a.indices.val.map u64 = [] ∨ a.indices.val.map u64 ≠ sortedSet (a.indices.val.map u64) ∨
-      (.glamsterdam ≤ f.fork ∧ maxAttesters Preset.mainnet f.fork < (a.indices.val.map u64).length)) := by
-    rw [List.map_eq_nil_iff, most, List.length_map]
-    rintro (none | unsorted | ⟨-, long⟩)
+  have shape : ¬ (a.indices.val.map u64 = [] ∨ a.indices.val.map u64 ≠ sortedSet (a.indices.val.map u64)) := by
+    rw [List.map_eq_nil_iff]
+    rintro (none | unsorted)
     · exact signers none
     · exact unsorted ((sorted_iff _).mpr sorted)
-    · omega
   unfold isValidIndexedAttestation
   rw [indexed_abs_indices]
   simp only [shape, ↓reduceIte, domained, signs]
@@ -140,20 +143,12 @@ theorem isValidIndexedAttestation_eq (v : View f) (a : IndexedOf f) {domain : Do
 theorem is_valid_indexed_attestation_corr (setting : Setting spec config) (v : View f) (a : IndexedOf f) :
     CheckCorr (is_valid_indexed_attestation.is_valid_indexed_attestation v.state a.ref .True spec)
       (isValidIndexedAttestation config .bls v.abs a.abs) := by
-  have limit : a.indices.val.length ≤ 131072 ∨ .glamsterdam ≤ f.fork := by
-    cases f with
-    | fulu => exact .inl (types.attestation.indexed_attestation.IndexedAttestationElectra.attesting_indices a).len_le
-    | gloas => exact .inr (by decide)
-  have most : maxAttesters Preset.mainnet f.fork = 131072 := by cases f <;> decide
-  have falls (bad : a.indices.val = [] ∨ ¬ a.indices.val.IsChain (·.val < ·.val) ∨ 131072 < a.indices.val.length) :
+  have short := indexed_len_le a
+  have falls (bad : a.indices.val = [] ∨ ¬ a.indices.val.IsChain (·.val < ·.val)) :
       isValidIndexedAttestation config .bls v.abs a.abs = .ok false := by
-    have shape : a.indices.val.map u64 = [] ∨ a.indices.val.map u64 ≠ sortedSet (a.indices.val.map u64) ∨
-        (.glamsterdam ≤ f.fork ∧ maxAttesters Preset.mainnet f.fork < (a.indices.val.map u64).length) := by
-      rw [List.map_eq_nil_iff, most, List.length_map]
-      rcases bad with none | unsorted | long
-      · exact .inl none
-      · exact .inr (.inl fun same => unsorted ((sorted_iff _).mp same))
-      · exact .inr (.inr ⟨limit.resolve_left (by omega), long⟩)
+    have shape : a.indices.val.map u64 = [] ∨ a.indices.val.map u64 ≠ sortedSet (a.indices.val.map u64) := by
+      rw [List.map_eq_nil_iff]
+      exact bad.imp_right fun unsorted same => unsorted ((sorted_iff _).mp same)
     unfold isValidIndexedAttestation
     rw [indexed_abs_indices]
     simp only [shape, ↓reduceIte]
@@ -175,17 +170,10 @@ theorem is_valid_indexed_attestation_corr (setting : Setting spec config) (v : V
     simp only [is_valid_indexed_attestation.is_valid_indexed_attestation, lh, empty, none, decide_true, ↓reduceIte,
       errors.BlockOperationError.invalid]
     exact ⟨_, rfl, by simp⟩
-  by_cases long : 131072 < a.indices.val.length
-  · refine .inr ?_
-    rw [falls (.inr (.inr long))]
-    simp only [is_valid_indexed_attestation.is_valid_indexed_attestation, lh, empty, none, limits, Nat.not_le.mpr long,
-      decide_false, Bool.false_eq_true, ↓reduceIte, errors.BlockOperationError.invalid, typenum.uint.Unsigned.to_usize.U65536_U0]
-    exact ⟨_, rfl, by simp⟩
-  have short : a.indices.val.length ≤ 131072 := by omega
   rcases order_call_corr (⟨a.indices.deref⟩ : alloc.vec.Vec U64).deref with ⟨order, sorted⟩ | ⟨⟨e, order⟩, unsorted⟩
   · rw [back] at sorted
     obtain ⟨domain, r, domained, signs, sets⟩ := indexed_attestation_signature_set_corr setting.fits v a
-    rw [isValidIndexedAttestation_eq v a none sorted short domained signs]
+    rw [isValidIndexedAttestation_eq v a none sorted domained signs]
     simp only [is_valid_indexed_attestation.is_valid_indexed_attestation, lh, empty, none, limits, short,
       decide_false, Bool.false_eq_true, ↓reduceIte, errors.BlockOperationError.invalid, typenum.uint.Unsigned.to_usize.U65536_U0, order]
     rcases sets with ⟨keys, all, run⟩ | ⟨missing, e, run⟩
@@ -196,7 +184,8 @@ theorem is_valid_indexed_attestation_corr (setting : Setting spec config) (v : V
           rw [valid_multiple, message, root_toRoot, indexed_abs_signature]
         rw [looks]
         simp only [verify_true, lh, run, ↓reduceIte, same, Except.map]
-        cases accepts : SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray (bytesOfVector r) a.abs.signature with
+        cases accepts : SignatureChecks.bls.fastAggregateVerify ((keys.map Model.cowKey).map specKey).toArray
+            (bytesOfVector r) a.abs.signature with
         | true => exact .inl ⟨rfl, rfl⟩
         | false => exact .inr ⟨_, rfl, by simp⟩
       · rw [missing] at all; cases all
@@ -213,7 +202,7 @@ theorem is_valid_indexed_attestation_corr (setting : Setting spec config) (v : V
         exact ⟨_, rfl, by simp⟩
   · rw [back] at unsorted
     refine .inr ?_
-    rw [falls (.inr (.inl unsorted))]
+    rw [falls (.inr unsorted)]
     simp only [is_valid_indexed_attestation.is_valid_indexed_attestation, lh, empty, none, limits, short,
       decide_false, Bool.false_eq_true, ↓reduceIte, errors.BlockOperationError.invalid, typenum.uint.Unsigned.to_usize.U65536_U0, order]
     exact ⟨_, rfl, by simp⟩

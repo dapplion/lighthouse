@@ -46,7 +46,7 @@ def main():
             suffix = {"Std.U64": "u64", "Std.U32": "u32", "Std.U8": "u8", "Std.Usize": "usize"}.get(kind, "u64")
             text = f"{value}#{suffix}"
         lines.append(f"  {name} := {text}")
-    print(HEAD + "\n".join(lines) + TAIL.replace("GLOAS", str(fields["gloas_fork_epoch"])))
+    print(HEAD + "\n".join(lines) + TAIL)
 
 
 HEAD = """module
@@ -75,9 +75,8 @@ def mainnetSpec (rest : types.core.chain_spec.ChainSpec) : types.core.chain_spec
 
 TAIL = """ }
 
-/-- This version of Lighthouse has a date for Gloas on mainnet, and the version of EthLib does not. -/
 theorem specFits_mainnet (rest : types.core.chain_spec.ChainSpec) :
-    SpecFits (mainnetSpec rest) (mainnetWithGloas GLOAS) := by
+    SpecFits (mainnetSpec rest) Config.mainnet := by
   constructor <;> first
     | rfl
     | (dsimp only [mainnetSpec]; decide)

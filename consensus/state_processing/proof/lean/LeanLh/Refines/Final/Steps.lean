@@ -56,7 +56,7 @@ theorem slotNeeds_onWay (steps : AreaSteps spec config budget scoreBound) (ready
     (needs : SlotsNeeds config budget scoreBound s slot) {m : Nat} {x : AnyView}
     (way : OnWay config s slot.toNat m x.forked) (slashings : x.live = .gloas → LastSlot x.view.abs → SlashingsBuilt x.view)
     (progressive : ProgressiveCurrent x.view) : SlotNeeds spec config x.view where
-  schedule := onSchedule_onWay ready.ordered held.tracks held.started needs.heze way
+  schedule := onSchedule_onWay ready.ordered held.tracks held.started way
   room := by
     have reached : x.view.abs.slot.toNat = s.state.slot.toNat + m := way.slot
     have := way.before
@@ -65,11 +65,11 @@ theorem slotNeeds_onWay (steps : AreaSteps spec config budget scoreBound) (ready
     omega
   epoch last c slot caches bits cached slash prog :=
     (steps.epoch c caches bits (epochReady_onWay ready held.carried held.facts held.tracks held.previous held.started
-      needs.heze (by have := needs.early; omega) needs.few needs.supplies way last cached (fun gloas => slash (slashings gloas last))
+      (by have := needs.early; omega) needs.few needs.supplies way last cached (fun gloas => slash (slashings gloas last))
       (prog progressive))).mono
       (fun _ _ ⟨r, w, run, state, keep⟩ => ⟨r, w, run, state, keep, keep.bits⟩) fun _ stop => stop
   registry _ t stepped := registryFits_onWay held.carried held.facts.floor held.previous held.fulu needs.few needs.supplies way
-    (by cases x.live <;> decide) stepped
+    stepped
   keys _ t stepped := keys_onWay held.carried way stepped
 
 /-- What `complete_state_advance` gives to the block. -/

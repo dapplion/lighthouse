@@ -33,13 +33,13 @@ section Votes
 /-- A state with the votes after the reset. -/
 def votesAfter {fork : Fork} (s : BeaconState Preset.mainnet fork) : BeaconState Preset.mainnet fork :=
   if (getCurrentEpoch s + 1) % Preset.mainnet.EPOCHS_PER_ETH1_VOTING_PERIOD = 0 then
-    { s with eth1DataVotes := fun _ => ⟨#[], by simp⟩ }
+    { s with eth1DataVotes := ⟨#[], by simp⟩ }
   else s
 
 theorem eth1Reset_eq (s : State f) :
     act config .eth1Reset s = .ok (withVotes (votesAfter s) s) := by
-  have before : f.fork < .hegota := by cases f <;> decide
-  simp only [act, EpochStage.action, before, ↓reduceDIte, processEth1DataReset, next_checked, votesAfter, lh]
+  simp only [act, EpochStage.action, processEth1DataReset, next_checked, votesAfter, lh,
+    show ¬ Preset.mainnet.EPOCHS_PER_ETH1_VOTING_PERIOD = 0 by decide, ↓reduceIte]
   split <;> rfl
 
 theorem swap_votes {x : EpochStage}

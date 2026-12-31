@@ -39,7 +39,8 @@ theorem leavesBand_eq {balance effective down up : Gwei} (low : balance.toNat + 
   · simp only [below, ↓reduceIte, false_or]
 
 theorem updatedEffectiveBalance_eq' {preset : Preset} {largest balance effective step down up : Gwei}
-    (stepEq : preset.EFFECTIVE_BALANCE_INCREMENT / preset.HYSTERESIS_QUOTIENT = step)
+    (stepEq : divChecked preset.EFFECTIVE_BALANCE_INCREMENT preset.HYSTERESIS_QUOTIENT = .ok step)
+    (increment : preset.EFFECTIVE_BALANCE_INCREMENT ≠ 0)
     (downEq : mulChecked step preset.HYSTERESIS_DOWNWARD_MULTIPLIER = .ok down)
     (upEq : mulChecked step preset.HYSTERESIS_UPWARD_MULTIPLIER = .ok up)
     (low : balance.toNat + down.toNat < 2 ^ 64) (high : effective.toNat + up.toNat < 2 ^ 64) :
@@ -48,7 +49,8 @@ theorem updatedEffectiveBalance_eq' {preset : Preset} {largest balance effective
         min (balance - balance % preset.EFFECTIVE_BALANCE_INCREMENT) largest else effective) := by
   unfold updatedEffectiveBalance
   simp only [stepEq, downEq, upEq, liftArith_ok, liftAccessor_ok, spec_ok_bind, spec_pure, leavesBand_eq low high,
-    decide_eq_true_eq]
+    decide_eq_true_eq, LeanLh.Spec.roundToIncrement_eq increment]
+  split <;> rfl
 
 /-- The new effective balance, when the two sums of the hysteresis fit. -/
 theorem updatedEffectiveBalance_eq (largest balance effective : Gwei)
@@ -56,7 +58,8 @@ theorem updatedEffectiveBalance_eq (largest balance effective : Gwei)
     updatedEffectiveBalance Preset.mainnet largest balance effective =
       .ok (if balance + 250000000 < effective ∨ effective + 1250000000 < balance then
         min (balance - balance % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT) largest else effective) :=
-  updatedEffectiveBalance_eq' (step := 250000000) (by decide)
+  updatedEffectiveBalance_eq' (step := 250000000)
+    (by rw [divChecked, ite_eq_right (by decide)]; exact congrArg _ (by decide)) (by decide)
     (by rw [mulChecked, ite_eq_left (by decide)]; exact congrArg _ (by decide))
     (by rw [mulChecked, ite_eq_left (by decide)]; exact congrArg _ (by decide))
     (by rw [down_val]; exact low) (by rw [up_val]; exact high)

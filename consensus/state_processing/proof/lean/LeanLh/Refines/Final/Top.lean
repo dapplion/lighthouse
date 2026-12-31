@@ -167,15 +167,14 @@ theorem other_fork_error (setting : Setting spec config) {live : Live} {x : AnyV
     {ctxt : state_processing.consensus_context.ConsensusContext}
     (made : state_processing.consensus_context.ConsensusContext.new (toU64 block.abs.message.slot) = ok ctxt)
     (held : ChainSpecState config ⟨live.fork, v.abs⟩) (slot : v.abs.slot = block.abs.message.slot)
-    (early : block.abs.message.slot.toNat < 2 ^ 61)
-    (heze : block.abs.message.slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32) (differ : live.fork ≠ f.fork) :
+    (early : block.abs.message.slot.toNat < 2 ^ 61) (differ : live.fork ≠ f.fork) :
     ∃ e, state_transition_mainnet x.state block.signed spec = ok (.Err (.Block e), v.state) := by
   have epoch : computeEpochAtSlot Preset.mainnet block.abs.message.slot = getCurrentEpoch v.abs := by
     rw [← slot]; rfl
   have number : (getCurrentEpoch v.abs).toNat = block.abs.message.slot.toNat / 32 := by
     rw [← slot]; exact getCurrentEpoch_toNat v.abs
   have scheduled : config.consensusForkAtEpoch (getCurrentEpoch v.abs) = live.fork :=
-    forkAtEpoch_of_tracks held.tracks ⟨held.started, by rw [number]; omega⟩
+    forkAtEpoch_of_tracks held.tracks held.started
   obtain ⟨e, applied⟩ := per_block_processing_wrong_fork setting block
     (by
       rw [epoch]
@@ -212,8 +211,7 @@ theorem state_transition_mainnet_corr (setting : Setting spec config) (steps : A
       rw [stateTransitionAcross, walked]; rfl, _, rfl⟩
   -- The slots succeed, and the caches can be built.
   have walked' : processSlotsAcross config .bls x.forked block.abs.message.slot = .ok ⟨live.fork, w.abs⟩ := walked
-  have notHeze : live.fork < .hegota := by cases live <;> decide
-  have held : ChainSpecState config ⟨live.fork, w.abs⟩ := state.spec.after_slots needs notHeze walked'
+  have held : ChainSpecState config ⟨live.fork, w.abs⟩ := state.spec.after_slots needs walked'
   have fits : RegistryFits w.abs := state.spec.registry held needs.few walked'
   have load : registryLoad w.abs ≤ 2 ^ 24 := by
     have advancedOk := walked'
@@ -233,11 +231,11 @@ theorem state_transition_mainnet_corr (setting : Setting spec config) (steps : A
   · subst here
     rw [stateTransitionAcross_same (by cases live <;> rfl) walked']
     exact same_fork_corr setting steps later ran built made' start (blockNeeds_of ready held fits load
-      (by rw [reached]; exact needs.early) (by rw [reached, time]; exact needs.time) (by rw [reached]; exact needs.heze)
+      (by rw [reached]; exact needs.early) (by rw [reached, time]; exact needs.time)
       (formed _ walked')) fresh
   · have differ : live.fork ≠ f.fork := fun same => here (by cases live <;> cases f <;> first | rfl | cases same)
     rw [stateTransitionAcross_other differ walked']
-    obtain ⟨e, run⟩ := other_fork_error setting later ran built made' held reached needs.early needs.heze differ
+    obtain ⟨e, run⟩ := other_fork_error setting later ran built made' held reached needs.early differ
     exact .inr ⟨_, _, run, rfl, _, rfl⟩
 
 end LeanLh.Refines

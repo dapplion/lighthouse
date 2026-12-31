@@ -145,7 +145,7 @@ theorem withdrawalIndexKept_parentPayload {s t : BeaconState preset fork} {gloas
   · have settledKept : WithdrawalIndexKept s settled := by rw [settleParentPayment_eq settledOk]; rfl
     have deposits := foldlM_ok_rel (WithdrawalIndexKept (preset := preset) (fork := fork)) WithdrawalIndexKept.refl
       (fun one two => one.trans two)
-      (fun _ _ _ ok => by obtain ⟨-, -, -, _, _, rfl⟩ := processDepositRequest_ok ok; rfl) depositsOk
+      (fun _ _ _ ok => by obtain ⟨-, -, -, _, _, rfl⟩ := depositRequest_ok ok; rfl) depositsOk
     have withdrawals := foldlM_ok_rel (WithdrawalIndexKept (preset := preset) (fork := fork)) WithdrawalIndexKept.refl
       (fun one two => one.trans two) (fun _ _ _ ok => withdrawalIndexKept_withdrawalRequest ok) withdrawalsOk
     have consolidations := foldlM_ok_rel (WithdrawalIndexKept (preset := preset) (fork := fork)) WithdrawalIndexKept.refl

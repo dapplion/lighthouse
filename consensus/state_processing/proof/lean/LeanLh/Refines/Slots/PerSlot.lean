@@ -78,7 +78,7 @@ theorem per_slot_inside (setting : Setting spec config) (v : View f) (bits : Bit
   | gloas =>
     have long : (v.slot.val + 1) % 8192 <
         (v.cached stateRoot blockRoot).extra.execution_payload_availability.bits.length :=
-      Nat.lt_of_lt_of_eq (Nat.mod_lt _ (by decide)) bits.availability.symm
+      Nat.lt_of_lt_of_eq (Nat.mod_lt _ (by decide)) bits.availability.1.symm
     simp only [label, run, lh, slot, up, rem, off, decide_false, Bool.false_eq_true, ↓reduceIte, ite_self,
       show Live.gloas.forkName = .Gloas from rfl, Selection.gloas_enabled_gloas, cast, one, small, sum, length, nonzero,
       place, ssz.bitfield.Bitfield.set, long]
@@ -127,14 +127,14 @@ theorem Turn.tests (setting : Setting spec config) {next : U64}
       have : y.currentEpoch.val = (getCurrentEpoch y.abs).toNat := by rw [← u64_currentEpoch]; rfl
       omega
     rw [fork_epoch_test fit known, u64_currentEpoch, same]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, fun y now => test fits.gloas_fork_epoch y now, ?_, fun y _ => ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, fun y now => test fits.gloas_fork_epoch y now, fun y _ => ?_, fun y _ => ?_⟩
   · intro g y now; rw [test fits.altair_fork_epoch y now, decide_eq_false turn.altair]
   · intro g y now; rw [test fits.bellatrix_fork_epoch y now, decide_eq_false turn.bellatrix]
   · intro g y now; rw [test fits.capella_fork_epoch y now, decide_eq_false turn.capella]
   · intro g y now; rw [test fits.deneb_fork_epoch y now, decide_eq_false turn.deneb]
   · intro g y now; rw [test fits.electra_fork_epoch y now, decide_eq_false turn.electra]
   · intro g y now; rw [test fits.fulu_fork_epoch y now, decide_eq_false turn.fulu]
-  · intro g y now; rw [test fits.heze_fork_epoch y now, decide_eq_false turn.heze]
+  · rw [fits.heze_fork_epoch]; rfl
   · rw [fits.izar_fork_epoch]; rfl
 
 /-- The epoch transition fails: the slot fails. -/
@@ -195,7 +195,7 @@ theorem per_slot_last_same (setting : Setting spec config) (v : View f)
     simp only [caches, lh]
   | gloas =>
     have long : (v.slot.val + 1) % 8192 < w.extra.execution_payload_availability.bits.length :=
-      Nat.lt_of_lt_of_eq (Nat.mod_lt _ (by decide)) bits.availability.symm
+      Nat.lt_of_lt_of_eq (Nat.mod_lt _ (by decide)) bits.availability.1.symm
     simp only [label, run, lh, slot, slot', up, rem, on, after, decide_true, ↓reduceIte, epoch,
       show Live.gloas.forkName = .Gloas from rfl, Selection.gloas_enabled_gloas, cast, one, small, sum, length, nonzero,
       place, ssz.bitfield.Bitfield.set, long, tests.altair, tests.bellatrix, tests.capella, tests.deneb,

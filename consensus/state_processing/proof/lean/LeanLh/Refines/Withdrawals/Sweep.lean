@@ -23,7 +23,7 @@ variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config}
 abbrev SweepCorr {ε : Type} (prior : Array Withdrawal) (limit bound : Nat)
     (run : Result (core.result.Result U64 state_processing.per_block_processing.errors.BlockProcessingError × U64 ×
       alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal))
-    (spec : Except ε (Array Withdrawal × WithdrawalIndex × Nat)) : Prop :=
+    (spec : Except ε WithdrawalsPart) : Prop :=
   Corr run spec (fun r s => ∃ count, r.1 = .Ok count ∧ count.val ≤ bound ∧ Part prior limit r.2.1 r.2.2 count s)
     (fun r => ∃ e, r.1 = .Err e)
 
@@ -43,12 +43,12 @@ theorem sweep_loop_corr (setting : Setting spec config) (v : View f) (epoch : ty
     (some : 0 < v.validators.vals.length) (visits : Nat) (iter : core.ops.range.Range U64)
     (left : iter.end.val - iter.start.val = visits)
     (index : U64) (all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal) (at_ : U64) (count : U64) (bound : Nat)
-    (s : Array Withdrawal × WithdrawalIndex × Nat) (part : Part prior limit.val index all count s)
+    (s : WithdrawalsPart) (part : Part prior limit.val index all count s)
     (few : count.val + visits ≤ bound) (fits : bound < 2 ^ 64) :
     SweepCorr prior limit.val bound
       (sweepLoop v.state spec epoch f.forkName limit iter index all at_ count)
       (getValidatorsSweepWithdrawals.loop v.abs prior (u64 epoch) v.validators.vals.length stop visits
-        s.1 s.2.1 (u64 at_) s.2.2) := by
+        s.withdrawals s.withdrawalIndex (u64 at_) s.processedCount) := by
   induction visits generalizing iter index all count at_ s with
   | zero =>
     rw [sweep_step]
@@ -62,11 +62,11 @@ theorem sweep_loop_corr (setting : Setting spec config) (v : View f) (epoch : ty
     have most := part.size
     by_cases full : limit.val ≤ all.val.length
     · have full' : alloc.vec.Vec.len all ≥ limit := by scalar_tac
-      have full'' : stop ≤ prior.size + s.1.size := by omega
+      have full'' : stop ≤ prior.size + s.withdrawals.size := by omega
       simp only [full', full'', ↓reduceIte, lh]
       exact .both ⟨count, rfl, by omega, part⟩
     have full' : ¬ alloc.vec.Vec.len all ≥ limit := by scalar_tac
-    have full'' : ¬ stop ≤ prior.size + s.1.size := by omega
+    have full'' : ¬ stop ≤ prior.size + s.withdrawals.size := by omega
     obtain ⟨count', counted, more⟩ := bump count (by omega)
     have wrap := wrap_eq setting.h64 (Model.BoundedList.len v.validators) (by simpa using some)
     rw [len_val] at wrap
@@ -185,6 +185,6 @@ theorem get_validators_sweep_withdrawals_corr (setting : Setting spec config) (v
     exact .both ⟨0#u64, rfl, by simp, by simp, rfl, rfl, Nat.le_of_lt small⟩
   · exact sweep_loop_corr setting v v.currentEpoch 16#usize (by simp) (absList all.val) 16 rfl (by omega)
       visits.val ⟨0#u64, visits⟩ (by simp) index all v.next_withdrawal_validator_index 0#u64
-      v.validators.vals.length (#[], u64 index, 0) ⟨by simp, rfl, rfl, Nat.le_of_lt small⟩ (by simp; omega) most
+      v.validators.vals.length ⟨#[], u64 index, 0⟩ ⟨by simp, rfl, rfl, Nat.le_of_lt small⟩ (by simp; omega) most
 
 end LeanLh.Refines.Withdrawals

@@ -47,7 +47,7 @@ theorem AtBlock.caches (setting : Setting spec config) (ready : ConfigReady conf
       BlockAt config block v := by
   obtain ⟨held, needs, walked, advanced, filled, formed⟩ := here
   have early := needs.early
-  have heldT : ChainSpecState config ⟨f.fork, u.abs⟩ := held.after_slots needs f.notHeze walked
+  have heldT : ChainSpecState config ⟨f.fork, u.abs⟩ := held.after_slots needs walked
   have fits : RegistryFits u.abs := held.registry heldT needs.few walked
   have load : registryLoad u.abs ≤ 2 ^ 24 := by
     have advancedOk := walked
@@ -71,7 +71,7 @@ theorem AtBlock.caches (setting : Setting spec config) (ready : ConfigReady conf
   refine ⟨v, built, same, ?_⟩
   rw [← same] at heldT fits load time reached rooted finalized formed
   exact ⟨start, committees, blockNeeds_of ready heldT fits load (by rw [reached]; exact early)
-    (by rw [reached, time]; exact needs.time) (by rw [reached]; exact needs.heze) formed, reached, rooted, finalized⟩
+    (by rw [reached, time]; exact needs.time) formed, reached, rooted, finalized⟩
 
 /-- The first check of the payload does not panic, on each state of the epoch of the block. -/
 theorem earlyPayload_inside (setting : Setting spec config) (ready : ConfigReady config budget scoreBound) (v : View f) (block : BlockOf f)
@@ -118,7 +118,7 @@ theorem importVerified_corr (setting : Setting spec config) (ready : ConfigReady
   have walked := here.walked
   have reached : u.abs.slot = block.abs.message.slot := here.advanced.slot
   have started : config.FULU_FORK_EPOCH ≤ computeEpochAtSlot Preset.mainnet block.abs.message.slot := by
-    have := (here.held.after_slots here.needs f.notHeze walked).started
+    have := (here.held.after_slots here.needs walked).started
     rw [UInt64.le_iff_toNat_le, ← reached]
     exact this
   have time : u.abs.genesisTime = s.state.genesisTime := genesisTime_processSlotsAcross here.held.fulu walked

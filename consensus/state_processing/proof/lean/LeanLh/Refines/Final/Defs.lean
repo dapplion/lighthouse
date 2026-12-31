@@ -82,8 +82,6 @@ structure SlotsNeeds (config : Config) (budget scoreBound : Nat) (s : ForkedBeac
   /-- The time does not reach the end of 64 bits. -/
   early : slot.toNat < 2 ^ 61
   time : 1000 * s.state.genesisTime.toNat + slot.toNat * config.SLOT_DURATION_MS.toNat < 2 ^ 64
-  /-- The proof stops before Heze. -/
-  heze : slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32
   /-- Lighthouse shuffles at most `2^24` validators. -/
   few : registryLoad s.state ≤ 2 ^ 24
   supplies : Supplies config budget scoreBound s slot.toNat

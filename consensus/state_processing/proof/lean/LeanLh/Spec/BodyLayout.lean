@@ -139,14 +139,14 @@ theorem fulu_body_layout {bf : Fork} (fulu : .fusaka ≤ bf) (before : bf < .gla
     (h : SszType.serialize body = .ok out) :
     ∃ ps sl atts dp ve pl bc kz er : ByteArray,
       SszType.encode body.proposerSlashings = .ok ps ∧ SszType.encode body.attesterSlashings = .ok sl ∧
-      SszType.encode body.attestations = .ok atts ∧ SszType.encode (body.deposits (Nat.lt_trans before (by decide))) = .ok dp ∧
+      SszType.encode body.attestations = .ok atts ∧ SszType.encode body.deposits = .ok dp ∧
       SszType.encode body.voluntaryExits = .ok ve ∧
       SszType.encode (body.executionPayload ⟨Nat.le_trans (by decide) fulu, before⟩) = .ok pl ∧
       SszType.encode (body.blsToExecutionChanges (Nat.le_trans (by decide) fulu)) = .ok bc ∧
       SszType.encode (body.blobKzgCommitments ⟨Nat.le_trans (by decide) fulu, before⟩) = .ok kz ∧
       SszType.encode (body.executionRequests ⟨Nat.le_trans (by decide) fulu, before⟩) = .ok er ∧
       out.data.toList = partsHead 396 [(true, body.randaoReveal.toList),
-        (true, eth1DataBytes (body.eth1Data (Nat.lt_trans before (by decide)))), (true, body.graffiti.toList),
+        (true, eth1DataBytes body.eth1Data), (true, body.graffiti.toList),
         (false, ps.data.toList), (false, sl.data.toList), (false, atts.data.toList), (false, dp.data.toList),
         (false, ve.data.toList), (true, syncAggregateBytes (body.syncAggregate (Nat.le_trans (by decide) fulu))),
         (false, pl.data.toList), (false, bc.data.toList), (false, kz.data.toList), (false, er.data.toList)] ++
@@ -168,12 +168,12 @@ theorem fulu_body_layout {bf : Fork} (fulu : .fusaka ≤ bf) (before : bf < .gla
     | ok l =>
       simp only [hencodes, Bind.bind, Except.bind] at hstruct
       obtain ⟨e1, r1, h1, hr1, rfl⟩ := encodes_prod hencodes
-      obtain ⟨e2, r2, h2, hr2, rfl⟩ := encodes_present (by decide) hr1
+      obtain ⟨e2, r2, h2, hr2, rfl⟩ := encodes_prod hr1
       obtain ⟨e3, r3, h3, hr3, rfl⟩ := encodes_prod hr2
       obtain ⟨ps, r4, h4, hr4, rfl⟩ := encodes_prod hr3
       obtain ⟨sl, r5, h5, hr5, rfl⟩ := encodes_prod hr4
       obtain ⟨atts, r6, h6, hr6, rfl⟩ := encodes_prod hr5
-      obtain ⟨dp, r7, h7, hr7, rfl⟩ := encodes_present (by decide) hr6
+      obtain ⟨dp, r7, h7, hr7, rfl⟩ := encodes_prod hr6
       obtain ⟨ve, r8, h8, hr8, rfl⟩ := encodes_prod hr7
       obtain ⟨e9, r9, h9, hr9, rfl⟩ := encodes_present (by decide) hr8
       obtain ⟨pl, r10, h10, hr10, rfl⟩ := encodes_present (by decide) hr9
@@ -185,19 +185,19 @@ theorem fulu_body_layout {bf : Fork} (fulu : .fusaka ≤ bf) (before : bf < .gla
       obtain rfl := encodes_absent_last (by decide) hr15
       obtain rfl : e1 = ⟨body.randaoReveal.toArray⟩ :=
         (Except.ok.inj ((show SszType.encode body.randaoReveal = .ok ⟨_⟩ from rfl).symm.trans h1)).symm
-      obtain rfl : e2 = ⟨(eth1DataBytes (body.eth1Data (by decide))).toArray⟩ :=
+      obtain rfl : e2 = ⟨(eth1DataBytes body.eth1Data).toArray⟩ :=
         (Except.ok.inj ((eth1DataBytes_serialize _).symm.trans h2)).symm
       obtain rfl : e3 = ⟨body.graffiti.toArray⟩ :=
         (Except.ok.inj ((show SszType.encode body.graffiti = .ok ⟨_⟩ from rfl).symm.trans h3)).symm
       obtain rfl : e9 = ⟨(syncAggregateBytes (body.syncAggregate (by decide))).toArray⟩ :=
         (Except.ok.inj ((syncAggregateBytes_serialize _).symm.trans h9)).symm
       have hlayout := assemble_parts [(true, body.randaoReveal.toList),
-        (true, eth1DataBytes (body.eth1Data (by decide))), (true, body.graffiti.toList),
+        (true, eth1DataBytes body.eth1Data), (true, body.graffiti.toList),
         (false, ps.data.toList), (false, sl.data.toList), (false, atts.data.toList), (false, dp.data.toList),
         (false, ve.data.toList), (true, syncAggregateBytes (body.syncAggregate (by decide))),
         (false, pl.data.toList), (false, bc.data.toList), (false, kz.data.toList), (false, er.data.toList)]
         (out := out) hstruct
-      have heth1 : (eth1DataBytes (body.eth1Data (by decide))).length = 72 := by simp [eth1DataBytes]
+      have heth1 : (eth1DataBytes body.eth1Data).length = 72 := by simp [eth1DataBytes]
       simp only [headLength, partsBodies, Vector.length_toList, heth1, syncAggregateBytes_length,
         List.append_nil] at hlayout
       refine ⟨ps, sl, atts, dp, ve, pl, bc, kz, er, h4, h5, h6, h7, h8, h10, h11, h12, h13, ?_, ?_⟩
@@ -208,19 +208,19 @@ theorem fulu_body_layout {bf : Fork} (fulu : .fusaka ≤ bf) (before : bf < .gla
 set_option maxRecDepth 4000 in
 /-- The bytes of a Gloas block body. The layout is that of a Fulu body, with other fields behind the last
 four offsets. -/
-theorem gloas_body_layout {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf < .hegota)
+theorem gloas_body_layout {bf : Fork} (gloas : .glamsterdam ≤ bf)
     (body : BeaconBlockBody Preset.mainnet bf) {out : ByteArray}
     (h : SszType.serialize body = .ok out) :
     ∃ ps sl atts dp ve bc sb pa pr : ByteArray,
       SszType.encode body.proposerSlashings = .ok ps ∧ SszType.encode body.attesterSlashings = .ok sl ∧
-      SszType.encode body.attestations = .ok atts ∧ SszType.encode (body.deposits before) = .ok dp ∧
+      SszType.encode body.attestations = .ok atts ∧ SszType.encode body.deposits = .ok dp ∧
       SszType.encode body.voluntaryExits = .ok ve ∧
       SszType.encode (body.blsToExecutionChanges (Nat.le_trans (by decide) gloas)) = .ok bc ∧
       SszType.encode (body.signedExecutionPayloadBid gloas) = .ok sb ∧
       SszType.encode (body.payloadAttestations gloas) = .ok pa ∧
       SszType.encode (body.parentExecutionRequests gloas) = .ok pr ∧
       out.data.toList = partsHead 396 [(true, body.randaoReveal.toList),
-        (true, eth1DataBytes (body.eth1Data before)), (true, body.graffiti.toList),
+        (true, eth1DataBytes body.eth1Data), (true, body.graffiti.toList),
         (false, ps.data.toList), (false, sl.data.toList), (false, atts.data.toList), (false, dp.data.toList),
         (false, ve.data.toList), (true, syncAggregateBytes (body.syncAggregate (Nat.le_trans (by decide) gloas))),
         (false, bc.data.toList), (false, sb.data.toList), (false, pa.data.toList), (false, pr.data.toList)] ++
@@ -242,12 +242,12 @@ theorem gloas_body_layout {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf
     | ok l =>
       simp only [hencodes, Bind.bind, Except.bind] at hstruct
       obtain ⟨e1, r1, h1, hr1, rfl⟩ := encodes_prod hencodes
-      obtain ⟨e2, r2, h2, hr2, rfl⟩ := encodes_present (by decide) hr1
+      obtain ⟨e2, r2, h2, hr2, rfl⟩ := encodes_prod hr1
       obtain ⟨e3, r3, h3, hr3, rfl⟩ := encodes_prod hr2
       obtain ⟨ps, r4, h4, hr4, rfl⟩ := encodes_prod hr3
       obtain ⟨sl, r5, h5, hr5, rfl⟩ := encodes_prod hr4
       obtain ⟨atts, r6, h6, hr6, rfl⟩ := encodes_prod hr5
-      obtain ⟨dp, r7, h7, hr7, rfl⟩ := encodes_present (by decide) hr6
+      obtain ⟨dp, r7, h7, hr7, rfl⟩ := encodes_prod hr6
       obtain ⟨ve, r8, h8, hr8, rfl⟩ := encodes_prod hr7
       obtain ⟨e9, r9, h9, hr9, rfl⟩ := encodes_present (by decide) hr8
       have hr10 := encodes_absent (by decide) hr9
@@ -259,19 +259,19 @@ theorem gloas_body_layout {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf
       obtain ⟨pr, h16, rfl⟩ := encodes_present_last (by decide) hr15
       obtain rfl : e1 = ⟨body.randaoReveal.toArray⟩ :=
         (Except.ok.inj ((show SszType.encode body.randaoReveal = .ok ⟨_⟩ from rfl).symm.trans h1)).symm
-      obtain rfl : e2 = ⟨(eth1DataBytes (body.eth1Data (by decide))).toArray⟩ :=
+      obtain rfl : e2 = ⟨(eth1DataBytes body.eth1Data).toArray⟩ :=
         (Except.ok.inj ((eth1DataBytes_serialize _).symm.trans h2)).symm
       obtain rfl : e3 = ⟨body.graffiti.toArray⟩ :=
         (Except.ok.inj ((show SszType.encode body.graffiti = .ok ⟨_⟩ from rfl).symm.trans h3)).symm
       obtain rfl : e9 = ⟨(syncAggregateBytes (body.syncAggregate (by decide))).toArray⟩ :=
         (Except.ok.inj ((syncAggregateBytes_serialize _).symm.trans h9)).symm
       have hlayout := assemble_parts [(true, body.randaoReveal.toList),
-        (true, eth1DataBytes (body.eth1Data (by decide))), (true, body.graffiti.toList),
+        (true, eth1DataBytes body.eth1Data), (true, body.graffiti.toList),
         (false, ps.data.toList), (false, sl.data.toList), (false, atts.data.toList), (false, dp.data.toList),
         (false, ve.data.toList), (true, syncAggregateBytes (body.syncAggregate (by decide))),
         (false, bc.data.toList), (false, sb.data.toList), (false, pa.data.toList), (false, pr.data.toList)]
         (out := out) hstruct
-      have heth1 : (eth1DataBytes (body.eth1Data (by decide))).length = 72 := by simp [eth1DataBytes]
+      have heth1 : (eth1DataBytes body.eth1Data).length = 72 := by simp [eth1DataBytes]
       simp only [headLength, partsBodies, Vector.length_toList, heth1, syncAggregateBytes_length,
         List.append_nil] at hlayout
       refine ⟨ps, sl, atts, dp, ve, bc, sb, pa, pr, h4, h5, h6, h7, h8, h11, h14, h15, h16, ?_, ?_⟩
@@ -379,14 +379,14 @@ theorem fulu_body_sectioned {bf : Fork} (fulu : .fusaka ≤ bf) (before : bf < .
     (h : SszType.serialize body = .ok out) :
     ∃ ps sl atts dp ve pl bc kz er : ByteArray,
       SszType.encode body.proposerSlashings = .ok ps ∧ SszType.encode body.attesterSlashings = .ok sl ∧
-      SszType.encode body.attestations = .ok atts ∧ SszType.encode (body.deposits (Nat.lt_trans before (by decide))) = .ok dp ∧
+      SszType.encode body.attestations = .ok atts ∧ SszType.encode body.deposits = .ok dp ∧
       SszType.encode body.voluntaryExits = .ok ve ∧
       SszType.encode (body.executionPayload ⟨Nat.le_trans (by decide) fulu, before⟩) = .ok pl ∧
       SszType.encode (body.blsToExecutionChanges (Nat.le_trans (by decide) fulu)) = .ok bc ∧
       SszType.encode (body.blobKzgCommitments ⟨Nat.le_trans (by decide) fulu, before⟩) = .ok kz ∧
       SszType.encode (body.executionRequests ⟨Nat.le_trans (by decide) fulu, before⟩) = .ok er ∧
       out.data.toList.take 96 = body.randaoReveal.toList ∧
-      (out.data.toList.drop 96).take 72 = eth1DataBytes (body.eth1Data (Nat.lt_trans before (by decide))) ∧
+      (out.data.toList.drop 96).take 72 = eth1DataBytes body.eth1Data ∧
       (out.data.toList.drop 220).take 160 = syncAggregateBytes (body.syncAggregate (Nat.le_trans (by decide) fulu)) ∧
       BodySectioned out.data.toList [ps.data.toList, sl.data.toList, atts.data.toList, dp.data.toList,
         ve.data.toList, pl.data.toList, bc.data.toList, kz.data.toList, er.data.toList] := by
@@ -395,25 +395,25 @@ theorem fulu_body_sectioned {bf : Fork} (fulu : .fusaka ≤ bf) (before : bf < .
   exact ⟨ps, sl, atts, dp, ve, pl, bc, kz, er, h1, h2, h3, h4, h5, h6, h7, h8, h9,
     sectioned_of_parts (by simp) (by simp [eth1DataBytes]) (by simp) (syncAggregateBytes_length _) hout hsmall⟩
 
-theorem gloas_body_sectioned {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf < .hegota)
+theorem gloas_body_sectioned {bf : Fork} (gloas : .glamsterdam ≤ bf)
     (body : BeaconBlockBody Preset.mainnet bf) {out : ByteArray}
     (h : SszType.serialize body = .ok out) :
     ∃ ps sl atts dp ve bc sb pa pr : ByteArray,
       SszType.encode body.proposerSlashings = .ok ps ∧ SszType.encode body.attesterSlashings = .ok sl ∧
-      SszType.encode body.attestations = .ok atts ∧ SszType.encode (body.deposits before) = .ok dp ∧
+      SszType.encode body.attestations = .ok atts ∧ SszType.encode body.deposits = .ok dp ∧
       SszType.encode body.voluntaryExits = .ok ve ∧
       SszType.encode (body.blsToExecutionChanges (Nat.le_trans (by decide) gloas)) = .ok bc ∧
       SszType.encode (body.signedExecutionPayloadBid gloas) = .ok sb ∧
       SszType.encode (body.payloadAttestations gloas) = .ok pa ∧
       SszType.encode (body.parentExecutionRequests gloas) = .ok pr ∧
       out.data.toList.take 96 = body.randaoReveal.toList ∧
-      (out.data.toList.drop 96).take 72 = eth1DataBytes (body.eth1Data before) ∧
+      (out.data.toList.drop 96).take 72 = eth1DataBytes body.eth1Data ∧
       (out.data.toList.drop 220).take 160 =
         syncAggregateBytes (body.syncAggregate (Nat.le_trans (by decide) gloas)) ∧
       BodySectioned out.data.toList [ps.data.toList, sl.data.toList, atts.data.toList, dp.data.toList,
         ve.data.toList, bc.data.toList, sb.data.toList, pa.data.toList, pr.data.toList] := by
   obtain ⟨ps, sl, atts, dp, ve, bc, sb, pa, pr, h1, h2, h3, h4, h5, h6, h7, h8, h9, hout, hsmall⟩ :=
-    gloas_body_layout gloas before body h
+    gloas_body_layout gloas body h
   exact ⟨ps, sl, atts, dp, ve, bc, sb, pa, pr, h1, h2, h3, h4, h5, h6, h7, h8, h9,
     sectioned_of_parts (by simp) (by simp [eth1DataBytes]) (by simp) (syncAggregateBytes_length _) hout hsmall⟩
 

@@ -153,11 +153,8 @@ theorem windowKept_action {stage : EpochStage} {s t : BeaconState preset fork} (
     rw [processSlashings_frame edge]
     rfl
   case eth1Reset =>
-    split at edge
-    · rw [processEth1DataReset_frame edge]
-      rfl
-    · subst edge
-      rfl
+    rw [processEth1DataReset_frame edge]
+    rfl
   case pendingDeposits =>
     split at edge
     · refine processPendingDeposits_of WindowKept WindowKept.refl (fun one two => one.trans two)

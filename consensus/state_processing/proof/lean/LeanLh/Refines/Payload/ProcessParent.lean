@@ -53,8 +53,8 @@ theorem requests_sized (h64 : System.Platform.numBits = 64)
     | exact sized_forkList _ deposits
     | exact sized_forkList _ withdrawals
     | exact sized_forkList _ consolidations
-    | exact sized_progressiveList _ builderDeposits
-    | exact sized_progressiveList _ builderExits
+    | exact sized_limitedList _ builderDeposits
+    | exact sized_limitedList _ builderExits
 
 theorem bounded_empty {N : Nat} {T : Type} (xs : Model.BoundedVec N T) :
     xs = ⟨.new T, Nat.zero_le _⟩ ↔ xs.vec.val = [] := by
@@ -80,7 +80,7 @@ theorem requests_empty_ok (r : types.execution.execution_requests.ExecutionReque
       decide (r.withdrawals.vec.val = []) && decide (r.consolidations.vec.val = []) &&
       decide (r.builder_deposits.vec.val = []) && decide (r.builder_exits.vec.val = [])) := by
     rw [Bool.eq_iff_iff]
-    simp [ExecutionRequests.isEmpty, requestsGloas, progressive]
+    simp [ExecutionRequests.isEmpty, requestsGloas, progressive, progressiveVec, limitedVec]
   rw [empty]
   simp only [types.execution.execution_requests.PartialEq.eq, core.cmp.PartialEq.ne.trait_default,
     core.cmp.PartialEq.ne.default,
@@ -94,7 +94,7 @@ theorem requests_empty_ok (r : types.execution.execution_requests.ExecutionReque
     by_cases h₅ : r.builder_exits.vec.val = [] <;> simp [h₁, h₂, h₃, h₄, h₅]
 
 theorem process_parent_execution_payload_corr (setting : Setting spec config) (v : View .gloas) (ready : RequestsReady v)
-    (bits : AvailabilityShaped v)
+    (bits : GloasShaped v)
     (block : MessageOf .gloas) (fit : RequestsFit config v block.body.parent_execution_requests)
     (parent : BidOfLatestBlock v.abs (by decide)) (room : BuilderQueueRoom v.abs (by decide)) :
     StepCorr (state_processing.per_block_processing.process_parent_execution_payload v.state block.ref spec)

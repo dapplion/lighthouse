@@ -292,11 +292,8 @@ theorem Sized.of_action {stage : EpochStage} {s t : BeaconState preset fork}
     rw [processSlashings_frame edge] at matched ⊢
     exact shaped.of_kept rfl matched id id rfl
   case eth1Reset =>
-    split at edge
-    · rw [processEth1DataReset_frame edge]
-      exact shaped.of_eq
-    · subst edge
-      exact shaped
+    rw [processEth1DataReset_frame edge]
+    exact shaped.of_eq
   -- A deposit appends one entry to each list.
   case pendingDeposits =>
     split at edge

@@ -142,7 +142,7 @@ theorem gloas_process_withdrawals_corr (setting : Setting spec config) (v : View
   by_cases eq : v.extra.latest_block_hash = v.extra.latest_execution_payload_bid.block_hash
   swap
   · simp only [eq, ne_eq, not_false_eq_true, ↓reduceIte]
-    exact .both ⟨(), v, rfl, rfl, ⟨_, _, _, _, _, rfl⟩, ⟨_, _, _, _, rfl⟩, caches⟩
+    exact .both ⟨(), v, rfl, rfl, ⟨_, _, _, _, _, rfl⟩, ⟨_, _, _, _, rfl, id⟩, caches⟩
   simp only [eq, ne_eq, not_true_eq_false, ↓reduceIte]
   rcases get_expected_withdrawals_gloas_corr setting v partials with
     ⟨_, expected, run, run', _, rfl, list, paymentsRead, partialsRead, buildersSwept, swept, rfl, listed, paidEq, readEq,
@@ -165,7 +165,7 @@ theorem gloas_process_withdrawals_corr (setting : Setting spec config) (v : View
     exact .stop ⟨_, rfl⟩
   obtain ⟨_, _, rfl⟩ := paid
   -- The withdrawals that the next payload must carry.
-  obtain ⟨carried, run3, spec3⟩ := update_payload_expected_withdrawals_eq w2 list
+  obtain ⟨carried, run3, spec3, short⟩ := update_payload_expected_withdrawals_eq w2 list
   obtain ⟨w3, is3⟩ : ∃ w3 : View .gloas,
     w3 = { w2 with extra := { w2.extra with payload_expected_withdrawals := carried } } := ⟨_, rfl⟩
   have held3 : CachesOk w3 := by rw [is3]; exact held2.with_extra _
@@ -183,7 +183,7 @@ theorem gloas_process_withdrawals_corr (setting : Setting spec config) (v : View
   obtain ⟨w5, is5⟩ : ∃ w5 : View .gloas, w5 = { w4 with pending_partial_withdrawals := rest } := ⟨_, rfl⟩
   have held5 : CachesOk w5 := by rw [is5]; exact held4.with_pending_partial_withdrawals _
   rw [← is5] at run5 spec5
-  simp only [run1, spec1, run2, spec2, run3, run4, run5, ← spec3, ← spec4, ← spec5, lh, liftAccessor]
+  simp only [run1, spec1, run2, spec2, run3, run4, run5, spec3, ← spec4, ← spec5, lh, liftAccessor]
   -- The next builder.
   rcases update_next_withdrawal_builder_index_corr setting w5 held5 buildersSwept with
     ⟨_, _, run6, spec6, _, w6, rfl, rfl, ⟨builder, is6⟩, held6⟩ | ⟨⟨_, _⟩, _, run6, spec6, e, rfl⟩
@@ -199,6 +199,6 @@ theorem gloas_process_withdrawals_corr (setting : Setting spec config) (v : View
   simp only [run6, spec6, run7, spec7, lh]
   refine .both ⟨(), w7, rfl, rfl, ?_, ?_, held7⟩
   · rw [last, is6, is5, is4, is3, moved]; exact ⟨_, _, _, _, _, rfl⟩
-  · rw [last, is6, is5, is4, is3, moved]; exact ⟨_, _, _, _, rfl⟩
+  · rw [last, is6, is5, is4, is3, moved]; exact ⟨_, _, _, _, rfl, fun _ => short⟩
 
 end LeanLh.Refines

@@ -129,9 +129,9 @@ theorem keeps_flags {config : Config} {k : EpochStage} {t u : BeaconState Preset
     obtain ⟨_, _, _, _, _, _, rfl⟩ := processRandaoMixesReset_eq h
     exact ⟨rfl, rfl, rfl⟩
   · simp only [EpochAction, EpochStage.action, capella, ↓reduceDIte] at h
-    obtain ⟨-, h⟩ := processHistoricalSummariesUpdate_eq h
+    obtain ⟨-, -, h⟩ := processHistoricalSummariesUpdate_eq h
     split at h
-    · obtain ⟨_, _, _, _, _, h⟩ := h
+    · obtain ⟨_, _, -, -, -, h⟩ := h
       exact ⟨congrArg (·.validators) h, congrArg (·.previousEpochParticipation) h,
         congrArg (·.currentEpochParticipation) h⟩
     · subst h

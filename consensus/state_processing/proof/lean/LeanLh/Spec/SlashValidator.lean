@@ -75,7 +75,7 @@ theorem initiate_shape {config : Config} {st st' : BeaconState Preset.mainnet fo
       st' = { st with validators := vs, exitBalanceToConsume := left, earliestExitEpoch := earliest } := by
   obtain ⟨v, found, ⟨_, rfl⟩ | ⟨_, queued, ee, we, queue, _, set⟩⟩ := initiateValidatorExit_ok h
   · exact ⟨_, _, _, rfl⟩
-  · obtain ⟨left, earliest, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨left, earliest, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨inside, rfl⟩ := setValidator_ok set
     exact ⟨_, left, earliest, rfl⟩
 

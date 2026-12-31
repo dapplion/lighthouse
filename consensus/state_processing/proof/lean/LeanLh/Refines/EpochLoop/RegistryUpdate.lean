@@ -75,16 +75,16 @@ theorem initiate_validator_exit_corr (setting : Setting spec config) {ctx : Stat
   simp only [started, bne_iff_ne, ne_eq, not_true_eq_false, ↓reduceIte]
   have queue := compute_exit_epoch_corr setting named x earliest left
   have shape : ∀ {α β : Type} (a : Except ArithError α) (b : Except ArithError β)
-      (c : α → β → Except ArithError (Epoch × Gwei)) (k : Epoch × Gwei → Except ArithError RegistryEntry),
+      (c : α → β → Except ArithError ChurnQueue) (k : ChurnQueue → Except ArithError RegistryEntry),
       (a >>= fun first => b >>= fun churn => c first churn >>= k) =
         ((a >>= fun first => b >>= fun churn => c first churn) >>= k) := by
     intro α β a b c k; cases a <;> cases b <;> rfl
   have split := shape (computeActivationExitEpoch Preset.mainnet (u64 ctx.current_epoch))
     (exitChurn config Preset.mainnet f.fork (u64 ctx.total_active_balance))
-    (fun first churn => placeInChurnQueue (u64 earliest) first churn (u64 left) (validator x).effectiveBalance)
+    (fun first churn => placeInChurnQueue ⟨u64 earliest, u64 left⟩ first churn (validator x).effectiveBalance)
     (fun q => do
-      let withdrawableEpoch ← addChecked q.1 config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
-      return ⟨{ validator x with exitEpoch := q.1, withdrawableEpoch }, q.1, q.2⟩)
+      let withdrawableEpoch ← addChecked q.epoch config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
+      return ⟨{ validator x with exitEpoch := q.epoch, withdrawableEpoch }, q.epoch, q.churnLeft⟩)
   refine Eq.mpr (congrArg (fun y => Corr _ y _ _) split) ?_
   refine Corr.bind queue (fun _ q ⟨e, l, h, same⟩ => ?_) fun a ⟨e, h⟩ => ?_
   · subst h; subst same

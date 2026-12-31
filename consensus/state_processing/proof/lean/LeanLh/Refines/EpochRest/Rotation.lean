@@ -111,8 +111,8 @@ theorem rotated_abs (v : View f) (altair : .altair ≤ f.fork) :
     processParticipationFlagUpdates v.abs altair = (rotated v).abs := by
   refine Eq.trans ?_ (View.with_current_epoch_participation_eq
     ({ v with previous_epoch_participation := v.current_epoch_participation } : View f) (x := fresh v)
-    (B := fun _ => ⟨Array.replicate v.abs.validators.data.size 0, fun before => by
-      simpa using v.abs.validators.bound before⟩) fun h => ?_)
+    (B := fun _ => ⟨Array.replicate v.abs.validators.data.size 0, by
+      simpa using v.abs.validators.bound⟩) fun h => ?_)
   · cases f <;> rfl
   · simp only [fresh, List.map_replicate, View.abs_validators_data, List.size_toArray, List.length_map,
       ← List.toArray_replicate]

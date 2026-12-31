@@ -93,12 +93,7 @@ theorem envelopeOk_upgradeNext {config : Config} {checks : SignatureChecks} {pre
               obtain ⟨expected, commitments⟩ := upgradeToGloas_envelope_bounds upgraded
               dsimp only at gloas ⊢
               rw [expected, commitments]
-              exact ⟨by decide, by decide⟩)
-           | (intro gloas
-              obtain ⟨expected, commitments⟩ := upgradeToHeze_envelope_lists upgraded
-              dsimp only at gloas ⊢
-              rw [expected, commitments]
-              exact held (Nat.le_refl _)))
+              exact ⟨by decide, by decide⟩))
 
 theorem advanceSlotsAcross_envelopeOk {config : Config} {checks : SignatureChecks} :
     ∀ {count : Nat} {forked after : ForkedBeaconState Preset.mainnet},

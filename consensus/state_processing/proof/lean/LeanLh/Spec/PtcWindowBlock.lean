@@ -139,7 +139,7 @@ theorem windowKept_parentPayload {s t : BeaconState preset fork} {gloas : .glams
   · have settledKept : WindowKept s settled := by rw [settleParentPayment_eq settledOk]; rfl
     have deposits := foldlM_ok_rel (WindowKept (preset := preset) (fork := fork)) WindowKept.refl
       (fun one two => one.trans two)
-      (fun _ _ _ ok => by obtain ⟨-, -, -, _, _, rfl⟩ := processDepositRequest_ok ok; rfl) depositsOk
+      (fun _ _ _ ok => by obtain ⟨-, -, -, _, _, rfl⟩ := depositRequest_ok ok; rfl) depositsOk
     have withdrawals := foldlM_ok_rel (WindowKept (preset := preset) (fork := fork)) WindowKept.refl
       (fun one two => one.trans two) (fun _ _ _ ok => windowKept_withdrawalRequest ok) withdrawalsOk
     have consolidations := foldlM_ok_rel (WindowKept (preset := preset) (fork := fork)) WindowKept.refl
@@ -208,8 +208,8 @@ theorem windowOk_after_block {forked : ForkedBeaconState Preset.mainnet} {slot :
     (slots : processSlotsAcross config .bls forked slot = .ok ⟨bf, st⟩)
     (applied : processBlock config checks engine st block = .ok d) (within : st.RegistryWithinLimit)
     (nonempty : 0 < forked.state.validators.data.size) (holds : WindowOk forked) : WindowOk ⟨bf, d⟩ :=
-  fun gloas notHeze =>
-    (processSlotsAcross_windowOk slots within nonempty holds gloas notHeze).of_kept
+  fun gloas =>
+    (processSlotsAcross_windowOk slots within nonempty holds gloas).of_kept
       (congrFun (windowKept_processBlock gloas applied) gloas) (stepKeeps_processBlock applied).1
 
 end LeanLh.Spec

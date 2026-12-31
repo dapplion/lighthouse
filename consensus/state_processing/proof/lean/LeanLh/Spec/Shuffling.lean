@@ -1,6 +1,8 @@
 module
 
 public import LeanLh.Spec.Lemmas
+public import EthLib.Base.Proofs.MapM
+public import EthLib.Consensus.Proofs.ShufflePermutation
 public import EthLib.Consensus.Proposers
 public import EthLib.Consensus.Transition.StateTransition
 
@@ -100,6 +102,41 @@ theorem selection_eq {fork : Fork} (s : BeaconState Preset.mainnet fork) (indice
   split
   · rename_i h
     omega
-  · simp only [shuffle_round_count]
+  · split
+    · rename_i h
+      exact absurd h.2.2 (by decide)
+    · simp only [shuffle_round_count]
+
+/-- The validator at shuffled position `x`. -/
+def memberAt (active shuffled : Array UInt64) (x : Nat) : UInt64 := active.getD (shuffled.getD x 0).toNat 0
+
+/-- A committee below the count is the part of the shuffled validators between its bounds. -/
+theorem shuffledCommittee_of_inBounds {active shuffled : Array UInt64} {k count : UInt64} (inside : k.toNat < count.toNat)
+    (fits : active.size * (k.toNat + 1) < 2 ^ 64) (bounded : Shuffle.InBounds active.size shuffled) :
+    shuffledCommittee active shuffled k count =
+      .ok ((List.range (active.size * (k.toNat + 1) / count.toNat - active.size * k.toNat / count.toNat)).map fun j =>
+        memberAt active shuffled (active.size * k.toNat / count.toNat + j)).toArray := by
+  have nonzero : count ≠ 0 := fun zero => by rw [zero] at inside; exact Nat.not_lt_zero _ inside
+  have next : k.toNat + 1 < 2 ^ 64 := Nat.lt_of_le_of_lt inside count.toNat_lt
+  have low : active.size * k.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.le_succ _)) fits
+  have stop : active.size * (k.toNat + 1) / count.toNat ≤ active.size :=
+    Nat.div_le_of_le_mul (by rw [Nat.mul_comm count.toNat]; exact Nat.mul_le_mul_left _ inside)
+  have members := mapM_eq_ok_map (f := fun i => (do
+      let some position := shuffled[active.size * k.toNat / count.toNat + i]?
+        | throw (.indexOutOfRange (UInt64.ofNat (active.size * k.toNat / count.toNat + i)) (UInt64.ofNat shuffled.size))
+      let some member := active[position.toNat]?
+        | throw (.indexOutOfRange position (UInt64.ofNat active.size))
+      return member : Except ShuffleError ValidatorIndex))
+    (g := fun j => memberAt active shuffled (active.size * k.toNat / count.toNat + j))
+    (xs := List.range (active.size * (k.toNat + 1) / count.toNat - active.size * k.toNat / count.toNat)) (by
+      intro i mem
+      have := List.mem_range.mp mem
+      obtain ⟨position, found, lt⟩ := bounded (active.size * k.toNat / count.toNat + i) (by omega)
+      simp only [found, memberAt, Array.getD_eq_getD_getElem?, Option.getD_some, Array.getElem?_eq_getElem lt]
+      rfl)
+  unfold shuffledCommittee
+  rw [ensure_of _ low, ensure_of _ nonzero, ensure_of _ ⟨next, fits⟩]
+  simp only [ensure, Nat.not_lt.mpr stop, and_false, not_false_eq_true, ↓reduceIte, except_ok_bind]
+  exact (congrArg (List.toArray <$> ·) members).trans rfl
 
 end LeanLh.Spec

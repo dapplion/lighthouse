@@ -75,8 +75,8 @@ theorem sameSigners_processRandao {body : BeaconBlockBody Preset.mainnet f.fork}
     (ran : processRandao config checks s body = .ok t) : SameSigners config s t :=
   (signerStep_processRandao ran).same
 
-theorem sameSigners_processEth1Data {before : f.fork < .hegota} {body : BeaconBlockBody Preset.mainnet f.fork}
-    (ran : processEth1Data before s body = .ok t) : SameSigners config s t :=
+theorem sameSigners_processEth1Data {body : BeaconBlockBody Preset.mainnet f.fork}
+    (ran : processEth1Data s body = .ok t) : SameSigners config s t :=
   (signerStep_processEth1Data ran).same
 
 theorem sameSigners_processProposerSlashing {slashing : ProposerSlashing}
@@ -92,15 +92,15 @@ theorem sameSigners_processAttestation {parentSlot : Slot} {attestation : Attest
   (signerStep_processAttestation f.altair ran).same
 
 /-- A deposit of a known key waits in the queue. A deposit of a new key adds a validator, so it is not here. -/
-theorem sameSigners_processDeposit {before : f.fork < .hegota} {deposit : Deposit}
+theorem sameSigners_processDeposit {deposit : Deposit}
     (known : ∃ v ∈ s.validators.data, v.pubkey = deposit.data.pubkey)
-    (ran : processDeposit config checks before s deposit = .ok t) : SameSigners config s t :=
+    (ran : processDeposit config checks s deposit = .ok t) : SameSigners config s t :=
   (signerStep_processDeposit f.electra known ran).same
 
 /-- A block with a deposit is not valid from Fulu on. -/
-theorem deposits_empty {before : f.fork < .hegota} {body : BeaconBlockBody Preset.mainnet f.fork} {parentSlot : Slot}
-    (ran : processOperations config checks s body parentSlot = .ok t) : (body.deposits before).data = #[] :=
-  Array.eq_empty_of_size_eq_zero (processOperations_no_deposit (fulu_le f) ran before)
+theorem deposits_empty {body : BeaconBlockBody Preset.mainnet f.fork} {parentSlot : Slot}
+    (ran : processOperations config checks s body parentSlot = .ok t) : body.deposits.data = #[] :=
+  Array.eq_empty_of_size_eq_zero (processOperations_no_deposit (fulu_le f) ran)
 
 theorem sameSigners_processVoluntaryExit {signed : SignedVoluntaryExit}
     (ran : processVoluntaryExit config checks s signed = .ok t) : SameSigners config s t :=

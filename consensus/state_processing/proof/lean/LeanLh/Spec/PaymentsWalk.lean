@@ -169,16 +169,16 @@ theorem queuedPositive_processBlock {s d : BeaconState Preset.mainnet fork} {glo
   · obtain ⟨slot, inside, rfl⟩ := List.mem_map.mp new
     exact openWithdrawal_pos (step.opened slot inside)
 
-/-- From Gloas and short of Heze: EthLib's facts on the payments, and `QueuedPositive`. -/
+/-- From Gloas: EthLib's facts on the payments, and `QueuedPositive`. -/
 def PaymentsOk (forked : ForkedBeaconState Preset.mainnet) : Prop :=
-  ∀ gloas : .glamsterdam ≤ forked.fork, forked.fork < .hegota →
-    PaymentFacts forked.state gloas ∧ QueuedPositive forked.state gloas
+  ∀ gloas : .glamsterdam ≤ forked.fork, PaymentFacts forked.state gloas ∧
+    QueuedPositive forked.state gloas
 
 /-- The upgrades due at a slot keep `PaymentsOk`, and the upgrade to Gloas establishes it. -/
 theorem processUpgrades_paymentsOk {forked after : ForkedBeaconState Preset.mainnet}
     (computed : processUpgrades config .bls forked = .ok after) (holds : PaymentsOk forked) : PaymentsOk after := by
   refine processUpgrades_induction (property := PaymentsOk) ?_ holds computed
-  intro pre post held stepOk gloas notHeze
+  intro pre post held stepOk gloas
   obtain ⟨preFork, preState⟩ := pre
   cases preFork <;>
     simp only [upgradeNext, bind_ok_iff, pure, Except.pure, Except.ok.injEq, throw, throwThe,
@@ -188,10 +188,7 @@ theorem processUpgrades_paymentsOk {forked after : ForkedBeaconState Preset.main
        first
          | exact ⟨paymentFacts_upgradeToGloas ok, fun entry member => by
              simp [(upgradeToGloas_builderFields ok).2.1] at member⟩
-         | (dsimp only at gloas notHeze
-            first
-              | exact absurd gloas (by decide)
-              | exact absurd notHeze (by decide)))
+         | exact absurd gloas (by dsimp only; decide))
 
 /-- A walk of slots keeps `PaymentsOk`, and establishes it where it crosses into Gloas. -/
 theorem advanceSlotsAcross_paymentsOk :
@@ -204,9 +201,9 @@ theorem advanceSlotsAcross_paymentsOk :
     simp only [advanceSlotsAcross, bind_ok_iff] at computed
     obtain ⟨next, nextOk, rest⟩ := computed
     obtain ⟨advanced, advancedOk, upgraded⟩ := bind_ok_iff.mp nextOk
-    have stepped : PaymentsOk ⟨forked.fork, advanced⟩ := fun gloas notHeze =>
-      ⟨(holds gloas notHeze).1.advanceSlot paymentQuorumPositive_presets.1 advancedOk,
-        queuedPositive_advanceSlot (holds gloas notHeze).1.funded advancedOk (holds gloas notHeze).2⟩
+    have stepped : PaymentsOk ⟨forked.fork, advanced⟩ := fun gloas =>
+      ⟨(holds gloas).1.advanceSlot paymentQuorumPositive_presets.1 advancedOk,
+        queuedPositive_advanceSlot (holds gloas).1.funded advancedOk (holds gloas).2⟩
     exact advanceSlotsAcross_paymentsOk rest (processUpgrades_paymentsOk upgraded stepped)
 
 /-- The slots before a block keep `PaymentsOk`, with the upgrades on the way. -/
@@ -223,10 +220,10 @@ theorem paymentsOk_processBlock {s d : BeaconState Preset.mainnet fork}
     (holds : PaymentsOk ⟨fork, s⟩) (validatorsFit : d.validators.data.size ≤ 2 ^ 40)
     (buildersFit : ∀ gloas : .glamsterdam ≤ fork, (d.builders gloas).data.size ≤ 2 ^ 40)
     (computed : processBlock config checks engine s block = .ok d) : PaymentsOk ⟨fork, d⟩ :=
-  fun gloas notHeze =>
-    ⟨(holds gloas notHeze).1.processBlock paymentQuorumPositive_presets.1 (by decide) validatorsFit
+  fun gloas =>
+    ⟨(holds gloas).1.processBlock paymentQuorumPositive_presets.1 (by decide) validatorsFit
         (buildersFit gloas) computed,
-      queuedPositive_processBlock (holds gloas notHeze).1 validatorsFit (buildersFit gloas) computed
-        (holds gloas notHeze).2⟩
+      queuedPositive_processBlock (holds gloas).1 validatorsFit (buildersFit gloas) computed
+        (holds gloas).2⟩
 
 end LeanLh.Spec

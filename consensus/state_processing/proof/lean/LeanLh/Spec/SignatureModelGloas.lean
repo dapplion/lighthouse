@@ -94,13 +94,13 @@ open EthLib EthLib.Base EthLib.Consensus EthLib.Serialization.Ssz
 theorem blockAfterSlots_gloas_checks {fork bf : Fork} (config : Config) (checks : SignatureChecks)
     (engine : ExecutionEngine Preset.mainnet bf)
     (s : BeaconState Preset.mainnet fork) (block : BeaconBlock Preset.mainnet bf) (gloas : .glamsterdam ≤ bf)
-    (before : bf < .hegota) (b : BeaconState Preset.mainnet bf × Root) :
+    (b : BeaconState Preset.mainnet bf × Root) :
     (processSlotsAcross config .bls ⟨fork, s⟩ block.slot >>= fun adv =>
         if h : adv.fork = bf then
           processBlock config checks engine (h ▸ adv.state) block >>= fun d =>
             liftSsz (SszType.hashTreeRoot d) >>= fun r => pure (d, r)
         else throw (.blockForkMismatch bf adv.fork)) = .ok b ↔
-      blockAfterSlots config s block (gloasRestWith config checks checks engine block gloas before) = .ok b := by
+      blockAfterSlots config s block (gloasRestWith config checks checks engine block gloas) = .ok b := by
   unfold blockAfterSlots
   constructor
   · intro hb
@@ -110,7 +110,7 @@ theorem blockAfterSlots_gloas_checks {fork bf : Fork} (config : Config) (checks 
     · subst h
       simp only [↓reduceDIte] at h2
       simp only [↓reduceDIte, bind_assoc, pure_bind]
-      exact (processBlock_gloas_bind config checks engine ast block gloas before _ b).1 h2
+      exact (processBlock_gloas_bind config checks engine ast block gloas _ b).1 h2
     · simp only [h, ↓reduceDIte] at h2
       cases h2
   · intro hb
@@ -120,7 +120,7 @@ theorem blockAfterSlots_gloas_checks {fork bf : Fork} (config : Config) (checks 
     · subst h
       simp only [↓reduceDIte, bind_assoc, pure_bind] at h2
       simp only [↓reduceDIte]
-      exact (processBlock_gloas_bind config checks engine ast block gloas before _ b).2 h2
+      exact (processBlock_gloas_bind config checks engine ast block gloas _ b).2 h2
     · simp only [h, ↓reduceDIte] at h2
       obtain ⟨c, hc, -⟩ := bind_ok_iff.1 h2
       cases hc

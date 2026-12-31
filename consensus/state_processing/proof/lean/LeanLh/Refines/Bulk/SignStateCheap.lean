@@ -33,7 +33,6 @@ theorem _root_.LeanLh.Refines.SlotsNeeds.earlier {s : ForkedBeaconState Preset.m
     SlotsNeeds config budget scoreBound s start where
   early := Nat.lt_of_le_of_lt le h.early
   time := Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_right _ le) _) h.time
-  heze := Nat.lt_of_le_of_lt le h.heze
   few := h.few
   supplies := fun m f w c altair walked cached boundary small =>
     h.supplies m f w c altair walked cached boundary (Nat.lt_of_lt_of_le small le)
@@ -84,7 +83,7 @@ theorem cheap_corr (setting : Setting spec config) (ready : ConfigReady config b
       rw [ite_eq_left before, here]
       exact walked
     have held : ChainSpecState config ⟨live.fork, t⟩ :=
-      state.spec.after_slots (needs.earlier le) live.notHeze slots
+      state.spec.after_slots (needs.earlier le) slots
     have fits : RegistryFits w.abs := same.symm.registryFits (state.spec.registry held needs.few slots)
     obtain ⟨roots, summaries, rfl⟩ := view_of_same same
     have epoch : computeEpochAtSlot Preset.mainnet slot = getCurrentEpoch w.abs := by

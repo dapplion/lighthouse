@@ -106,7 +106,7 @@ theorem stepKept_initiateValidatorExit {s t : BeaconState preset fork} {index : 
     (computed : initiateValidatorExit config s index = .ok t) : StepKept s t := by
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok computed
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
@@ -127,7 +127,8 @@ theorem stepKept_addValidatorToRegistry {s t : BeaconState preset fork} {pubkey 
     simp only [bind, Except.bind, pure, Except.pure] at found
     repeat' (split at found <;> try cases found)
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · split at computed
+  · obtain ⟨_, _, computed⟩ := bind_ok_iff.mp computed
+    split at computed
     · cases computed
       exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     · cases computed
@@ -146,16 +147,16 @@ theorem stepKept_slashValidator {s t : BeaconState preset fork} {index : Validat
   have lowered := (show StepKept run.marked { run.marked with slashings := run.slashings } from ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩).trans
     (stepKept_decreaseBalance run.loweredOk)
   have raised := stepKept_increaseBalance run.raisedOk
-  have last := stepKept_increaseBalance run.lastOk
-  have written : StepKept run.last run.result := by
+  have last := stepKept_increaseBalance run.whistleblowerPaidOk
+  have written : StepKept run.whistleblowerPaid run.result := by
     rw [run.result_writes]
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   exact exited.trans (marked.trans (lowered.trans (raised.trans (last.trans written))))
 
-theorem stepKept_processDeposit {s t : BeaconState preset fork} {before : fork < .hegota} {deposit : Deposit}
-    (computed : processDeposit config checks before s deposit = .ok t) : StepKept s t := by
+theorem stepKept_processDeposit {s t : BeaconState preset fork} {deposit : Deposit}
+    (computed : processDeposit config checks s deposit = .ok t) : StepKept s t := by
   obtain ⟨_, _, next, _, credited⟩ := processDeposit_ok computed
-  have first : StepKept s { s with eth1DepositIndex := fun _ => next } := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  have first : StepKept s { s with eth1DepositIndex := next } := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   refine first.trans ?_
   rcases applyDeposit_cases credited with rfl | ⟨_, _, _, rfl | ⟨-, added⟩, -, rfl⟩ | ⟨_, applied⟩
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩

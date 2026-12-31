@@ -180,7 +180,12 @@ theorem committeeAttesters_eq (bits : Array Bool) (offset : Nat) (c : List Valid
   simp only [List.size_toArray]
   split
   · rfl
-  · exact congrArg _ (zipIdx_picks (fun p => bits.getD p false) offset c)
+  · rename_i long
+    rw [← zipIdx_picks (fun p => bits.getD p false) offset c]
+    conv => rhs; rw [← List.attach_map_subtype_val c.zipIdx, List.filterMap_map]
+    refine congrArg _ (List.filterMap_congr fun ⟨⟨member, seat⟩, inside⟩ _ => ?_)
+    have below : seat < c.length := by simpa using (List.mem_zipIdx' inside).1
+    simp [Array.getD, show offset + seat < bits.size by omega]
 
 /-- Silver's read of an attestation's bits: past their count, the closing bit and then zeros. -/
 abbrev silverRead (bits : Array Bool) (p : Nat) : Bool := (bits.push true)[p]?.getD false
@@ -445,13 +450,8 @@ theorem memberAt_inj (s : BeaconState Preset.mainnet fork) (epoch : Epoch) (acti
   have hactv : act = active := by simpa using hA
   subst hactv hP
   have hsorted := sorted_of_getActiveValidatorIndicesChecked_ok hact
-  have hfits : cnt.toNat ≤ 2 ^ 40 := by
-    by_contra hbig
-    unfold computeShuffledPermutation at hperm
-    rw [ite_eq_right hbig] at hperm
-    cases hperm
-  rw [computeShuffledPermutation_eq hfits, Except.ok.injEq] at hperm
-  subst hperm
+  obtain ⟨hfits, -, rfl⟩ := computeShuffledPermutation_ok hperm
+  replace hfits : cnt.toNat ≤ 2 ^ 40 := hfits.resolve_left (by decide)
   have hn : cnt.toNat = act.length := by simpa using hcntv
   have hp := Shuffle.shuffledPositions_perm Preset.mainnet.SHUFFLE_ROUND_COUNT.toNat seed (count := cnt.toNat)
     (by omega)

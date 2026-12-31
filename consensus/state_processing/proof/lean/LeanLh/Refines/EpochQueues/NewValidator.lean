@@ -130,7 +130,7 @@ theorem add_validator_to_registry_ok (setting : Setting spec config) (v : View f
     ∃ (w : View f) (n : Usize) (x : types.validator.validator.Validator),
       types.state.beacon_state.BeaconState.add_validator_to_registry v.state key credentials amount spec = ok (.Ok n, w.state) ∧
       n.val = v.validators.vals.length ∧
-      validator x = getValidatorFromDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount) ∧
+      validator x = validatorOfDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount) ∧
       Added v w x amount ∧ PubkeysOk w.abs w.pubkey_cache ∧ w.pubkey_cache.len.val = w.validators.vals.length := by
   obtain ⟨x, made, value⟩ := from_deposit_ok setting f key credentials amount
   obtain ⟨r1, m1⟩ := limit_room (f := f) setting.h64 room

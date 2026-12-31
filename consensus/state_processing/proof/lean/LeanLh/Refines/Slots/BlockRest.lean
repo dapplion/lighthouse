@@ -117,7 +117,7 @@ theorem committees_ok (setting : Setting spec config) (v : View f) (h : Prepared
            ready := ⟨caches, h.ready.ready.congr rfl total rfl rfl rfl, shaped⟩
            votes := ⟨?_, state.votes, previous, current, ?_⟩
            bits := ⟨h.bits.justification, ?_⟩ }
-  · have := h.bits.availability
+  · have := h.bits.availability.sized
     cases f <;> exact this
   · obtain ⟨inner, some, now⟩ := h.epoch
     exact ⟨inner, some, epoch_of_slot now (by rfl)⟩

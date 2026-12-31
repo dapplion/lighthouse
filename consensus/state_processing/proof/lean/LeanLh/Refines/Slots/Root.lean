@@ -34,7 +34,7 @@ instance : SszType.AlwaysSized Withdrawal := .of_countsBounded (by decide)
 
 /-- A list of a type without counts is sized when its length fits. -/
 theorem sized_forkList {α : Type} [SszType α] [LawfulSszType α] [SszType.AlwaysSized α] {limit : Nat}
-    (xs : ForkList .glamsterdam .glamsterdam α limit) (count : xs.data.size < 2 ^ 256) : SszType.Sized xs := by
+    {later : Option Nat} (xs : ForkList .glamsterdam .glamsterdam α limit later) (count : xs.data.size < 2 ^ 256) : SszType.Sized xs := by
   unfold SszType.Sized SszType.desc SszType.toValue instSszTypeForkList
   simp +decide only []
   refine .progressiveList (by simpa using count) fun value mem => ?_
@@ -49,6 +49,13 @@ theorem sized_progressiveList {α : Type} [SszType α] [LawfulSszType α] [SszTy
   exact SszType.AlwaysSized.sized x
 
 /-- A bid is sized when the number of its blobs fits. -/
+theorem sized_limitedList {α : Type} [SszType α] [LawfulSszType α] [SszType.AlwaysSized α] {limit : Nat}
+    (xs : LimitedProgressiveList α limit) (count : xs.data.size < 2 ^ 256) : SszType.Sized xs := by
+  unfold SszType.Sized SszType.desc SszType.toValue instSszTypeLimitedProgressiveList
+  refine .progressiveList (by simpa using count) fun value mem => ?_
+  obtain ⟨x, -, rfl⟩ := List.mem_map.1 mem
+  exact SszType.AlwaysSized.sized x
+
 theorem sized_bid (bid : ExecutionPayloadBid Preset.mainnet .glamsterdam)
     (count : bid.blobKzgCommitments.data.size < 2 ^ 256) : SszType.Sized bid := by
   unfold SszType.Sized SszType.desc SszType.toValue ExecutionPayloadBid.instSszType SszType.progressiveContainer
@@ -71,9 +78,9 @@ theorem gloas_sized (h64 : System.Platform.numBits = 64) (v : View .gloas) : Ssz
     show ((v.extra.builder_pending_withdrawals.vals.map StateAbs.builderPendingWithdrawal).toArray).size < _
     rw [List.size_toArray, List.length_map]; omega
   have expected : (v.abs.payloadExpectedWithdrawals (by decide)).data.size < 2 ^ 256 := by
-    have := v.extra.payload_expected_withdrawals.len_le_max
-    show ((v.extra.payload_expected_withdrawals.vals.map StateAbs.withdrawal).toArray).size < _
-    rw [List.size_toArray, List.length_map]; omega
+    have := (v.abs.payloadExpectedWithdrawals (by decide)).size_le_limit
+    have : Preset.mainnet.MAX_WITHDRAWALS_PER_PAYLOAD.toNat = 16 := by decide
+    omega
   have blobs : (v.abs.latestExecutionPayloadBid (by decide)).blobKzgCommitments.data.size < 2 ^ 256 := by
     have := v.extra.latest_execution_payload_bid.blob_kzg_commitments.vec.property
     show ((v.extra.latest_execution_payload_bid.blob_kzg_commitments.vec.val.map _).toArray).size < _

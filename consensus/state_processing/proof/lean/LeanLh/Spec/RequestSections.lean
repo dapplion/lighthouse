@@ -66,7 +66,7 @@ open EthLib EthLib.Base EthLib.Consensus EthLib.Serialization.Ssz
 
 set_option maxRecDepth 4000 in
 /-- The bytes of serialized Gloas execution requests: five offsets, then the five lists. -/
-theorem gloas_requests_layout {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf < .hegota)
+theorem gloas_requests_layout {bf : Fork} (gloas : .glamsterdam ≤ bf)
     (requests : ExecutionRequests Preset.mainnet bf) {out : ByteArray}
     (h : SszType.serialize requests = .ok out) :
     ∃ ds ws cs bds bes : ByteArray,

@@ -23,9 +23,9 @@ variable {fork : Fork} {config : Config}
 /-- A state of Fulu or of Gloas has the fork versions of the schedule in its current and its previous epoch. -/
 theorem versionsOk_of_kept {s : BeaconState Preset.mainnet fork} (consensus : fork = .fusaka ∨ fork = .glamsterdam)
     (tracks : ForkTracks config ⟨fork, s⟩) (held : VersionsKept config ⟨fork, s⟩)
-    (heze : getCurrentEpoch s < config.HEZE_FORK_EPOCH) (electra : config.ELECTRA_FORK_EPOCH < config.FULU_FORK_EPOCH)
+    (electra : config.ELECTRA_FORK_EPOCH < config.FULU_FORK_EPOCH)
     (apart : config.FULU_FORK_EPOCH < config.GLOAS_FORK_EPOCH) : VersionsOk config s :=
-  fun _ from_ upTo => versionAt_schedule consensus tracks held heze electra apart from_ upTo
+  fun _ from_ upTo => versionAt_schedule consensus tracks held electra apart from_ upTo
 
 /-- The aggregate key of the current sync committee is the sum of its keys. -/
 theorem syncKeysOk_current {s : BeaconState Preset.mainnet fork} (held : SyncCommitteesOk s)

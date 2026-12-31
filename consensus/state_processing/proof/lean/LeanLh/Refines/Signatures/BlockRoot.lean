@@ -25,7 +25,7 @@ instance : NeZero Preset.mainnet.MAX_COMMITTEES_PER_SLOT.toNat := ⟨by decide�
 /-- A list is sized when its length fits and each element is sized. -/
 theorem sized_progressive {α β : Type} [SszType β] [LawfulSszType β] {limit : Nat} (g : α → β) (xs : List α)
     (count : xs.length < 2 ^ 256) (each : ∀ x ∈ xs, SszType.Sized (g x)) :
-    SszType.Sized (progressive g xs : ForkList .glamsterdam .glamsterdam β limit) := by
+    SszType.Sized (progressive g xs : ForkList .glamsterdam .glamsterdam β limit none) := by
   unfold SszType.Sized SszType.desc SszType.toValue instSszTypeForkList
   simp +decide only []
   refine .progressiveList (by simpa [progressive] using count) fun value mem => ?_
@@ -33,16 +33,26 @@ theorem sized_progressive {α β : Type} [SszType β] [LawfulSszType β] {limit 
   obtain ⟨x, member, rfl⟩ := List.mem_map.1 (by simpa [progressive] using inside)
   exact each x member
 
-theorem sized_progressiveArray {α β : Type} [SszType β] [LawfulSszType β] (g : α → β) (xs : List α)
-    (count : xs.length < 2 ^ 256) (each : ∀ x ∈ xs, SszType.Sized (g x)) :
-    SszType.Sized (⟨(xs.map g).toArray⟩ : ProgressiveList β) := by
-  unfold SszType.Sized SszType.desc SszType.toValue instSszTypeProgressiveList
-  refine .progressiveList (by simpa using count) fun value mem => ?_
+theorem sized_progressiveVec {α β : Type} [SszType β] [LawfulSszType β] {limit N : Nat} (g : α → β) (xs : Model.BoundedVec N α)
+    (count : xs.vec.val.length < 2 ^ 256) (each : ∀ x ∈ xs.vec.val, SszType.Sized (g x)) :
+    SszType.Sized (progressiveVec g xs : ForkList .glamsterdam .glamsterdam β limit (some N)) := by
+  unfold SszType.Sized SszType.desc SszType.toValue instSszTypeForkList
+  simp +decide only []
+  refine .progressiveList (by simpa [progressiveVec] using count) fun value mem => ?_
   obtain ⟨y, inside, rfl⟩ := List.mem_map.1 mem
-  obtain ⟨x, member, rfl⟩ := List.mem_map.1 (by simpa using inside)
+  obtain ⟨x, member, rfl⟩ := List.mem_map.1 (by simpa [progressiveVec] using inside)
   exact each x member
 
-theorem sized_bitlist {limit : Nat} (b : ForkBitlist .glamsterdam .glamsterdam limit) (count : b.bits.size < 2 ^ 256) :
+theorem sized_limitedVec {α β : Type} [SszType β] [LawfulSszType β] {N : Nat} (g : α → β) (xs : Model.BoundedVec N α)
+    (count : xs.vec.val.length < 2 ^ 256) (each : ∀ x ∈ xs.vec.val, SszType.Sized (g x)) : SszType.Sized (limitedVec g xs) := by
+  unfold SszType.Sized SszType.desc SszType.toValue instSszTypeLimitedProgressiveList
+  refine .progressiveList (by simpa [limitedVec] using count) fun value mem => ?_
+  obtain ⟨y, inside, rfl⟩ := List.mem_map.1 mem
+  obtain ⟨x, member, rfl⟩ := List.mem_map.1 (by simpa [limitedVec] using inside)
+  exact each x member
+
+theorem sized_bitlist {limit : Nat} {later : Option Nat} (b : ForkBitlist .glamsterdam .glamsterdam limit later)
+    (count : b.bits.size < 2 ^ 256) :
     SszType.Sized b := by
   unfold SszType.Sized SszType.desc SszType.toValue instSszTypeForkBitlist
   simp +decide only []
@@ -62,7 +72,7 @@ theorem sized_attestationGloas (a : types.attestation.attestation.AttestationGlo
   each_field
   all_goals first
     | exact SszType.sized_of_countsBounded (by decide) _
-    | exact sized_bitlist (attestationGloas a).aggregationBits (by simpa [attestationGloas, bitlistProgressive] using count)
+    | exact sized_bitlist (attestationGloas a).aggregationBits (by simp [attestationGloas, bitlist]; omega)
 
 theorem sized_indexedGloas (h64 : System.Platform.numBits = 64) (a : types.attestation.indexed_attestation.IndexedAttestationGloas) :
     SszType.Sized (indexedAttestationGloas a) := by
@@ -73,7 +83,7 @@ theorem sized_indexedGloas (h64 : System.Platform.numBits = 64) (a : types.attes
   each_field
   all_goals first
     | exact SszType.sized_of_countsBounded (by decide) _
-    | exact sized_progressive _ _ (by omega) fun _ _ => SszType.AlwaysSized.sized _
+    | exact sized_progressiveVec _ _ (by omega) fun _ _ => SszType.AlwaysSized.sized _
 
 theorem sized_attesterSlashingGloas (h64 : System.Platform.numBits = 64) (s : types.slashing.attester_slashing.AttesterSlashingGloas) :
     SszType.Sized (attesterSlashingGloas s) := by
@@ -96,7 +106,8 @@ theorem sized_requestsGloas (h64 : System.Platform.numBits = 64) (r : types.exec
   each_field
   all_goals first
     | exact sized_progressive _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
-    | exact sized_progressiveArray _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
+    | exact sized_progressiveVec _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
+    | exact sized_limitedVec _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
 
 theorem sized_signedBid (h64 : System.Platform.numBits = 64) (b : types.execution.signed_execution_payload_bid.SignedExecutionPayloadBid) :
     SszType.Sized (signedBid b) := by
@@ -125,10 +136,10 @@ theorem sized_bodyGloas (h64 : System.Platform.numBits = 64) (b : types.block.be
   each_field
   all_goals first
     | exact SszType.sized_of_countsBounded (by decide) _
-    | exact sized_progressive _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
-    | exact sized_progressiveArray _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
-    | exact sized_progressive _ _ (by omega) fun _ _ => sized_attesterSlashingGloas h64 _
-    | exact sized_progressive _ _ (by omega) fun a member => sized_attestationGloas a (by have := bits a member; omega)
+    | exact sized_progressiveVec _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
+    | exact sized_limitedVec _ _ (by omega) fun _ _ => SszType.sized_of_countsBounded (by decide) _
+    | exact sized_progressiveVec _ _ (by omega) fun _ _ => sized_attesterSlashingGloas h64 _
+    | exact sized_progressiveVec _ _ (by omega) fun a member => sized_attestationGloas a (by have := bits a member; omega)
     | exact sized_signedBid h64 _
     | exact sized_requestsGloas h64 _
 
@@ -139,6 +150,6 @@ theorem sized_message (h64 : System.Platform.numBits = 64) {f : Live} (m : Messa
   | fulu =>
     show SszType.Sized (messageFulu m)
     exact BeaconBlock.sized_of_body (BeaconBlockBody.sized_of_lt (by decide) _)
-  | gloas => exact BeaconBlock.sized_of_body (sized_bodyGloas h64 _ fun a member => (sized a member).bits')
+  | gloas => exact BeaconBlock.sized_of_body (sized_bodyGloas h64 _ fun a member => Nat.le_trans (sized a member).bits (by scalar_tac))
 
 end LeanLh.Refines.Signatures

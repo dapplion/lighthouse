@@ -54,7 +54,7 @@ theorem parentStep_payload {gloas : .glamsterdam ≤ fork} {body : BeaconBlockBo
     rw [settleParentPayment_eq settledOk]
     exact .of_step .of_fields rfl
   have deposits := folds (fun _ _ _ ok => .of_step (signerStep_processDepositRequest ok) (by
-    obtain ⟨-, -, -, _, _, rfl⟩ := processDepositRequest_ok ok; rfl)) depositsOk
+    obtain ⟨-, -, -, _, _, rfl⟩ := depositRequest_ok ok; rfl)) depositsOk
   have withdrawals := folds (fun _ _ _ ok => .of_step (signerStep_processWithdrawalRequest ok) (by
     obtain ⟨_, rfl⟩ := writesRegistry_processWithdrawalRequest ok; rfl)) withdrawalsOk
   have consolidations := folds (fun _ _ _ ok => .of_step (signerStep_processConsolidationRequest ok) (by

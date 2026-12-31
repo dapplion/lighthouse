@@ -75,14 +75,13 @@ theorem processBlockAltair_fulu (config : Config) (checks : SignatureChecks)
       (processBlockHeader s block >>= fun t =>
         processBlockExecution config checks engine t block.body (Nat.le_trans (by decide) fulu) >>= fun t0 =>
         processRandao config checks t0 block.body >>= fun t1 =>
-        processEth1Data (Nat.lt_trans before (by decide)) t1 block.body >>= fun t2 =>
+        processEth1Data t1 block.body >>= fun t2 =>
         processOperations config checks t2 block.body s.latestBlockHeader.slot >>= fun t3 =>
         processSyncAggregate config checks t3 (Nat.le_trans (by decide) fulu)
           (block.body.syncAggregate (Nat.le_trans (by decide) fulu))) := by
   have hng : ¬ .glamsterdam ≤ fork := Nat.not_le_of_lt before
   have hbel : Fork.bellatrix ≤ fork := Nat.le_trans (by decide) fulu
-  have hheg : fork < .hegota := Nat.lt_trans before (by decide)
   unfold processBlockAltair stateBeforeOperations
-  simp only [hng, hbel, hheg, ↓reduceDIte, bind_assoc, pure_bind]
+  simp only [hng, hbel, ↓reduceDIte, bind_assoc, pure_bind]
 
 end LeanLh.Spec

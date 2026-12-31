@@ -149,7 +149,7 @@ theorem updateRegistryEntryElectra_step (electra : .pectra ≤ fork)
           fun h => started (UInt64.toNat_inj.mp h)
         rw [UInt64.lt_iff_toNat_lt]; omega
       exact ⟨⟨_, _, _, rfl⟩, v', inside, same, rfl, by simp [before], Iff.rfl⟩
-    · obtain ⟨left, earliest, rfl⟩ := exitQueue_eq queue
+    · obtain ⟨left, earliest, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
       obtain ⟨_, rfl⟩ := setValidator_ok set
       unfold exitEpochAndUpdateChurnAtFork at queue
       simp only [electra, dite_eq_left] at queue
@@ -313,8 +313,8 @@ theorem BalanceStep.of_slashings {state after : BeaconState preset fork}
     (ok : processSlashings state = .ok after) : BalanceStep state after := by
   rw [processSlashings_frame ok]; exact ⟨_, _, _, rfl⟩
 
-theorem BalanceStep.of_votes {before : fork < .hegota} {state after : BeaconState preset fork}
-    (ok : processEth1DataReset before state = .ok after) : BalanceStep state after := by
+theorem BalanceStep.of_votes {state after : BeaconState preset fork}
+    (ok : processEth1DataReset state = .ok after) : BalanceStep state after := by
   rw [processEth1DataReset_frame ok]; exact ⟨_, _, _, rfl⟩
 
 /-- `processPendingDeposits` follows the plan that Lighthouse made at the start of its single
@@ -351,16 +351,12 @@ theorem epoch_specPlan_eq_earlyPlan (electra : .pectra ≤ fork) {altair : .alta
     (rewards : processRewardsAndPenalties config scored = .ok rewarded)
     (registry : processRegistryUpdates config rewarded = .ok registered)
     (slashings : processSlashings registered = .ok slashed)
-    (votes : (if before : fork < .hegota then processEth1DataReset before slashed
-      else pure slashed) = .ok ready) (churn : Gwei) (finalizedSlot : Consensus.Slot) :
+    (votes : processEth1DataReset slashed = .ok ready) (churn : Gwei) (finalizedSlot : Consensus.Slot) :
     specPlan ready electra churn finalizedSlot =
         earlyPlan config justified electra churn finalizedSlot ∧
       depositChurnLimitAtFork config ready = depositChurnLimitAtFork config justified ∧
       ready.finalizedCheckpoint = justified.finalizedCheckpoint := by
-  have last : BalanceStep slashed ready := by
-    split at votes
-    · exact .of_votes votes
-    · cases votes; exact ⟨_, _, _, rfl⟩
+  have last : BalanceStep slashed ready := .of_votes votes
   obtain ⟨plan, churnLimit, finality, -⟩ := specPlan_eq_earlyPlan electra facts ordered
     ((BalanceStep.of_inactivity inactivity).trans (.of_rewards rewards)) registry
     ((BalanceStep.of_slashings slashings).trans last) churn finalizedSlot

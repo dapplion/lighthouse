@@ -191,7 +191,7 @@ theorem loaded_slots (setting : Setting spec config) (ready : ConfigReady config
         simp only [processSlotsAcross, bind_ok_iff, ensure_ok_iff] at walked
         exact walked.choose_spec.1
       rw [parent, UInt64.lt_iff_toNat_lt, View.abs_slot, u64_toNat, u64_toNat] at ahead
-      exact ⟨held.after_slots (needs.earlier (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp middle))) y.live.notHeze slots,
+      exact ⟨held.after_slots (needs.earlier (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp middle))) slots,
         needs.after held slots, Nat.le_of_lt ahead, fun same => absurd same (by omega), processSlotsAcross_split slots middle⟩
   rw [split]
   rcases importSlots_corr setting (areaSteps setting) ready cache (parentSlot := parentSlot) (stateRoot := stateRoot)

@@ -1,5 +1,6 @@
 module
 
+public import LeanLh.Spec.Lemmas
 public import LeanLh.Refines.Registry.Appended
 public import LeanLh.Refines.Registry.PubkeyCache
 public import LeanLh.Refines.Registry.Validator
@@ -49,19 +50,20 @@ structure Grown (v w : View f) (x : types.validator.validator.Validator) (amount
 theorem lengths_of_shaped {v : View f} (h : RegistryShaped v.abs f.altair) : SameLengths v :=
   ⟨by simpa using h.balances, by simpa using h.previous, by simpa using h.current, by simpa using h.scores⟩
 
-theorem setOrAppendList_last {fork switch : Fork} {α : Type} {limit : Nat} (list ys : ForkList switch fork α limit)
+theorem setOrAppendList_last {fork switch : Fork} {α : Type} {limit : Nat} {later : Option Nat}
+    (list ys : ForkList switch fork α limit later)
     {index : UInt64} (last : index.toNat = list.data.size) (value : α) (grown : ys.data = list.data.push value) :
     setOrAppendList list index value = .ok ys := by
-  have fits : fork < switch → list.data.size + 1 ≤ limit := fun before => by
-    have := ys.bound before; rwa [grown, Array.size_push] at this
+  have fits : withinBound (forkLimit switch fork limit later) (list.data.size + 1) := by
+    have := ys.bound; rwa [grown, Array.size_push] at this
   rw [setOrAppendList, ite_eq_left last, appendWithinLimit, dite_eq_left fits]
   exact congrArg _ (Operations.forkList_ext grown.symm)
 
-theorem setOrAppendRooted_last {fork switch : Fork} {α : Type} [SszType α] {limit : Nat}
-    (list ys : RootedForkList switch fork α limit) {index : UInt64} (last : index.toNat = list.data.size) (value : α)
+theorem setOrAppendRooted_last {fork switch : Fork} {α : Type} [SszType α] {limit : Nat} {later : Option Nat}
+    (list ys : RootedForkList switch fork α limit later) {index : UInt64} (last : index.toNat = list.data.size) (value : α)
     (grown : ys.data = list.data.push value) : setOrAppendRooted list index value = .ok ys := by
-  have fits : fork < switch → list.data.size + 1 ≤ limit := fun before => by
-    have := ys.bound before; rwa [grown, Array.size_push] at this
+  have fits : withinBound (forkLimit switch fork limit later) (list.data.size + 1) := by
+    have := ys.bound; rwa [grown, Array.size_push] at this
   rw [setOrAppendRooted, ite_eq_left last, dite_eq_left fits]
   exact congrArg _ (RootedForkList.ext grown.symm)
 
@@ -85,7 +87,7 @@ theorem add_validator_grows (setting : Setting spec config) (v : View f) (known 
     StepCorr (types.state.beacon_state.BeaconState.add_validator_to_registry v.state key credentials amount spec)
       (addValidatorToRegistry v.abs (pubkey key) (root credentials) (u64 amount))
       (fun i w => i.val = v.validators.vals.length ∧ ∃ x,
-        validator x = getValidatorFromDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount) ∧
+        validator x = validatorOfDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount) ∧
         Grown v w x amount) := by
   have h64 := setting.h64
   have big := Operations.usize_max_big h64
@@ -115,7 +117,7 @@ theorem add_validator_grows (setting : Setting spec config) (v : View f) (known 
       intro cache
       refine Eq.trans ?_ (congrArg Except.ok (abs_grown v vs bs ps cs ss cache).symm)
       simp only [addValidatorToRegistry, f.altair, ↓reduceDIte, addValidatorToRegistryAltair, index, liftAccessor,
-        Bind.bind, Except.bind]
+        liftArith, LeanLh.Spec.getValidatorFromDeposit_eq LeanLh.Spec.increment_ne_zero, Except.mapError, Bind.bind, Except.bind]
       rw [setOrAppendRooted_last v.abs.validators (.ofForkList (View.vals validator vs)) (by simp [value64]) _
           (by rw [← value]; exact (View.vals_data validator vs).trans (by simp [e1])),
         setOrAppendList_last v.abs.balances (View.vals u64 bs) (by simp [value64, lengths.balances]) _
@@ -149,7 +151,7 @@ theorem add_validator_grows (setting : Setting spec config) (v : View f) (known 
             inactivity_scores := ss, pubkey_cache := v.pubkey_cache }) known key v.validators.len (by rw [at_])
           (by rw [length]; exact free) (fun j inside => by rw [old j (by omega)]) (by
             simp only [View.abs_validators_data, List.getElem?_toArray, length, e1, List.map_append]
-            simp [value, getValidatorFromDeposit]) fun j _ same => fresh (by
+            simp [value, validatorOfDeposit, validatorOfRounded]) fun j _ same => fresh (by
               rw [Option.map_eq_some_iff] at same
               obtain ⟨y, there, named⟩ := same
               exact List.mem_map.mpr ⟨y, Array.mem_toList_iff.mpr (Array.mem_of_getElem? there), named⟩)
@@ -179,11 +181,11 @@ theorem add_validator_grows (setting : Setting spec config) (v : View f) (known 
     have rejected : addValidatorToRegistry v.abs (pubkey key) (root credentials) (u64 amount) =
         .error (.accessor (.listFull Preset.mainnet.VALIDATOR_REGISTRY_LIMIT.toNat)) := by
       have limit : Preset.mainnet.VALIDATOR_REGISTRY_LIMIT.toNat = 1099511627776 := by decide
-      have full : ¬ (Live.fulu.fork < Fork.glamsterdam →
-          v.abs.validators.data.size + 1 ≤ Preset.mainnet.VALIDATOR_REGISTRY_LIMIT.toNat) := by
-        intro h; have := h (by decide); rw [size, limit] at this; simp only [Live.limit] at fits; omega
+      have full : ¬ withinBound (forkLimit .glamsterdam Live.fulu.fork Preset.mainnet.VALIDATOR_REGISTRY_LIMIT.toNat none)
+          (v.abs.validators.data.size + 1) := by
+        intro h; have := le_of_forkLimit h (by decide); rw [size, limit] at this; simp only [Live.limit] at fits; omega
       simp only [addValidatorToRegistry, Live.altair, ↓reduceDIte, addValidatorToRegistryAltair, index, liftAccessor,
-        Bind.bind, Except.bind]
+        liftArith, LeanLh.Spec.getValidatorFromDeposit_eq LeanLh.Spec.increment_ne_zero, Except.mapError, Bind.bind, Except.bind]
       rw [setOrAppendRooted, ite_eq_left (by simp [value64]), dite_eq_right full,
         dite_eq_left (show Fork.altair ≤ Live.fulu.fork by decide)]
       rfl
@@ -194,7 +196,7 @@ theorem add_validator_grows (setting : Setting spec config) (v : View f) (known 
 
 theorem appended_of_grown (setting : Setting spec config) {v w : View f} {x : types.validator.validator.Validator}
     {amount : U64} {key : KeyBytes} {credentials : alloy_primitives.bits.fixed.FixedBytes 32#usize} (grown : Grown v w x amount)
-    (value : validator x = getValidatorFromDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount)) :
+    (value : validator x = validatorOfDeposit Preset.mainnet f.fork (pubkey key) (root credentials) (u64 amount)) :
     Appended v.abs w.abs (validator x) where
   validators := by simp [grown.validators]
   slot := by obtain ⟨_, _, _, _, _, _, shape⟩ := grown.fields; rw [shape]; cases f <;> rfl

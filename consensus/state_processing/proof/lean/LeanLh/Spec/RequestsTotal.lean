@@ -124,7 +124,7 @@ structure RequestRoom (config : Config) (s : BeaconState preset fork) (electra :
   matched : BalancesMatch s
   period : (getCurrentEpoch s).toNat + config.SHARD_COMMITTEE_PERIOD.toNat < 2 ^ 64
   first : (getCurrentEpoch s).toNat + 1 + preset.MAX_SEED_LOOKAHEAD.toNat ≤ bound
-  exitEpochAndUpdateChurnAtFork : (s.earliestExitEpoch electra).toNat ≤ bound
+  exitQueue : (s.earliestExitEpoch electra).toNat ≤ bound
   consolidationQueue : (s.earliestConsolidationEpoch electra).toNat ≤ bound
   exits : ExitsBelow s bound
   carried : (s.exitBalanceToConsume electra).toNat + 3 * exitChurnCeiling config s < 2 ^ 64
@@ -137,13 +137,13 @@ theorem RequestRoom.summed {s : BeaconState preset fork} {electra : .pectra ≤ 
   omega
 
 /-- An append to a list that is not at its limit succeeds. -/
-theorem appendWithinLimit_total {switch : Fork} {α : Type} {limit : Nat} (list : ForkList switch fork α limit)
+theorem appendWithinLimit_total {switch : Fork} {α : Type} {limit : Nat} (list : ForkList switch fork α limit none)
     (item : α) (room : list.data.size ≠ limit) : ∃ after, appendWithinLimit list item = .ok after := by
   unfold appendWithinLimit
   split
   · exact ⟨_, rfl⟩
   · rename_i full
-    exact absurd (fun before => by have := list.bound before; omega) full
+    exact absurd (withinBound_forkLimit_none fun before => by have := list.size_le before; omega) full
 
 /-- A computation that succeeds gives no error. -/
 theorem ne_error_of_total {ε α : Type} {x : Except ε α} (total : ∃ a, x = .ok a) (e : ε) : x ≠ .error e := by
@@ -207,19 +207,58 @@ theorem getConsolidationChurnLimit_total {s : BeaconState preset fork} (before :
   obtain ⟨total, totalOk, -, totalLe⟩ := getTotalActiveBalance_exists_ok within summed
   have totalLe : total.toNat ≤ preset.EFFECTIVE_BALANCE_INCREMENT.toNat + effectiveBalanceSum s := by
     rcases totalLe with rfl | le <;> omega
-  obtain ⟨-, upper⟩ := roundToIncrement_share_bounds (config := config) total config.CHURN_LIMIT_QUOTIENT
-    increment minimum
+  have rounded := roundToIncrement_eq (preset := preset) (fun zero => absurd increment (by rw [zero]; decide))
+    (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA (total / config.CHURN_LIMIT_QUOTIENT))
+  obtain ⟨-, upper⟩ := roundToIncrement_share_bounds minimum rounded
   have notGloas : ¬ Fork.glamsterdam ≤ fork := Nat.not_le.mpr before
   refine ⟨_, by simp only [getConsolidationChurnLimit, notGloas, ↓reduceIte, getActivationExitChurnLimit,
-    getBalanceChurnLimit, totalOk, liftArith, divChecked, quotient, Except.mapError, bind, Except.bind, pure,
+    getBalanceChurnLimit, totalOk, liftArith, divChecked, quotient, ↓reduceIte, rounded, Except.mapError, bind, Except.bind, pure,
     Except.pure]; rfl, ?_⟩
   unfold exitChurnCeiling
-  generalize roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA
-    (total / config.CHURN_LIMIT_QUOTIENT)) = churn at upper ⊢
+  generalize max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA (total / config.CHURN_LIMIT_QUOTIENT) -
+    max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA (total / config.CHURN_LIMIT_QUOTIENT) %
+      preset.EFFECTIVE_BALANCE_INCREMENT = churn at upper ⊢
   have least : min config.MAX_PER_EPOCH_ACTIVATION_EXIT_CHURN_LIMIT churn ≤ churn :=
     UInt64.le_iff_toNat_le.mpr (by rw [UInt64.toNat_min]; omega)
   rw [UInt64.toNat_sub_of_le _ _ least]
   omega
+
+/-- The churn of exits succeeds within the registry limit, between one increment and its bound. -/
+theorem exitChurnLimitAtFork_total {s : BeaconState preset fork}
+    (quotient : (if .glamsterdam ≤ fork then config.CHURN_LIMIT_QUOTIENT_GLOAS else config.CHURN_LIMIT_QUOTIENT) ≠ 0)
+    (within : s.RegistryWithinLimit) (summed : effectiveBalanceSum s < 2 ^ 64)
+    (increment : 0 < preset.EFFECTIVE_BALANCE_INCREMENT)
+    (minimum : preset.EFFECTIVE_BALANCE_INCREMENT ≤ config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA)
+    (maximum : preset.EFFECTIVE_BALANCE_INCREMENT ≤ config.MAX_PER_EPOCH_ACTIVATION_EXIT_CHURN_LIMIT) :
+    ∃ churn, exitChurnLimitAtFork config s = .ok churn ∧ preset.EFFECTIVE_BALANCE_INCREMENT.toNat ≤ churn.toNat ∧
+      churn.toNat ≤ exitChurnCeiling config s := by
+  obtain ⟨total, totalOk, -, totalLe⟩ := getTotalActiveBalance_exists_ok within summed
+  have totalLe : total.toNat ≤ preset.EFFECTIVE_BALANCE_INCREMENT.toNat + effectiveBalanceSum s := by
+    rcases totalLe with rfl | le <;> omega
+  have rounded (share : Gwei) := roundToIncrement_eq (preset := preset)
+    (fun zero => absurd increment (by rw [zero]; decide)) share
+  unfold exitChurnLimitAtFork exitChurnCeiling
+  by_cases gloas : Fork.glamsterdam ≤ fork <;> simp only [gloas, ↓reduceIte] at quotient ⊢
+  · obtain ⟨lower, upper⟩ := roundToIncrement_share_bounds minimum (rounded _) (total := total)
+      (quotient := config.CHURN_LIMIT_QUOTIENT_GLOAS)
+    exact ⟨_, getExitChurnLimit_ok_iff.mpr ⟨total, totalOk, quotient, rounded _⟩, lower, by omega⟩
+  · obtain ⟨lower, upper⟩ := roundToIncrement_share_bounds minimum (rounded _) (total := total)
+      (quotient := config.CHURN_LIMIT_QUOTIENT)
+    refine ⟨_, bind_ok_iff.mpr ⟨_, getBalanceChurnLimit_ok_iff.mpr ⟨total, totalOk, quotient, rounded _⟩, rfl⟩, ?_⟩
+    have := UInt64.le_iff_toNat_le.mp maximum
+    rw [UInt64.toNat_min]
+    omega
+
+/-- The epochs that a queue adds for the amount `x`, with the churn `a` available and `C` for each epoch. -/
+theorem queue_room {x a C : Nat} (small : a < 2 ^ 64) (room : x + C ≤ 2 ^ 64) :
+    (if x ≤ a then 0 else (x - a - 1) / C + 1) ≤ x / C + 1 ∧
+      a + (if x ≤ a then 0 else (x - a - 1) / C + 1) * C < 2 ^ 64 := by
+  split
+  · exact ⟨Nat.zero_le _, by omega⟩
+  · have := Nat.div_le_div_right (c := C) (show x - a - 1 ≤ x by omega)
+    have := Nat.div_mul_le_self (x - a - 1) C
+    rw [Nat.add_mul, Nat.one_mul]
+    constructor <;> omega
 
 /-- A queue of churn places an amount, within a bound on its epochs.
 
@@ -228,16 +267,18 @@ theorem churnQueue_total {earliest first churn left amount : UInt64} {bound incr
     (positive : 0 < increment) (least : increment ≤ churn.toNat) (earliestLe : earliest.toNat ≤ bound)
     (firstLe : first.toNat ≤ bound) (room : bound + (amount.toNat / increment + 1) < 2 ^ 64)
     (churnRoom : amount.toNat + churn.toNat ≤ 2 ^ 64) :
-    ∃ epoch rest, placeInChurnQueue earliest first churn left amount = .ok (epoch, rest) ∧
+    ∃ epoch rest, placeInChurnQueue ⟨earliest, left⟩ first churn amount = .ok ⟨epoch, rest⟩ ∧
       epoch.toNat ≤ bound + (amount.toNat / increment + 1) := by
   have shares : amount.toNat / churn.toNat ≤ amount.toNat / increment := Nat.div_le_div_left least positive
   have openLe : (max earliest first).toNat ≤ bound := by
     rw [UInt64.toNat_max]
     omega
-  obtain ⟨epoch, rest, queueOk⟩ := churnQueue_exists_ok (earliestEpoch := earliest) (firstEpoch := first)
-    (perEpochChurn := churn) (churnLeft := left) (amount := amount) (by omega) (by omega) churnRoom
+  have nonzero : churn ≠ 0 := fun zero => by rw [zero, UInt64.toNat_zero] at least; omega
+  have added := queue_room (UInt64.toNat_lt (if earliest < max earliest first then churn else left)) churnRoom
+  obtain ⟨epoch, rest, queueOk, -⟩ := placeInChurnQueue_eq_ok (earliest := earliest) (first := first) (churn := churn)
+    (left := left) (amount := amount) (.inl nonzero) (by omega) added.2
   refine ⟨epoch, rest, queueOk, ?_⟩
-  obtain ⟨placed, spent, last⟩ := churnQueue_spend queueOk
+  obtain ⟨placed, spent, last⟩ := placeInChurnQueue_spend queueOk
   have placed := UInt64.le_iff_toNat_le.mp placed
   have := Nat.zero_le (amount.toNat / increment)
   rcases last with same | below
@@ -265,13 +306,13 @@ theorem computeExitEpochAndUpdateChurn_total {s : BeaconState preset fork} {elec
     ∃ epoch left, computeExitEpochAndUpdateChurn config s electra amount =
         .ok ({ s with exitBalanceToConsume := fun _ => left, earliestExitEpoch := fun _ => epoch }, epoch) ∧
       epoch.toNat ≤ bound + (amount.toNat / preset.EFFECTIVE_BALANCE_INCREMENT.toNat + 1) := by
-  obtain ⟨churn, churnOk, churnLower, churnUpper⟩ := exitChurnLimit_exists_ok (config := config) facts.quotient
+  obtain ⟨churn, churnOk, churnLower, churnUpper⟩ := exitChurnLimitAtFork_total (config := config) facts.quotient
     facts.within facts.summed facts.increment facts.minimum facts.maximum
   have := Nat.zero_le (amount.toNat / preset.EFFECTIVE_BALANCE_INCREMENT.toNat)
   obtain ⟨firstEpoch, firstOk, firstLe⟩ := computeActivationExitEpoch_total facts.first (by omega)
   obtain ⟨epoch, left, queueOk, epochLe⟩ := churnQueue_total (earliest := s.earliestExitEpoch electra)
     (first := firstEpoch) (churn := churn) (left := s.exitBalanceToConsume electra) (amount := amount)
-    (UInt64.lt_iff_toNat_lt.mp facts.increment) churnLower facts.exitEpochAndUpdateChurnAtFork firstLe room (by omega)
+    (UInt64.lt_iff_toNat_lt.mp facts.increment) churnLower facts.exitQueue firstLe room (by omega)
   exact ⟨epoch, left, computeExitEpochAndUpdateChurn_eq_result
     { firstEpoch, firstEpochOk := firstOk, perEpochChurn := churn, perEpochChurnOk := churnOk, epoch, left,
       placed := queueOk }, epochLe⟩
@@ -384,7 +425,7 @@ theorem processWithdrawalRequest_total {s : BeaconState preset fork} {electra : 
         split
         · split
           · obtain ⟨exited, exitedOk⟩ := initiateValidatorExit_total_of_electra electra facts.quotient facts.within
-              facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitEpochAndUpdateChurnAtFork
+              facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitQueue
               facts.exits facts.carried facts.room
             exact ⟨exited, liftAccessor_ok.mpr exitedOk⟩
           · exact ⟨_, rfl⟩
@@ -552,7 +593,7 @@ theorem depositRequests_total {electra : .pectra ≤ fork} (requests : List Depo
     intro s room
     rw [List.length_cons] at room
     obtain ⟨middle, ok⟩ := processDepositRequest_total (s := s) (electra := electra) request (by omega)
-    have pushed := (processDepositRequest_ok ok).1
+    have pushed := (depositRequest_ok ok).1
     obtain ⟨t, folded, size⟩ := ih (s := middle) (by rw [pushed, Array.size_push]; omega)
     refine ⟨t, ?_, ?_⟩
     · simp only [List.foldlM_cons, ok, bind, Except.bind]

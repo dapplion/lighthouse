@@ -1,6 +1,7 @@
 module
 
 public import LeanLh.Refines.Committees.ActiveSet
+public import LeanLh.Spec.Shuffling
 public import EthLib.Consensus.Proofs.ShufflePermutation
 
 /-!
@@ -28,8 +29,8 @@ theorem getBeaconCommittee_of_shuffle {t : BeaconState Preset.mainnet fork} {slo
     {active : Array ValidatorIndex} {positions : Array UInt64}
     (shuffle : attesterShuffle t (computeEpochAtSlot Preset.mainnet slot) = .ok (active, positions)) (i : CommitteeIndex) :
     getBeaconCommittee t slot i = beaconCommitteeOf Preset.mainnet slot i
-      (getCommitteeCountPerSlot t (computeEpochAtSlot Preset.mainnet slot)) active positions := by
-  simp only [getBeaconCommittee, shuffle, lh]
+      (getCommitteeCountPerSlot t (computeEpochAtSlot Preset.mainnet slot)) active positions :=
+  getBeaconCommittee_eq_of_attesterShuffle shuffle i
 
 namespace Committees
 
@@ -43,9 +44,22 @@ theorem attesterShuffle_sizes {t : BeaconState Preset.mainnet fork} {epoch : Epo
   simp only [liftArith, mapError_ok_iff, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at rest
   obtain ⟨count, counted, _, permuted, rfl, rfl⟩ := rest
   obtain ⟨-, value⟩ := ofNatChecked_ok_iff.mp counted
-  obtain ⟨few, rfl⟩ := computeShuffledPermutation_ok permuted
+  obtain ⟨some_ | few, -, rfl⟩ := computeShuffledPermutation_ok permuted
+  · exact absurd some_ (by decide)
   rw [value] at few
   exact ⟨whole, few, by rw [Shuffle.shuffledPositions_size, value]⟩
+
+/-- Each position of a shuffle is the place of an active validator. -/
+theorem attesterShuffle_inBounds {t : BeaconState Preset.mainnet fork} {epoch : Epoch}
+    {active : Array ValidatorIndex} {positions : Array UInt64} (shuffle : attesterShuffle t epoch = .ok (active, positions)) :
+    Shuffle.InBounds active.size positions := by
+  obtain ⟨seed, -, permuted, -⟩ := attesterShuffle_ok shuffle
+  have small := length_getActiveValidatorIndices_lt_of_attesterShuffle shuffle
+  obtain ⟨-, -, rfl⟩ := computeShuffledPermutation_ok permuted
+  have whole := (attesterShuffle_sizes shuffle).1
+  subst whole
+  rw [UInt64.toNat_ofNat_of_lt' (by simpa using small)]
+  exact Shuffle.shuffledPositions_inBounds _ _ _
 
 /-- The number of the committee in its epoch is below the number of committees of the epoch. -/
 theorem position_lt {slot i perSlot : Nat} (inside : i < perSlot) : slot % 32 * perSlot + i < perSlot * 32 := by
@@ -65,16 +79,15 @@ def cutAt (active : Array ValidatorIndex) (positions : Array UInt64) (k count : 
     active.getD (positions.getD (active.size * k / count + j) 0).toNat 0).toArray
 
 theorem shuffledCommittee_eq {active : Array ValidatorIndex} {positions : Array UInt64} {k count : UInt64}
-    (inside : k.toNat < count.toNat) (fits : active.size * (k.toNat + 1) < 2 ^ 64) :
-    shuffledCommittee active positions k count = .ok (cutAt active positions k.toNat count.toNat) := by
-  have nonzero : ¬ (count = 0) := fun zero => by rw [zero] at inside; exact Nat.not_lt_zero _ inside
-  have small : k.toNat + 1 < 2 ^ 64 := Nat.lt_of_le_of_lt inside count.toNat_lt
-  simp only [shuffledCommittee, nonzero, fits, small, and_self, Nat.not_lt.mpr (bound_le inside), and_false, ↓reduceIte]
-  rfl
+    (inside : k.toNat < count.toNat) (fits : active.size * (k.toNat + 1) < 2 ^ 64)
+    (bounded : Shuffle.InBounds active.size positions) :
+    shuffledCommittee active positions k count = .ok (cutAt active positions k.toNat count.toNat) :=
+  LeanLh.Spec.shuffledCommittee_of_inBounds inside fits bounded
 
 /-- The committee that the spec cuts for a slot and an index. -/
 theorem beaconCommitteeOf_eq {slot : Slot} {i : CommitteeIndex} {perSlot : UInt64} {active : Array ValidatorIndex}
-    {positions : Array UInt64} (inside : i.toNat < perSlot.toNat) (most : perSlot.toNat ≤ 64) (few : active.size ≤ 2 ^ 40) :
+    {positions : Array UInt64} (inside : i.toNat < perSlot.toNat) (most : perSlot.toNat ≤ 64) (few : active.size ≤ 2 ^ 40)
+    (bounded : Shuffle.InBounds active.size positions) :
     beaconCommitteeOf Preset.mainnet slot i perSlot active positions =
       .ok (cutAt active positions (slot.toNat % 32 * perSlot.toNat + i.toNat) (perSlot.toNat * 32)) := by
   have low := position_lt (slot := slot.toNat) inside
@@ -97,7 +110,7 @@ theorem beaconCommitteeOf_eq {slot : Slot} {i : CommitteeIndex} {perSlot : UInt6
     (by rw [sumv, countv]; exact low) (by
       rw [sumv]
       calc _ ≤ 2 ^ 40 * 2048 := Nat.mul_le_mul few (by omega)
-        _ < 2 ^ 64 := by decide)
+        _ < 2 ^ 64 := by decide) bounded
   rw [sumv, countv] at cut
   simp only [beaconCommitteeOf, product, sum, count, lh, cut]
   rfl
@@ -258,7 +271,8 @@ theorem CacheFor.get_beacon_committee_ok {t : BeaconState Preset.mainnet fork} {
   obtain ⟨slots, count, some_, most, active, positions, shuffle, few, length, entries⟩ := h.shape
   have low : i.val < cache.committees_per_slot.val := by rw [count]; exact inside
   subst here
-  rw [getBeaconCommittee_of_shuffle shuffle, beaconCommitteeOf_eq (by rw [← count]; exact low) (by rw [← count]; exact most) few]
+  rw [getBeaconCommittee_of_shuffle shuffle, beaconCommitteeOf_eq (by rw [← count]; exact low) (by rw [← count]; exact most) few
+    (attesterShuffle_inBounds shuffle)]
   simp only [CommitteeCache.get_beacon_committee, h.key, core.option.Option.is_none, Option.isNone_some, slots, lh,
     h.is_initialized, u64_toU64]
   have low' : ¬ (i ≥ cache.committees_per_slot) := by rw [ge_iff_le, UScalar.le_equiv]; omega

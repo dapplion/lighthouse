@@ -137,8 +137,7 @@ theorem SlotsNeeds.same_epoch {s : ForkedBeaconState Preset.mainnet} {a b : Cons
   have number := congrArg UInt64.toNat epoch
   rw [slot_div, slot_div] at number
   have early := needs.early
-  have heze := needs.heze
-  refine ⟨by omega, time, by omega, needs.few, fun m g u c altair ran one last before => needs.supplies m g u c altair ran one last ?_⟩
+  refine ⟨by omega, time, needs.few, fun m g u c altair ran one last before => needs.supplies m g u c altair ran one last ?_⟩
   omega
 
 /-! ## The batch -/

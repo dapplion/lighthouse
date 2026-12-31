@@ -212,7 +212,8 @@ theorem enumerated_rounds_corr {T U E ε : Type}
 
 /-! ## Pushes -/
 
-theorem forkList_ext {switch fork : Fork} {α : Type} {limit : Nat} {xs ys : Serialization.Ssz.ForkList switch fork α limit}
+theorem forkList_ext {switch fork : Fork} {α : Type} {limit : Nat} {later : Option Nat}
+    {xs ys : Serialization.Ssz.ForkList switch fork α limit later}
     (h : xs.data = ys.data) : xs = ys := by
   cases xs; cases ys; cases h; rfl
 
@@ -227,10 +228,11 @@ theorem push_append {T U : Type} {N : Nat} (h64 : System.Platform.numBits = 64) 
     (∃ e, xs.push x = (.Err e, xs) ∧ appendWithinLimit (View.vals g xs) (g x) = .error (.listFull N)) := by
   have big := usize_max_big h64
   have size : (View.vals g xs).data.size = xs.vals.length := by simp
-  by_cases fits : f.fork < Fork.glamsterdam → (View.vals g xs).data.size + 1 ≤ N
+  by_cases fits : Serialization.Ssz.withinBound (Serialization.Ssz.forkLimit Fork.glamsterdam f.fork N none)
+      ((View.vals g xs).data.size + 1) = true
   · have both : xs.vals.length < f.limit N ∧ xs.vals.length < Usize.max := by
       cases f with
-      | fulu => have := fits (by decide); simp only [Live.limit]; omega
+      | fulu => have := Serialization.Ssz.le_of_forkLimit fits (by decide); simp only [Live.limit]; omega
       | gloas => have := room rfl; simp only [Live.limit]; omega
     obtain ⟨ys, run, eq⟩ := push_ok (x := x) both.1 both.2
     refine .inl ⟨ys, run, eq, ?_⟩
@@ -238,9 +240,15 @@ theorem push_append {T U : Type} {N : Nat} (h64 : System.Platform.numBits = 64) 
     exact congrArg Except.ok (forkList_ext (by simp [eq]))
   · have full : f.limit N ≤ xs.vals.length := by
       cases f with
-      | fulu => simp only [Live.limit]; have := not_imp.mp fits; omega
-      | gloas => exact absurd (fun h => absurd h (by decide)) fits
-    exact .inr ⟨_, push_full (.inl full), by rw [appendWithinLimit, dite_eq_right fits]⟩
+      | fulu =>
+        have := mt (fun h => Serialization.Ssz.withinBound_forkLimit_none fun _ => h) fits
+        simp only [Live.limit]; omega
+      | gloas => exact absurd (Serialization.Ssz.withinBound_forkLimit_none fun h => absurd h (by decide)) fits
+    refine .inr ⟨_, push_full (.inl full), ?_⟩
+    rw [appendWithinLimit, dite_eq_right fits]
+    cases f with
+    | fulu => rfl
+    | gloas => exact absurd (Serialization.Ssz.withinBound_forkLimit_none fun h => absurd h (by decide)) fits
 
 /-! ## The fork of the state -/
 

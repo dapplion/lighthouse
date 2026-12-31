@@ -31,7 +31,7 @@ theorem minActivation_eq : Preset.mainnet.MIN_ACTIVATION_BALANCE.toNat = 32 * 10
 /-- The queued partial withdrawals of a payload leave a validator at least 32 ETH, if they pay it. -/
 theorem partials_leave {electra : .pectra ≤ fork} {start : WithdrawalIndex} {prior partials : Array Withdrawal}
     {next : WithdrawalIndex} {count : ℕ}
-    (computed : getPendingPartialWithdrawals s electra start prior = .ok (partials, next, count))
+    (computed : getPendingPartialWithdrawals s electra start prior = .ok ⟨partials, next, count⟩)
     {v : ValidatorIndex} (clear : withdrawnFrom prior v = 0)
     {balance : Gwei} (read : s.balances.data[v.toNat]? = some balance) (paid : 0 < withdrawnFrom partials v) :
     withdrawnFrom partials v + 32 * 10 ^ 9 ≤ balance.toNat := by
@@ -70,8 +70,8 @@ theorem partials_leave {electra : .pectra ≤ fork} {start : WithdrawalIndex} {p
 /-- The two builder lists of a payload pay nothing to an index that names no builder. -/
 theorem builders_pay_none {gloas : .glamsterdam ≤ fork} {start start' : WithdrawalIndex}
     {prior prior' builders swept : Array Withdrawal} {next next' : WithdrawalIndex} {c c' : ℕ}
-    (buildersOk : getBuilderWithdrawals s gloas start prior = .ok (builders, next, c))
-    (sweptOk : getBuildersSweepWithdrawals s gloas start' prior' = .ok (swept, next', c'))
+    (buildersOk : getBuilderWithdrawals s gloas start prior = .ok ⟨builders, next, c⟩)
+    (sweptOk : getBuildersSweepWithdrawals s gloas start' prior' = .ok ⟨swept, next', c'⟩)
     {v : ValidatorIndex} (unflagged : isBuilderIndex v = false) :
     withdrawnFrom builders v = 0 ∧ withdrawnFrom swept v = 0 := by
   refine ⟨withdrawnFrom_eq_zero fun w member same => ?_, withdrawnFrom_eq_zero fun w member same => ?_⟩

@@ -70,9 +70,9 @@ theorem verify_casper_ffg_vote_ok (v : View f) (a : AttestationOf f) :
 
 /-! ## The bound of the index -/
 
-theorem gloas_enabled_ok (called : types.fork.fork_name.ForkName) (known : called ≠ .Izar) :
+theorem gloas_enabled_ok (called : types.fork.fork_name.ForkName) (known : Signatures.Known called) :
     types.fork.fork_name.ForkName.gloas_enabled called = ok (decide (Fork.glamsterdam ≤ Signatures.forkOf called)) := by
-  cases called <;> first | exact absurd rfl known | (fork_enabled <;> decide)
+  cases called <;> first | exact absurd rfl known.1 | exact absurd rfl known.2 | (fork_enabled <;> decide)
 
 /-- A slot that is not after the state has no fork after the one of the state. -/
 theorem fork_at_attestation (setting : Setting spec config) (v : View f) (fit : VotesFit config v.abs) (fulu : f = .fulu)
@@ -102,9 +102,7 @@ theorem fork_at_attestation (setting : Setting spec config) (v : View f) (fit : 
   simp only [UInt64.le_iff_toNat_le] at schedule later
   split at schedule
   · exact absurd schedule (by decide)
-  split at schedule
-  · exact absurd schedule (by decide)
-  rw [ite_eq_right (by omega), ite_eq_right (by omega)] at later
+  rw [ite_eq_right (by omega)] at later
   revert later
   repeat' split
   all_goals decide
@@ -277,7 +275,7 @@ theorem verify_attestation_for_block_inclusion_corr (setting : Setting spec conf
     ⟨i, map, good, kept, read⟩ | ⟨refused, e, read⟩
   case inr =>
     obtain ⟨e, run⟩ := checks.indexed run e _ read
-    exact .inr ⟨⟨e, ctxt, run⟩, Rejected.of fun _ _ _ h i value => by rw [refused h i value config .bls]; nofun⟩
+    exact .inr ⟨⟨e, ctxt, run⟩, Rejected.of fun _ _ _ h => absurd h refused⟩
   rcases Signatures.is_valid_indexed_attestation_corr setting v i with ⟨check, valid⟩ | ⟨e, check, invalid⟩
   · exact .inl ⟨i, map, ⟨past, vote, by rw [data]; exact index, good, valid⟩, kept, checks.valid run _ _ read check⟩
   · obtain ⟨e, run⟩ := checks.invalid run _ _ read e check

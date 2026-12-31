@@ -57,7 +57,7 @@ theorem KeysValid.of_prefix {other : Fork} {s : BeaconState preset fork} {t : Be
 theorem keyValid_of_verify {pk : BLSPubkey} {msg : ByteArray} {sig : BLSSignature}
     (h : verify pk msg sig = true) : ∃ point, G1.keyValidatePoint pk.bytes = .ok point := by
   unfold verify coreVerify at h
-  simp only [exactBytes?_packBytes] at h
+  simp only [exactBytes?_bytesOfVector] at h
   split at h
   · cases h
   cases hk : G1.keyValidatePoint pk.bytes with
@@ -131,7 +131,7 @@ theorem keysValid_advanceSlot {s t : BeaconState preset fork}
   obtain ⟨writes, cachedEq⟩ := processSlot_ok run.cachedOk
   have cached : KeysValid run.cached := valid.of_data (by rw [cachedEq])
   have epoched : KeysValid run.epoched := by
-    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · exact keysValid_processEpoch epochedOk cached
     · rw [same]
       exact cached
@@ -173,8 +173,8 @@ theorem keysValid_processSlotsAcross {forked after : ForkedBeaconState preset} {
 /-- A block with no deposit keeps `KeysValid`: it adds no validator. -/
 theorem keysValid_processBlock {checks : SignatureChecks} {s d : BeaconState preset fork}
     {engine : ExecutionEngine preset fork} {block : BeaconBlock preset fork}
-    (computed : processBlock config checks engine s block = .ok d) (notHeze : fork < .hegota)
-    (none : (block.body.deposits notHeze).data.size = 0) (valid : KeysValid s) : KeysValid d := by
+    (computed : processBlock config checks engine s block = .ok d)
+    (none : block.body.deposits.data.size = 0) (valid : KeysValid s) : KeysValid d := by
   have frame := frame_processBlock computed
   have upper := processBlock_validators_size_le computed
   have lower := frame.registryGrows

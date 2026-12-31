@@ -27,7 +27,7 @@ theorem effectiveFits_advanceSlot {t d : BeaconState Preset.mainnet fork} (compu
   obtain ⟨run, rfl⟩ := advanceSlot_steps computed
   obtain ⟨writes, cachedEq⟩ := processSlot_ok run.cachedOk
   have epoched : EffectiveFits run.epoched := by
-    obtain ⟨boundary, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨boundary, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · refine epochs run.cached run.epoched run.cachedOk ?_ epochedOk
       have summed := Uint64.addChecked_ok_iff.mp run.nextOk
       have slotEq : run.cached.slot = t.slot := by rw [cachedEq]
@@ -73,9 +73,9 @@ theorem effectiveFits_epochs (held : Carried s) (floor : BalanceFloor config s.s
   exact (EpochNeeds.of_start start).reseed e (processEpoch_trace epochOk)
 
 theorem OnWay.effective (held : Carried s) (floor : BalanceFloor config s.state) (fulu : .fusaka ≤ s.fork) (load : registryLoad s.state < 2 ^ 32)
-    (supplies : Supplies config budget scoreBound s limit) (way : OnWay config s limit m t) (notHeze : t.fork < .hegota) :
+    (supplies : Supplies config budget scoreBound s limit) (way : OnWay config s limit m t) :
     EffectiveFits t.state := by
-  refine advanceSlotsAcross_effectiveFits way.walked fulu notHeze held.effective ?_
+  refine advanceSlotsAcross_effectiveFits way.walked fulu held.effective ?_
   intro k f w c e small walked cached boundary epochOk
   exact effectiveFits_epochs held floor fulu load supplies ⟨walked, by have := way.before; omega⟩ cached boundary epochOk
 
@@ -86,7 +86,7 @@ theorem size_le_registryLoad (d : BeaconState Preset.mainnet fork) : d.validator
 /-- After each slot on the way, Lighthouse can build the caches of the state. -/
 theorem registryFits_onWay (held : Carried s) (floor : BalanceFloor config s.state) (previous : PreviousActive s.state) (fulu : .fusaka ≤ s.fork)
     (few : registryLoad s.state ≤ 2 ^ 24) (supplies : Supplies config budget scoreBound s limit)
-    {w d : BeaconState Preset.mainnet f} (way : OnWay config s limit m ⟨f, w⟩) (notHeze : f < .hegota)
+    {w d : BeaconState Preset.mainnet f} (way : OnWay config s limit m ⟨f, w⟩)
     (stepped : advanceSlot config .bls w = .ok d) : RegistryFits d := by
   have load : registryLoad s.state < 2 ^ 32 := Nat.lt_of_le_of_lt few (by decide)
   have later : .fusaka ≤ f := Nat.le_trans fulu (advanceSlotsAcross_fork_le way.walked)
@@ -95,7 +95,7 @@ theorem registryFits_onWay (held : Carried s) (floor : BalanceFloor config s.sta
     (advanceSlotsAcross_registryLoad_le way.walked (Nat.le_trans (by decide) fulu))
   have active : PreviousActive w :=
     previousActive_advanceSlotsAcross (after := ⟨f, w⟩) way.walked fulu held.lookahead previous
-  have fits : EffectiveFits w := way.effective held floor fulu load supplies notHeze
+  have fits : EffectiveFits w := way.effective held floor fulu load supplies
   have effective : EffectiveFits d := effectiveFits_advanceSlot stepped fits
     fun c e cached boundary epochOk => effectiveFits_epochs held floor fulu load supplies way cached boundary epochOk
   have next : LookaheadActive d := LookaheadActive.advanceSlot (preset := Preset.mainnet) (by decide) look stepped
@@ -112,8 +112,7 @@ end
 /-- Each state on the way has the fork of the schedule. -/
 theorem onSchedule_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} {live : Live}
     {t : BeaconState Preset.mainnet live.fork} (ordered : config.ForkEpochsOrdered) (tracks : ForkTracks config s)
-    (started : config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch s.state).toNat)
-    (heze : limit < config.HEZE_FORK_EPOCH.toNat * 32) (way : OnWay config s limit m ⟨live.fork, t⟩) :
+    (started : config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch s.state).toNat) (way : OnWay config s limit m ⟨live.fork, t⟩) :
     LeanLh.Refines.OnSchedule config t := by
   have reached : t.slot.toNat = s.state.slot.toNat + m := way.slot
   have before := way.before
@@ -121,6 +120,6 @@ theorem onSchedule_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} 
   have first : (getCurrentEpoch s.state).toNat = s.state.slot.toNat / 32 := getCurrentEpoch_toNat s.state
   exact onSchedule_of_tracks ordered
     ⟨advanceSlotsAcross_forkSlotOk way.walked tracks.late, advanceSlotsAcross_notGloasYet way.walked tracks.early⟩
-    ⟨by omega, by omega⟩ (by omega)
+    (by omega)
 
 end LeanLh.Refines

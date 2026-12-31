@@ -71,20 +71,11 @@ theorem SameButRoots.toGloas {s t : BeaconState Preset.mainnet .fusaka} (same : 
   unfold upgradeToGloas
   refine SameOutcome.bind (SameOutcome.refl (R := Eq) (fun _ => rfl) _) ?_
   rintro root _ rfl
-  refine SameOutcome.bind (R := Eq) (SameOutcome.refl (R := Eq) (fun _ => rfl) (liftAccessor (initializePtcWindow (upgradeGloasFields config s root)))) ?_
+  refine SameOutcome.bind (R := Eq) (SameOutcome.refl (R := Eq) (fun _ => rfl)
+    (liftAccessor (initializePtcWindow (upgradeGloasFields config s root)))) ?_
   rintro window _ rfl
   exact IgnoresRoots.same (step := onboardBuildersFromPendingDeposits config checks) (fun a b s => Roots.onboard config checks a b s)
     ⟨rfl, fun _ => count⟩
-
-theorem SameButRoots.toHeze {s t : BeaconState Preset.mainnet .glamsterdam} (same : SameButRoots s t) :
-    SameOutcome SameButRoots (upgradeToHeze config s) (upgradeToHeze config t) := by
-  obtain ⟨rest, count⟩ := same
-  have count := count (by decide)
-  revert rest count
-  generalize t.stateRoots = a
-  generalize t.historicalSummaries = b
-  rintro rfl count
-  exact ⟨rfl, fun _ => count⟩
 
 theorem SameButRoots.next {s t : BeaconState Preset.mainnet fork} (same : SameButRoots s t) (fulu : .fusaka ≤ fork) :
     SameOutcome (fun x y => SameButRootsAcross x.val y.val) (upgradeNext config checks ⟨fork, s⟩)
@@ -94,7 +85,6 @@ theorem SameButRoots.next {s t : BeaconState Preset.mainnet fork} (same : SameBu
     | exact absurd fulu (by decide)
     | exact rfl
     | exact (same.toGloas config checks).bind fun _ _ same => .intro same
-    | exact (same.toHeze config).bind fun _ _ same => .intro same
 
 /-- The upgrades keep the relation, from Fulu on. -/
 theorem SameButRoots.upgrades {fork : Base.Fork} {s t : BeaconState Preset.mainnet fork} (same : SameButRoots s t) (fulu : .fusaka ≤ fork) :

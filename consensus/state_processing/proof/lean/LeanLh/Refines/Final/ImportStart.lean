@@ -55,7 +55,7 @@ theorem SlotsNeeds.after {s t : ForkedBeaconState Preset.mainnet} {middle slot :
   have time := genesisTime_processSlotsAcross held.fulu first
   simp only [processSlotsAcross, bind_ok_iff, ensure_ok_iff] at first
   obtain ⟨_, _, first⟩ := first
-  refine ⟨needs.early, by rw [time]; exact needs.time, needs.heze,
+  refine ⟨needs.early, by rw [time]; exact needs.time,
     Nat.le_trans (advanceSlotsAcross_registryLoad_le first (Nat.le_trans (by decide) held.fulu)) needs.few, ?_⟩
   intro m g w c altair walked
   refine needs.supplies ((middle.toNat - s.state.slot.toNat) + m) g w c altair ?_
@@ -262,13 +262,13 @@ theorem import_slots (setting : Setting spec config) (ready : ConfigReady config
       rwa [parent, View.abs_slot, u64_toNat, u64_toNat] at this
     have apart : ¬ x.view.slot.val = parentSlot.val := by omega
     rw [knownRoot, ite_eq_right apart]
-    have notHeze : x.live.fork < .hegota := by cases x.live <;> decide
     by_cases left : x.view.slot.val < slot.val
     · -- Some slots are left.
       have middle : x.view.abs.slot < u64 slot := by
         rw [UInt64.lt_iff_toNat_lt, View.abs_slot, u64_toNat, u64_toNat]; exact left
       have needsX := needs.after held slots
-      have heldX : ChainSpecState config x.forked := held.after_slots (needs.earlier (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp middle))) notHeze slots
+      have heldX : ChainSpecState config x.forked :=
+        held.after_slots (needs.earlier (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp middle))) slots
       rw [processSlotsAcross_split slots middle]
       refine go Bulk.zeroRoot _ ⟨keep.slots, heldX⟩ needsX middle (.inl rooted) (Nat.le_of_lt after) (fun here => absurd here apart)
         (signature_state_mainnet_none x.view rooted ?_ slot)
@@ -281,7 +281,7 @@ theorem import_slots (setting : Setting spec config) (ready : ConfigReady config
     · -- The state is at the slot of the block.
       obtain rfl : x.view.slot = slot := UScalar.eq_of_val_eq (by omega)
       rw [View.abs_slot] at slots
-      have heldX : ChainSpecState config x.forked := held.after_slots needs notHeze slots
+      have heldX : ChainSpecState config x.forked := held.after_slots needs slots
       obtain ⟨live, z⟩ := x
       have epoch : getCurrentEpoch z.abs = computeEpochAtSlot Preset.mainnet (u64 z.slot) := by rw [← View.abs_slot]; rfl
       have few : registryLoad z.abs ≤ 2 ^ 24 := (needs.after held slots).few

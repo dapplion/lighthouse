@@ -101,7 +101,7 @@ theorem exitStep_initiate {config : Config} {st st' : BeaconState Preset.mainnet
     heff, fun h' => ?_⟩
   obtain ⟨v, found, ⟨_, rfl⟩ | ⟨_, queued, ee, we, queue, _, set⟩⟩ := initiateValidatorExit_ok h
   · rfl
-  · obtain ⟨left, earliest, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨left, earliest, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨inside, rfl⟩ := setValidator_ok set
     rfl
 

@@ -132,7 +132,7 @@ theorem MidwayWrites.same {v w : View f} (writes : MidwayWrites v w) : MidwaySam
 /-- A step before the operations keeps `Midway`. -/
 theorem Midway.step {v w : View f} {p : U64} (h : Midway config v p) (caches : CachesOk w) (writes : MidwayWrites v w)
     (size : w.balances.vals.length = v.balances.vals.length)
-    (availability : AvailabilityShaped v → AvailabilityShaped w) (queues : ∀ electra, QueuesFit w.abs electra)
+    (availability : GloasShaped v → GloasShaped w) (queues : ∀ electra, QueuesFit w.abs electra)
     (partials : PartialsHaveAddress w.abs) (pending : PendingFits w.abs f.electra) : Midway config w p := by
   have balances : w.abs.balances.data.size = v.abs.balances.data.size := by simp [size]
   have same := writes.same
@@ -146,7 +146,7 @@ theorem Midway.step {v w : View f} {p : U64} (h : Midway config v p) (caches : C
   exact {
     state, proposes
     ready := ⟨caches, h.ready.ready.congr rfl rfl rfl rfl rfl, shaped⟩
-    votes := h.votes.congr rfl rfl rfl rfl availability
+    votes := h.votes.congr rfl rfl rfl rfl fun _ => (availability h.bits.availability).sized
     bits := ⟨h.bits.justification, availability h.bits.availability⟩
     known := h.known }
 
@@ -178,7 +178,7 @@ structure SyncSame (v w : View f) : Prop where
   lookahead : w.proposer_lookahead = v.proposer_lookahead
   committee : w.current_sync_committee = v.current_sync_committee
   justification : w.justification_bits = v.justification_bits
-  availability : AvailabilityShaped v → AvailabilityShaped w
+  availability : GloasShaped v → GloasShaped w
 
 theorem OperationsKeep.midway {v w : View f} (keep : OperationsKeep v w) : SyncSame v w := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, extra, rfl, payments⟩ := keep
@@ -218,7 +218,7 @@ theorem codeTail_corr (setting : Setting spec config) (operations : OperationsCo
     BlockStepCorr (BlockCode.codeTail v.state block.ref block.body.ref p parent_slot .True .True ctxt spec)
       (do
         let t ← processRandao config .bls v.abs block.body.abs
-        let t ← processEth1Data f.beforeHeze t block.body.abs
+        let t ← processEth1Data t block.body.abs
         let t ← processOperations config .bls t block.body.abs parentSlot
         processSyncAggregate config .bls t f.altair (block.body.abs.syncAggregate f.altair))
       (fun _ w _ => BlockKeep w) := by
@@ -231,7 +231,7 @@ theorem codeTail_corr (setting : Setting spec config) (operations : OperationsCo
     simp only [run, lh]
     exact .inr ⟨_, err, rfl, by rw [value]; rfl, e, rfl⟩
   have h1 : Midway config w p := h.votes_step caches ⟨mixes, _, _, changed⟩
-  obtain ⟨data, read, voted⟩ := process_eth1_data_corr setting w caches block.body f.beforeHeze
+  obtain ⟨data, read, voted⟩ := process_eth1_data_corr setting w caches block.body
   rcases voted with ⟨_, t, run2, value2, x2, w2, rfl, rfl, ⟨new, votes, changed2⟩, caches2⟩ | ⟨⟨r, s⟩, err, run2, value2, e, failed⟩
   swap
   · subst failed

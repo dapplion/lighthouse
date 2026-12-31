@@ -101,7 +101,7 @@ theorem sameBuilders_processExecutionRequests {body : BeaconBlockBody Preset.mai
     SameBuilders s t := by
   simp only [processExecutionRequests, bind_ok_iff, ← Array.foldlM_toList] at ran
   obtain ⟨_, deposits, _, withdrawals, consolidations⟩ := ran
-  have one := SameBuilders.foldlM (fun _ _ _ ok => by obtain ⟨-, -, -, _, _, rfl⟩ := processDepositRequest_ok ok; rfl) deposits
+  have one := SameBuilders.foldlM (fun _ _ _ ok => by obtain ⟨-, -, -, _, _, rfl⟩ := depositRequest_ok ok; rfl) deposits
   have two := SameBuilders.foldlM (fun _ _ _ ok => .of_writes (writesRegistry_processWithdrawalRequest ok)) withdrawals
   have three := SameBuilders.foldlM (fun _ _ _ ok => .of_writes (writesRegistry_processConsolidationRequest ok)) consolidations
   exact (three.trans two).trans one
@@ -128,8 +128,7 @@ theorem sameBuilders_processOperations (fulu : .fusaka ≤ fork) {body : BeaconB
       ((exits run.exitedOk).trans ((SameBuilders.foldlM (fun _ _ _ ok => sameBuilders_processAttestation altair ok) run.attestedOk).trans
         ((SameBuilders.foldlM (fun _ _ _ ok => sameBuilders_processAttesterSlashing ok) run.attesterSlashedOk).trans
           (proposers run.proposerSlashedOk)))))
-  · have none : (body.deposits (Nat.lt_trans (Nat.lt_of_not_le gloas) (by decide))).data = #[] :=
-      Array.eq_empty_of_size_eq_zero (empty _)
+  · have none : body.deposits.data = #[] := Array.eq_empty_of_size_eq_zero empty
     simp only [processOperations, gloas, ↓reduceDIte, none, electra, processBlsToExecutionChanges, capella, bind_ok_iff,
       ← Array.foldlM_toList, List.foldlM_nil, pure, Except.pure, Except.ok.injEq, exists_eq_left'] at ran
     obtain ⟨_, -, _, -, _, slashed, _, attesters, _, attested, _, left, _, changes, requests⟩ := ran
@@ -148,8 +147,8 @@ theorem sameBuilders_processRandao {body : BeaconBlockBody Preset.mainnet fork}
   obtain ⟨_, rfl⟩ := processRandao_eq ran
   rfl
 
-theorem sameBuilders_processEth1Data {before : fork < .hegota} {body : BeaconBlockBody Preset.mainnet fork}
-    (ran : processEth1Data before s body = .ok t) : SameBuilders s t := by
+theorem sameBuilders_processEth1Data {body : BeaconBlockBody Preset.mainnet fork}
+    (ran : processEth1Data s body = .ok t) : SameBuilders s t := by
   obtain ⟨_, _, rest⟩ := processEth1Data_eq ran
   rw [← rest]
 

@@ -59,9 +59,9 @@ variable {v : View f} {env : Env f} {key : types.state.epoch_cache.EpochCacheKey
   {cache : state_processing.epoch_cache.PreEpochCache} {e : types.core.slot_epoch.Epoch} {l : U64} {r : SinglePassEpochResult}
 
 /-- The new caches and what the loop writes are fields of both forks. -/
-theorem same_shape (prepared : Prepared v env.v) (looped : Looped env key w x cache e l) (shaped : AvailabilityShaped v) :
-    AvailabilityShaped (settle x e l) := by
-  have one : AvailabilityShaped env.v := by
+theorem same_shape (prepared : Prepared v env.v) (looped : Looped env key w x cache e l) (shaped : GloasShaped v) :
+    GloasShaped (settle x e l) := by
+  have one : GloasShaped env.v := by
     obtain ⟨_, _, _, _, _, _, first⟩ := prepared.fields
     rw [first]; cases f <;> exact shaped
   obtain ⟨_, _, _, _, _, second⟩ := looped.fields
@@ -89,7 +89,7 @@ theorem closed_alike {next : types.core.slot_epoch.Epoch} (closed : Closed y nex
   constructor <;> cases f <;> rfl
 
 theorem done_of (prepared : Prepared v env.v) (known : env.Ok spec config budget scoreBound) (looped : Looped env key w x cache e l)
-    (keep : QueuesKeep (settle x e l) y) (available : AvailabilityShaped (settle x e l) → AvailabilityShaped y)
+    (keep : QueuesKeep (settle x e l) y) (available : GloasShaped (settle x e l) → GloasShaped y)
     (totals : CurrentTotalsOk y.abs.validators.data.toList (y.abs.currentEpochParticipation f.altair').data.toList env.now
       y.progressive_balances_cache)
     (closed : Closed y env.ctx.next_epoch r z) : Done v r z := by
@@ -202,7 +202,11 @@ theorem process_epoch_single_pass_corr (setting : Setting spec config) (constant
     have := known.ready.load
     unfold registryLoad at this load
     omega
-  refine (closing_corr setting y cache' env.ctx.next_epoch summary ahead within (by rw [keyed, started.key, now])
+  have early : y.slot.val + 8192 < 2 ^ 64 := by
+    have := ready.early
+    rw [← slots, abs_slot, u64_toNat] at this
+    omega
+  refine (closing_corr setting y cache' env.ctx.next_epoch summary ahead within early (by rw [keyed, started.key, now])
     (by rw [now]; exact next)).mono ?_ fun _ stop => stop
   rintro _ _ ⟨r, z, rfl, rfl, closed⟩
   exact ⟨r, z, rfl, rfl, done_of prepared known looped keep available totals closed⟩

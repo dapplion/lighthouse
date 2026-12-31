@@ -22,7 +22,7 @@ variable {preset : Preset} {fork : Fork} {config : Config} {checks : SignatureCh
 
 /-- Each deposit before the first deposit request is in the state. -/
 def DepositsEnded (s : BeaconState Preset.mainnet fork) : Prop :=
-  ∀ during : .pectra ≤ fork ∧ fork < .hegota, s.depositRequestsStartIndex during ≤ s.eth1DepositIndex during.2
+  ∀ electra : .pectra ≤ fork, s.depositRequestsStartIndex electra ≤ s.eth1DepositIndex
 
 /-- A step that keeps the deposit index and the index of the first deposit request. -/
 def IndicesKept (s t : BeaconState preset fork) : Prop :=
@@ -36,25 +36,25 @@ theorem IndicesKept.trans {a b c : BeaconState preset fork} (one : IndicesKept a
 
 /-- A step that keeps the index of the first deposit request, and does not lower the deposit index. -/
 def IndexGrows (s t : BeaconState preset fork) : Prop :=
-  ∀ during : .pectra ≤ fork ∧ fork < .hegota, t.depositRequestsStartIndex during = s.depositRequestsStartIndex during ∧
-    s.eth1DepositIndex during.2 ≤ t.eth1DepositIndex during.2
+  ∀ electra : .pectra ≤ fork, t.depositRequestsStartIndex electra = s.depositRequestsStartIndex electra ∧
+    s.eth1DepositIndex ≤ t.eth1DepositIndex
 
 theorem IndexGrows.refl (s : BeaconState preset fork) : IndexGrows s s := fun _ => ⟨rfl, UInt64.le_refl _⟩
 
 theorem IndexGrows.trans {a b c : BeaconState preset fork} (one : IndexGrows a b) (two : IndexGrows b c) :
-    IndexGrows a c := fun during =>
-  ⟨(two during).1.trans (one during).1, UInt64.le_trans (one during).2 (two during).2⟩
+    IndexGrows a c := fun electra =>
+  ⟨(two electra).1.trans (one electra).1, UInt64.le_trans (one electra).2 (two electra).2⟩
 
 theorem IndicesKept.grows {s t : BeaconState preset fork} (kept : IndicesKept s t) : IndexGrows s t := by
-  intro during
+  intro electra
   obtain ⟨index, start⟩ := Prod.mk.inj kept
   rw [index, start]
   exact ⟨rfl, UInt64.le_refl _⟩
 
 theorem IndexGrows.ended {s t : BeaconState Preset.mainnet fork} (grows : IndexGrows s t) (held : DepositsEnded s) :
-    DepositsEnded t := fun during => by
-  rw [(grows during).1]
-  exact UInt64.le_trans (held during) (grows during).2
+    DepositsEnded t := fun electra => by
+  rw [(grows electra).1]
+  exact UInt64.le_trans (held electra) (grows electra).2
 
 /-! ## Small steps -/
 
@@ -82,7 +82,7 @@ theorem indicesKept_initiateValidatorExit {s t : BeaconState preset fork} {index
     (computed : initiateValidatorExit config s index = .ok t) : IndicesKept s t := by
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok computed
   · exact rfl
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     exact rfl
 
@@ -103,7 +103,8 @@ theorem indicesKept_addValidatorToRegistry {s t : BeaconState preset fork} {pubk
     simp only [bind, Except.bind, pure, Except.pure] at found
     repeat' (split at found <;> try cases found)
     exact rfl
-  · split at computed
+  · obtain ⟨_, _, computed⟩ := bind_ok_iff.mp computed
+    split at computed
     · cases computed
       exact rfl
     · cases computed
@@ -122,8 +123,8 @@ theorem indicesKept_slashValidator {s t : BeaconState preset fork} {index : Vali
   have lowered := (show IndicesKept run.marked { run.marked with slashings := run.slashings } from rfl).trans
     (indicesKept_decreaseBalance run.loweredOk)
   have raised := indicesKept_increaseBalance run.raisedOk
-  have last := indicesKept_increaseBalance run.lastOk
-  have written : IndicesKept run.last run.result := by
+  have last := indicesKept_increaseBalance run.whistleblowerPaidOk
+  have written : IndicesKept run.whistleblowerPaid run.result := by
     rw [run.result_writes]
     exact rfl
   exact exited.trans (marked.trans (lowered.trans (raised.trans (last.trans written))))
@@ -150,13 +151,13 @@ theorem indicesKept_processAttestation {s t : BeaconState preset fork} {parentSl
 
 
 /-- A deposit adds 1 to the deposit index. -/
-theorem indexGrows_processDeposit {s t : BeaconState preset fork} {before : fork < .hegota} {deposit : Deposit}
-    (computed : processDeposit config checks before s deposit = .ok t) : IndexGrows s t := by
+theorem indexGrows_processDeposit {s t : BeaconState preset fork} {deposit : Deposit}
+    (computed : processDeposit config checks s deposit = .ok t) : IndexGrows s t := by
   obtain ⟨_, _, next, counted, credited⟩ := processDeposit_ok computed
-  have first : IndexGrows s { s with eth1DepositIndex := fun _ => next } := by
+  have first : IndexGrows s { s with eth1DepositIndex := next } := by
     intro during
     refine ⟨rfl, UInt64.le_iff_toNat_le.mpr ?_⟩
-    show (s.eth1DepositIndex during.2).toNat ≤ next.toNat
+    show s.eth1DepositIndex.toNat ≤ next.toNat
     omega
   refine first.trans (IndicesKept.grows ?_)
   rcases applyDeposit_cases credited with rfl | ⟨_, _, _, rfl | ⟨-, added⟩, -, rfl⟩ | ⟨_, applied⟩
@@ -187,11 +188,8 @@ theorem indicesKept_action {stage : EpochStage} {s t : BeaconState preset fork}
     · subst edge
       rfl
   case eth1Reset =>
-    split at edge
-    · rw [processEth1DataReset_frame edge]
-      rfl
-    · subst edge
-      rfl
+    rw [processEth1DataReset_frame edge]
+    rfl
   case ptcWindow =>
     split at edge
     · rw [processPtcWindow_eq] at edge
@@ -443,8 +441,8 @@ theorem indexGrows_processBlock (fulu : .fusaka ≤ fork) {s t : BeaconState pre
   have executed : IndicesKept run.headed run.executed :=
     indicesKept_blockExecution (run.executedOk (Nat.le_trans (by decide) fulu))
   have voted : IndexGrows run.revealed run.voted := by
-    intro during
-    obtain ⟨-, -, rest⟩ := processEth1Data_eq (run.votedOk during.2)
+    intro electra
+    obtain ⟨-, -, rest⟩ := processEth1Data_eq run.votedOk
     have index : run.voted.eth1DepositIndex = run.revealed.eth1DepositIndex := congrArg (·.eth1DepositIndex) rest
     have start : run.voted.depositRequestsStartIndex = run.revealed.depositRequestsStartIndex :=
       congrArg (·.depositRequestsStartIndex) rest
@@ -469,7 +467,7 @@ theorem indicesKept_advanceSlot {s t : BeaconState preset fork} (computed : adva
   have cached : IndicesKept s run.cached := by
     rw [cachedEq]
     rfl
-  obtain ⟨boundary, epochedOk⟩ | ⟨inside, same⟩ := epochIfLast_cases run.epochedOk
+  obtain ⟨boundary, epochedOk⟩ | ⟨inside, same⟩ := processEpochIfLastSlot_cases run.epochedOk
   · obtain ⟨before, next, head, step, tail⟩ := processEpoch_cut .eth1Reset epochedOk
     exact cached.trans ((head.transport IndicesKept IndicesKept.refl IndicesKept.trans
       fun _ _ _ _ ok => indicesKept_action ok).trans ((indicesKept_action step).trans
@@ -492,8 +490,7 @@ theorem depositsEnded_upgradeNext {s : ForkedBeaconState Preset.mainnet}
     obtain ⟨_, -, rest⟩ := bind_ok_iff.mp upgraded
     obtain ⟨_, -, onboarded⟩ := bind_ok_iff.mp rest
     obtain ⟨⟨_, _, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-    exact fun _ => held (show Fork.pectra ≤ Fork.fusaka ∧ Fork.fusaka < Fork.hegota by decide)
-  · exact fun during => absurd during.2 (show ¬ Fork.hegota < Fork.hegota by decide)
+    exact fun _ => held (show Fork.pectra ≤ Fork.fusaka by decide)
 
 /-- The upgrades due at a slot keep the property. -/
 theorem depositsEnded_processUpgrades {s t : ForkedBeaconState Preset.mainnet} (fulu : .fusaka ≤ s.fork)

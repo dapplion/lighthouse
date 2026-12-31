@@ -144,7 +144,7 @@ theorem balanceFloor_advanceSlot {s t : BeaconState Preset.mainnet fork} (valid 
   obtain ⟨run, rfl⟩ := advanceSlot_steps ok
   have first := balanceFloor_processSlot run.cachedOk held
   have next := run.next_toNat
-  rcases epochIfLast_cases run.epochedOk with ⟨boundary, epochedOk⟩ | ⟨inside, same⟩
+  rcases processEpochIfLastSlot_cases run.epochedOk with ⟨boundary, epochedOk⟩ | ⟨inside, same⟩
   · have exits := exitWaits_processEpoch epochedOk first.exits
     exact .of_hysteresis held.delay matched exits (hysteresis_of_advanceSlot (by decide) whole boundary)
   · have epoch := nextSlot_epoch_of_inside next inside
@@ -152,7 +152,7 @@ theorem balanceFloor_advanceSlot {s t : BeaconState Preset.mainnet fork} (valid 
     exact first.of_data (congrArg (·.validators.data) same) (congrArg (·.balances.data) same) (by rw [slot]; exact epoch)
       (congrArg (·.latestBlockHeader.slot) same)
 
-/-- The upgrades to Gloas and to Heze keep the floor. -/
+/-- The upgrade to Gloas keeps the floor. -/
 theorem balanceFloor_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     {post : {post : ForkedBeaconState Preset.mainnet // pre.fork < post.fork}} (fulu : .fusaka ≤ pre.fork)
     (ok : upgradeNext config checks pre = .ok post) (held : BalanceFloor config pre.state) : BalanceFloor config post.val.state := by
@@ -167,9 +167,6 @@ theorem balanceFloor_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     obtain ⟨root, -, rest⟩ := bind_ok_iff.mp upgraded
     obtain ⟨window, -, onboarded⟩ := bind_ok_iff.mp rest
     obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-    exact held.of_data rfl rfl rfl rfl
-  · obtain ⟨_, upgraded, rfl⟩ := ok
-    obtain rfl := upgradeToHeze_ok_iff.mp upgraded
     exact held.of_data rfl rfl rfl rfl
 
 /-- A walk of slots from a valid state keeps the floor, across epochs and upgrades. -/

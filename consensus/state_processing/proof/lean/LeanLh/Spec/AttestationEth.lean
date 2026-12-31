@@ -89,7 +89,7 @@ theorem payload_matches_eth (s : BeaconState Preset.mainnet fork) (gloas : .glam
   unfold payloadMatches
   rw [hsame]
   cases same
-  · simp only [Bool.false_eq_true, ↓reduceIte, havail]
+  · simp only [Bool.false_eq_true, ↓reduceIte, readCircular_ok_iff.mpr havail]
     rfl
   · by_cases hi : data.index = 0
     · simp only [↓reduceIte, hi]

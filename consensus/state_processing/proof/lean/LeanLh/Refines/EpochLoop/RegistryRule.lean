@@ -26,11 +26,11 @@ structure RegistryEntry where
 def exitChurn (config : Config) (preset : Preset) (fork : Base.Fork) (total : Gwei) :
     Except ArithError Gwei := do
   if .glamsterdam ≤ fork then
-    return roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA
+    roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA
       (← divChecked total config.CHURN_LIMIT_QUOTIENT_GLOAS))
   else
     return min config.MAX_PER_EPOCH_ACTIVATION_EXIT_CHURN_LIMIT
-      (roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA
+      (← roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA
         (← divChecked total config.CHURN_LIMIT_QUOTIENT)))
 
 /-- `isEligibleForActivation` for a finalized epoch. -/
@@ -44,10 +44,10 @@ def exitRule (config : Config) (preset : Preset) (fork : Base.Fork) (current : E
   else do
     let firstEpoch ← computeActivationExitEpoch preset current
     let churn ← exitChurn config preset fork total
-    let (exitEpoch, left) ← placeInChurnQueue e.earliestExitEpoch firstEpoch churn e.exitBalanceToConsume
+    let queue ← placeInChurnQueue ⟨e.earliestExitEpoch, e.exitBalanceToConsume⟩ firstEpoch churn
       e.validator.effectiveBalance
-    let withdrawableEpoch ← addChecked exitEpoch config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
-    return ⟨{ e.validator with exitEpoch, withdrawableEpoch }, exitEpoch, left⟩
+    let withdrawableEpoch ← addChecked queue.epoch config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
+    return ⟨{ e.validator with exitEpoch := queue.epoch, withdrawableEpoch }, queue.epoch, queue.churnLeft⟩
 
 /-- `updateRegistryEntryElectra` on one validator. -/
 def registryRule (config : Config) (preset : Preset) (fork : Base.Fork)
@@ -87,9 +87,12 @@ theorem exitChurnLimit_eq {config : Config} {state : BeaconState preset fork} {t
   rw [sum]
   split
   · cases h : divChecked total config.CHURN_LIMIT_QUOTIENT_GLOAS <;>
-      simp only [h, bind, Except.bind, liftArith] <;> rfl
-  · cases h : divChecked total config.CHURN_LIMIT_QUOTIENT <;>
-      simp only [h, bind, Except.bind, liftArith] <;> rfl
+      simp only [h, bind, Except.bind, liftArith]
+  · cases h : divChecked total config.CHURN_LIMIT_QUOTIENT with
+    | error => simp only [h, bind, Except.bind, liftArith, Except.mapError]
+    | ok share =>
+      cases round : roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA share) <;>
+        simp only [h, round, bind, Except.bind, liftArith, Except.mapError] <;> rfl
 
 /-- To write back what was read changes nothing. -/
 theorem writeEntry_readEntry {state : BeaconState preset fork} {index : Nat} {v : Validator}
@@ -131,12 +134,12 @@ theorem initiateValidatorExit_eq {config : Config} {state : BeaconState preset f
       | error => rfl
       | ok churn =>
         dsimp only
-        cases placeInChurnQueue (state.earliestExitEpoch electra) first churn
-          (state.exitBalanceToConsume electra) v.effectiveBalance with
+        cases placeInChurnQueue ⟨state.earliestExitEpoch electra, state.exitBalanceToConsume electra⟩ first churn
+          v.effectiveBalance with
         | error => rfl
         | ok queued =>
           dsimp only
-          cases addChecked queued.1 config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY with
+          cases addChecked queued.epoch config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY with
           | error => rfl
           | ok withdrawable => exact setValidator_eq_setValidatorAt _ _ _
 

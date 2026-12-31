@@ -68,11 +68,11 @@ theorem bid_size {fork : Fork} (bid : ExecutionPayloadBid Preset.mainnet fork) {
     (h : SszType.encode bid = .ok e) : 32 ≤ e.size := by
   have hstruct : encodeStruct (bid.parentBlockHash, bid.parentBlockRoot, bid.blockHash, bid.prevRandao,
       bid.feeRecipient, bid.gasLimit, bid.builderIndex, bid.slot, bid.value, bid.executionPayment,
-      bid.blobKzgCommitments, bid.executionRequestsRoot, bid.inclusionListBits) = .ok e := h
+      bid.blobKzgCommitments, bid.executionRequestsRoot) = .ok e := h
   unfold encodeStruct at hstruct
   cases hencodes : SszFields.encodes (bid.parentBlockHash, bid.parentBlockRoot, bid.blockHash, bid.prevRandao,
       bid.feeRecipient, bid.gasLimit, bid.builderIndex, bid.slot, bid.value, bid.executionPayment,
-      bid.blobKzgCommitments, bid.executionRequestsRoot, bid.inclusionListBits) with
+      bid.blobKzgCommitments, bid.executionRequestsRoot) with
   | error err => simp [hencodes, Bind.bind, Except.bind] at hstruct
   | ok l =>
     simp only [hencodes, Bind.bind, Except.bind] at hstruct
@@ -90,11 +90,11 @@ theorem bid_head {fork : Fork} (bid : ExecutionPayloadBid Preset.mainnet fork) {
     (h : SszType.encode bid = .ok e) : e.data.toList.take 32 = bid.parentBlockHash.toList := by
   have hstruct : encodeStruct (bid.parentBlockHash, bid.parentBlockRoot, bid.blockHash, bid.prevRandao,
       bid.feeRecipient, bid.gasLimit, bid.builderIndex, bid.slot, bid.value, bid.executionPayment,
-      bid.blobKzgCommitments, bid.executionRequestsRoot, bid.inclusionListBits) = .ok e := h
+      bid.blobKzgCommitments, bid.executionRequestsRoot) = .ok e := h
   unfold encodeStruct at hstruct
   cases hencodes : SszFields.encodes (bid.parentBlockHash, bid.parentBlockRoot, bid.blockHash, bid.prevRandao,
       bid.feeRecipient, bid.gasLimit, bid.builderIndex, bid.slot, bid.value, bid.executionPayment,
-      bid.blobKzgCommitments, bid.executionRequestsRoot, bid.inclusionListBits) with
+      bid.blobKzgCommitments, bid.executionRequestsRoot) with
   | error err => simp [hencodes, Bind.bind, Except.bind] at hstruct
   | ok l =>
     simp only [hencodes, Bind.bind, Except.bind] at hstruct

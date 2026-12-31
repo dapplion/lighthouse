@@ -1,6 +1,7 @@
 module
 
 public import LeanLh.Refines.Withdrawals.Apply
+public import EthLib.Consensus.Proofs.Transition.Withdrawals
 
 /-!
 # Withdrawals: the indices and the queues move on
@@ -13,7 +14,7 @@ After the balances, each function here writes one field of the state.
 namespace LeanLh.Refines.Withdrawals
 
 open Aeneas Aeneas.Std Result
-open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus
+open EthLib EthLib.Base EthLib.Base.Uint64 EthLib.Consensus EthLib.Serialization.Ssz
 open LeanLh.StateAbs lean_entry
 
 variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config}
@@ -153,8 +154,9 @@ theorem update_pending_partial_withdrawals_eq (setting : Setting spec config) (v
 theorem update_payload_expected_withdrawals_eq (v : View .gloas) (list : List16) :
     ∃ x, state_processing.per_block_processing.withdrawals.update_payload_expected_withdrawals v.state list =
         ok (.Ok (), ({ v with extra := { v.extra with payload_expected_withdrawals := x } } : View .gloas).state) ∧
-      ({ v with extra := { v.extra with payload_expected_withdrawals := x } } : View .gloas).abs =
-        updatePayloadExpectedWithdrawals v.abs (by decide) (absList list.vec.val) := by
+      updatePayloadExpectedWithdrawals v.abs (absList list.vec.val) =
+        .ok ({ v with extra := { v.extra with payload_expected_withdrawals := x } } : View .gloas).abs ∧
+      x.vals.length ≤ 16 := by
   have small : list.vec.val.length ≤ Usize.max := list.vec.slice.property
   have copied : alloc.slice.Slice.to_vec types.withdrawal.withdrawal.Withdrawal.Insts.CoreCloneClone
       (alloc.vec.Vec.deref list.vec) = ok list.vec := by
@@ -174,7 +176,16 @@ theorem update_payload_expected_withdrawals_eq (v : View .gloas) (list : List16)
   have built : Model.BoundedList.ofList? (T := types.withdrawal.withdrawal.Withdrawal) Usize.max list.vec.val =
       some ⟨list.vec.val, small, small⟩ := by
     simp only [Model.BoundedList.ofList?, small, and_self, ↓reduceDIte]
-  refine ⟨⟨list.vec.val, small, small⟩, ?_, rfl⟩
+  refine ⟨⟨list.vec.val, small, small⟩, ?_, ?_, list.len_le⟩
+  swap
+  · have within : ((list.vec.val.map withdrawal).toArray).size ≤ Preset.mainnet.MAX_WITHDRAWALS_PER_PAYLOAD.toNat :=
+      Nat.le_trans (by simpa using list.len_le) (by decide)
+    refine (updatePayloadExpectedWithdrawals_of_le within).trans (congrArg Except.ok ?_)
+    rw [View.abs_with_payload_expected_withdrawals]
+    refine congrArg (fun q => { v.abs with payloadExpectedWithdrawals := q }) (funext fun _ => ?_)
+    refine View.forkList_ext ?_
+    show (list.vec.val.map withdrawal).toArray = ((list.vec.val.take 16).map withdrawal).toArray
+    rw [List.take_of_length_le list.len_le]
   simp only [state_processing.per_block_processing.withdrawals.update_payload_expected_withdrawals, lh, okOr, copied,
     ssz_types.variable_list.Deref.deref.U16, milhouse.progressive_list.ProgressiveList.new, built]
 

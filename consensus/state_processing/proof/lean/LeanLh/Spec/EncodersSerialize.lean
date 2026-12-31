@@ -255,6 +255,7 @@ theorem bitvector_encode (b : Bitvector 512) : SszType.encode b = .ok (packBits 
   show Serialization.Ssz.serialize (.bitVector 512) (.bits b.bits.toArray) = _
   unfold Serialization.Ssz.serialize
   simp
+  rfl
 
 theorem syncAggregateBytes_serialize (x : SyncAggregate Preset.mainnet) :
     SszType.serialize x = .ok ⟨(syncAggregateBytes x).toArray⟩ := by
@@ -320,9 +321,9 @@ theorem payloadAttestationBytes_serialize (x : PayloadAttestation Preset.mainnet
   rfl
 
 /-- A list of fixed-size elements is written as its elements, one after another. -/
-theorem forkList_fixed_encode {α : Type} [SszType α] {switch fork : Fork} {limit : Nat} (f : α → List UInt8)
+theorem forkList_fixed_encode {α : Type} [SszType α] {switch fork : Fork} {limit : Nat} {later : Option Nat} (f : α → List UInt8)
     (width : Nat) (hf : ∀ x : α, SszType.encode x = .ok ⟨(f x).toArray⟩) (hwidth : ∀ x, (f x).length = width)
-    (hfixed : (SszType.desc α).isFixed = true) (l : ForkList switch fork α limit)
+    (hfixed : (SszType.desc α).isFixed = true) (l : ForkList switch fork α limit later)
     (hsize : width * l.data.size < 2 ^ 32) :
     SszType.encode l = .ok ⟨(l.data.toList.map f).flatten.toArray⟩ := by
   show (if (SszType.desc α).isFixed then SszType.encodeFixedElements l.data else _) = _
@@ -338,7 +339,7 @@ theorem forkList_fixed_encode {α : Type} [SszType α] {switch fork : Fork} {lim
   simp only [hlen, hsmall, ↓reduceIte]
   rfl
 
-theorem indicesBytes_encode {fork : Fork} {limit : Nat} (l : ForkList .glamsterdam fork ValidatorIndex limit)
+theorem indicesBytes_encode {fork : Fork} {limit : Nat} {later : Option Nat} (l : ForkList .glamsterdam fork ValidatorIndex limit later)
     (hsize : l.data.size < 2 ^ 28) : SszType.encode l = .ok ⟨(indicesBytes l.data.toList).toArray⟩ :=
   forkList_fixed_encode (fun i : ValidatorIndex => (ByteOrder.toLE 8 i.toNat).toList) 8 (fun _ => rfl)
     (fun _ => by simp) rfl l (by omega)
@@ -348,7 +349,7 @@ theorem indexedAttestationBytes_serialize {fork : Fork} (x : IndexedAttestation 
     SszType.serialize x = .ok ⟨(indexedAttestationBytes x).toArray⟩ := by
   have hindices := indicesBytes_encode x.attestingIndices hsize
   have hindicesFixed : (SszType.desc (ForkList .glamsterdam fork ValidatorIndex
-      (maxAttesters Preset.mainnet fork))).isFixed = false := by
+      (maxAttesters Preset.mainnet fork) (some (maxAttesters Preset.mainnet fork)))).isFixed = false := by
     show (if Fork.glamsterdam ≤ fork then _ else _ : Desc).isFixed = false
     split <;> rfl
   have hdata : ∀ d : AttestationData, SszType.encode d = .ok ⟨(attestationDataBytes d).toArray⟩ :=
@@ -398,9 +399,9 @@ theorem executionRequestsBytes_serialize {fork : Fork} (x : ExecutionRequests Pr
     (before : fork < .glamsterdam) :
     SszType.serialize x = .ok ⟨(executionRequestsBytes x.deposits.data.toList x.withdrawals.data.toList
       x.consolidations.data.toList).toArray⟩ := by
-  have hdb : x.deposits.data.size ≤ 8192 := x.deposits.bound before
-  have hwb : x.withdrawals.data.size ≤ 16 := x.withdrawals.bound before
-  have hcb : x.consolidations.data.size ≤ 2 := x.consolidations.bound before
+  have hdb : x.deposits.data.size ≤ 8192 := x.deposits.size_le before
+  have hwb : x.withdrawals.data.size ≤ 16 := x.withdrawals.size_le before
+  have hcb : x.consolidations.data.size ≤ 2 := x.consolidations.size_le before
   have hdl : ∀ r, (depositRequestBytes r).length = 192 := fun _ => by simp [depositRequestBytes]
   have hwl : ∀ r, (withdrawalRequestBytes r).length = 76 := fun _ => by simp [withdrawalRequestBytes]
   have hcl : ∀ r, (consolidationRequestBytes r).length = 116 := fun _ => by simp [consolidationRequestBytes]
@@ -411,8 +412,8 @@ theorem executionRequestsBytes_serialize {fork : Fork} (x : ExecutionRequests Pr
   have hcs := forkList_fixed_encode consolidationRequestBytes 116 consolidationRequestBytes_serialize hcl rfl
     x.consolidations (by omega)
   have hnot : ¬ Fork.glamsterdam ≤ fork := Nat.not_le.mpr before
-  have hvariable : ∀ {α : Type} [SszType α] (limit : Nat),
-      (SszType.desc (ForkList .glamsterdam fork α limit)).isFixed = false := fun _ => by
+  have hvariable : ∀ {α : Type} [SszType α] (limit : Nat) (later : Option Nat),
+      (SszType.desc (ForkList .glamsterdam fork α limit later)).isFixed = false := fun _ _ => by
     show (if Fork.glamsterdam ≤ fork then _ else _ : Desc).isFixed = false
     split <;> rfl
   unfold SszType.serialize SszType.encode
@@ -428,14 +429,18 @@ theorem executionRequestsBytes_serialize {fork : Fork} (x : ExecutionRequests Pr
     simp [executionRequestsBytes, uintBytes, flatten_map_length _ _ hdl, flatten_map_length _ _ hwl]
     rfl
 
-theorem forkBitlist_encode {fork : Fork} {limit : Nat} (b : ForkBitlist .glamsterdam fork limit) :
+theorem forkBitlist_encode {fork : Fork} {limit : Nat} {later : Option Nat} (b : ForkBitlist .glamsterdam fork limit later) :
     SszType.encode b = .ok (packBitsDelimited b.bits) := by
   show Serialization.Ssz.serialize (if Fork.glamsterdam ≤ fork then _ else _) (.bits b.bits) = _
   split
-  · unfold Serialization.Ssz.serialize
+  · rename_i h
+    have within := b.bound
+    rw [forkLimit_of_switch h] at within
+    unfold Serialization.Ssz.serialize
+    rw [boundCheck_of_withinBound later _ within]
     rfl
   · rename_i h
-    have hwithin := b.bound (Nat.not_le.mp h)
+    have hwithin := b.size_le (Nat.not_le.mp h)
     unfold Serialization.Ssz.serialize
     simp [hwithin]
 
@@ -443,8 +448,8 @@ theorem attestationBytes_serialize {fork : Fork} (x : Attestation Preset.mainnet
     (hsize : x.aggregationBits.bits.size < 2 ^ 32) :
     SszType.serialize x = .ok ⟨(attestationBytes x electra).toArray⟩ := by
   have hbits := forkBitlist_encode x.aggregationBits
-  have hbitsVariable : (SszType.desc (ForkBitlist .glamsterdam fork (maxAttesters Preset.mainnet fork))).isFixed =
-      false := by
+  have hbitsVariable : (SszType.desc (ForkBitlist .glamsterdam fork (maxAttesters Preset.mainnet fork)
+      (some (maxAttesters Preset.mainnet fork)))).isFixed = false := by
     show (if Fork.glamsterdam ≤ fork then _ else _ : Desc).isFixed = false
     split <;> rfl
   have hdata : ∀ d : AttestationData, SszType.encode d = .ok ⟨(attestationDataBytes d).toArray⟩ :=

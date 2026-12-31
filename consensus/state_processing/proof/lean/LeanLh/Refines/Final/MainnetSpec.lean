@@ -22,6 +22,7 @@ open LeanLh.StateAbs lean_entry
 def mainnetSpec (rest : types.core.chain_spec.ChainSpec) : types.core.chain_spec.ChainSpec := { rest with
   altair_fork_epoch := some 74240#u64
   altair_fork_version := Array.make 4#usize [1#u8, 0#u8, 0#u8, 0#u8]
+  attester_slashings_disabled_epoch := 501248#u64
   base_reward_factor := 64#u64
   base_rewards_per_epoch := 4#u64
   bellatrix_fork_epoch := some 144896#u64
@@ -66,7 +67,6 @@ def mainnetSpec (rest : types.core.chain_spec.ChainSpec) : types.core.chain_spec
   gloas_fork_epoch := some 505600#u64
   gloas_fork_version := Array.make 4#usize [7#u8, 0#u8, 0#u8, 0#u8]
   heze_fork_epoch := none
-  heze_fork_version := Array.make 4#usize [8#u8, 0#u8, 0#u8, 0#u8]
   hysteresis_downward_multiplier := 1#u64
   hysteresis_quotient := 4#u64
   hysteresis_upward_multiplier := 5#u64
@@ -113,9 +113,8 @@ def mainnetSpec (rest : types.core.chain_spec.ChainSpec) : types.core.chain_spec
   whistleblower_reward_quotient := 512#u64
   whistleblower_reward_quotient_electra := 4096#u64 }
 
-/-- This version of Lighthouse has a date for Gloas on mainnet, and the version of EthLib does not. -/
 theorem specFits_mainnet (rest : types.core.chain_spec.ChainSpec) :
-    SpecFits (mainnetSpec rest) (mainnetWithGloas 505600) := by
+    SpecFits (mainnetSpec rest) Config.mainnet := by
   constructor <;> first
     | rfl
     | (dsimp only [mainnetSpec]; decide)

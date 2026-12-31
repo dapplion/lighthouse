@@ -115,7 +115,7 @@ theorem envelopeKept_decreaseBalance {index : ValidatorIndex} {delta : Gwei}
 theorem envelopeKept_exitQueue {exitBalance : Gwei} {exitEpoch : Epoch}
     (computed : exitEpochAndUpdateChurnAtFork config state exitBalance = .ok (after, exitEpoch)) :
     EnvelopeKept state after :=
-  .of_writes (writesRegistry_exitQueue computed)
+  .of_writes (writesRegistry_exitEpochAndUpdateChurnAtFork computed)
 
 theorem envelopeKept_initiateValidatorExit {index : ValidatorIndex}
     (computed : initiateValidatorExit config state index = .ok after) :
@@ -284,8 +284,8 @@ theorem envelopeKept_processAttestation {attestation : Attestation preset fork}
     exact ⟨rfl, rfl⟩
 
 /-- A deposit keeps the inputs of a payload. -/
-theorem envelopeKept_processDeposit {before : fork < .hegota} {deposit : Deposit}
-    (computed : processDeposit config checks before state deposit = .ok after) :
+theorem envelopeKept_processDeposit {deposit : Deposit}
+    (computed : processDeposit config checks state deposit = .ok after) :
     EnvelopeKept state after :=
   .of_writes (writesRegistry_processDeposit computed)
 
@@ -307,9 +307,9 @@ theorem envelopeKept_processOperations {body : BeaconBlockBody preset fork} {par
       attestedOk).trans rest
 
 /-- The vote on the deposit contract keeps the inputs of a payload. -/
-theorem envelopeKept_processEth1Data {before : fork < .hegota}
+theorem envelopeKept_processEth1Data
     {body : BeaconBlockBody preset fork}
-    (computed : processEth1Data before state body = .ok after) : EnvelopeKept state after := by
+    (computed : processEth1Data state body = .ok after) : EnvelopeKept state after := by
   obtain ⟨_, _, rest⟩ := processEth1Data_eq computed
   rw [← rest]
   exact ⟨rfl, rfl⟩
@@ -364,16 +364,11 @@ theorem processBlock_expectedKept (gloas : .glamsterdam ≤ fork) {block : Beaco
       EnvelopeKept state headed ∧
       after.payloadExpectedWithdrawals = withdrawn.payloadExpectedWithdrawals := by
   obtain ⟨parented, headed, withdrawn, bidded, revealed, voted, operated, payload, parentOk, headedOk,
-    withdrawnOk, biddedOk, revealedOk, votedOk, kept, operatedOk, synced⟩ :=
+    withdrawnOk, biddedOk, revealedOk, votedOk, operatedOk, synced⟩ :=
     processBlock_gloas_ok gloas computed
-  have voting : EnvelopeKept revealed voted := by
-    by_cases before : fork < .hegota
-    · exact envelopeKept_processEth1Data (votedOk before)
-    · rw [kept (Nat.le_of_not_lt before)]
-      exact EnvelopeKept.refl _
   exact ⟨parented, headed, withdrawn, payload, parentOk, headedOk, withdrawnOk,
     (envelopeKept_processParentExecutionPayload parentOk).trans (envelopeKept_processBlockHeader headedOk),
-    ((envelopeKept_processRandao revealedOk).trans <| voting.trans <|
+    ((envelopeKept_processRandao revealedOk).trans <| (envelopeKept_processEth1Data votedOk).trans <|
       (envelopeKept_processOperations operatedOk).trans <|
       envelopeKeptLaws.processSyncAggregate synced).expected.trans
       (processExecutionPayloadBid_expected biddedOk)⟩
@@ -439,6 +434,7 @@ theorem envelopeKept_epochEdge {config : Config} {checks : SignatureChecks}
     split at edge
     · exact envelopeKeptLaws.processHistoricalSummariesUpdate edge
     · exact envelopeKeptLaws.processHistoricalRootsUpdate edge
+  case eth1Reset => exact envelopeKeptLaws.processEth1DataReset edge
   case participation =>
     split at edge
     · subst edge
@@ -448,7 +444,6 @@ theorem envelopeKept_epochEdge {config : Config} {checks : SignatureChecks}
     split at edge
     · first
         | exact envelopeKeptLaws.processInactivityUpdates edge
-        | exact envelopeKeptLaws.processEth1DataReset edge
         | exact envelopeKeptLaws.processPendingDeposits edge
         | exact envelopeKeptLaws.processPendingConsolidations edge
         | exact envelopeKeptLaws.processSyncCommitteeUpdates edge
@@ -466,7 +461,7 @@ theorem envelopeKept_advanceSlot (computed : advanceSlot config checks state = .
   obtain ⟨_, cachedEq⟩ := processSlot_ok run.cachedOk
   have cached : EnvelopeKept state run.cached := by rw [cachedEq]; exact ⟨rfl, rfl⟩
   have epoched : EnvelopeKept run.cached run.epoched := by
-    obtain ⟨-, epochedOk⟩ | ⟨-, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨-, epochedOk⟩ | ⟨-, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · exact envelopeKept_processEpoch epochedOk
     · rw [same]
       exact EnvelopeKept.refl _
@@ -529,16 +524,6 @@ theorem upgradeToGloas_envelope_bounds {pre : BeaconState preset .fusaka} {after
   obtain ⟨root, -, rest⟩ := bind_ok_iff.mp computed
   obtain ⟨window, -, onboarded⟩ := bind_ok_iff.mp rest
   obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-  exact ⟨rfl, rfl⟩
-
-/-- The upgrade to Heze keeps the expected withdrawals and the blob commitments of the latest bid. -/
-theorem upgradeToHeze_envelope_lists {pre : BeaconState preset .glamsterdam} {after : BeaconState preset .hegota}
-    (computed : upgradeToHeze config pre = .ok after) :
-    (after.payloadExpectedWithdrawals (by decide)).data = (pre.payloadExpectedWithdrawals (by decide)).data ∧
-      (after.latestExecutionPayloadBid (by decide)).blobKzgCommitments.data =
-        (pre.latestExecutionPayloadBid (by decide)).blobKzgCommitments.data := by
-  simp only [upgradeToHeze, pure, Except.pure, Except.ok.injEq] at computed
-  subst computed
   exact ⟨rfl, rfl⟩
 
 end LeanLh.Spec

@@ -45,9 +45,9 @@ def parentTail (config : Config) (slot : Slot) (hash : Hash32) (requests : Execu
 theorem applyParentExecutionPayload_eq (t : BeaconState Preset.mainnet .glamsterdam)
     (requests : ExecutionRequests Preset.mainnet .glamsterdam) :
     applyParentExecutionPayload config .bls t (by decide) requests =
-      checkRequestCounts requests (by decide) >>= fun _ => settleParentPayment t (by decide) >>=
+      settleParentPayment t (by decide) >>=
         parentTail config t.latestBlockHeader.slot (t.latestExecutionPayloadBid (by decide)).blockHash requests := by
-  simp only [applyParentExecutionPayload, checkRequestCounts, processParentRequests, bind_assoc]
+  simp only [applyParentExecutionPayload, processParentRequests, bind_assoc]
   rfl
 
 /-- A fold over requests keeps a field when each request does. -/
@@ -70,7 +70,8 @@ theorem builders_length {v w : View .gloas} (same : w.abs.builders = v.abs.build
   simpa [View.abs_builders] using this
 
 /-- The write of the bit of a slot. -/
-theorem available_abs (v : View .gloas) (sized : AvailabilityShaped v) (slot : types.core.slot_epoch.Slot)
+theorem available_abs (v : View .gloas)
+    (sized : v.extra.execution_payload_availability.bits.length = 8192) (slot : types.core.slot_epoch.Slot)
     (hash : types.core.execution_block_hash.ExecutionBlockHash) :
     (liftAccessor (writeCircular (v.abs.executionPayloadAvailability (by decide)).bits (u64 slot) true) >>= fun bits =>
       (pure { v.abs with executionPayloadAvailability := fun _ => ⟨bits⟩, latestBlockHash := fun _ => root hash } :

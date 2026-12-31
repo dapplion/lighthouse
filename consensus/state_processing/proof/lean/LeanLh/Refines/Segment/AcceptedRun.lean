@@ -88,8 +88,11 @@ theorem transition_parts {s : ForkedBeaconState Preset.mainnet} {block : BlockOf
       processBlock config .bls (.constant true) u block.abs.message = .ok after ∧ RightAfter after block := by
   obtain ⟨u, slots, applied⟩ := stateTransitionAcross_ok accepted
   have reached : u.slot = block.abs.message.slot := processSlotsAcross_slot slots
-  obtain ⟨-, processed, hashed⟩ := applySignedBlock_ok applied
-  refine ⟨u, slots, ?_, processed, (frame_processBlock processed).slot.trans reached, hashed rfl, latestBlockHeader_processBlock processed⟩
+  obtain ⟨blockRun, same⟩ := applySignedBlock_steps applied
+  have processed := blockRun.processedOk
+  have hashed := blockRun.rootOk rfl
+  rw [show blockRun.processed = after from same.symm] at processed hashed
+  refine ⟨u, slots, ?_, processed, (frame_processBlock processed).slot.trans reached, hashed, latestBlockHeader_processBlock processed⟩
   rw [applySignedBlock_eq] at applied
   obtain ⟨after', done, rest⟩ := bind_ok_iff.mp applied
   obtain ⟨_, _, same⟩ := bind_ok_iff.mp rest
@@ -160,7 +163,7 @@ theorem after_accept (ready : ConfigReady config budget scoreBound) {s : ForkedB
     {b : AnyBlock} (needs : BlockStepNeeds config budget scoreBound s b) {after : BeaconState Preset.mainnet b.live.fork}
     (accepted : stateTransitionAcross config .bls (.constant true) s b.block.abs true = .ok after) :
     ChainSpecState config ⟨b.live.fork, after⟩ ∧ after.genesisTime = s.state.genesisTime := by
-  refine ⟨held.after_transition ready needs.slots b.live.notHeze accepted needs.hands, ?_⟩
+  refine ⟨held.after_transition ready needs.slots accepted needs.hands, ?_⟩
   obtain ⟨u, slots, -, processed, -⟩ := transition_parts accepted
   exact (frame_processBlock processed).genesisTime.trans (genesisTime_processSlotsAcross held.fulu slots)
 

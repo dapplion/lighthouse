@@ -22,8 +22,6 @@ open LeanLh.StateAbs LeanLh.Spec lean_entry Operations
 
 variable {f : Live}
 
-theorem Live.takes_deposits (f : Live) : .pectra ≤ f.fork ∧ f.fork < .hegota := by cases f <;> decide
-
 theorem length_zero (h64 : System.Platform.numBits = 64) {T : Type} (deposits : Slice T) :
     (UScalar.cast .U64 deposits.len : U64) = 0#u64 ↔ deposits.val = [] := by
   have value : (UScalar.cast .U64 deposits.len : U64).val = deposits.val.length := by
@@ -50,7 +48,7 @@ theorem process_deposits_ok (h64 : System.Platform.numBits = 64) (spec : types.c
     else ∃ e, state_processing.per_block_processing.process_operations.process_deposits v.state deposits spec =
       ok (.Err e, v.state) := by
   have reached : u64 v.deposit_requests_start_index ≤ u64 v.eth1_deposit_index := by
-    have := ended f.takes_deposits
+    have := ended f.electra
     rwa [View.abs_deposit_requests_start_index, View.abs_eth1_deposit_index] at this
   have past : ¬ v.eth1_deposit_index < toU64 (min (u64 v.deposit_requests_start_index) (u64 v.eth1_data.deposit_count)) := by
     intro below

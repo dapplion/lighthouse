@@ -26,7 +26,7 @@ theorem verify_badSignature {s : BLSSignature} {e : BlsError} (h : G2.uncompress
     (m : ByteArray) : SignatureChecks.bls.verify key m s = false := by
   show Signatures.coreVerify _ _ _ _ = false
   unfold Signatures.coreVerify
-  rw [exactBytes?_packBytes]
+  rw [exactBytes?_bytesOfVector]
   dsimp only
   rw [h]
 

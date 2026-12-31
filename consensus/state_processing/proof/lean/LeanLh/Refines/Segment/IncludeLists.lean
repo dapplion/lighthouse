@@ -178,7 +178,7 @@ theorem include_attestations_many (setting : Setting spec config) (v : View f) (
     (fun it sets ctxt a rest member h known room => by
       obtain ⟨it', next, h'⟩ := Attestations.into_iter_some h
       rcases context_indexed setting v ready needs.body.attestations needs.roots a member ctxt known.attestations with
-        ⟨i, map, look, keep, same, value⟩ | ⟨e, look, many⟩
+        ⟨i, map, look, keep, same, value⟩ | ⟨e, look, never⟩
       · have known' : KnownContext spec v block { ctxt with indexed_attestations := map } :=
           ⟨⟨known.context.slot, known.context.current, known.context.previous, known.context.proposer⟩, known.root, keep,
             ⟨known.payloadAttestations.entries⟩⟩
@@ -202,9 +202,8 @@ theorem include_attestations_many (setting : Setting spec config) (v : View f) (
       · refine .inr ⟨(.Err (.AttestationValidationError e), { sets }, ctxt),
           by simp only [BlockSignatureVerifier.include_attestations_loop.body, next, lh, look,
             Error.Insts.CoreConvertFromBlockOperationErrorAttestationInvalid.from], ⟨_, _, _, rfl⟩, ?_⟩
-        rintro ⟨signed, countable⟩
-        obtain ⟨i', found, short, -⟩ := signed countable
-        exact absurd (many countable i' found) (Nat.not_lt.mpr short))
+        rintro ⟨-, countable⟩
+        exact never countable)
     block.message.body.attestations (fun _ h => h) iter sets ctxt items known (by omega)
   simp only [BlockSignatureVerifier.include_attestations, lh, read, len, verifier]
   unfold BlockSignatureVerifier.include_attestations_loop

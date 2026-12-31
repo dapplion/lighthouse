@@ -108,7 +108,7 @@ theorem empty_requests_root :
     | (unfold SszType.desc SszType.toValue instSszTypeForkList
        simp +decide only []
        exact .progressiveList (by simp) (fun value mem => by simp at mem))
-    | (unfold SszType.desc SszType.toValue instSszTypeProgressiveList
+    | (unfold SszType.desc SszType.toValue instSszTypeLimitedProgressiveList
        simp +decide only []
        exact .progressiveList (by simp) (fun value mem => by simp at mem))
 

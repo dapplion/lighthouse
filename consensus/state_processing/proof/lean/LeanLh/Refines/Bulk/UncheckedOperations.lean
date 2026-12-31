@@ -188,15 +188,11 @@ theorem process_operations_unchecked_corr (setting : Setting spec config) (v : V
       obtain ⟨err, rejected⟩ := rejected
       exact .inr ⟨_, err, run, rejected, e, rfl⟩
   | gloas =>
-    rcases verify_operation_list_lengths_ok block.message.body with ⟨within, checked⟩ | ⟨long, e, checked⟩
-    swap
-    · obtain ⟨err, rejected⟩ := steps.2 long
-      exact .inr ⟨_, err, process_operations_with_long .False spec parent_slot block.message.body v ctxt e checked, rejected, e, rfl⟩
     have code : process_operations.process_operations v.state (BodyOf.ref block.message.body) .False parent_slot ctxt spec =
         sharedWith .False spec parent_slot block.message.body v.state ctxt (lastWith .False spec block.message.body) :=
-      process_operations_with_gloas .False spec parent_slot block.message.body v ctxt checked
+      process_operations_with_gloas .False spec parent_slot block.message.body v ctxt
     rw [code]
-    have accepted := steps.1 within
+    have accepted := steps.1 (no_deposits _)
     rcases shared with ⟨w, ctxt', run, -, run', keep⟩ | ⟨e, s, c, run, fails⟩
     · have same := sameSigners_sharedSteps run'
       have last := votes_unchecked_corr setting w keep.ready (keep.keep.versions fit.versions) keep.previous keep.current block
@@ -209,7 +205,7 @@ theorem process_operations_unchecked_corr (setting : Setting spec config) (v : V
       · exact .inl ⟨_, _, one, accepted.trans two, (), _, ctxt'', rfl, rfl, keep.keep, grows (accepted.trans two),
           keep.ready, contextX⟩
       · exact .inr ⟨r, err, one, accepted.trans two, failed⟩
-    · obtain ⟨err, failed⟩ := fails (WithinLimits.deposits within)
+    · obtain ⟨err, failed⟩ := fails (no_deposits _)
       exact .inr ⟨_, err, run, by rw [accepted, failed]; rfl, e, rfl⟩
 
 end LeanLh.Refines.Bulk

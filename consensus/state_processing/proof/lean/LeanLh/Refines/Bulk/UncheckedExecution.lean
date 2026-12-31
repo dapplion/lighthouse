@@ -148,7 +148,7 @@ theorem codeExecution_unchecked_gloas (setting : Setting spec config) (v : View 
       obtain ⟨_, _, _, _, _, rfl⟩ := keep.same
       exact ⟨_, _, _, _, _, _, _, _, rfl⟩
     have latest : u64 w.extra.latest_execution_payload_bid.slot = parentSlot := by
-      obtain ⟨_, _, _, _, same⟩ := keep.extra
+      obtain ⟨_, _, _, _, same, -⟩ := keep.extra
       rw [same]
       exact parent
     have kept := activityKept_processWithdrawals value

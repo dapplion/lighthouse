@@ -71,7 +71,8 @@ theorem refreshed_credited {preset : Preset} {fork : Base.Fork} (s : BeaconState
     (refreshed done (creditAll credits s)).validators.data =
       refreshedList preset fork done s.validators.data (s.balances.data.mapIdx fun i b => b + (credits i).toUInt64) := rfl
 
-theorem creditList_data {switch fork : Base.Fork} {limit : Nat} (credits : Nat → Nat) (balances : ForkList switch fork Gwei limit) :
+theorem creditList_data {switch fork : Base.Fork} {limit : Nat} {later : Option Nat} (credits : Nat → Nat)
+    (balances : ForkList switch fork Gwei limit later) :
     (creditList credits balances).data = balances.data.mapIdx fun i b => b + (credits i).toUInt64 := rfl
 
 theorem settle_abs {v x : View f} {validators balances scores progressive exits}

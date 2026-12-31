@@ -16,7 +16,7 @@ Source: `Refines/PendingDeposits.lean` of the Silver proof, the part about the s
 
 namespace LeanLh.Spec
 
-open EthLib EthLib.Base EthLib.Consensus
+open EthLib EthLib.Base EthLib.Consensus EthLib.Serialization.Ssz
 open EthLib.Base.Uint64
 
 theorem modify_append_last {α : Type} (l : List α) (a : α) (f : α → α) :
@@ -43,7 +43,7 @@ theorem add_validator_ok {fork : Fork} (altair : .altair ≤ fork) (t : BeaconSt
           previousEpochParticipation := fun _ => P
           currentEpochParticipation := fun _ => C
           inactivityScores := fun _ => I } ∧
-      V.data = t.validators.data.push (getValidatorFromDeposit Preset.mainnet fork pk creds amount) ∧
+      V.data = t.validators.data.push (validatorOfDeposit Preset.mainnet fork pk creds amount) ∧
       B.data = t.balances.data.push amount ∧ P.data = (t.previousEpochParticipation altair).data.push 0 ∧
       C.data = (t.currentEpochParticipation altair).data.push 0 ∧ I.data = (t.inactivityScores altair).data.push 0 := by
   have hidx : (n.toUInt64).toNat = n := by
@@ -53,9 +53,10 @@ theorem add_validator_ok {fork : Fork} (altair : .altair ≤ fork) (t : BeaconSt
   rw [dite_eq_left_of_eq_true (eq_true altair)]
   unfold addValidatorToRegistryAltair getIndexForNewValidator
   rw [hn, ofNatChecked_of_lt (by omega)]
-  simp only [liftArith, liftAccessor, mapError_ok, except_ok_bind, setOrAppendRooted, setOrAppendList,
-    appendWithinLimit, hidx, hn, hb, hp, hc, hi, ↓reduceIte, hlimit]
-  have hfit : (fork < Fork.glamsterdam → n + 1 ≤ 2 ^ 40) = True := eq_true fun _ => by omega
+  simp only [getValidatorFromDeposit_eq increment_ne_zero, liftArith, liftAccessor, mapError_ok, except_ok_bind,
+    setOrAppendRooted, setOrAppendList, appendWithinLimit, hidx, hn, hb, hp, hc, hi, ↓reduceIte, hlimit]
+  have hfit : (withinBound (forkLimit Fork.glamsterdam fork (2 ^ 40) none) (n + 1) = true) = True :=
+    eq_true (withinBound_forkLimit_none fun _ => by omega)
   simp only [hfit, ↓reduceDIte, except_ok_bind, pure, Except.pure, mapError_ok]
   exact ⟨_, _, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl⟩
 

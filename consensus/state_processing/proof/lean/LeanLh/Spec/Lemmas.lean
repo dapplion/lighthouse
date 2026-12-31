@@ -1,5 +1,6 @@
 module
 
+public import EthLib.Consensus.Proofs.Transition.Operations
 public import EthLib.Consensus.Transition.StateTransition
 
 /-!
@@ -39,6 +40,35 @@ theorem ensure_eq_ok {ε : Type} {c : Prop} [Decidable c] (e : ε) (a : Unit) :
 
 theorem ensure_of {ε : Type} {c : Prop} [Decidable c] (e : ε) (h : c) : ensure c e = .ok () :=
   ite_eq_left_iff.2 fun h' => absurd h h'
+
+/-! ## Divisions by an increment that is not zero -/
+
+theorem roundToIncrement_eq {preset : Preset} (increment : preset.EFFECTIVE_BALANCE_INCREMENT ≠ 0) (amount : Gwei) :
+    roundToIncrement preset amount = .ok (amount - amount % preset.EFFECTIVE_BALANCE_INCREMENT) := by
+  unfold roundToIncrement Uint64.modChecked
+  rw [ite_eq_right_iff.2 fun zero => absurd zero increment]
+  rfl
+
+theorem getValidatorFromDeposit_eq {preset : Preset} (increment : preset.EFFECTIVE_BALANCE_INCREMENT ≠ 0) (fork : Fork)
+    (pubkey : Cryptography.Bls.BLSPubkey) (credentials : Bytes32) (amount : Gwei) :
+    getValidatorFromDeposit preset fork pubkey credentials amount =
+      .ok (validatorOfDeposit preset fork pubkey credentials amount) :=
+  getValidatorFromDeposit_ok_iff.mpr ⟨increment, rfl⟩
+
+/-- A deposit request adds one pending deposit, and may set the start index. -/
+theorem depositRequest_ok {preset : Preset} {fork : Fork} {state after : BeaconState preset fork} {electra : .pectra ≤ fork}
+    {request : DepositRequest} (computed : processDepositRequest state electra request = .ok after) :
+    (after.pendingDeposits electra).data = (state.pendingDeposits electra).data.push
+        ⟨request.pubkey, request.withdrawalCredentials, request.amount, request.signature, state.slot⟩ ∧
+      after.validators = state.validators ∧ after.balances = state.balances ∧
+      ∃ start pending, after = { state with depositRequestsStartIndex := start, pendingDeposits := pending } := by
+  obtain ⟨start, recorded⟩ := recordDepositRequestsStart_eq (state := state) (index := request.index)
+  simp only [processDepositRequest, recorded, liftAccessor_ok, addPendingDeposit, bind_ok_iff, pure, Except.pure,
+    Except.ok.injEq] at computed
+  obtain ⟨pending, appended, rfl⟩ := computed
+  exact ⟨appendWithinLimit_data appended, rfl, rfl, start, fun _ => pending, rfl⟩
+
+theorem increment_ne_zero : Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT ≠ 0 := by decide
 
 theorem exists_error_of_not_ok {ε β : Type} {y : Except ε β} (h : ∀ b, y ≠ .ok b) :
     ∃ err, y = .error err := by

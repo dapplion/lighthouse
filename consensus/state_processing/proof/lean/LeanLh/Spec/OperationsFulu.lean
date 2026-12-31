@@ -69,7 +69,7 @@ variable {fork : Fork}
 theorem processOperations_fulu (config : Config) (checks : SignatureChecks) (s : BeaconState Preset.mainnet fork)
     (body : BeaconBlockBody Preset.mainnet fork) (parentSlot : UInt64) (fulu : .fusaka ≤ fork)
     (before : fork < .glamsterdam)
-    (hdeposits : (body.deposits (Nat.lt_trans before (by decide))).data.size = 0) :
+    (hdeposits : body.deposits.data.size = 0) :
     processOperations config checks s body parentSlot =
       (body.proposerSlashings.data.toList.foldlM (processProposerSlashing config checks) s >>= fun t1 =>
         body.attesterSlashings.data.toList.foldlM (processAttesterSlashing config checks) t1 >>= fun t2 =>
@@ -82,7 +82,7 @@ theorem processOperations_fulu (config : Config) (checks : SignatureChecks) (s :
   have hng : ¬ Fork.glamsterdam ≤ fork := Nat.not_le.2 before
   have hcap : Fork.shapella ≤ fork := Nat.le_trans (by decide) fulu
   have hel : Fork.pectra ≤ fork := Nat.le_trans (by decide) fulu
-  have hempty : (body.deposits (Nat.lt_trans before (by decide))).data = #[] := Array.eq_empty_of_size_eq_zero hdeposits
+  have hempty : body.deposits.data = #[] := Array.eq_empty_of_size_eq_zero hdeposits
   unfold processOperations
   simp only [hng, ↓reduceDIte, expectedDepositCount, fulu, ↓reduceIte, hempty]
   simp [ensure, processBlsToExecutionChanges, hcap, hel, Array.foldlM_toList]

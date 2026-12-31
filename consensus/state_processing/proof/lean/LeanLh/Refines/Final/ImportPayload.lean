@@ -98,7 +98,7 @@ theorem payloadSource_advanceSlot {a b : BeaconState Preset.mainnet fork} (ok : 
   have was : (getCurrentEpoch a).toNat = a.slot.toNat / 32 := getCurrentEpoch_toNat a
   have now : (getCurrentEpoch run.result).toNat = run.next.toNat / 32 := getCurrentEpoch_toNat run.result
   have epoch : getCurrentEpoch run.cached = getCurrentEpoch a := by simp only [getCurrentEpoch, slot]
-  rcases epochIfLast_cases run.epochedOk with ⟨boundary, epoched⟩ | ⟨inside, epoched⟩
+  rcases processEpochIfLastSlot_cases run.epochedOk with ⟨boundary, epoched⟩ | ⟨inside, epoched⟩
   · obtain ⟨time2, header2, mix⟩ := processEpoch_payload epoched
     have boundary := congrArg UInt64.toNat boundary
     rw [UInt64.toNat_mod, show Preset.mainnet.SLOTS_PER_EPOCH.toNat = 32 from rfl, UInt64.toNat_zero] at boundary

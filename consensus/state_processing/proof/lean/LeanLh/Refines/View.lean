@@ -343,14 +343,14 @@ theorem state_injective {v w : View f} (h : v.state = w.state) : v = w := by
 
 /-- A list of the state that Gloas makes progressive, in the spec state. -/
 def vals {α β : Type} {N : Nat} (g : α → β) :
-    {f : Live} → Model.BoundedList (f.limit N) α → ForkList .glamsterdam f.fork β N
+    {f : Live} → Model.BoundedList (f.limit N) α → ForkList .glamsterdam f.fork β N none
   | .fulu, xs => before g xs
   | .gloas, xs => progressive g xs.vals
 
 @[simp] theorem vals_data {α β : Type} {N : Nat} (g : α → β) (xs : Model.BoundedList (f.limit N) α) :
     (vals g xs).data = (xs.vals.map g).toArray := by cases f <;> rfl
 
-theorem forkList_ext {switch fork : Fork} {β : Type} {N : Nat} {xs ys : ForkList switch fork β N}
+theorem forkList_ext {switch fork : Fork} {β : Type} {N : Nat} {later : Option Nat} {xs ys : ForkList switch fork β N later}
     (h : xs.data = ys.data) : xs = ys := by cases xs; cases ys; cases h; rfl
 
 /-! ## Each field of the spec state -/
@@ -371,11 +371,11 @@ theorem abs_state_roots (v : View f) : v.abs.stateRoots = rooted root v.state_ro
 
 theorem abs_historical_roots (v : View f) : v.abs.historicalRoots = list root v.historical_roots := by cases f <;> rfl
 
-theorem abs_eth1_data (v : View f) : v.abs.eth1Data = fun _ => eth1Data v.eth1_data := by cases f <;> rfl
+theorem abs_eth1_data (v : View f) : v.abs.eth1Data = eth1Data v.eth1_data := by cases f <;> rfl
 
-theorem abs_eth1_data_votes (v : View f) : v.abs.eth1DataVotes = fun _ => list eth1Data v.eth1_data_votes := by cases f <;> rfl
+theorem abs_eth1_data_votes (v : View f) : v.abs.eth1DataVotes = list eth1Data v.eth1_data_votes := by cases f <;> rfl
 
-theorem abs_eth1_deposit_index (v : View f) : v.abs.eth1DepositIndex = fun _ => u64 v.eth1_deposit_index := by cases f <;> rfl
+theorem abs_eth1_deposit_index (v : View f) : v.abs.eth1DepositIndex = u64 v.eth1_deposit_index := by cases f <;> rfl
 
 theorem abs_validators (v : View f) : v.abs.validators = .ofForkList (vals validator v.validators) := by cases f <;> rfl
 
@@ -472,13 +472,13 @@ theorem abs_with_historical_roots (v : View f) (x : milhouse.list.List.U16777216
     ({ v with historical_roots := x } : View f).abs = { v.abs with historicalRoots := list root x } := by cases f <;> rfl
 
 theorem abs_with_eth1_data (v : View f) (x : types.execution.eth1_data.Eth1Data) :
-    ({ v with eth1_data := x } : View f).abs = { v.abs with eth1Data := fun _ => eth1Data x } := by cases f <;> rfl
+    ({ v with eth1_data := x } : View f).abs = { v.abs with eth1Data := eth1Data x } := by cases f <;> rfl
 
 theorem abs_with_eth1_data_votes (v : View f) (x : milhouse.list.List.U2048 types.execution.eth1_data.Eth1Data (milhouse.update_map.MaxMap (vec_map.VecMap types.execution.eth1_data.Eth1Data))) :
-    ({ v with eth1_data_votes := x } : View f).abs = { v.abs with eth1DataVotes := fun _ => list eth1Data x } := by cases f <;> rfl
+    ({ v with eth1_data_votes := x } : View f).abs = { v.abs with eth1DataVotes := list eth1Data x } := by cases f <;> rfl
 
 theorem abs_with_eth1_deposit_index (v : View f) (x : Std.U64) :
-    ({ v with eth1_deposit_index := x } : View f).abs = { v.abs with eth1DepositIndex := fun _ => u64 x } := by cases f <;> rfl
+    ({ v with eth1_deposit_index := x } : View f).abs = { v.abs with eth1DepositIndex := u64 x } := by cases f <;> rfl
 
 theorem abs_with_validators (v : View f) (x : Model.BoundedList (f.limit 1099511627776) types.validator.validator.Validator) :
     ({ v with validators := x } : View f).abs = { v.abs with validators := .ofForkList (vals validator x) } := by cases f <;> rfl
@@ -695,11 +695,11 @@ theorem abs_with_latest_execution_payload_bid (v : View .gloas) (x : types.execu
     ({ v with extra := { v.extra with latest_execution_payload_bid := x } } : View .gloas).abs =
       { v.abs with latestExecutionPayloadBid := fun _ => bid x } := rfl
 
-theorem abs_payload_expected_withdrawals (v : View .gloas) : v.abs.payloadExpectedWithdrawals = fun _ => progressive withdrawal v.extra.payload_expected_withdrawals.vals := rfl
+theorem abs_payload_expected_withdrawals (v : View .gloas) : v.abs.payloadExpectedWithdrawals = fun _ => expectedWithdrawals v.extra.payload_expected_withdrawals := rfl
 
 theorem abs_with_payload_expected_withdrawals (v : View .gloas) (x : milhouse.progressive_list.ProgressiveList types.withdrawal.withdrawal.Withdrawal (milhouse.update_map.MaxMap (vec_map.VecMap types.withdrawal.withdrawal.Withdrawal))) :
     ({ v with extra := { v.extra with payload_expected_withdrawals := x } } : View .gloas).abs =
-      { v.abs with payloadExpectedWithdrawals := fun _ => progressive withdrawal x.vals } := rfl
+      { v.abs with payloadExpectedWithdrawals := fun _ => expectedWithdrawals x } := rfl
 
 theorem abs_ptc_window (v : View .gloas) : v.abs.ptcWindow = fun _ => rooted (fixedVec u64) v.extra.ptc_window := rfl
 

@@ -71,7 +71,8 @@ structure SpecFits (spec : types.core.chain_spec.ChainSpec) (config : Config) : 
     (spec.blob_schedule.schedule.val.map fun entry =>
       (u64 entry.epoch, u64 entry.max_blobs_per_block)).Perm
         (config.BLOB_SCHEDULE.map fun entry => (entry.EPOCH, entry.MAX_BLOBS_PER_BLOCK))
-  /-- The spec does not have Lighthouse's fork after Heze. -/
+  /-- EthLib does not have Lighthouse's forks after Gloas. -/
+  heze_fork_epoch : spec.heze_fork_epoch = none
   izar_fork_epoch : spec.izar_fork_epoch = none
   blob_order : spec.blob_schedule.schedule.val.Pairwise fun first second => second.epoch.val ≤ first.epoch.val
 

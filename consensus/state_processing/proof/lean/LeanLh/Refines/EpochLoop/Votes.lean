@@ -87,8 +87,8 @@ theorem voteFits_of {t : BeaconState Preset.mainnet f.fork} (constants : ConfigR
   obtain rfl : total' = total := Except.ok.inj (sum'.symm.trans sum)
   obtain ⟨per, perOk, perLe⟩ := getBaseRewardPerIncrement_le Preset.divisorsPositive_mainnet.increment fit.perIncrement low
   have cap := (UInt64.le_iff_toNat_le.mp (ready.capped v (Array.mem_of_getElem? found))).trans
-    (withdrawalMaxEffectiveBalance_le_largestEffectiveBalance Preset.mainnet f.fork v)
-  obtain ⟨base', reward', ceil⟩ := getBaseReward_le (late_altair f) perOk perLe ceilingLt
+    (maxEffectiveBalanceAtFork_le_largestEffectiveBalance Preset.mainnet f.fork v)
+  obtain ⟨base', reward', ceil⟩ := getBaseReward_le (late_altair f) (by decide) perOk perLe ceilingLt
     (index := j.toUInt64) (by rw [small_index small]; exact found) cap
   obtain rfl : base' = base := Except.ok.inj (reward'.symm.trans reward)
   have lowNat := UInt64.le_iff_toNat_le.mp low

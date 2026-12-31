@@ -2,11 +2,12 @@ module
 
 public import LeanLh.Spec.SpecStart
 public import LeanLh.Spec.GenesisKeys
-public import EthLib.Consensus.Proofs.Transition.Schedule
+public import EthLib.Consensus.Proofs.Transition.OnForkSchedule
 import LeanLh.Spec.EffectiveFitsWalk
 import EthLib.Consensus.Proofs.SyncCommittee
 import EthLib.Consensus.Proofs.Transition.ActivationExitOrder
 import EthLib.Consensus.Proofs.Transition.ForkVersions
+import EthLib.Consensus.Proofs.Transition.PaymentFactsRun
 import EthLib.Consensus.Proofs.Transition.TargetUpgrades
 import EthLib.Consensus.Proofs.Transition.Totality.Genesis
 import EthLib.Consensus.Proofs.Transition.Totality.RunStep
@@ -89,7 +90,7 @@ theorem upgradeNext_not_gloas {pre : ForkedBeaconState Preset.mainnet}
     (ok : upgradeNext config checks pre = .ok post) (before : ¬ .fusaka ≤ pre.fork) : ¬ .glamsterdam ≤ post.val.fork :=
   nextFork_not_gloas (upgradeNext_fork ok) before
 
-theorem eq_gloas : ∀ {f : Fork}, .glamsterdam ≤ f → f < .hegota → f = .glamsterdam := by
+theorem eq_gloas : ∀ {f : Fork}, .glamsterdam ≤ f → f = .glamsterdam := by
   intro f
   cases f <;> decide
 
@@ -119,10 +120,10 @@ theorem envelopeOk_of_genesis_run (schedule : config.blobScheduleValid Preset.ma
 
 /-- When the forks start in order and Altair does not start at genesis, a run from genesis has the fork of the schedule. -/
 theorem onSchedule_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair : 0 < config.ALTAIR_FORK_EPOCH)
-    (genesis : Genesis config checks g) (run : Run config checks g x) : OnSchedule config x := by
-  refine run.onSchedule ordered ?_
+    (genesis : Genesis config checks g) (run : Run config checks g x) : OnForkSchedule config x := by
+  refine run.onForkSchedule ordered ?_
   obtain ⟨_, _, _, phase0, initialized⟩ := genesis
-  exact (onSchedule_iff_of_phase0 ordered phase0 (initializeBeaconStateFromEth1_checkpoints initialized).1).mpr altair
+  exact (onForkSchedule_iff_of_phase0 ordered phase0 (initializeBeaconStateFromEth1_checkpoints initialized).1).mpr altair
 
 /-- From Fulu, a run from genesis has a validator: the lookahead names one. -/
 theorem nonempty_of_genesis_run (genesis : Genesis config checks g) (run : Run config checks g x) (fulu : .fusaka ≤ x.fork) :
@@ -137,21 +138,17 @@ def RegistriesFit (st : ForkedBeaconState Preset.mainnet) : Prop :=
   st.state.RegistryWithinLimit ∧ ∀ gloas : .glamsterdam ≤ st.fork, (st.state.builders gloas).data.size ≤ 2 ^ 40
 
 /-- No registry shrinks, so when they are short after a step they were short before it. -/
-theorem RegistriesFit.before {s t : ForkedBeaconState Preset.mainnet} (fits : RegistriesFit t) (notHeze : t.fork < .hegota)
+theorem RegistriesFit.before {s t : ForkedBeaconState Preset.mainnet} (fits : RegistriesFit t)
     (step : ChainStep config checks s t) (forward : s.fork ≤ t.fork) : RegistriesFit s := by
   refine ⟨Nat.le_trans step.registryGrows fits.1, fun gloas => ?_⟩
-  obtain ⟨one, s⟩ := s
-  obtain ⟨two, t⟩ := t
-  have same : one = two :=
-    (eq_gloas gloas (Nat.lt_of_le_of_lt forward notHeze)).trans (eq_gloas (Nat.le_trans gloas forward) notHeze).symm
-  subst same
-  exact Nat.le_trans (ChainStep.buildersGrow (gloas := gloas) step) (fits.2 gloas)
+  have late := Nat.le_trans gloas forward
+  exact Nat.le_trans (step.buildersGrowAcross gloas late) (fits.2 late)
 
 /-- Along a run from genesis with short registries, the committees of the payload votes name validators of the registry, and the
 payments of the builders are in order. -/
 theorem windowOk_and_paymentsOk_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair : 0 < config.ALTAIR_FORK_EPOCH)
-    (apart : config.FULU_FORK_EPOCH < config.GLOAS_FORK_EPOCH) (genesis : Genesis config .bls g) (run : Run config .bls g x)
-    (notHeze : x.fork < .hegota) (fits : RegistriesFit x) : WindowOk x ∧ PaymentsOk x := by
+    (apart : config.FULU_FORK_EPOCH < config.GLOAS_FORK_EPOCH) (genesis : Genesis config .bls g)
+    (run : Run config .bls g x) (fits : RegistriesFit x) : WindowOk x ∧ PaymentsOk x := by
   induction run with
   | nil =>
     exact ⟨fun since => absurd since (not_since_of_genesis genesis (by decide)),
@@ -162,7 +159,7 @@ theorem windowOk_and_paymentsOk_of_genesis_run (ordered : config.ForkEpochsOrder
     | slot ok =>
       have one := advanceSlotsAcross_one ok
       have forward := advanceSlotsAcross_fork_le one
-      have before := held (Nat.lt_of_le_of_lt forward notHeze) (fits.before notHeze whole forward)
+      have before := held (fits.before whole forward)
       refine ⟨fun gloas => ?_, advanceSlotsAcross_paymentsOk one before.2⟩
       have fulu : .fusaka ≤ middle.fork := by
         have scheduled := onSchedule_of_genesis_run ordered altair genesis pre
@@ -171,12 +168,12 @@ theorem windowOk_and_paymentsOk_of_genesis_run (ordered : config.ForkEpochsOrder
         by_contra early
         have small : ¬ config.FULU_FORK_EPOCH ≤ computeEpochAtSlot Preset.mainnet middle.state.slot := fun started => by
           rw [scheduled] at early
-          exact early (Config.le_forkAtEpoch rfl started)
+          exact early (Config.le_consensusForkAtEpoch rfl started)
         have big : config.GLOAS_FORK_EPOCH ≤ computeEpochAtSlot Preset.mainnet last.state.slot := by
           have same : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet last.state.slot) = .glamsterdam := by
             rw [← reached]
-            exact eq_gloas gloas notHeze
-          exact ((Config.forkAtEpoch_eq_glamsterdam_iff _).mp same).1
+            exact eq_gloas gloas
+          exact (Config.consensusForkAtEpoch_eq_glamsterdam_iff _).mp same
         simp only [computeEpochAtSlot, UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, UInt64.toNat_div] at small big apart
         have length : Preset.mainnet.SLOTS_PER_EPOCH.toNat = 32 := rfl
         rw [length] at small big
@@ -185,8 +182,8 @@ theorem windowOk_and_paymentsOk_of_genesis_run (ordered : config.ForkEpochsOrder
     | block engine signed _ ok =>
       obtain ⟨blockRun, rfl⟩ := applySignedBlock_steps ok
       have applied := blockRun.processedOk
-      have before := held notHeze (fits.before notHeze whole (Nat.le_refl _))
-      exact ⟨fun gloas early => (before.1 gloas early).of_kept (congrFun (windowKept_processBlock gloas applied) gloas)
+      have before := held (fits.before whole (Nat.le_refl _))
+      exact ⟨fun gloas => (before.1 gloas).of_kept (congrFun (windowKept_processBlock gloas applied) gloas)
         (stepKeeps_processBlock applied).1, paymentsOk_processBlock before.2 fits.1 fits.2 applied⟩
 
 /-! ## `CarriedFacts` -/
@@ -401,10 +398,10 @@ theorem forkTracks_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair :
     ForkTracks config x ∧ config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch x.state).toNat := by
   have scheduled : x.fork = config.consensusForkAtEpoch (getCurrentEpoch x.state) := onSchedule_of_genesis_run ordered altair genesis run
   have epoch : (getCurrentEpoch x.state).toNat = x.state.slot.toNat / 32 := getCurrentEpoch_toNat x.state
-  obtain ⟨first, starts, started⟩ := Config.activationEpoch_forkAtEpoch (config := config) (getCurrentEpoch x.state)
+  obtain ⟨first, starts, started⟩ := Config.activationEpoch_consensusForkAtEpoch (config := config) (getCurrentEpoch x.state)
   rw [← scheduled] at starts
   have started := UInt64.le_iff_toNat_le.mp started
-  have later := UInt64.le_iff_toNat_le.mp ordered.2.2.2.2.2.1
+  have later := UInt64.le_iff_toNat_le.mp ordered.2.2.2.2.2
   have fulu : .fusaka ≤ x.fork := by rcases two with same | same <;> rw [same] <;> decide
   refine ⟨⟨⟨fulu, fun gloas => ?_⟩, fulu, fun same => ?_⟩, ?_⟩
   · have same : x.fork = .glamsterdam := two.resolve_left fun same => absurd (same ▸ gloas) (by decide)
@@ -412,7 +409,7 @@ theorem forkTracks_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair :
     obtain rfl := Option.some.inj starts
     omega
   · by_contra late
-    have reached := Config.le_forkAtEpoch (config := config) (fork := .glamsterdam) rfl
+    have reached := Config.le_consensusForkAtEpoch (config := config) (fork := .glamsterdam) rfl
       (UInt64.le_iff_toNat_le.mpr (by omega : config.GLOAS_FORK_EPOCH.toNat ≤ (getCurrentEpoch x.state).toNat))
     rw [← scheduled, same] at reached
     exact absurd reached (by decide)
@@ -422,9 +419,9 @@ theorem forkTracks_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair :
 theorem carried_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair : 0 < config.ALTAIR_FORK_EPOCH)
     (apart : config.FULU_FORK_EPOCH < config.GLOAS_FORK_EPOCH) (schedule : config.blobScheduleValid Preset.mainnet = true)
     (electraBlobs : config.MAX_BLOBS_PER_BLOCK_ELECTRA ≤ Preset.mainnet.MAX_BLOB_COMMITMENTS_PER_BLOCK)
-    (genesis : Genesis config .bls g) (run : Run config .bls g x) (fulu : .fusaka ≤ x.fork) (notHeze : x.fork < .hegota)
+    (genesis : Genesis config .bls g) (run : Run config .bls g x) (fulu : .fusaka ≤ x.fork)
     (fits : RegistriesFit x) (effective : EffectiveFits x.state) : Carried x :=
-  have both := windowOk_and_paymentsOk_of_genesis_run ordered altair apart genesis run notHeze fits
+  have both := windowOk_and_paymentsOk_of_genesis_run ordered altair apart genesis run fits
   { shaped := shaped_of_genesis_run genesis run
     keys := keys_of_genesis_run genesis run
     invariant := Run.invariant genesis.invariant run

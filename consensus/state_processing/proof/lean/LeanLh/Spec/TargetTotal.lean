@@ -102,7 +102,8 @@ theorem target_total {t : BeaconState Preset.mainnet fork} (within : t.RegistryW
   set ep := if current then getCurrentEpoch t else getPreviousEpoch t with hep
   have recent : ep = getPreviousEpoch t ∨ ep = getCurrentEpoch t := by
     cases current <;> simp [hep]
-  obtain ⟨P, hP, hin⟩ := getUnslashedParticipatingIndices_exists_ok within altair TIMELY_TARGET_FLAG_INDEX recent sized
+  obtain ⟨P, hP, hin⟩ := getUnslashedParticipatingIndices_exists_ok within altair TIMELY_TARGET_FLAG_INDEX (by decide)
+    recent sized
   have hread : ∀ i : Nat, (if ep = getCurrentEpoch t then (t.currentEpochParticipation altair).data
       else (t.previousEpochParticipation altair).data)[i]? = flags[i]? := by
     intro i

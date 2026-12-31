@@ -41,7 +41,6 @@ theorem early_steps (setting : Setting spec config) (ready : ConfigReady config 
     {x : AnyView} (held : ChainSpecState config x.forked) (block : BlockOf f) {limit : Nat} (keep : SlotsKeep limit x.view)
     (few : registryLoad x.forked.state ≤ 2 ^ 24) (shaped : BlockShaped block)
     (before : block.abs.message.slot ≤ x.view.abs.slot)
-    (heze : block.abs.message.slot.toNat < config.HEZE_FORK_EPOCH.toNat * 32)
     (time : 1000 * x.view.abs.genesisTime.toNat + block.abs.message.slot.toNat * config.SLOT_DURATION_MS.toNat < 2 ^ 64)
     (scheduled : config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet block.abs.message.slot) = f.fork)
     (known : Option B256) {blockRoot : B256} (hashed : treeRoot block.message.abs = ok blockRoot) (proposer : U64) :
@@ -77,8 +76,7 @@ theorem early_steps (setting : Setting spec config) (ready : ConfigReady config 
   have number := congrArg UInt64.toNat epoch
   rw [blockEpoch, stateEpoch] at number
   have started : config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch z.abs).toNat := held.started
-  have notHeze : (getCurrentEpoch z.abs).toNat < config.HEZE_FORK_EPOCH.toNat := by omega
-  have schedule : config.consensusForkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks ⟨started, notHeze⟩
+  have schedule : config.consensusForkAtEpoch (getCurrentEpoch z.abs) = live.fork := forkAtEpoch_of_tracks held.tracks started
   rw [at_slot, epoch] at scheduled
   obtain rfl : live = f := Live.fork_injective (schedule.symm.trans scheduled)
   obtain ⟨w₁, w₂, run₁, run₂, -, same, -, -, both⟩ := build_both_ok setting z (ChainSpecState.registryFits held few) keep
@@ -91,7 +89,7 @@ theorem early_steps (setting : Setting spec config) (ready : ConfigReady config 
   have last : getPreviousEpoch m.abs = getPreviousEpoch z.abs := by simp only [getPreviousEpoch, now]
   have consensus : live.fork = .fusaka ∨ live.fork = .glamsterdam := by cases live; exact .inl rfl; exact .inr rfl
   have versions : VersionsOk config z.abs := Signatures.versionsOk_of_kept consensus held.tracks held.facts.versions
-    (UInt64.lt_iff_toNat_lt.mpr notHeze) ready.electra ready.apart
+    ready.electra ready.apart
   have needs : SignNeeds config m.abs block := {
     body := shaped.body
     schedule := by rw [now]; exact schedule

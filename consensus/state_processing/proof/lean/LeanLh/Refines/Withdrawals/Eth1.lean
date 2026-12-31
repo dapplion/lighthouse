@@ -70,7 +70,7 @@ theorem eth1Data_injective : Function.Injective eth1Data := by
 
 theorem abs_with_eth1 (v : View f) (data) (votes) :
     ({ v with eth1_data := data, eth1_data_votes := votes } : View f).abs =
-      { v.abs with eth1Data := fun _ => eth1Data data, eth1DataVotes := fun _ => StateAbs.list eth1Data votes } := by
+      { v.abs with eth1Data := eth1Data data, eth1DataVotes := StateAbs.list eth1Data votes } := by
   cases f <;> rfl
 
 theorem eth1_clone (a : types.execution.eth1_data.Eth1Data) :
@@ -97,14 +97,13 @@ theorem eth1_eq (a b : types.execution.eth1_data.Eth1Data) :
 
 end Withdrawals
 
-theorem process_eth1_data_corr (setting : Setting spec config) (v : View f) (caches : CachesOk v) (body : BodyOf f)
-    (before : f.fork < .hegota) :
+theorem process_eth1_data_corr (setting : Setting spec config) (v : View f) (caches : CachesOk v) (body : BodyOf f) :
     ∃ data, types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data body.ref = ok (.Ok data) ∧
       StepCorr (state_processing.per_block_processing.process_eth1_data v.state data)
-        (processEth1Data before v.abs body.abs)
+        (processEth1Data v.abs body.abs)
         (fun _ w => (∃ data votes, w = { v with eth1_data := data, eth1_data_votes := votes }) ∧ CachesOk w) := by
   obtain ⟨data, read, vote⟩ : ∃ data, types.block.beacon_block_body.BeaconBlockBodyRef.eth1_data body.ref = ok (.Ok data) ∧
-      body.abs.eth1Data before = eth1Data data := by
+      body.abs.eth1Data = eth1Data data := by
     cases f <;> exact ⟨_, rfl, rfl⟩
   refine ⟨data, read, ?_⟩
   -- The number of votes that the state has for the same data.
@@ -183,10 +182,10 @@ theorem process_eth1_data_corr (setting : Setting spec config) (v : View f) (cac
     · simp only [wins, room, yes, lh, ↓reduceIte, ↓reduceDIte]
       refine .both ⟨(), { v with eth1_data := data, eth1_data_votes := votes }, rfl, ?_, ⟨_, _, rfl⟩, (caches.with_eth1_data data).with_eth1_data_votes votes⟩
       exact (abs_with_eth1 v data votes).trans (congrArg (fun x => { v.abs with
-        eth1Data := fun _ => eth1Data data, eth1DataVotes := fun _ => x }) (votesAbs (by rw [pushed]; exact room)).symm)
+        eth1Data := eth1Data data, eth1DataVotes := x }) (votesAbs (by rw [pushed]; exact room)).symm)
     · simp only [wins, room, yes, lh, ↓reduceIte, ↓reduceDIte]
       refine .both ⟨(), { v with eth1_data_votes := votes }, rfl, ?_, ⟨_, _, rfl⟩, caches.with_eth1_data_votes votes⟩
       exact (View.abs_with_eth1_data_votes v votes).trans (congrArg (fun x => { v.abs with
-        eth1DataVotes := fun _ => x }) (votesAbs (by rw [pushed]; exact room)).symm)
+        eth1DataVotes := x }) (votesAbs (by rw [pushed]; exact room)).symm)
 
 end LeanLh.Refines

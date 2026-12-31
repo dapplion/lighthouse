@@ -37,7 +37,7 @@ theorem body_root_ok (h64 : System.Platform.numBits = 64) (block : MessageOf f)
     simp only [treeRoot, run]
   | gloas =>
     obtain ⟨r, run⟩ := SszType.hashTreeRoot_total (a := (messageGloas block).body)
-      (Signatures.sized_bodyGloas h64 _ fun a member => (sized a member).bits')
+      (Signatures.sized_bodyGloas h64 _ fun a member => Nat.le_trans (sized a member).bits (by scalar_tac))
     refine ⟨toRoot r, ?_, by rw [Hashing.root_toRoot]; exact run⟩
     show treeRoot (messageGloas block).body = _
     simp only [treeRoot, run]

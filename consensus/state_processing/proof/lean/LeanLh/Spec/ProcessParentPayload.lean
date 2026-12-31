@@ -53,7 +53,7 @@ public import EthLib.Serialization.Proofs.Ssz.Merkle.Tree
 public import EthLib.Serialization.Proofs.Ssz.Typed.Rooted
 
 /-!
-# The payload of the parent with too many requests, or with room
+# The payload of the parent with room
 
 `ParentRoom` says that the requests apply without an arithmetic error.
 
@@ -66,31 +66,6 @@ namespace LeanLh.Spec
 
 open EthLib EthLib.Base EthLib.Consensus EthLib.Serialization.Ssz
 
-theorem applyParentExecutionPayloadAt_over {fork : Fork} (config : Config) (checks : SignatureChecks)
-    (s : BeaconState Preset.mainnet fork) (gloas : .glamsterdam ≤ fork) (requests : ExecutionRequests Preset.mainnet fork)
-    (hover : ¬ (requests.withdrawals.data.size ≤ 16 ∧ requests.consolidations.data.size ≤ 2 ∧
-      (requests.builderDeposits gloas).data.size ≤ 64 ∧ (requests.builderExits gloas).data.size ≤ 16))
-    (parentSlot : Consensus.Slot) :
-    ∃ err, applyParentExecutionPayloadAt config checks s gloas requests parentSlot = .error err := by
-  have h1 : Preset.mainnet.MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD.toNat = 16 := by decide
-  have h2 : Preset.mainnet.MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD.toNat = 2 := by decide
-  have h3 : Preset.mainnet.MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD.toNat = 64 := by decide
-  have h4 : Preset.mainnet.MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD.toNat = 16 := by decide
-  unfold applyParentExecutionPayloadAt checkCount
-  simp only [bind, Except.bind, ensure, h1, h2, h3, h4]
-  by_cases a : requests.withdrawals.data.size ≤ 16
-  · by_cases b : requests.consolidations.data.size ≤ 2
-    · by_cases c : (requests.builderDeposits gloas).data.size ≤ 64
-      · have d : ¬ (requests.builderExits gloas).data.size ≤ 16 := fun d => hover ⟨a, b, c, d⟩
-        simp only [a, b, c, d, ↓reduceIte]
-        exact ⟨_, rfl⟩
-      · simp only [a, b, c, ↓reduceIte]
-        exact ⟨_, rfl⟩
-    · simp only [a, b, ↓reduceIte]
-      exact ⟨_, rfl⟩
-  · simp only [a, ↓reduceIte]
-    exact ⟨_, rfl⟩
-
 open EthLib.Base.Uint64
 
 variable {fork : Fork}
@@ -99,10 +74,6 @@ variable {fork : Fork}
 def ParentRoom (config : Config) (checks : SignatureChecks) (s : BeaconState Preset.mainnet fork)
     (gloas : .glamsterdam ≤ fork) (body : BeaconBlockBody Preset.mainnet fork) (parentSlot : Consensus.Slot) : Prop :=
   (body.signedExecutionPayloadBid gloas).message.parentBlockHash = (s.latestExecutionPayloadBid gloas).blockHash →
-  (body.parentExecutionRequests gloas).withdrawals.data.size ≤ 16 →
-  (body.parentExecutionRequests gloas).consolidations.data.size ≤ 2 →
-  ((body.parentExecutionRequests gloas).builderDeposits gloas).data.size ≤ 64 →
-  ((body.parentExecutionRequests gloas).builderExits gloas).data.size ≤ 16 →
   ∃ after, applyParentExecutionPayloadAt config checks s gloas (body.parentExecutionRequests gloas) parentSlot =
     .ok after
 

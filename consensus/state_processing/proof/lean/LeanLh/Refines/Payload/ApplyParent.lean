@@ -38,7 +38,7 @@ theorem StepCorr.with_spec {R E ε : Type} {f : Live}
 /-- What the payment, the requests and the two last writes leave as it was. -/
 theorem ParentKeep.of_requests {v u w : View .gloas} (kept : SettleKeep v u) (run : RequestsKeep u w)
     (available : ssz.bitfield.Bitfield ssz.bitfield.Fixed.U8192) (sized : available.bits.length = 8192)
-    (hash : types.core.execution_block_hash.ExecutionBlockHash) :
+    (short : v.extra.payload_expected_withdrawals.vals.length ≤ 16) (hash : types.core.execution_block_hash.ExecutionBlockHash) :
     ParentKeep v { w with extra := { w.extra with
       execution_payload_availability := available, latest_block_hash := hash } } := by
   have ready := requestsReady_with_extra run.ready { w.extra with
@@ -47,7 +47,7 @@ theorem ParentKeep.of_requests {v u w : View .gloas} (kept : SettleKeep v u) (ru
   obtain ⟨⟨_, _, _, _, _, _, _, _, _, _, _, rfl⟩, ⟨_, extraEq⟩, -, -⟩ := run
   dsimp only at extraEq
   subst extraEq
-  exact ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩, ready, sized⟩
+  exact ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩, ready, sized, short⟩
 
 /-- The place of a payment as a machine word, for a number below 64. -/
 theorem payment_index (setting : Setting spec config) (n : UInt64) : index (UScalar.cast .Usize (toU64 n)) = n := by
@@ -69,7 +69,7 @@ theorem slot_rem_add (s : UInt64) : addChecked (u64 32#u64) (s % Preset.mainnet.
   omega
 
 theorem apply_parent_execution_payload_corr (setting : Setting spec config) (v : View .gloas) (ready : RequestsReady v)
-    (bits : AvailabilityShaped v)
+    (bits : GloasShaped v)
     (requests : types.execution.execution_requests.ExecutionRequestsGloas) (fit : RequestsFit config v requests)
     (parent : BidOfLatestBlock v.abs (by decide)) (room : BuilderQueueRoom v.abs (by decide)) :
     StepCorr (state_processing.per_block_processing.apply_parent_execution_payload v.state (.Gloas requests) spec)
@@ -82,9 +82,7 @@ theorem apply_parent_execution_payload_corr (setting : Setting spec config) (v :
       (root v.extra.latest_execution_payload_bid.block_hash) (requestsGloas requests) u.abs) (fun _ w => ParentKeep v w))
   case main =>
     intro tail
-    simp only [apply_parent_execution_payload, lh]
-    refine Corr.read (verify_execution_request_list_lengths_corr requests) (fun _ _ _ => ?_)
-      fun e => ⟨_, by simp only [lh]; rfl, _, rfl⟩
+    simp only [apply_parent_execution_payload, verify_execution_request_list_lengths_ok, lh]
     simp only [settleParentPayment, parentPaymentPosition, slotPaymentPosition, slot, lh]
     by_cases now : computeEpochAtSlot Preset.mainnet (u64 v.extra.latest_execution_payload_bid.slot) = getCurrentEpoch v.abs
     · simp only [u64_toU64, now, ↓reduceIte, slot_rem, slot_rem_add, checked, lh]
@@ -170,7 +168,7 @@ theorem apply_parent_execution_payload_corr (setting : Setting spec config) (v :
       rw [extraEq]
       show u.extra.execution_payload_availability.bits.length = 8192
       rw [uBits]
-      exact bits
+      exact bits.1
     have big : 8192 < 2 ^ System.Platform.numBits := by rw [setting.h64]; decide
     have low : (UScalar.cast .Usize v.extra.latest_execution_payload_bid.slot).val % 8192 < 8192 := Nat.mod_lt _ (by decide)
     have place : (UScalar.cast .Usize v.extra.latest_execution_payload_bid.slot).val =
@@ -184,6 +182,6 @@ theorem apply_parent_execution_payload_corr (setting : Setting spec config) (v :
       execution_payload_availability := ⟨w₅.extra.execution_payload_availability.bits.set
         ((UScalar.cast .Usize v.extra.latest_execution_payload_bid.slot).val % 8192) true⟩
       latest_block_hash := v.extra.latest_execution_payload_bid.block_hash } } : View .gloas), rfl, by rw [place],
-      .of_requests kept keep _ (by rw [List.length_set]; exact sized) _⟩
+      .of_requests kept keep _ (by rw [List.length_set]; exact sized) bits.2 _⟩
 
 end LeanLh.Refines

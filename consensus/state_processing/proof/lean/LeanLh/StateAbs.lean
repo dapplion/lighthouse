@@ -9,7 +9,8 @@ public import EthLib.Consensus.Transition.StateTransition
 `fulu` and `gloas` read the EthLib state out of a Lighthouse state, and `blockFulu` and `blockGloas`
 the block out of a Lighthouse block. They are total: the models of the list types carry the length
 bounds that the Rust types promise. A bitfield does not carry its length, so `bitsOf` reads a
-missing bit as `false` and drops the bits after the last one.
+missing bit as `false` and drops the bits after the last one. `bitlist` and `expectedWithdrawals` take
+the values up to the limit of the spec's type.
 
 The caches of a Lighthouse state have no counterpart in the spec. `absState` forgets them.
 -/
@@ -78,13 +79,22 @@ def boundedVec (f : α → β) (xs : Model.BoundedVec N α) : SszList β N :=
   ⟨(xs.vec.val.map f).toArray, by simp [xs.len_le]⟩
 
 /-- A list before its switch to a progressive list. -/
-def before {switch fork : Fork} (f : α → β) (xs : Model.BoundedList N α) : ForkList switch fork β N :=
-  .ofSszList (list f xs)
+def before {switch fork : Fork} (f : α → β) (xs : Model.BoundedList N α) : ForkList switch fork β N none :=
+  ⟨(xs.vals.map f).toArray, withinBound_forkLimit_none fun _ => by simp [xs.len_le]⟩
 
-/-- A list from its switch to a progressive list. -/
+/-- A list with no limit from its switch to a progressive list. -/
 def progressive {switch fork : Fork} {limit : Nat} (f : α → β) (xs : List α)
-    (h : ¬ fork < switch := by decide) : ForkList switch fork β limit :=
-  ⟨(xs.map f).toArray, fun lt => absurd lt h⟩
+    (h : ¬ fork < switch := by decide) : ForkList switch fork β limit none :=
+  ⟨(xs.map f).toArray, withinBound_forkLimit_none fun lt => absurd lt h⟩
+
+/-- A list with the limit `N` from its switch to a progressive list. -/
+def progressiveVec {switch fork : Fork} {limit : Nat} (f : α → β) (xs : Model.BoundedVec N α)
+    (h : switch ≤ fork := by decide) : ForkList switch fork β limit (some N) :=
+  ⟨(xs.vec.val.map f).toArray, by simp [forkLimit, h, withinBound, xs.len_le]⟩
+
+/-- A progressive list with a limit. -/
+def limitedVec (f : α → β) (xs : Model.BoundedVec N α) : LimitedProgressiveList β N :=
+  ⟨(xs.vec.val.map f).toArray, by simp [xs.len_le]⟩
 
 /-- The first `k` bits. -/
 def bitsOf {T : Type} (b : ssz.bitfield.Bitfield T) (k : Nat) : Vector Bool k :=
@@ -190,9 +200,8 @@ def bid (b : types.execution.execution_payload_bid.ExecutionPayloadBid) :
   slot := u64 b.slot
   value := u64 b.value
   executionPayment := u64 b.execution_payment
-  blobKzgCommitments := progressive (fun c => ⟨bytes c⟩) b.blob_kzg_commitments.vec.val
+  blobKzgCommitments := progressiveVec (fun c => ⟨bytes c⟩) b.blob_kzg_commitments
   executionRequestsRoot := root b.execution_requests_root
-  inclusionListBits := fun h => absurd h (by decide)
 
 /-- The spec state of a Fulu state. -/
 def fulu (s : types.state.beacon_state.BeaconStateFulu) : BeaconState Preset.mainnet .fusaka where
@@ -204,9 +213,9 @@ def fulu (s : types.state.beacon_state.BeaconStateFulu) : BeaconState Preset.mai
   blockRoots := rooted root s.block_roots
   stateRoots := rooted root s.state_roots
   historicalRoots := list root s.historical_roots
-  eth1Data := fun _ => eth1Data s.eth1_data
-  eth1DataVotes := fun _ => list eth1Data s.eth1_data_votes
-  eth1DepositIndex := fun _ => u64 s.eth1_deposit_index
+  eth1Data := eth1Data s.eth1_data
+  eth1DataVotes := list eth1Data s.eth1_data_votes
+  eth1DepositIndex := u64 s.eth1_deposit_index
   validators := .ofForkList (before validator s.validators)
   balances := before u64 s.balances
   randaoMixes := rooted root s.randao_mixes
@@ -247,6 +256,13 @@ def fulu (s : types.state.beacon_state.BeaconStateFulu) : BeaconState Preset.mai
   payloadExpectedWithdrawals := fun h => absurd h (by decide)
   ptcWindow := fun h => absurd h (by decide)
 
+/-- The withdrawals that the next payload must have, up to the limit of the spec. -/
+def expectedWithdrawals (xs : Model.BoundedList N types.withdrawal.withdrawal.Withdrawal) :
+    Withdrawals Preset.mainnet .glamsterdam :=
+  ⟨((xs.vals.take 16).map withdrawal).toArray, withinBound_forkLimit_same (by
+    have : Preset.mainnet.MAX_WITHDRAWALS_PER_PAYLOAD.toNat = 16 := by decide
+    simp; omega)⟩
+
 /-- The spec state of a Gloas state. -/
 def gloas (s : types.state.beacon_state.BeaconStateGloas) :
     BeaconState Preset.mainnet .glamsterdam where
@@ -258,9 +274,9 @@ def gloas (s : types.state.beacon_state.BeaconStateGloas) :
   blockRoots := rooted root s.block_roots
   stateRoots := rooted root s.state_roots
   historicalRoots := list root s.historical_roots
-  eth1Data := fun _ => eth1Data s.eth1_data
-  eth1DataVotes := fun _ => list eth1Data s.eth1_data_votes
-  eth1DepositIndex := fun _ => u64 s.eth1_deposit_index
+  eth1Data := eth1Data s.eth1_data
+  eth1DataVotes := list eth1Data s.eth1_data_votes
+  eth1DepositIndex := u64 s.eth1_deposit_index
   validators := .ofForkList (progressive validator s.validators.vals)
   balances := progressive u64 s.balances.vals
   randaoMixes := rooted root s.randao_mixes
@@ -300,22 +316,24 @@ def gloas (s : types.state.beacon_state.BeaconStateGloas) :
   builderPendingWithdrawals :=
     fun _ => ⟨(s.builder_pending_withdrawals.vals.map builderPendingWithdrawal).toArray⟩
   latestExecutionPayloadBid := fun _ => bid s.latest_execution_payload_bid
-  payloadExpectedWithdrawals := fun _ => progressive withdrawal s.payload_expected_withdrawals.vals
+  payloadExpectedWithdrawals := fun _ => expectedWithdrawals s.payload_expected_withdrawals
   ptcWindow := fun _ => rooted (fixedVec u64) s.ptc_window
 
 def boundedForkVec {switch fork : Fork} (f : α → β) (xs : Model.BoundedVec N α) :
-    ForkList switch fork β N :=
+    ForkList switch fork β N (some N) :=
   .ofSszList (boundedVec f xs)
 
-/-- The bits up to the limit of a bitlist, before its switch to a progressive bitlist. -/
-def bitlistBefore {switch fork : Fork} {T : Type} (b : ssz.bitfield.Bitfield T) (limit : Nat) :
-    ForkBitlist switch fork limit :=
-  ⟨(b.bits.take limit).toArray, fun _ => by simp⟩
+/-- As `boundedForkVec`, for a list with another limit from its switch on. -/
+def beforeVec {switch fork : Fork} {later : Option Nat} (f : α → β) (xs : Model.BoundedVec N α)
+    (h : fork < switch := by decide) : ForkList switch fork β N later :=
+  ⟨(xs.vec.val.map f).toArray, by
+    have late : ¬ switch ≤ fork := Nat.not_le.mpr h
+    simp [forkLimit, late, withinBound, xs.len_le]⟩
 
-/-- The bits of a bitlist from its switch to a progressive bitlist. -/
-def bitlistProgressive {switch fork : Fork} {limit : Nat} {T : Type} (b : ssz.bitfield.Bitfield T)
-    (h : ¬ fork < switch := by decide) : ForkBitlist switch fork limit :=
-  ⟨b.bits.toArray, fun lt => absurd lt h⟩
+/-- The bits up to the limit of a bitlist. -/
+def bitlist {switch fork : Fork} {T : Type} (b : ssz.bitfield.Bitfield T) (limit : Nat) :
+    ForkBitlist switch fork limit (some limit) :=
+  ⟨(b.bits.take limit).toArray, withinBound_forkLimit_same (by simp)⟩
 
 def pointSignature {Pub Sig : Type} (s : bls.generic_signature.GenericSignature Pub Sig) :
     Cryptography.Bls.BLSSignature :=
@@ -335,14 +353,14 @@ def attestationData (d : types.attestation.attestation_data.AttestationData) : A
 
 def attestationFulu (a : types.attestation.attestation.AttestationElectra) :
     Attestation Preset.mainnet .fusaka where
-  aggregationBits := bitlistBefore a.aggregation_bits _
+  aggregationBits := bitlist a.aggregation_bits _
   data := attestationData a.data
   signature := aggregateSignature a.signature
   committeeBits := fun _ => ⟨bitsOf a.committee_bits _⟩
 
 def attestationGloas (a : types.attestation.attestation.AttestationGloas) :
     Attestation Preset.mainnet .glamsterdam where
-  aggregationBits := bitlistProgressive a.aggregation_bits
+  aggregationBits := bitlist a.aggregation_bits _
   data := attestationData a.data
   signature := aggregateSignature a.signature
   committeeBits := fun _ => ⟨bitsOf a.committee_bits _⟩
@@ -355,7 +373,7 @@ def indexedAttestationFulu (a : types.attestation.indexed_attestation.IndexedAtt
 
 def indexedAttestationGloas (a : types.attestation.indexed_attestation.IndexedAttestationGloas) :
     IndexedAttestation Preset.mainnet .glamsterdam where
-  attestingIndices := progressive u64 a.attesting_indices.vec.val
+  attestingIndices := progressiveVec u64 a.attesting_indices
   data := attestationData a.data
   signature := aggregateSignature a.signature
 
@@ -404,10 +422,10 @@ def signedBlsChange (c : types.execution.signed_bls_to_execution_change.SignedBl
 
 def transactions (xs : ssz_types.variable_list.VariableList.U1048576
     (ssz_types.variable_list.VariableList.U1073741824 U8)) : Transactions Preset.mainnet .fusaka :=
-  boundedForkVec (boundedForkVec byte) xs
+  boundedForkVec (beforeVec byte) xs
 
 def withdrawals (xs : ssz_types.variable_list.VariableList.U16 types.withdrawal.withdrawal.Withdrawal) :
-    ForkList .glamsterdam .fusaka Withdrawal Preset.mainnet.MAX_WITHDRAWALS_PER_PAYLOAD.toNat :=
+    Withdrawals Preset.mainnet .fusaka :=
   boundedForkVec withdrawal xs
 
 def payload (p : types.execution.execution_payload.ExecutionPayloadFulu) :
@@ -457,7 +475,7 @@ def builderExitRequest (r : types.builder.builder_exit_request.BuilderExitReques
 
 def requestsFulu (r : types.execution.execution_requests.ExecutionRequestsElectra) :
     ExecutionRequests Preset.mainnet .fusaka where
-  deposits := boundedForkVec depositRequest r.deposits
+  deposits := beforeVec depositRequest r.deposits
   withdrawals := boundedForkVec withdrawalRequest r.withdrawals
   consolidations := boundedForkVec consolidationRequest r.consolidations
   builderDeposits := fun h => absurd h (by decide)
@@ -466,10 +484,10 @@ def requestsFulu (r : types.execution.execution_requests.ExecutionRequestsElectr
 def requestsGloas (r : types.execution.execution_requests.ExecutionRequestsGloas) :
     ExecutionRequests Preset.mainnet .glamsterdam where
   deposits := progressive depositRequest r.deposits.vec.val
-  withdrawals := progressive withdrawalRequest r.withdrawals.vec.val
-  consolidations := progressive consolidationRequest r.consolidations.vec.val
-  builderDeposits := fun _ => ⟨(r.builder_deposits.vec.val.map builderDepositRequest).toArray⟩
-  builderExits := fun _ => ⟨(r.builder_exits.vec.val.map builderExitRequest).toArray⟩
+  withdrawals := progressiveVec withdrawalRequest r.withdrawals
+  consolidations := progressiveVec consolidationRequest r.consolidations
+  builderDeposits := fun _ => limitedVec builderDepositRequest r.builder_deposits
+  builderExits := fun _ => limitedVec builderExitRequest r.builder_exits
 
 def signedBid (b : types.execution.signed_execution_payload_bid.SignedExecutionPayloadBid) :
     SignedExecutionPayloadBid Preset.mainnet .glamsterdam :=
@@ -486,12 +504,12 @@ def payloadAttestation (a : types.attestation.payload_attestation.PayloadAttesta
 def bodyFulu (b : types.block.beacon_block_body.BeaconBlockBodyFulu) :
     BeaconBlockBody Preset.mainnet .fusaka where
   randaoReveal := pointSignature b.randao_reveal
-  eth1Data := fun _ => eth1Data b.eth1_data
+  eth1Data := eth1Data b.eth1_data
   graffiti := bytes b.graffiti
   proposerSlashings := boundedForkVec proposerSlashing b.proposer_slashings
   attesterSlashings := boundedForkVec attesterSlashingFulu b.attester_slashings
   attestations := boundedForkVec attestationFulu b.attestations
-  deposits := fun _ => boundedForkVec deposit b.deposits
+  deposits := beforeVec deposit b.deposits
   voluntaryExits := boundedForkVec signedVoluntaryExit b.voluntary_exits
   syncAggregate := fun _ => syncAggregate b.sync_aggregate
   executionPayload := fun _ => payload b.execution_payload.execution_payload
@@ -505,20 +523,20 @@ def bodyFulu (b : types.block.beacon_block_body.BeaconBlockBodyFulu) :
 def bodyGloas (b : types.block.beacon_block_body.BeaconBlockBodyGloas) :
     BeaconBlockBody Preset.mainnet .glamsterdam where
   randaoReveal := pointSignature b.randao_reveal
-  eth1Data := fun _ => eth1Data b.eth1_data
+  eth1Data := eth1Data b.eth1_data
   graffiti := bytes b.graffiti
-  proposerSlashings := progressive proposerSlashing b.proposer_slashings.vec.val
-  attesterSlashings := progressive attesterSlashingGloas b.attester_slashings.vec.val
-  attestations := progressive attestationGloas b.attestations.vec.val
-  deposits := fun _ => progressive deposit b.deposits.vec.val
-  voluntaryExits := progressive signedVoluntaryExit b.voluntary_exits.vec.val
+  proposerSlashings := progressiveVec proposerSlashing b.proposer_slashings
+  attesterSlashings := progressiveVec attesterSlashingGloas b.attester_slashings
+  attestations := progressiveVec attestationGloas b.attestations
+  deposits := progressiveVec deposit b.deposits
+  voluntaryExits := progressiveVec signedVoluntaryExit b.voluntary_exits
   syncAggregate := fun _ => syncAggregate b.sync_aggregate
   executionPayload := fun h => absurd h (by decide)
-  blsToExecutionChanges := fun _ => progressive signedBlsChange b.bls_to_execution_changes.vec.val
+  blsToExecutionChanges := fun _ => progressiveVec signedBlsChange b.bls_to_execution_changes
   blobKzgCommitments := fun h => absurd h (by decide)
   executionRequests := fun h => absurd h (by decide)
   signedExecutionPayloadBid := fun _ => signedBid b.signed_execution_payload_bid
-  payloadAttestations := fun _ => ⟨(b.payload_attestations.vec.val.map payloadAttestation).toArray⟩
+  payloadAttestations := fun _ => limitedVec payloadAttestation b.payload_attestations
   parentExecutionRequests := fun _ => requestsGloas b.parent_execution_requests
 
 /-- The spec block of a Fulu block. -/

@@ -269,7 +269,7 @@ theorem carried : Carried start.forked where
     obtain rfl : key = specValidator.pubkey := List.mem_singleton.mp (show key ∈ [specValidator.pubkey] from member)
     exact key_valid
   pending := fun _ _ => (by decide : 0 + 32000000000 < 2 ^ 64)
-  votes := fun _ => (by decide : 0 + 1 ≤ 13164607 % 2048 + 1)
+  votes := (by decide : 0 + 1 ≤ 13164607 % 2048 + 1)
   counted := fun _ => Nat.zero_le _
 
 /-- The balance is the effective balance. -/
@@ -285,7 +285,7 @@ theorem pair {i : Nat} {v : Validator} {b : Gwei} (found : view.abs.validators.d
   rw [first, second]
   exact ⟨Nat.le_add_right _ _, Nat.le_add_right _ _⟩
 
-theorem facts : CarriedFacts (mainnetWithGloas 505600) start.forked where
+theorem facts : CarriedFacts Config.mainnet start.forked where
   flags := .of_unset fun _ => ⟨fun flags member => Array.mem_singleton.mp (show flags ∈ #[0] from member),
     fun flags member => Array.mem_singleton.mp (show flags ∈ #[0] from member)⟩
   bid := fun gloas => absurd gloas (by decide)
@@ -299,7 +299,7 @@ theorem facts : CarriedFacts (mainnetWithGloas 505600) start.forked where
     (of_member ⟨by decide +kernel, fun dated => absurd rfl dated⟩)
     ⟨fun i v b found read _ => (pair found read).1, fun i v b found read => (pair found read).2⟩
 
-theorem chainState : ChainState (mainnetWithGloas 505600) start where
+theorem chainState : ChainState Config.mainnet start where
   keep := keep
   spec :=
     { started := by decide +kernel
@@ -315,7 +315,7 @@ theorem chainState : ChainState (mainnetWithGloas 505600) start where
 noncomputable def expected : List Withdrawal := by
   classical
   exact if found : ∃ (e : ExpectedWithdrawals) (t : BeaconState Preset.mainnet .fusaka),
-      processSlotsAcross (mainnetWithGloas 505600) .bls start.forked 13164608 = .ok ⟨.fusaka, t⟩ ∧
+      processSlotsAcross Config.mainnet .bls start.forked 13164608 = .ok ⟨.fusaka, t⟩ ∧
         getExpectedWithdrawals t (by decide) = .ok e ∧ e.withdrawals.size ≤ 16
     then found.choose.withdrawals.toList else []
 
@@ -383,7 +383,7 @@ noncomputable def block : BlockOf .fulu where
   signature := ⟨zero 96#usize⟩
 
 /-- The one epoch end on the way to the block has the amounts that the theorem assumes. -/
-theorem supplies : Supplies (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) start.forked 13164608 := by
+theorem supplies : Supplies Config.mainnet (2 ^ 57) (2 ^ 23) start.forked 13164608 := by
   intro m f w c altair walked cached last before
   have moved : w.slot.toNat = 13164607 + m := advanceSlotsAcross_slot _ walked
   have same := processSlot_slot cached
@@ -411,26 +411,25 @@ theorem supplies : Supplies (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) start.fo
 
 theorem slot_block : block.abs.message.slot = 13164608 := rfl
 
-theorem slotsNeeds : SlotsNeeds (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) start.forked block.abs.message.slot := by
+theorem slotsNeeds : SlotsNeeds Config.mainnet (2 ^ 57) (2 ^ 23) start.forked block.abs.message.slot := by
   rw [slot_block]
   exact
     { early := by decide +kernel
       time := by decide +kernel
-      heze := by decide +kernel
       few := by decide +kernel
       supplies := supplies }
 
 theorem wellFormed (t : BeaconState Preset.mainnet Live.fulu.fork)
-    (slots : processSlotsAcross (mainnetWithGloas 505600) .bls start.forked block.abs.message.slot = .ok ⟨Live.fulu.fork, t⟩) :
-    BlockWellFormed (mainnetWithGloas 505600) t block where
+    (slots : processSlotsAcross Config.mainnet .bls start.forked block.abs.message.slot = .ok ⟨Live.fulu.fork, t⟩) :
+    BlockWellFormed Config.mainnet t block where
   body := ⟨fun _ member => (by cases member), List.length_replicate, fun _ member => (by cases member)⟩
   roots := fun _ member => by cases member
   payloadRoots := fun _ member => by cases member
   fork := fun e computed list same _ => by
     have found : ∃ (e : ExpectedWithdrawals) (t : BeaconState Preset.mainnet .fusaka),
-        processSlotsAcross (mainnetWithGloas 505600) .bls start.forked 13164608 = .ok ⟨.fusaka, t⟩ ∧
+        processSlotsAcross Config.mainnet .bls start.forked 13164608 = .ok ⟨.fusaka, t⟩ ∧
           getExpectedWithdrawals t (by decide) = .ok e ∧ e.withdrawals.size ≤ 16 :=
-      ⟨e, t, slots, computed, same ▸ list.bound (by decide)⟩
+      ⟨e, t, slots, computed, same ▸ list.size_le (by decide)⟩
     have same' : expected = e.withdrawals.toList := by
       unfold expected
       rw [dif_pos found]
@@ -446,10 +445,10 @@ theorem wellFormed (t : BeaconState Preset.mainnet Live.fulu.fork)
 
 /-- **The conditions of `lighthouse_mainnet` hold together**, for a block right after the end of an epoch. -/
 theorem lighthouse_mainnet_conditions_hold :
-    ∃ (x : AnyView) (block : BlockOf .fulu), ChainState (mainnetWithGloas 505600) x ∧
-      SlotsNeeds (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) x.forked block.abs.message.slot ∧
-      (∀ t, processSlotsAcross (mainnetWithGloas 505600) .bls x.forked block.abs.message.slot = .ok ⟨Live.fulu.fork, t⟩ →
-        BlockWellFormed (mainnetWithGloas 505600) t block) ∧
+    ∃ (x : AnyView) (block : BlockOf .fulu), ChainState Config.mainnet x ∧
+      SlotsNeeds Config.mainnet (2 ^ 57) (2 ^ 23) x.forked block.abs.message.slot ∧
+      (∀ t, processSlotsAcross Config.mainnet .bls x.forked block.abs.message.slot = .ok ⟨Live.fulu.fork, t⟩ →
+        BlockWellFormed Config.mainnet t block) ∧
       x.forked.state.slot.toNat % 32 = 31 ∧ block.abs.message.slot.toNat = x.forked.state.slot.toNat + 1 := by
   refine ⟨start, block, chainState, slotsNeeds, wellFormed, by decide +kernel, ?_⟩
   rw [slot_block]

@@ -138,23 +138,39 @@ theorem SignerFields.shuffle : attesterShuffle t e = attesterShuffle s e := by
 
 end Votes
 
+theorem SignerFields.committeeOf {slot : Slot} (h : SignerFields s t)
+    (recent : computeEpochAtSlot Preset.mainnet slot = getPreviousEpoch s ∨ computeEpochAtSlot Preset.mainnet slot = getCurrentEpoch s)
+    (index : CommitteeIndex) : getBeaconCommittee t slot index = getBeaconCommittee s slot index := by
+  simp only [getBeaconCommittee, h.seed recent, h.active.getActiveValidatorIndicesChecked_eq (recent_bounds recent).1]
+
+theorem SignerFields.attesters {slot : Slot} (h : SignerFields s t)
+    (recent : computeEpochAtSlot Preset.mainnet slot = getPreviousEpoch s ∨ computeEpochAtSlot Preset.mainnet slot = getCurrentEpoch s)
+    (bits : Array Bool) (l : List CommitteeIndex) :
+    ∀ offset, committeesAttesters t slot bits l offset = committeesAttesters s slot bits l offset := by
+  induction l with
+  | nil => intro _; rfl
+  | cons index rest ih => intro offset; simp only [committeesAttesters, h.committeeOf recent, ih]
+
 /-- The committees of a vote for the previous or the current epoch, and who attests, are the same. -/
 theorem SignerFields.indexed (h : SignerFields s t) {a : Attestation Preset.mainnet fork}
     (recent : computeEpochAtSlot Preset.mainnet a.data.slot = getPreviousEpoch s ∨
       computeEpochAtSlot Preset.mainnet a.data.slot = getCurrentEpoch s) :
     getIndexedAttestation t a = getIndexedAttestation s a := by
-  simp only [getIndexedAttestation, getAttestingIndices, h.shuffle recent, h.perSlot recent]
+  simp only [getIndexedAttestation, getAttestingIndices, h.shuffle recent, h.perSlot recent, h.attesters recent,
+    h.committeeOf recent]
 
 theorem SignerFields.committees (h : SignerFields s t) {a : Attestation Preset.mainnet fork} (electra : .pectra ≤ fork)
     (target : a.data.target.epoch = getPreviousEpoch s ∨ a.data.target.epoch = getCurrentEpoch s)
     (same : a.data.target.epoch = computeEpochAtSlot Preset.mainnet a.data.slot) :
     checkAttestationCommittees t a = checkAttestationCommittees s a := by
   have size : ∀ bits l offset, attestationCommitteesSize t a.data bits l offset = attestationCommitteesSize s a.data bits l offset := by
-    intro bits l offset
-    cases l with
-    | nil => rfl
-    | cons index rest =>
-      simp only [attestationCommitteesSize, h.count target, h.shuffle (same ▸ target), h.perSlot (same ▸ target)]
+    intro bits l
+    induction l with
+    | nil => intro _; rfl
+    | cons index rest ih =>
+      intro offset
+      simp only [attestationCommitteesSize, h.count target, h.shuffle (same ▸ target), h.perSlot (same ▸ target),
+        h.committeeOf (same ▸ target), ih]
   simp only [checkAttestationCommittees, electra, ↓reduceDIte, size]
 
 theorem SignerFields.payloadIndexed (h : SignerFields s t) (gloas : .glamsterdam ≤ fork) (a : PayloadAttestation Preset.mainnet) :

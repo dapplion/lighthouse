@@ -38,29 +38,26 @@ theorem fulu_at_epoch (setting : Setting spec config) (epoch : types.core.slot_e
   obtain ⟨called, run, same, known, -⟩ := Signatures.fork_name_at_epoch_ok setting.fits near
   refine ⟨called, run, ?_⟩
   have le : f.start config ≤ u64 epoch := UInt64.le_iff_toNat_le.mpr (by rw [u64_toNat]; exact started)
-  have later : Signatures.forkOf called = .hegota ∨ Signatures.forkOf called = .glamsterdam ∨
-      Signatures.forkOf called = .fusaka := by
+  have later : Signatures.forkOf called = .glamsterdam ∨ Signatures.forkOf called = .fusaka := by
     rw [same]
     unfold Config.consensusForkAtEpoch
     split
     · exact .inl rfl
-    · split
-      · exact .inr (.inl rfl)
-      · rename_i no
-        cases f with
-        | gloas => exact absurd le no
-        | fulu => rw [ite_eq_left (show config.FULU_FORK_EPOCH ≤ u64 epoch from le)]; exact .inr (.inr rfl)
+    · rename_i no
+      cases f with
+      | gloas => exact absurd le no
+      | fulu => rw [ite_eq_left (show config.FULU_FORK_EPOCH ≤ u64 epoch from le)]; exact .inr rfl
   cases called with
   | Fulu => exact fulu_enabled_eq .fulu
   | Gloas => exact fulu_enabled_eq .gloas
-  | Heze => exact fulu_enabled_heze
-  | Izar => exact absurd rfl known
-  | Base => rcases later with h | h | h <;> cases h
-  | Altair => rcases later with h | h | h <;> cases h
-  | Bellatrix => rcases later with h | h | h <;> cases h
-  | Capella => rcases later with h | h | h <;> cases h
-  | Deneb => rcases later with h | h | h <;> cases h
-  | Electra => rcases later with h | h | h <;> cases h
+  | Heze => exact absurd rfl known.1
+  | Izar => exact absurd rfl known.2
+  | Base => rcases later with h | h <;> cases h
+  | Altair => rcases later with h | h <;> cases h
+  | Bellatrix => rcases later with h | h <;> cases h
+  | Capella => rcases later with h | h <;> cases h
+  | Deneb => rcases later with h | h <;> cases h
+  | Electra => rcases later with h | h <;> cases h
 
 /-- The slot that fixes the proposers of an epoch is the last one before the epoch before it. -/
 theorem decision_slot_ok (setting : Setting spec config) (epoch : types.core.slot_epoch.Epoch)

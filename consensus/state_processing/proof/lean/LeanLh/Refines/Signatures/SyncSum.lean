@@ -200,10 +200,8 @@ theorem syncParticipantPubkeys_ok {committee : SyncCommittee Preset.mainnet} (su
           List.map_map, sum_split _ (·.2) pairs, List.map_map, List.map_map]
         exact add_neg_cancel_right _ _
     · rw [ite_eq_right most]
-      refine ⟨_, rfl, ?_, fun m s => ?_⟩
-      · rw [signersEq]
-        simp
-      · rw [signersEq]
-        simp
+      have keys : committee.participantKeys bits = (signers committee bits).toArray := by
+        simp [SyncCommittee.participantKeys, whole, signersEq]
+      exact ⟨_, congrArg Except.ok keys, by simp, fun _ _ => rfl⟩
 
 end LeanLh.Refines.Signatures

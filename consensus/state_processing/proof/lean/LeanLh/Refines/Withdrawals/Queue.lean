@@ -21,18 +21,18 @@ variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config}
 
 /-- The state of a part of the computation, in the code and in the spec.
 
-`prior` holds the withdrawals of the parts before, `s.1` those of this part, and at most `limit` in all. -/
+`prior` holds the withdrawals of the parts before, `s.withdrawals` those of this part, and at most `limit` in all. -/
 structure Part (prior : Array Withdrawal) (limit : Nat) (index : U64)
-    (all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal) (count : U64) (s : Array Withdrawal × WithdrawalIndex × Nat) :
+    (all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal) (count : U64) (s : WithdrawalsPart) :
     Prop where
-  items : absList all.val = prior ++ s.1
-  index : u64 index = s.2.1
-  count : count.val = s.2.2
+  items : absList all.val = prior ++ s.withdrawals
+  index : u64 index = s.withdrawalIndex
+  count : count.val = s.processedCount
   size : all.val.length ≤ limit
 
 theorem Part.length {prior : Array Withdrawal} {limit : Nat} {index : U64}
-    {all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal} {count : U64} {s : Array Withdrawal × WithdrawalIndex × Nat}
-    (part : Part prior limit index all count s) : all.val.length = prior.size + s.1.size := by
+    {all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal} {count : U64} {s : WithdrawalsPart}
+    (part : Part prior limit index all count s) : all.val.length = prior.size + s.withdrawals.size := by
   have := congrArg Array.size part.items
   simpa using this
 
@@ -40,17 +40,17 @@ theorem Part.length {prior : Array Withdrawal} {limit : Nat} {index : U64}
 abbrev PartCorr {ε : Type} (prior : Array Withdrawal) (limit bound : Nat)
     (run : Result (core.result.Result (Option U64) state_processing.per_block_processing.errors.BlockProcessingError × U64 ×
       alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal))
-    (spec : Except ε (Array Withdrawal × WithdrawalIndex × Nat)) : Prop :=
+    (spec : Except ε WithdrawalsPart) : Prop :=
   Corr run spec (fun r s => ∃ count, r.1 = .Ok (some count) ∧ count.val ≤ bound ∧ Part prior limit r.2.1 r.2.2 count s)
     (fun r => ∃ e, r.1 = .Err e)
 
 /-- One more withdrawal at the end. -/
 theorem Part.push {prior : Array Withdrawal} {limit : Nat} {index : U64}
     {all all' : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal} {count count' : U64}
-    {s : Array Withdrawal × WithdrawalIndex × Nat} (part : Part prior limit index all count s)
+    {s : WithdrawalsPart} (part : Part prior limit index all count s)
     {w : types.withdrawal.withdrawal.Withdrawal} (items : all'.val = all.val ++ [w]) (room : all.val.length < limit)
     (more : count'.val = count.val + 1) (next : UInt64) :
-    Part prior limit (toU64 next) all' count' (s.1.push (withdrawal w), next, s.2.2 + 1) where
+    Part prior limit (toU64 next) all' count' ⟨s.withdrawals.push (withdrawal w), next, s.processedCount + 1⟩ where
   items := by
     have := part.items
     simp only [absList] at this ⊢
@@ -63,8 +63,8 @@ theorem Part.push {prior : Array Withdrawal} {limit : Nat} {index : U64}
 /-- One entry read, with no withdrawal. -/
 theorem Part.skip {prior : Array Withdrawal} {limit : Nat} {index : U64}
     {all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal} {count count' : U64}
-    {s : Array Withdrawal × WithdrawalIndex × Nat} (part : Part prior limit index all count s)
-    (more : count'.val = count.val + 1) : Part prior limit index all count' (s.1, s.2.1, s.2.2 + 1) :=
+    {s : WithdrawalsPart} (part : Part prior limit index all count s)
+    (more : count'.val = count.val + 1) : Part prior limit index all count' ⟨s.withdrawals, s.withdrawalIndex, s.processedCount + 1⟩ :=
   ⟨part.items, part.index, by rw [more, part.count], part.size⟩
 
 theorem push_vec {T : Type} (xs : alloc.vec.Vec T) (x : T) (room : xs.val.length < 16) :
@@ -106,11 +106,11 @@ theorem builder_loop (limit : Usize) (small : limit.val < 16) (prior : Array Wit
     (same : stop.toNat = limit.val)
     (queue : List types.builder.builder_pending_withdrawal.BuilderPendingWithdrawal)
     (index : U64) (all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal) (count : U64) (bound : Nat)
-    (s : Array Withdrawal × WithdrawalIndex × Nat) (part : Part prior limit.val index all count s)
+    (s : WithdrawalsPart) (part : Part prior limit.val index all count s)
     (few : count.val + queue.length ≤ bound) (fits : bound < 2 ^ 64) :
     PartCorr prior limit.val bound
       (state_processing.per_block_processing.withdrawals.get_builder_withdrawals_loop ⟨queue⟩ index all limit count)
-      (getBuilderWithdrawals.loop prior stop (queue.map builderPendingWithdrawal) s.1 s.2.1 s.2.2) := by
+      (getBuilderWithdrawals.loop prior stop (queue.map builderPendingWithdrawal) s.withdrawals s.withdrawalIndex s.processedCount) := by
   induction queue generalizing index all count s with
   | nil =>
     rw [builder_step]
@@ -127,11 +127,11 @@ theorem builder_loop (limit : Usize) (small : limit.val < 16) (prior : Array Wit
     have most := part.size
     by_cases full : all.val.length = limit.val
     · have full' : alloc.vec.Vec.len all = limit := by scalar_tac
-      have full'' : stop.toNat ≤ prior.size + s.1.size := by omega
+      have full'' : stop.toNat ≤ prior.size + s.withdrawals.size := by omega
       simp only [full', full'', ↓reduceIte, lh]
       exact .both ⟨count, rfl, by omega, part⟩
     · have full' : ¬ alloc.vec.Vec.len all = limit := by scalar_tac
-      have full'' : ¬ stop.toNat ≤ prior.size + s.1.size := by omega
+      have full'' : ¬ stop.toNat ≤ prior.size + s.withdrawals.size := by omega
       simp only [full', full'', ↓reduceIte, lh]
       obtain ⟨all', pushed, items⟩ := push_vec all ⟨index, namedIndex pending.builder_index, pending.fee_recipient, pending.amount⟩
         (by omega)
@@ -163,7 +163,7 @@ theorem get_builder_withdrawals_corr (setting : Setting spec config) (v : View .
     UScalar.le_equiv, inside, inside', ensure, queue,
     milhouse.progressive_list.ProgressiveList.Insts.CoreIterTraitsCollectIntoIteratorTProgressiveListIter.into_iter]
   have := builder_loop (usizeOf 15) (by omega) (absList all.val) 15 limit.symm v.extra.builder_pending_withdrawals.vals
-    index all 0#u64 v.extra.builder_pending_withdrawals.vals.length (#[], u64 index, 0)
+    index all 0#u64 v.extra.builder_pending_withdrawals.vals.length ⟨#[], u64 index, 0⟩
     ⟨by simp, rfl, rfl, by omega⟩ (by simp)
     (Nat.lt_of_le_of_lt v.extra.builder_pending_withdrawals.len_le_max (usize_max setting.h64))
   rwa [limit] at this

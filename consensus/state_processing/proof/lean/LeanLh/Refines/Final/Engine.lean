@@ -42,7 +42,7 @@ theorem processBlock_engine_fulu {engine : ExecutionEngine Preset.mainnet .fusak
         processWithdrawals headed (by decide) (fun _ => block.body.executionPayload (by decide)) = .ok withdrawn ∧
         processExecutionPayload (fork := .fusaka) config e withdrawn block.body (by decide) = .ok paid ∧
         ∃ mixed, processRandao config checks paid block.body = .ok mixed ∧
-        ∃ voted, processEth1Data (by decide) mixed block.body = .ok voted ∧
+        ∃ voted, processEth1Data mixed block.body = .ok voted ∧
         ∃ operated, processOperations config checks voted block.body t.latestBlockHeader.slot = .ok operated ∧
           processSyncAggregate config checks operated (by decide) (block.body.syncAggregate (by decide)) = .ok d := by
     intro e

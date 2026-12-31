@@ -44,7 +44,7 @@ theorem bidAtHeader_advanceSlot {s t : BeaconState Preset.mainnet fork}
     rw [bid, header, same.1, same.2, before.bid, before.headerSlot, first.bid, first.headerSlot]
     exact held gloas
 
-/-- The upgrade to Gloas establishes the property, and the upgrade to Heze keeps it. -/
+/-- The upgrade to Gloas establishes the property. -/
 theorem bidAtHeader_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     {post : {post : ForkedBeaconState Preset.mainnet // pre.fork < post.fork}} (fulu : .fusaka ≤ pre.fork)
     (ok : upgradeNext config checks pre = .ok post) (held : BidAtHeader pre.state) : BidAtHeader post.val.state := by
@@ -61,10 +61,6 @@ theorem bidAtHeader_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
     intro _
     rfl
-  · obtain ⟨_, upgraded, rfl⟩ := ok
-    obtain rfl := upgradeToHeze_ok_iff.mp upgraded
-    intro _
-    exact held (Nat.le_refl _)
 
 /-- The slots before a block keep the property, across epochs and upgrades. -/
 theorem bidAtHeader_processSlotsAcross {s t : ForkedBeaconState Preset.mainnet} {slot : Slot}

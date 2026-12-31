@@ -52,14 +52,14 @@ theorem slash_validators {s t : BeaconState Preset.mainnet fork} {i : ValidatorI
     effectives t = effectives s ∧ ∀ j, j ≠ i → getValidator t j = getValidator s j := by
   obtain ⟨run, done⟩ := slashValidator_ok slashed
   have same : t.validators = run.marked.validators := by
-    rw [done, run.validators_result, increaseBalance_validators run.lastOk, increaseBalance_validators run.raisedOk,
+    rw [done, run.validators_result, increaseBalance_validators run.whistleblowerPaidOk, increaseBalance_validators run.raisedOk,
       decreaseBalance_validators run.loweredOk]
   have marked := effectives_set run.validatorOk (by rfl) run.markedOk
   constructor
   · refine (show effectives t = effectives run.marked by unfold effectives; rw [same]).trans (marked.trans ?_)
     obtain ⟨x, found, ⟨_, exited⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok run.exitedOk
     · rw [exited]
-    · have queued := (exitQueue_validators queue).1
+    · have queued := (exitEpochAndUpdateChurnAtFork_validators queue).1
       refine (effectives_set (by rw [getValidator_of_validators_eq queued]; exact found) (by rfl) set).trans ?_
       unfold effectives
       rw [queued]
@@ -67,7 +67,7 @@ theorem slash_validators {s t : BeaconState Preset.mainnet fork} {i : ValidatorI
     rw [getValidator_of_validators_eq same, getValidator_setValidator_of_ne run.markedOk distinct]
     obtain ⟨_, _, ⟨_, exited⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok run.exitedOk
     · rw [exited]
-    · rw [getValidator_setValidator_of_ne set distinct, getValidator_of_validators_eq (exitQueue_validators queue).1]
+    · rw [getValidator_setValidator_of_ne set distinct, getValidator_of_validators_eq (exitEpochAndUpdateChurnAtFork_validators queue).1]
 
 /-! ## The code -/
 

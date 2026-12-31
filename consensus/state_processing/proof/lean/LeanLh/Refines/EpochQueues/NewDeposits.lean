@@ -51,15 +51,12 @@ inductive DepositDone (v : View f) (added : AddedList) (amount : U64) : View f �
       (pushed : added'.val = added.val ++ [(key, n)]) : DepositDone v added amount w added'
 
 theorem created_fresh {x : types.validator.validator.Validator} {key : EthLib.Cryptography.Bls.BLSPubkey} {credentials : Bytes32}
-    {amount : U64} (value : validator x = getValidatorFromDeposit Preset.mainnet f.fork key credentials (u64 amount)) :
+    {amount : U64} (value : validator x = validatorOfDeposit Preset.mainnet f.fork key credentials (u64 amount)) :
     Fresh x ∧ x.effective_balance.val ≤ amount.val := by
   refine ⟨⟨by rw [value]; rfl, by rw [value]; rfl, by rw [value]; rfl⟩, ?_⟩
   have effective : (validator x).effectiveBalance.toNat ≤ (u64 amount).toNat := by
-    rw [value, getValidatorFromDeposit]
-    dsimp only
-    rw [Registry.toNat_min']
-    have := rounded_toNat_le (u64 amount) Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT
-    omega
+    rw [value]
+    exact UInt64.le_iff_toNat_le.mp (validatorOfDeposit_effectiveBalance_le ..)
   exact effective
 
 theorem TailFits.created {v w : View f} {x} {amount : U64} {more ether : Nat}
@@ -132,8 +129,6 @@ theorem deposit_body (setting : Setting spec config) (v : View f) (d : types.dep
       ⟨d.pubkey, d.withdrawal_credentials, d.amount, d.signature⟩
     have checked' : isValidDepositSignature config .bls (pubkey d.pubkey) (pendingDeposit d).withdrawalCredentials
         (pendingDeposit d).amount (pendingDeposit d).signature = .ok b := checked
-    have old : ¬ (Fork.hegota ≤ f.fork ∧ (pendingDeposit d).withdrawalCredentials[0] = BLS_WITHDRAWAL_PREFIX[0]) :=
-      fun h => absurd h.1 (by cases f <;> decide)
     rcases signature with ⟨good, rfl⟩ | ⟨e, bad, rfl⟩
     · obtain ⟨w, n, x, run, place, value, one, keys, whole⟩ := add_validator_to_registry_ok setting v fits.keys fits.whole
         fits.aligned d.pubkey d.withdrawal_credentials d.amount same.symm (by have := fits.room; omega)
@@ -143,7 +138,7 @@ theorem deposit_body (setting : Setting spec config) (v : View f) (d : types.dep
           Bool.false_eq_true, ↓reduceIte, good, core.result.Result.is_ok, run, push]
       · unfold applyPendingDeposit
         rw [key, ← same]
-        simp only [old, ↓reduceIte, checked', Bind.bind, Except.bind]
+        simp only [checked', Bind.bind, Except.bind]
         exact addValidatorToRegistry_added fits.aligned (by have := fits.room; omega) one value
       · exact (created_fresh value).1
       · exact (created_fresh value).2
@@ -153,7 +148,7 @@ theorem deposit_body (setting : Setting spec config) (v : View f) (d : types.dep
           Bool.false_eq_true, ↓reduceIte, bad, core.result.Result.is_ok]
       · unfold applyPendingDeposit
         rw [key, ← same]
-        simp only [old, ↓reduceIte, checked', Bind.bind, Except.bind, Bool.false_eq_true]
+        simp only [checked', Bind.bind, Except.bind, Bool.false_eq_true, ↓reduceIte]
         rfl
       · exact ⟨fits.aligned, fits.keys, fits.whole, fits.distinct, by have := fits.room; omega, by have := fits.funds; omega⟩
 

@@ -36,10 +36,10 @@ theorem applyStep_toNat {b r p x : UInt64}
     subst h
     rw [toNat_saturatingSub, (addChecked_ok_iff.1 hadd).2]
 
-theorem foldlM_apply_toNat (i : Nat) : ∀ (ds : List (Array Gwei × Array Gwei)) (b x : UInt64),
-    ds.foldlM (fun bal d => (addChecked bal (d.1.getD i 0)).map
-      fun raised => saturatingSub raised (d.2.getD i 0)) b = .ok x →
-    x.toNat = ds.foldl (fun n d => n + (d.1.getD i 0).toNat - (d.2.getD i 0).toNat) b.toNat
+theorem foldlM_apply_toNat (i : Nat) : ∀ (ds : List RewardsAndPenalties) (b x : UInt64),
+    ds.foldlM (fun bal d => (addChecked bal (d.rewards.getD i 0)).map
+      fun raised => saturatingSub raised (d.penalties.getD i 0)) b = .ok x →
+    x.toNat = ds.foldl (fun n d => n + (d.rewards.getD i 0).toNat - (d.penalties.getD i 0).toNat) b.toNat
   | [], b, x, h => by
     simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h
     subst h

@@ -112,8 +112,7 @@ structure SpecFits (spec : types.core.chain_spec.ChainSpec) (config : Config) : 
   churn_limit_quotient_gloas : u64 spec.churn_limit_quotient_gloas = config.CHURN_LIMIT_QUOTIENT_GLOAS
   consolidation_churn_limit_quotient : u64 spec.consolidation_churn_limit_quotient = config.CONSOLIDATION_CHURN_LIMIT_QUOTIENT
   max_per_epoch_activation_churn_limit_gloas : u64 spec.max_per_epoch_activation_churn_limit_gloas = config.MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS
-  heze_fork_version : bytes spec.heze_fork_version = config.HEZE_FORK_VERSION
-  heze_fork_epoch : forkEpoch spec.heze_fork_epoch = config.HEZE_FORK_EPOCH
+  attester_slashings_disabled_epoch : u64 spec.attester_slashings_disabled_epoch = config.ATTESTER_SLASHINGS_DISABLED_EPOCH
   max_blobs_per_block : u64 spec.max_blobs_per_block = config.MAX_BLOBS_PER_BLOCK
   max_blobs_per_block_electra : u64 spec.max_blobs_per_block_electra = config.MAX_BLOBS_PER_BLOCK_ELECTRA
   domain_application_mask : ByteOrder.toLE 4 spec.domain_application_mask.val = DOMAIN_APPLICATION_MASK
@@ -123,7 +122,8 @@ structure SpecFits (spec : types.core.chain_spec.ChainSpec) (config : Config) : 
     (spec.blob_schedule.schedule.val.map fun entry =>
       (u64 entry.epoch, u64 entry.max_blobs_per_block)).Perm
         (config.BLOB_SCHEDULE.map fun entry => (entry.EPOCH, entry.MAX_BLOBS_PER_BLOCK))
-  /-- The spec does not have Lighthouse's fork after Heze. -/
+  /-- EthLib does not have Lighthouse's forks after Gloas. -/
+  heze_fork_epoch : spec.heze_fork_epoch = none
   izar_fork_epoch : spec.izar_fork_epoch = none
   blob_order : spec.blob_schedule.schedule.val.Pairwise fun first second => second.epoch.val ≤ first.epoch.val
 

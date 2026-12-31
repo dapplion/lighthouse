@@ -94,14 +94,6 @@ def EngineAccepts (engine : ExecutionEngine Preset.mainnet fork) (t : BeaconStat
     (body : BeaconBlockBody Preset.mainnet fork) (bellatrix : .bellatrix ≤ fork ∧ fork < .glamsterdam) : Prop :=
   engine.verifyAndNotifyNewPayload (body.newPayloadRequest t bellatrix) = .ok true
 
-/-- The limits of `applyParentExecutionPayload` on the lists of requests. -/
-def checkRequestCounts (requests : ExecutionRequests Preset.mainnet fork) (gloas : .glamsterdam ≤ fork) :
-    Except TransitionError Unit := do
-  checkCount requests.withdrawals.data.size Preset.mainnet.MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD
-  checkCount requests.consolidations.data.size Preset.mainnet.MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD
-  checkCount (requests.builderDeposits gloas).data.size Preset.mainnet.MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD
-  checkCount (requests.builderExits gloas).data.size Preset.mainnet.MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD
-
 /-! ## The requests of the parent -/
 
 /-- What the requests of the payload of the parent need, besides `RequestsReady`.
@@ -145,7 +137,7 @@ structure ParentKeep (v w : View .gloas) : Prop where
         builders := builders, builder_pending_payments := payments, builder_pending_withdrawals := queue,
         execution_payload_availability := availability, latest_block_hash := hash } }
   ready : RequestsReady w
-  bits : AvailabilityShaped w
+  bits : GloasShaped w
 
 /-- A write to a field of Gloas alone keeps what the requests need. -/
 theorem requestsReady_with_extra {v : View .gloas} (h : RequestsReady v) (x) :
@@ -174,7 +166,7 @@ theorem SettleKeep.requests {v w : View .gloas} (h : SettleKeep v w) (ready : Re
     RequestsReady w := by
   obtain ⟨_, _, rfl⟩ := h; exact requestsReady_with_extra ready _
 
-theorem ParentKeep.refl {v : View .gloas} (ready : RequestsReady v) (bits : AvailabilityShaped v) : ParentKeep v v :=
+theorem ParentKeep.refl {v : View .gloas} (ready : RequestsReady v) (bits : GloasShaped v) : ParentKeep v v :=
   ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩, ready, bits⟩
 
 /-- The requests do not write the progressive balances or the slashings cache. -/

@@ -265,7 +265,7 @@ theorem per_slot_processing_of_upgrade (setting : Setting spec config) (v : View
             refine .inl ⟨_, _, run', ?_, some summary, ⟨.gloas, y⟩, rfl, rfl, ?_⟩
             · refine spec₂.trans ?_
               rw [upgraded, except_ok_bind, ← abs]
-              exact gloas_not_due (by rw [abs, slotG]; exact turn.heze)
+              exact gloas_not_due
             · refine ⟨?_, cachesY, ?_, fun _ => slashingsY, fun _ => ?_, fun _ => .inr totalY, fun _ => committees,
                 fun _ => pubkeysY, fun _ => ⟨slashingsY, pubkeysY⟩, fun inside => absurd lastSlot inside⟩
               · subst frame; exact (congrArg (·.val) kept.slot).trans value
@@ -281,13 +281,13 @@ theorem per_slot_processing_of_upgrade (setting : Setting spec config) (v : View
         have run' := per_slot_last_same setting v passed gloas_context needs.schedule.now (by omega) last slot slot' bitsW
           run ran value tests due built
         have stays : processUpgrades config .bls ⟨f.fork, y.abs⟩ = .ok ⟨f.fork, y.abs⟩ := by
-          have slotY : y.abs.slot = u64 next := by rw [abs, with_slot_abs]
           cases f with
           | fulu =>
+            have slotY : y.abs.slot = u64 next := by rw [abs, with_slot_abs]
             refine processUpgrades_of_not_due ?_
             rw [fulu_due (by rw [slotY]; exact first), slotY]
             exact decide_eq_false due
-          | gloas => exact gloas_not_due (by rw [slotY]; exact turn.heze)
+          | gloas => exact gloas_not_due
         refine .inl ⟨_, _, run', ?_, some summary, ⟨f, y⟩, rfl, rfl, ?_⟩
         · rw [advanceSlotAcross, advanced', ← abs]; exact stays
         · refine ⟨?_, cachesY, ?_, fun _ => slashingsY, fun _ => ?_, fun _ => .inr totalY, fun _ => committees,

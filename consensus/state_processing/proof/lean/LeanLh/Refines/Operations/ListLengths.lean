@@ -7,8 +7,8 @@ public import EthLib.Consensus.Transition.Operations
 /-!
 # `verify_operation_list_lengths`
 
-From Gloas the lists of a block have no limit in their type, so both the spec and Lighthouse check the lengths before any
-operation. `WithinLimits` is this check.
+At Gloas Lighthouse checks the lengths of the lists of a block before any operation. The types of these lists have the same
+limits, in Lighthouse and in the spec, so the check accepts. The limit on the deposits is 0.
 -/
 
 @[expose] public section
@@ -47,19 +47,19 @@ theorem deposits_slice (body : BodyOf f) :
 
 /-! The lists of the spec's body. -/
 
-theorem BodyOf.abs_deposits (body : BodyOf f) (before) :
-    (body.abs.deposits before).data = (body.deposits.val.map deposit).toArray := by
-  cases f <;> simp [BodyOf.abs, BodyOf.deposits, bodyFulu, bodyGloas, boundedForkVec, boundedVec, progressive,
+theorem BodyOf.abs_deposits (body : BodyOf f) :
+    body.abs.deposits.data = (body.deposits.val.map deposit).toArray := by
+  cases f <;> simp [BodyOf.abs, BodyOf.deposits, bodyFulu, bodyGloas, boundedForkVec, boundedVec, beforeVec, progressiveVec,
     Serialization.Ssz.ForkList.ofSszList, alloc.vec.Vec.deref]
 
 theorem BodyOf.abs_exits (body : BodyOf f) :
     body.abs.voluntaryExits.data = (body.exits.val.map signedVoluntaryExit).toArray := by
-  cases f <;> simp [BodyOf.abs, BodyOf.exits, bodyFulu, bodyGloas, boundedForkVec, boundedVec, progressive,
+  cases f <;> simp [BodyOf.abs, BodyOf.exits, bodyFulu, bodyGloas, boundedForkVec, boundedVec, beforeVec, progressiveVec,
     Serialization.Ssz.ForkList.ofSszList, alloc.vec.Vec.deref]
 
 theorem BodyOf.abs_changes (body : BodyOf f) (capella) :
     (body.abs.blsToExecutionChanges capella).data = (body.changes.val.map signedBlsChange).toArray := by
-  cases f <;> simp [BodyOf.abs, BodyOf.changes, bodyFulu, bodyGloas, boundedForkVec, boundedVec, progressive,
+  cases f <;> simp [BodyOf.abs, BodyOf.changes, bodyFulu, bodyGloas, boundedForkVec, boundedVec, beforeVec, progressiveVec,
     Serialization.Ssz.ForkList.ofSszList, alloc.vec.Vec.deref]
 
 namespace Operations
@@ -73,6 +73,23 @@ structure WithinLimits (body : BodyOf .gloas) : Prop where
   exits : body.exits.val.length ≤ 16
   changes : body.changes.val.length ≤ 16
   payloadVotes : body.payloadVotes.length ≤ 4
+
+theorem deref_len {T : Type} {N : Nat} (xs : Model.BoundedVec N T) : xs.vec.deref.val.length ≤ N := by
+  simpa [alloc.vec.Vec.deref] using xs.len_le
+
+/-- A block of Gloas has no deposit. -/
+theorem no_deposits (body : BodyOf .gloas) : body.deposits.val = [] :=
+  List.eq_nil_of_length_eq_zero (Nat.le_zero.mp (deref_len (types.block.beacon_block_body.BeaconBlockBodyGloas.deposits body)))
+
+/-- The types of the lists give the limits. -/
+theorem withinLimits (body : BodyOf .gloas) : WithinLimits body where
+  proposerSlashings := deref_len (types.block.beacon_block_body.BeaconBlockBodyGloas.proposer_slashings body)
+  attesterSlashings := (types.block.beacon_block_body.BeaconBlockBodyGloas.attester_slashings body).len_le
+  attestations := (types.block.beacon_block_body.BeaconBlockBodyGloas.attestations body).len_le
+  deposits := no_deposits body
+  exits := deref_len (types.block.beacon_block_body.BeaconBlockBodyGloas.voluntary_exits body)
+  changes := deref_len (types.block.beacon_block_body.BeaconBlockBodyGloas.bls_to_execution_changes body)
+  payloadVotes := (types.block.beacon_block_body.BeaconBlockBodyGloas.payload_attestations body).len_le
 
 /-- The loop over the checks: each length must be within its limit. -/
 theorem lengths_loop (checks : List (Str × Usize × Usize)) :
@@ -128,12 +145,9 @@ theorem lengthChecks_iff (body : BodyOf .gloas) : (∀ c ∈ lengthChecks body, 
   exact ⟨fun ⟨a, b, c, d, e, g, h⟩ => ⟨a, b, c, none.mpr d, e, g, h⟩,
     fun ⟨a, b, c, d, e, g, h⟩ => ⟨a, b, c, none.mp d, e, g, h⟩⟩
 
-/-- The code accepts the lengths exactly when they are within the limits. -/
+/-- The code accepts the lengths. -/
 theorem verify_operation_list_lengths_ok (body : BodyOf .gloas) :
-    (WithinLimits body ∧
-      state_processing.per_block_processing.process_operations.verify_operation_list_lengths body.ref = ok (.Ok ())) ∨
-    (¬ WithinLimits body ∧ ∃ e,
-      state_processing.per_block_processing.process_operations.verify_operation_list_lengths body.ref = ok (.Err e)) := by
+    state_processing.per_block_processing.process_operations.verify_operation_list_lengths body.ref = ok (.Ok ()) := by
   have read := deposits_slice body
   simp only [BodyOf.ref] at read
   have built : state_processing.per_block_processing.process_operations.verify_operation_list_lengths body.ref =
@@ -155,10 +169,8 @@ theorem verify_operation_list_lengths_ok (body : BodyOf .gloas) :
       types.block.beacon_block_body.BeaconBlockBodyRef.payload_attestations, core.result.Result.unwrap_or, lh]
     rfl
   have run := lengths_loop (lengthChecks body)
-  rw [← built] at run
-  split at run
-  · rename_i fits; exact .inl ⟨(lengthChecks_iff body).mp fits, run⟩
-  · rename_i fits; exact .inr ⟨fun h => fits ((lengthChecks_iff body).mpr h), run⟩
+  rw [ite_eq_left ((lengthChecks_iff body).mpr (withinLimits body))] at run
+  exact built.trans run
 
 end Operations
 

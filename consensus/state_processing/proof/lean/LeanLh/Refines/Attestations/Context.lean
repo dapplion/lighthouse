@@ -35,11 +35,7 @@ instance : NeZero Preset.mainnet.PTC_SIZE.toNat := ⟨by decide⟩
 theorem attestation_sized {a : AttestationOf f} (sized : a.Sized) : SszType.Sized a.abs := by
   have small : a.abs.aggregationBits.bits.size < 2 ^ 256 := by
     rw [AttestationOf.bits_eq sized, List.size_toArray]
-    have := sized.bits'
-    have : Usize.max < 2 ^ System.Platform.numBits := by scalar_tac
-    have : 2 ^ System.Platform.numBits ≤ 2 ^ 256 := by
-      rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
-    omega
+    exact Nat.lt_of_le_of_lt sized.bits (by decide)
   cases f with
   | fulu => exact SszType.sized_of_countsBounded rfl _
   | gloas =>
@@ -171,7 +167,7 @@ theorem get_indexed_attestation_corr (setting : Setting spec config) (v : View f
     (∃ i map, IndexedAs v a i ∧ IndexedOk v { ctxt with indexed_attestations := map } attestations ∧
         ConsensusContext.get_indexed_attestation ctxt v.state a.ref =
           ok (.Ok i.ref, { ctxt with indexed_attestations := map })) ∨
-      (Refused v a ∧
+      (¬ CommitteesChecked v.abs a.abs (AttestationOf.electra f) ∧
         ∃ e, ConsensusContext.get_indexed_attestation ctxt v.state a.ref = ok (.Err e, ctxt)) := by
   obtain ⟨r, rooted⟩ := attestation_root_ok (all a member)
   have key : treeRoot a.abs = ok (toRoot r) := by simp only [treeRoot, rooted]

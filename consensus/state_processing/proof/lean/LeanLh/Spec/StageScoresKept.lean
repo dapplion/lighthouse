@@ -101,7 +101,7 @@ theorem scoresKept_exit {config : Config} {s t : BeaconState Preset.mainnet fork
     (ok : initiateValidatorExit config s i = .ok t) : ScoresKept s t := by
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok ok
   · exact ScoresKept.refl _
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     exact ⟨rfl, rfl⟩
 
@@ -170,10 +170,10 @@ theorem scoresKept_parentPayload {config : Config} {checks : SignatureChecks}
     (ScoresKept.foldlM (fun _ _ _ ok => scoresKept_withdrawalRequest ok) hw).trans <|
     (ScoresKept.foldlM (fun _ _ _ ok => scoresKept_consolidationRequest ok) hc).trans <|
     (ScoresKept.foldlM (fun _ _ _ ok => by
-      obtain ⟨_, rfl⟩ := processBuilderDepositRequest_eq ok
+      obtain ⟨_, rfl⟩ := processBuilderDepositRequest_builders ok
       exact ⟨rfl, rfl⟩) hb).trans <|
     (ScoresKept.foldlM (fun _ _ _ ok => by
-      obtain ⟨_, rfl⟩ := processBuilderExitRequest_eq ok
+      obtain ⟨_, rfl⟩ := processBuilderExitRequest_builders ok
       exact ⟨rfl, rfl⟩) he).trans ⟨rfl, rfl⟩
 
 theorem scoresKept_parentPayloadAt {config : Config} {checks : SignatureChecks}

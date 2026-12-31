@@ -27,6 +27,11 @@ open LeanLh.StateAbs LeanLh.Spec lean_entry
 
 variable {f : Live}
 
+theorem GloasShaped.sized {v : View f} (shaped : GloasShaped v) : AvailabilitySized v := by
+  cases f with
+  | fulu => trivial
+  | gloas => exact shaped.1
+
 namespace BodyOf
 
 def sync : {f : Live} → BodyOf f → types.sync_committee.sync_aggregate.SyncAggregate

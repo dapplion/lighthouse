@@ -132,7 +132,8 @@ theorem verify_bls_change_skipped (setting : Setting spec config) (v : View f)
     (good : ∃ domain r, computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE (genesisValidatorsRoot := v.abs.genesisValidatorsRoot) =
         .ok domain ∧
       computeSigningRoot (signedBlsChange signed).message domain = .ok r ∧
-      SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (bytesOfVector r) (signedBlsChange signed).signature = true) :
+      SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (bytesOfVector r)
+        (signedBlsChange signed).signature = true) :
     verify_bls_to_execution_change.verify_bls_to_execution_change v.state signed .False spec =
       verify_bls_to_execution_change.verify_bls_to_execution_change v.state signed .True spec := by
   obtain ⟨domain, r, domained, signs, good⟩ := good

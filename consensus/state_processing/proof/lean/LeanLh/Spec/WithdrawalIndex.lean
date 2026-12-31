@@ -162,7 +162,7 @@ theorem WithdrawalsCounted.room {st t u : BeaconState preset fork} {block : Beac
 theorem withdrawalIndexKept_depositRequest {s t : BeaconState preset fork} {electra : .pectra ≤ fork}
     {request : DepositRequest} (ok : processDepositRequest s electra request = .ok t) :
     WithdrawalIndexKept s t := by
-  obtain ⟨-, -, -, _, _, rfl⟩ := processDepositRequest_ok ok
+  obtain ⟨-, -, -, _, _, rfl⟩ := depositRequest_ok ok
   rfl
 
 /-- Each block operation keeps the next withdrawal index. -/
@@ -198,7 +198,7 @@ theorem processWithdrawals_index {s t : BeaconState preset fork} {capella : .sha
   have size := getExpectedWithdrawals_size expectedOk
   unfold applyExpectedWithdrawals at applied
   simp only [bind_ok_iff] at applied
-  obtain ⟨paid, paidOk, indexed, indexedOk, swept, sweptOk, last⟩ := applied
+  obtain ⟨paid, paidOk, indexed, indexedOk, recorded, recordedOk, swept, sweptOk, last⟩ := applied
   have one : WithdrawalIndexKept s paid := by
     unfold applyWithdrawals at paidOk
     rw [← Array.foldlM_toList] at paidOk
@@ -221,7 +221,16 @@ theorem processWithdrawals_index {s t : BeaconState preset fork} {capella : .sha
     · cases indexedOk
       rw [one]
       exact Nat.le_add_right _ _
-  have three : WithdrawalIndexKept indexed swept := by
+  have three : WithdrawalIndexKept indexed recorded := by
+    by_cases gloas : .glamsterdam ≤ fork
+    · simp only [gloas, ↓reduceDIte, bind_ok_iff, pure, Except.pure, Except.ok.injEq] at recordedOk
+      obtain ⟨_, written, rfl⟩ := recordedOk
+      obtain ⟨_, rfl⟩ := updatePayloadExpectedWithdrawals_ok written
+      rfl
+    · simp only [gloas, ↓reduceDIte, pure, Except.pure, Except.ok.injEq] at recordedOk
+      subst recordedOk
+      exact WithdrawalIndexKept.refl _
+  have four : WithdrawalIndexKept recorded swept := by
     by_cases gloas : .glamsterdam ≤ fork
     · have electra : .pectra ≤ fork := Nat.le_trans (by decide) gloas
       simp only [gloas, electra, ↓reduceDIte] at sweptOk
@@ -244,7 +253,7 @@ theorem processWithdrawals_index {s t : BeaconState preset fork} {capella : .sha
   · cases last
   · cases last
     show (swept.nextWithdrawalIndex capella).toNat ≤ _
-    rw [three]
+    rw [four, three]
     exact two
 
 /-- The execution part of a block moves the index up by at most one payload of withdrawals. -/
@@ -288,11 +297,8 @@ theorem processBlock_index {s t : BeaconState preset fork} {engine : ExecutionEn
     rw [same]
     rfl
   have voted : WithdrawalIndexKept run.revealed run.voted := by
-    by_cases early : fork < .hegota
-    · obtain ⟨-, -, rest⟩ := processEth1Data_eq (run.votedOk early)
-      exact congrArg (·.nextWithdrawalIndex) rest
-    · rw [run.votedSkipped (Nat.le_of_not_lt early)]
-      exact WithdrawalIndexKept.refl _
+    obtain ⟨-, -, rest⟩ := processEth1Data_eq run.votedOk
+    exact congrArg (·.nextWithdrawalIndex) rest
   have before := parented.trans headed
   have after := (revealed.trans voted).trans (operated.trans synced)
   rw [after, ← before]
@@ -339,16 +345,15 @@ theorem withdrawalIndexKept_action {stage : EpochStage} {s t : BeaconState prese
   · subst voting
     have edge := action_cases.mp computed
     simp only [Edge] at edge
+    simp only [processEth1DataReset, bind_ok_iff, liftAccessor_ok, liftArith, mapError_ok_iff] at edge
+    obtain ⟨_, _, edge⟩ := edge
     split at edge
-    · simp only [processEth1DataReset, bind_ok_iff, liftAccessor_ok, liftArith, mapError_ok_iff] at edge
-      obtain ⟨_, _, edge⟩ := edge
-      split at edge
-      all_goals
-        simp only [pure, Except.pure, Except.ok.injEq] at edge
-        subst edge
-        rfl
-    · subst edge
-      exact WithdrawalIndexKept.refl _
+    · cases edge
+    split at edge
+    all_goals
+      simp only [pure, Except.pure, Except.ok.injEq] at edge
+      subst edge
+      rfl
   · exact (epochKept_action consolidations voting computed).toIndex
 
 /-- One slot keeps the next withdrawal index, with the epoch at its end when one is due. -/
@@ -360,7 +365,7 @@ theorem withdrawalIndexKept_advanceSlot {s t : BeaconState preset fork}
     rw [cachedEq]
     rfl
   show WithdrawalIndexKept s run.epoched
-  obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+  obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
   · exact cached.trans ((processEpoch_trace epochedOk).transport WithdrawalIndexKept WithdrawalIndexKept.refl
       WithdrawalIndexKept.trans fun _ _ _ _ ok => withdrawalIndexKept_action ok)
   · rw [same]
@@ -429,11 +434,6 @@ theorem processUpgrades_countedOk {forked after : ForkedBeaconState preset}
     obtain ⟨root, -, rest⟩ := bind_ok_iff.mp ok
     obtain ⟨window, -, onboarded⟩ := bind_ok_iff.mp rest
     obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-    exact held.of_fields rfl fun _ => .inl ⟨by decide, rfl⟩
-  case glamsterdam =>
-    obtain ⟨a, ok, rfl⟩ := stepOk
-    simp only [upgradeToHeze, pure, Except.pure, Except.ok.injEq] at ok
-    subst ok
     exact held.of_fields rfl fun _ => .inl ⟨by decide, rfl⟩
 
 /-- One slot keeps `CountedOk`, with the upgrades due after it. -/

@@ -95,8 +95,7 @@ theorem RegistryFits.of_same {s t : BeaconState Preset.mainnet fork} (h : Regist
 theorem epochReady_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} {live : Live} {w : View live} {c : View live}
     (ready : ConfigReady config budget scoreBound) (held : Carried s) (facts : CarriedFacts config s)
     (tracks : ForkTracks config s) (previous : PreviousActive s.state)
-    (started : config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch s.state).toNat)
-    (heze : limit < config.HEZE_FORK_EPOCH.toNat * 32) (room : limit < 2 ^ 61)
+    (started : config.FULU_FORK_EPOCH.toNat ≤ (getCurrentEpoch s.state).toNat) (room : limit < 2 ^ 61)
     (few : registryLoad s.state ≤ 2 ^ 24) (supplies : Supplies config budget scoreBound s limit)
     (way : OnWay config s limit m ⟨live.fork, w.abs⟩) (last : LastSlot w.abs)
     (cached : cacheSlot w.abs = .ok c.abs) (slashings : live = .gloas → SlashingsBuilt c) (progressive : ProgressiveCurrent c) :
@@ -104,7 +103,6 @@ theorem epochReady_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} 
   have load : registryLoad s.state < 2 ^ 32 := Nat.lt_of_le_of_lt few (by decide)
   have fulu : .fusaka ≤ s.fork := tracks.late.1
   have later : .fusaka ≤ live.fork := by cases live <;> decide
-  have notHeze : live.fork < .hegota := by cases live <;> decide
   have reached : w.abs.slot.toNat = s.state.slot.toNat + m := way.slot
   have before := way.before
   -- The state with the roots cached has the validators and the slot of the one before.
@@ -136,7 +134,7 @@ theorem epochReady_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} 
     refine RegistryFits.of_same (s := w.abs) ?_ validators slot
     exact registryFits_of later (advanceSlotsAcross_lookaheadActive way.walked held.lookahead)
       (previousActive_advanceSlotsAcross (after := ⟨live.fork, w.abs⟩) way.walked fulu held.lookahead previous)
-      (way.effective held facts.floor fulu load supplies notHeze) (by rw [← validators]; exact count)
+      (way.effective held facts.floor fulu load supplies) (by rw [← validators]; exact count)
   exact {
     start := ⟨bound, epochStart_of_avail start⟩
     constants := ready.constants
@@ -146,7 +144,7 @@ theorem epochReady_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} 
     scheduled := by
       have now : getCurrentEpoch c.abs = getCurrentEpoch w.abs := by simp only [getCurrentEpoch, slot]
       rw [now]
-      exact (onSchedule_onWay ready.ordered tracks started heze way).now
+      exact (onSchedule_onWay ready.ordered tracks started way).now
     lastSlot := boundary
     early := by rw [slot]; omega
     slashings := slashings

@@ -276,15 +276,11 @@ theorem process_operations_corr (setting : Setting spec config) (v : View f) (re
       obtain ⟨err, rejected⟩ := rejected
       exact .inr ⟨_, err, run, rejected, e, rfl⟩
   | gloas =>
-    rcases verify_operation_list_lengths_ok body with ⟨within, checked⟩ | ⟨long, e, checked⟩
-    swap
-    · obtain ⟨err, rejected⟩ := steps.2 long
-      exact .inr ⟨_, err, process_operations_long spec parent_slot body v ctxt e checked, rejected, e, rfl⟩
     have code : state_processing.per_block_processing.process_operations.process_operations v.state (BodyOf.ref body) .True
         parent_slot ctxt spec = sharedCode spec parent_slot body v.state ctxt (lastCode spec body) :=
-      process_operations_gloas spec parent_slot body v ctxt checked
+      process_operations_gloas spec parent_slot body v ctxt
     rw [code]
-    have accepted := steps.1 within
+    have accepted := steps.1 (no_deposits _)
     rcases shared with ⟨w, ctxt', run, -, run', keep⟩ | ⟨e, s, c, run, fails⟩
     · have last := payload_votes_corr setting w keep.ready (keep.keep.versions fit.versions) keep.previous keep.current body fit.shaped.payloadVotes
         fit.payloadRoots ctxt' keep.context (by rw [keep.payloadVotes]; exact empty)
@@ -295,7 +291,7 @@ theorem process_operations_corr (setting : Setting spec config) (v : View f) (re
       · exact .inl ⟨_, _, one, accepted.trans two, (), _, ctxt'', rfl, rfl, keep.keep, grows (accepted.trans two),
           keep.ready, contextX⟩
       · exact .inr ⟨r, err, one, accepted.trans two, failed⟩
-    · obtain ⟨err, failed⟩ := fails (WithinLimits.deposits within)
+    · obtain ⟨err, failed⟩ := fails (no_deposits _)
       exact .inr ⟨_, err, run, by rw [accepted, failed]; rfl, e, rfl⟩
 
 end LeanLh.Refines

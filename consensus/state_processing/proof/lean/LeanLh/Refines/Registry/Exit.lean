@@ -120,7 +120,7 @@ theorem first_epoch_le {t t' : BeaconState Preset.mainnet f.fork} {balance : Gwe
     (getCurrentEpoch t).toNat + 1 < epoch.toNat := by
   obtain ⟨run, same⟩ := computeExitEpochAndUpdateChurn_steps computed
   have first := (computeActivationExitEpoch_ok_iff.mp run.firstEpochOk).2
-  have later := UInt64.le_iff_toNat_le.mp (churnQueue_spend run.placed).1
+  have later := UInt64.le_iff_toNat_le.mp (placeInChurnQueue_spend run.placed).1
   have bound := toNat_max' (t.earliestExitEpoch f.electra) run.firstEpoch
   have seed : Preset.mainnet.MAX_SEED_LOOKAHEAD.toNat = 4 := by decide
   have : epoch = run.epoch := congrArg Prod.snd same

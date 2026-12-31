@@ -25,10 +25,10 @@ theorem refreshed_twice {first second both : Nat → Bool} (apart : ∀ i, first
     (all : ∀ i < state.validators.data.size, both i = (first i || second i)) :
     refreshed second (refreshed first state) = refreshed both state := by
   have list : (RootedForkList.ofForkList ⟨refreshedList Preset.mainnet fork second
-        (refreshedList Preset.mainnet fork first state.validators.data state.balances.data) state.balances.data, fun before => by
-        simpa [refreshedList] using state.validators.bound before⟩ : Validators Preset.mainnet fork) =
-      .ofForkList ⟨refreshedList Preset.mainnet fork both state.validators.data state.balances.data, fun before => by
-        simpa [refreshedList] using state.validators.bound before⟩ :=
+        (refreshedList Preset.mainnet fork first state.validators.data state.balances.data) state.balances.data, by
+        simpa [refreshedList] using state.validators.bound⟩ : Validators Preset.mainnet fork) =
+      .ofForkList ⟨refreshedList Preset.mainnet fork both state.validators.data state.balances.data, by
+        simpa [refreshedList] using state.validators.bound⟩ :=
     congrArg RootedForkList.ofForkList (View.forkList_ext ((refreshedList_twice apart).trans
       (refreshedList_congr (fun i inside => (all i inside).symm) fun _ _ _ => rfl)))
   exact congrArg (fun q => ({ state with validators := q } : BeaconState Preset.mainnet fork)) list
@@ -36,9 +36,9 @@ theorem refreshed_twice {first second both : Nat → Bool} (apart : ∀ i, first
 theorem refreshed_congr {done done' : Nat → Bool} (same : ∀ i < state.validators.data.size, done i = done' i) :
     refreshed done state = refreshed done' state := by
   have list : (RootedForkList.ofForkList ⟨refreshedList Preset.mainnet fork done state.validators.data state.balances.data,
-        fun before => by simpa [refreshedList] using state.validators.bound before⟩ : Validators Preset.mainnet fork) =
-      .ofForkList ⟨refreshedList Preset.mainnet fork done' state.validators.data state.balances.data, fun before => by
-        simpa [refreshedList] using state.validators.bound before⟩ :=
+        by simpa [refreshedList] using state.validators.bound⟩ : Validators Preset.mainnet fork) =
+      .ofForkList ⟨refreshedList Preset.mainnet fork done' state.validators.data state.balances.data, by
+        simpa [refreshedList] using state.validators.bound⟩ :=
     congrArg RootedForkList.ofForkList (View.forkList_ext (refreshedList_congr same fun _ _ _ => rfl))
   exact congrArg (fun q => ({ state with validators := q } : BeaconState Preset.mainnet fork)) list
 

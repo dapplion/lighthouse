@@ -84,7 +84,7 @@ theorem process_single_slashing_ok (balance : milhouse.cow.Cow U64)
 theorem applySlashingPenaltyElectra_eq {preset : Preset} {fork : Base.Fork}
     (state : BeaconState preset fork) (perIncrement : Gwei) (index : Nat) {v : Validator}
     (read : state.validators.data[index]? = some v) (inside : index < state.balances.data.size)
-    (small : index < 2 ^ 64)
+    (small : index < 2 ^ 64) (increment : preset.EFFECTIVE_BALANCE_INCREMENT ≠ 0)
     (due : (getCurrentEpoch state).toNat + preset.EPOCHS_PER_SLASHINGS_VECTOR.toNat / 2 < 2 ^ 64)
     (fits : perIncrement.toNat *
       (v.effectiveBalance.toNat / preset.EFFECTIVE_BALANCE_INCREMENT.toNat) < 2 ^ 64) :
@@ -106,6 +106,8 @@ theorem applySlashingPenaltyElectra_eq {preset : Preset} {fork : Base.Fork}
   have product := mulChecked_fits (a := perIncrement)
     (b := v.effectiveBalance / preset.EFFECTIVE_BALANCE_INCREMENT)
     (by rw [UInt64.toNat_div]; exact fits)
+  have quotient : divChecked v.effectiveBalance preset.EFFECTIVE_BALANCE_INCREMENT =
+      .ok (v.effectiveBalance / preset.EFFECTIVE_BALANCE_INCREMENT) := ite_eq_right increment
   unfold applySlashingPenaltyElectra slashedBalance
   simp only [getValidatorAt, read, liftAccessor, liftArith, Except.mapError, Bind.bind, Except.bind]
   cases slashed : v.slashed
@@ -114,7 +116,7 @@ theorem applySlashingPenaltyElectra_eq {preset : Preset} {fork : Base.Fork}
   by_cases reached : getCurrentEpoch state + preset.EPOCHS_PER_SLASHINGS_VECTOR / 2 =
       v.withdrawableEpoch
   · rw [ite_eq_left reached, ite_eq_left (by rw [← epoch, reached])]
-    simp only [product, ofNatChecked_fits small]
+    simp only [quotient, product, ofNatChecked_fits small]
     simp only [decreaseBalance, getBalance, position, Array.getElem?_eq_getElem inside,
       BeaconState.setBalance, inside, dite_eq_left, Bind.bind, Except.bind]
     congr 2

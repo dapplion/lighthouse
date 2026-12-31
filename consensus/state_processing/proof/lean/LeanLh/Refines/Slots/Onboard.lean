@@ -122,7 +122,8 @@ theorem onboard_builders_from_pending_deposits_corr (setting : Setting spec conf
   have spec_eq : onboardBuildersFromPendingDeposits config .bls v.abs = (do
       let (state, kept) ← (v.pending_deposits.vals.map pendingDeposit).foldlM
         (onboardDeposit config .bls (validatorKeys v)) (hold v.abs [], #[])
-      return { state with pendingDeposits := fun _ => ⟨kept, fun before => absurd before (by decide)⟩ }) := by
+      return { state with pendingDeposits := fun _ => ⟨kept,
+          Serialization.Ssz.withinBound_forkLimit_none fun before => absurd before (by decide)⟩ }) := by
     rw [start]
     simp only [onboardBuildersFromPendingDeposits, ← Array.foldlM_toList]
     rfl

@@ -99,7 +99,6 @@ theorem parentKept {s t : BeaconState Preset.mainnet fork} {gloas : .glamsterdam
 variable {f : Live}
 
 theorem Live.bellatrix (f : Live) : Fork.bellatrix ≤ f.fork := by cases f <;> decide
-theorem Live.beforeHeze (f : Live) : f.fork < .hegota := by cases f <;> decide
 
 /-- The payload of the parent, which only Gloas has. -/
 def parentPart (config : Config) (t : BeaconState Preset.mainnet f.fork) (body : BeaconBlockBody Preset.mainnet f.fork) :
@@ -111,7 +110,7 @@ def afterHeader (config : Config) (t : BeaconState Preset.mainnet f.fork) (body 
     (parentSlot : Slot) : Except TransitionError (BeaconState Preset.mainnet f.fork) := do
   let t ← processBlockExecution config .bls (.constant true) t body f.bellatrix
   let t ← processRandao config .bls t body
-  let t ← processEth1Data f.beforeHeze t body
+  let t ← processEth1Data t body
   let t ← processOperations config .bls t body parentSlot
   processSyncAggregate config .bls t f.altair (body.syncAggregate f.altair)
 
@@ -129,7 +128,7 @@ theorem processBlock_parts (config : Config) (t : BeaconState Preset.mainnet f.f
       let u ← parentPart config t block.body
       let headed ← processBlockHeader u block
       afterHeader config headed block.body t.latestBlockHeader.slot) := by
-  simp only [processBlock, f.altair, ↓reduceDIte, processBlockAltair, stateBeforeOperations, f.bellatrix, f.beforeHeze,
+  simp only [processBlock, f.altair, ↓reduceDIte, processBlockAltair, stateBeforeOperations, f.bellatrix,
     parentPart, afterHeader, bind_assoc]
 
 /-- The check of the signature is the same on the state before the block and after the header. -/

@@ -18,8 +18,6 @@ open LeanLh.StateAbs LeanLh.Spec lean_entry
 
 variable {config : Config} {spec : types.core.chain_spec.ChainSpec} {budget scoreBound : Nat} {f : Live}
 
-theorem Live.notHeze (f : Live) : f.fork < .hegota := by cases f <;> decide
-
 /-- What the facts for the next block need of an accepted block. `t` is the state after the slots before it. -/
 structure HandsOn {fork : Fork} (t : BeaconState Preset.mainnet fork) (block : BeaconBlock Preset.mainnet fork) : Prop where
   /-- There are at most `2^40` builders. -/
@@ -29,31 +27,31 @@ structure HandsOn {fork : Fork} (t : BeaconState Preset.mainnet fork) (block : B
 /-- From Fulu, a block that the spec accepts has no deposit. -/
 theorem no_deposits_of_processBlock {fork : Fork} {config : Config} {checks : SignatureChecks}
     {engine : ExecutionEngine Preset.mainnet fork} {s d : BeaconState Preset.mainnet fork}
-    {block : BeaconBlock Preset.mainnet fork} (fulu : .fusaka ≤ fork) (notHeze : fork < .hegota)
-    (accepted : processBlock config checks engine s block = .ok d) : (block.body.deposits notHeze).data.size = 0 := by
+    {block : BeaconBlock Preset.mainnet fork} (fulu : .fusaka ≤ fork)
+    (accepted : processBlock config checks engine s block = .ok d) : block.body.deposits.data.size = 0 := by
   obtain ⟨_, _, _, _, _, _, operated, _⟩ :=
-    processBlock_parts_of (fun _ _ => True) (fun _ _ => (block.body.deposits notHeze).data.size = 0) (fun _ _ => True)
-      (fun _ => trivial) (fun ok => processOperations_no_deposit fulu ok notHeze) (fun _ => trivial) (fun _ => trivial) accepted
+    processBlock_parts_of (fun _ _ => True) (fun _ _ => block.body.deposits.data.size = 0) (fun _ _ => True)
+      (fun _ => trivial) (fun ok => processOperations_no_deposit fulu ok) (fun _ => trivial) (fun _ => trivial) accepted
   exact operated
 
 /-- An accepted block keeps the facts of the chain. -/
 theorem ChainSpecState.after_transition {fork : Fork} {s : ForkedBeaconState Preset.mainnet}
     {engine : ExecutionEngine Preset.mainnet fork} {signed : SignedBeaconBlock Preset.mainnet fork}
     {d : BeaconState Preset.mainnet fork} (ready : ConfigReady config budget scoreBound) (held : ChainSpecState config s)
-    (needs : SlotsNeeds config budget scoreBound s signed.message.slot) (notHeze : fork < .hegota)
+    (needs : SlotsNeeds config budget scoreBound s signed.message.slot)
     (accepted : stateTransitionAcross config .bls engine s signed true = .ok d)
     (hands : ∀ t, processSlotsAcross config .bls s signed.message.slot = .ok ⟨fork, t⟩ → HandsOn t signed.message) :
     ChainSpecState config ⟨fork, d⟩ := by
   obtain ⟨t, slots, applied⟩ := stateTransitionAcross_ok accepted
   obtain ⟨run, rfl⟩ := applySignedBlock_steps applied
   have processed := run.processedOk
-  have after := held.after_slots needs notHeze slots
+  have after := held.after_slots needs slots
   have frame := frame_processBlock processed
   have fulu : .fusaka ≤ fork := after.fulu
   exact {
     started := started_of_later after.started (Nat.le_of_eq (congrArg UInt64.toNat frame.slot.symm))
     previous := previousActive_processBlock processed after.previous
-    carried := Carried.after_transition held.carried slots processed held.fulu notHeze (no_deposits_of_processBlock fulu notHeze processed)
+    carried := Carried.after_transition held.carried slots processed held.fulu (no_deposits_of_processBlock fulu processed)
       (Nat.lt_of_le_of_lt needs.few (by decide)) (held.chains needs.supplies) (hands t slots).builders
       fun _ => ⟨ready.schedule, ready.electraBlobs⟩
     tracks := held.tracks.after_transition slots processed
@@ -111,7 +109,7 @@ theorem runBlocks_corr (setting : Setting spec config) (steps : AreaSteps spec c
     rcases state_transition_mainnet_corr setting steps ready state b.block here.slots here.formed with
       ⟨r, t, ran, accepted, w, rfl, rfl, keep⟩ | ⟨⟨r, after⟩, err, ran, rejected, e, stopped⟩
     · have next : ChainState config ⟨b.live, w⟩ := ⟨keep.state, state.spec.after_transition ready here.slots
-        b.live.notHeze accepted here.hands⟩
+        accepted here.hands⟩
       have tail := runBlocks_corr setting steps ready rest ⟨b.live, w⟩ next fun before b' rest' s split reached =>
         needs (b :: before) b' rest' s (by rw [split]; rfl) (by
           rw [specBlocks]

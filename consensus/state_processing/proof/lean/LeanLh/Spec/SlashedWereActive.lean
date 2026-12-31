@@ -1,5 +1,6 @@
 module
 
+public import LeanLh.Spec.Lemmas
 public import LeanLh.Spec.SlotsWalk
 public import EthLib.Consensus.Proofs.Transition.RegistryLifecycle
 import EthLib.Consensus.Proofs.Transition.ActiveKept
@@ -115,8 +116,8 @@ theorem slash {s t : BeaconState Preset.mainnet fork} {index : ValidatorIndex} {
   exact reached
 
 /-- A deposit adds at most one validator, which is not slashed. -/
-theorem deposit {s t : BeaconState Preset.mainnet fork} {before : fork < .hegota} {deposit : Deposit}
-    (ok : processDeposit config checks before s deposit = .ok t) : StartedStep s t := by
+theorem deposit {s t : BeaconState Preset.mainnet fork} {deposit : Deposit}
+    (ok : processDeposit config checks s deposit = .ok t) : StartedStep s t := by
   refine of_flags (registryLifecycle_processDeposit ok) (frame_processDeposit ok).slot ?_
   have pushed : ∀ {a b : BeaconState Preset.mainnet fork} {pubkey credentials amount},
       addValidatorToRegistry a pubkey credentials amount = .ok b →
@@ -124,7 +125,7 @@ theorem deposit {s t : BeaconState Preset.mainnet fork} {before : fork < .hegota
     intro a b pubkey credentials amount added i
     simp only [slashedFlagAt, addValidatorToRegistry_validators_eq_push added, Array.getElem?_push]
     split
-    · next atEnd => subst atEnd; simp [getValidatorFromDeposit]
+    · next atEnd => subst atEnd; simp [validatorOfDeposit, validatorOfRounded]
     · rfl
   have raised : ∀ {a b : BeaconState Preset.mainnet fork} {index amount},
       increaseBalance a index amount = .ok b → ∀ i, (slashedFlagAt b i).getD false = (slashedFlagAt a i).getD false := by
@@ -145,7 +146,7 @@ theorem requests {s t : BeaconState Preset.mainnet fork} {body : BeaconBlockBody
     StartedStep s t :=
   processExecutionRequests_step_of StartedStep refl trans
     (fun ok => by
-      obtain ⟨-, same, -, _, _, rfl⟩ := processDepositRequest_ok ok
+      obtain ⟨-, same, -, _, _, rfl⟩ := depositRequest_ok ok
       exact of_validators rfl rfl)
     (fun ok => of_kept (registryLifecycle_processWithdrawalRequest ok) (frame_processWithdrawalRequest ok).slot
       (slashedFlagsKept_withdrawalRequest ok))

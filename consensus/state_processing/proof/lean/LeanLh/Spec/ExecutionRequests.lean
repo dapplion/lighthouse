@@ -75,7 +75,7 @@ theorem keys_initiate {config : Config} {st st' : BeaconState Preset.mainnet for
     (h : initiateValidatorExit config st idx = .ok st') : validatorKeys st' = validatorKeys st := by
   obtain ⟨v, found, ⟨_, rfl⟩ | ⟨_, queued, ee, we, queue, _, set⟩⟩ := initiateValidatorExit_ok h
   · rfl
-  · obtain ⟨left, earliest, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨left, earliest, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     have keys := validatorKeys_setValidator set found rfl
     exact keys
 
@@ -101,11 +101,11 @@ theorem processDepositRequest_fulu {fork : Fork} (s : BeaconState Preset.mainnet
       (s.pendingDeposits electra).data.size + 1 ≤ Preset.mainnet.PENDING_DEPOSITS_LIMIT.toNat) :
     processDepositRequest s electra req = .ok { s with pendingDeposits := fun _ =>
       ⟨(s.pendingDeposits electra).data.push ⟨req.pubkey, req.withdrawalCredentials, req.amount, req.signature,
-        s.slot⟩, fun before => by simpa using hfit before⟩ } := by
+        s.slot⟩, withinBound_forkLimit_none fun before => by simpa using hfit before⟩ } := by
   show liftAccessor (addPendingDeposit (recordDepositRequestsStart s req.index) electra _) = _
   rw [recordDepositRequestsStart_fulu s fulu]
   unfold liftAccessor addPendingDeposit appendWithinLimit
-  rw [dite_eq_left hfit]
+  rw [dite_eq_left (withinBound_forkLimit_none hfit)]
   rfl
 
 /-- The SSZ encoding of a withdrawal request: the source address, the key, then the amount in 8 little-endian
@@ -118,10 +118,11 @@ theorem ite_dup {α : Type} (a b : Prop) [Decidable a] [Decidable b] (x y : α) 
     (if a then (if b then x else y) else x) = if a ∧ ¬ b then y else x := by
   by_cases ha : a <;> by_cases hb : b <;> simp [ha, hb]
 
-theorem append_fits {fork switch : Fork} {α : Type} {limit : Nat} (list : ForkList switch fork α limit)
+theorem append_fits {fork switch : Fork} {α : Type} {limit : Nat} (list : ForkList switch fork α limit none)
     (fits : fork < switch → list.data.size + 1 ≤ limit) (item : α) :
-    appendWithinLimit list item = .ok ⟨list.data.push item, fun before => by simpa using fits before⟩ :=
-  dite_eq_left_of_eq_true (eq_true fits)
+    appendWithinLimit list item = .ok
+      ⟨list.data.push item, withinBound_forkLimit_none fun before => by simpa using fits before⟩ :=
+  dite_eq_left_of_eq_true (eq_true (withinBound_forkLimit_none fits))
 
 /-- The SSZ encoding of a consolidation request: the source address, then the source and target keys. -/
 def consolidationRequestBytes (r : ConsolidationRequest) : List UInt8 :=
@@ -179,7 +180,7 @@ theorem pendingDeposits_initiate {config : Config} {st st' : BeaconState Preset.
     (h : initiateValidatorExit config st idx = .ok st') : st'.pendingDeposits = st.pendingDeposits := by
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok h
   · rfl
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     rfl
 

@@ -57,7 +57,7 @@ theorem deposited_step {a b : BeaconState preset fork} (altair : .altair ≤ for
     · unfold addValidatorToRegistry at added
       split at added
       · simp only [addValidatorToRegistryAltair, EthLib.Consensus.liftAccessor_ok, bind_ok_iff, pure, Except.pure, Except.ok.injEq] at added
-        obtain ⟨_, -, vs, -, bs, -, ps, -, cs, -, ss, -, rfl⟩ := added
+        obtain ⟨_, -, _, -, vs, -, bs, -, ps, -, cs, -, ss, -, rfl⟩ := added
         exact ⟨vs, bs, _, _, _, rfl⟩
       · exact absurd altair (by assumption)
     · obtain rfl := List.mem_singleton.mp member
@@ -147,8 +147,9 @@ theorem consolidations_early {electra : .pectra ≤ fork} {t w : BeaconState pre
         exact ⟨_, rfl, by simp [BeaconState.putBalance]⟩) (fun _ _ => trivial) passed).2
     obtain ⟨balances, rfl, size⟩ := frame
     have epoch : addChecked (getCurrentEpoch t) 1 = .ok (getCurrentEpoch t + 1) := ite_eq_left next
-    refine ⟨balances, fun _ => ⟨(t.pendingConsolidations electra).data.extract read', fun before => ?_⟩, ?_, fun _ => rfl, rfl, size⟩
-    · have bound := (t.pendingConsolidations electra).bound before
+    refine ⟨balances, fun _ => ⟨(t.pendingConsolidations electra).data.extract read', ?_⟩, ?_, fun _ => rfl, rfl, size⟩
+    · refine withinBound_forkLimit_none fun before => ?_
+      have bound := (t.pendingConsolidations electra).size_le before
       simp only [Array.size_extract]
       omega
     · simp only [processPendingConsolidations, epoch, liftAccessor, liftArith, Except.mapError, bind, Except.bind, passed,

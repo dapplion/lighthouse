@@ -29,19 +29,20 @@ def PartialsHaveAddress {fork : Fork} (t : BeaconState Preset.mainnet fork) : Pr
 
 Lighthouse compares the roots, and the spec compares the lists. A difference is a collision of SHA-256. -/
 def WithdrawalsBound (t : BeaconState Preset.mainnet .fusaka)
-    (carried : ForkList .glamsterdam .fusaka Withdrawal Preset.mainnet.MAX_WITHDRAWALS_PER_PAYLOAD.toNat) : Prop :=
+    (carried : Withdrawals Preset.mainnet .fusaka) : Prop :=
   ∀ expected, getExpectedWithdrawals t (by decide) = .ok expected →
-    ∀ list : ForkList .glamsterdam .fusaka Withdrawal Preset.mainnet.MAX_WITHDRAWALS_PER_PAYLOAD.toNat,
+    ∀ list : Withdrawals Preset.mainnet .fusaka,
       list.data = expected.withdrawals →
       SszType.hashTreeRoot carried = SszType.hashTreeRoot list → carried.data = list.data
 
-/-- The fields that only one fork has, after the withdrawals. -/
+/-- The fields that only one fork has, after the withdrawals. The next payload has at most 16 withdrawals. -/
 def WithdrawalsExtra : {f : Live} → View f → View f → Prop
   | .fulu, v, w => w.extra = v.extra
   | .gloas, v, w => ∃ builders nextBuilder queue expected,
       w.extra = { v.extra with
         builders := builders, next_withdrawal_builder_index := nextBuilder,
-        builder_pending_withdrawals := queue, payload_expected_withdrawals := expected }
+        builder_pending_withdrawals := queue, payload_expected_withdrawals := expected } ∧
+      (v.extra.payload_expected_withdrawals.vals.length ≤ 16 → expected.vals.length ≤ 16)
 
 /-- What the withdrawals leave as it was: every field that is not named here. -/
 structure WithdrawalsKeep {f : Live} (v w : View f) : Prop where

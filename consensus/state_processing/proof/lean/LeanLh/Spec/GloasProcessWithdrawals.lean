@@ -103,14 +103,15 @@ theorem applyExpectedWithdrawals_gloas {fork : Fork} (s : BeaconState Preset.mai
     applyExpectedWithdrawals s capella exp =
       (exp.withdrawals.toList.foldlM applyWithdrawal s >>= fun s1 =>
         updateNextWithdrawalIndex s1 exp.withdrawals >>= fun s2 =>
+          updatePayloadExpectedWithdrawals s2 exp.withdrawals >>= fun s2 =>
           updateNextWithdrawalBuilderIndex
             (updatePendingPartialWithdrawals
-              (updateBuilderPendingWithdrawals (updatePayloadExpectedWithdrawals s2 gloas exp.withdrawals) gloas
+              (updateBuilderPendingWithdrawals s2 gloas
                 exp.processedBuilderWithdrawalsCount) electra exp.processedPartialWithdrawalsCount) gloas
             exp.processedBuildersSweepCount >>= fun s3 =>
           updateNextWithdrawalValidatorIndex s3 capella exp.withdrawals) := by
   unfold applyExpectedWithdrawals applyWithdrawals
   rw [← Array.foldlM_toList]
-  simp only [gloas, electra, ↓reduceDIte]
+  simp only [gloas, electra, ↓reduceDIte, bind_assoc, pure_bind]
 
 end LeanLh.Spec

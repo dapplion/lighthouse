@@ -109,7 +109,7 @@ theorem advanceSlot_ptcWindowInside {fork : Fork} {state after : BeaconState Pre
   have cached : PtcWindowInside run.cached gloas :=
     inside.of_kept (by rw [cachedEq]) (by rw [cachedEq])
   have epoched : PtcWindowInside run.epoched gloas := by
-    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · exact PtcWindowInside.epoch gloas within cached (processEpoch_trace epochedOk)
     · rw [same]
       exact cached
@@ -117,7 +117,7 @@ theorem advanceSlot_ptcWindowInside {fork : Fork} {state after : BeaconState Pre
 
 /-- The window invariant of a state at some fork: it holds at Gloas, and says nothing elsewhere. -/
 def WindowOk (forked : ForkedBeaconState Preset.mainnet) : Prop :=
-  ∀ gloas : .glamsterdam ≤ forked.fork, forked.fork < .hegota → PtcWindowInside forked.state gloas
+  ∀ gloas : .glamsterdam ≤ forked.fork, PtcWindowInside forked.state gloas
 
 /-- The upgrades due at a slot keep the window invariant, and the upgrade to Gloas establishes it. -/
 theorem processUpgrades_windowOk {forked after : ForkedBeaconState Preset.mainnet}
@@ -129,7 +129,7 @@ theorem processUpgrades_windowOk {forked after : ForkedBeaconState Preset.mainne
       ?_ ⟨nonempty, fun _ => holds⟩ computed
     intro pre post ⟨pos, held⟩ stepOk
     have grows := (upgradeFrame_upgradeNext stepOk).registryGrows
-    refine ⟨Nat.lt_of_lt_of_le pos grows, fun limit gloas notHeze => ?_⟩
+    refine ⟨Nat.lt_of_lt_of_le pos grows, fun limit gloas => ?_⟩
     have preLimit : pre.state.RegistryWithinLimit := Nat.le_trans grows limit
     obtain ⟨preFork, preState⟩ := pre
     cases preFork <;>
@@ -139,10 +139,8 @@ theorem processUpgrades_windowOk {forked after : ForkedBeaconState Preset.mainne
       | (obtain ⟨a, ok, rfl⟩ := stepOk
          first
            | exact upgradeToGloas_ptcWindowInside preLimit pos ok
-           | (dsimp only at gloas notHeze
-              first
-                | exact absurd gloas (by decide)
-                | exact absurd notHeze (by decide)))
+           | (dsimp only at gloas
+              exact absurd gloas (by decide)))
   exact both.2 within
 
 /-- A walk of slots never shrinks the registry, with the upgrades on the way. -/
@@ -179,8 +177,8 @@ theorem advanceSlotsAcross_windowOk :
     have advancedLimit : advanced.RegistryWithinLimit :=
       Nat.le_trans (processUpgrades_registryGrows upgraded) nextLimit
     have grown := advanceSlot_registryGrows advancedOk
-    have stepped : WindowOk ⟨forked.fork, advanced⟩ := fun gloas notHeze =>
-      advanceSlot_ptcWindowInside gloas advancedOk advancedLimit (holds gloas notHeze)
+    have stepped : WindowOk ⟨forked.fork, advanced⟩ := fun gloas =>
+      advanceSlot_ptcWindowInside gloas advancedOk advancedLimit (holds gloas)
     exact advanceSlotsAcross_windowOk rest within
       (Nat.lt_of_lt_of_le nonempty (Nat.le_trans grown (processUpgrades_registryGrows upgraded)))
       (processUpgrades_windowOk upgraded nextLimit (Nat.lt_of_lt_of_le nonempty grown) stepped)

@@ -86,12 +86,12 @@ theorem lighthouse_chain (setting : Setting spec config) (ready : ConfigReady co
 
 /-- **One block, on mainnet.** The constants are those of `ChainSpec::mainnet()`: Fulu, then Gloas at epoch 505600. -/
 theorem lighthouse_mainnet (h64 : System.Platform.numBits = 64) (rest : types.core.chain_spec.ChainSpec) {x : AnyView}
-    (state : ChainState (mainnetWithGloas 505600) x) (block : BlockOf f)
-    (needs : SlotsNeeds (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) x.forked block.abs.message.slot)
-    (formed : ∀ t, processSlotsAcross (mainnetWithGloas 505600) .bls x.forked block.abs.message.slot = .ok ⟨f.fork, t⟩ →
-      BlockWellFormed (mainnetWithGloas 505600) t block) :
+    (state : ChainState Config.mainnet x) (block : BlockOf f)
+    (needs : SlotsNeeds Config.mainnet (2 ^ 57) (2 ^ 23) x.forked block.abs.message.slot)
+    (formed : ∀ t, processSlotsAcross Config.mainnet .bls x.forked block.abs.message.slot = .ok ⟨f.fork, t⟩ →
+      BlockWellFormed Config.mainnet t block) :
     Corr (state_transition_mainnet x.state block.signed (mainnetSpec rest))
-      (specTransition (mainnetWithGloas 505600) x block) Accepts (fun r => ∃ e, r.1 = .Err e) :=
-  lighthouse_transition ⟨h64, specFits_mainnet rest⟩ (configReady_mainnetWithGloas (by decide)) state block needs formed
+      (specTransition Config.mainnet x block) Accepts (fun r => ∃ e, r.1 = .Err e) :=
+  lighthouse_transition ⟨h64, specFits_mainnet rest⟩ configReady_mainnet state block needs formed
 
 end LeanLh.Refines

@@ -175,7 +175,7 @@ theorem withdrawals_after_header {bf : Fork} {block : BeaconBlock Preset.mainnet
   have room := WithdrawalsCounted.room counted headed (WithdrawalIndexKept.refl st)
     (Nat.le_trans (by decide) electra) slotted
   have partials : (st.pendingPartialWithdrawals electra).data.size < 2 ^ 64 :=
-    Nat.lt_of_le_of_lt ((st.pendingPartialWithdrawals electra).bound before) (by decide)
+    Nat.lt_of_le_of_lt ((st.pendingPartialWithdrawals electra).size_le before) (by decide)
   obtain ⟨bodyRoot, _, rfl⟩ := processBlockHeader_eq headed
   let headedState : BeaconState Preset.mainnet bf := { st with latestBlockHeader :=
     ⟨block.slot, block.proposerIndex, block.parentRoot, Vector.replicate 32 0, bodyRoot⟩ }
@@ -217,10 +217,10 @@ theorem FuluRoom.of_chain {bf : Fork} {frame : ChainFrame} {spent : ChainSpend}
   voted u reached := by
     simp only [bind_ok_iff] at reached
     obtain ⟨_, executed, revealed⟩ := reached
-    exact (votes _).voted headed ((votesKept_blockExecution executed).trans (votesKept_randao revealed))
+    exact votes.voted headed ((votesKept_blockExecution executed).trans (votesKept_randao revealed))
       votingPeriod_mainnet.1 votingPeriod_mainnet.2
   operations u reached :=
-    have start : OperationsStart config frame st u := .of_fulu _ _ headed reached
+    have start : OperationsStart config frame st u := .of_fulu _ headed reached
     have electra : Fork.pectra ≤ bf := Nat.le_trans (by decide) fulu
     have fits : PendingFits u electra := pendingFits_input electra headed reached (pending electra)
     { proposers := start.proposers fulu chain bounded headed
@@ -240,32 +240,32 @@ structure GloasOperationsRest (config : Config) (s : BeaconState Preset.mainnet 
 
 /-- The fields of `GloasRoom` that EthLib's chain facts do not give. -/
 structure GloasRest (config : Config) (engine : ExecutionEngine Preset.mainnet fork)
-    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork) (before : fork < .hegota)
+    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork)
     (st t : BeaconState Preset.mainnet fork) : Prop where
   payload : PayloadRoom config t gloas block.body st.latestBlockHeader.slot
   operations : ∀ u, (processParentExecutionPayloadAt config .bls t gloas block.body st.latestBlockHeader.slot >>= fun u =>
         processBlockExecution config .acceptAll engine u block.body (Nat.le_trans (by decide) gloas)) >>=
       (fun t => processRandao config .acceptAll t block.body) >>=
-      (fun t => processEth1Data before t block.body) = .ok u →
+      (fun t => processEth1Data t block.body) = .ok u →
     GloasOperationsRest config u block.body st.latestBlockHeader.slot (Nat.le_trans (by decide) gloas)
 
 /-- `GloasRoom`, from EthLib's chain facts at the state before the block and the fields they do not give. -/
 theorem GloasRest.room {frame : ChainFrame} {spent : ChainSpend} {engine : ExecutionEngine Preset.mainnet fork}
-    {block : BeaconBlock Preset.mainnet fork} {gloas : .glamsterdam ≤ fork} {before : fork < .hegota}
-    {st t : BeaconState Preset.mainnet fork} (rest : GloasRest config engine block gloas before st t)
+    {block : BeaconBlock Preset.mainnet fork} {gloas : .glamsterdam ≤ fork}
+    {st t : BeaconState Preset.mainnet fork} (rest : GloasRest config engine block gloas st t)
     (chain : ChainAt config frame spent st) (pending : PendingOk ⟨fork, st⟩) (votes : VotesOk ⟨fork, st⟩)
     (bounded : BlockBounded frame.limits block.body) (headed : processBlockHeader st block = .ok t) :
-    GloasRoom config engine block gloas before st t where
+    GloasRoom config engine block gloas st t where
   payload := rest.payload
   voted u reached := by
     simp only [bind_ok_iff] at reached
     obtain ⟨_, ⟨_, parented, executed⟩, revealed⟩ := reached
-    exact (votes _).voted headed
+    exact votes.voted headed
       ((votesKept_parentPayloadAt parented).trans ((votesKept_blockExecution executed).trans (votesKept_randao revealed)))
       votingPeriod_mainnet.1 votingPeriod_mainnet.2
   operations u reached :=
     have fulu : Fork.fusaka ≤ fork := Nat.le_trans (by decide) gloas
-    have start : OperationsStart config frame st u := .of_gloas gloas before chain bounded headed reached
+    have start : OperationsStart config frame st u := .of_gloas gloas chain bounded headed reached
     have electra : Fork.pectra ≤ fork := Nat.le_trans (by decide) gloas
     have fits : PendingFits u electra := by
       have laws := pendingInputLaws (config := config) (checks := .acceptAll) (preset := Preset.mainnet) electra

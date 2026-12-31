@@ -156,7 +156,7 @@ theorem advanceSlot_keys {config : Config} {fork : Fork}
     simp only [validatorKeys, validators]
     exact keys
   have epochedKeys : (validatorKeys run.epoched).Nodup := by
-    obtain ⟨boundary, epochedOk⟩ | ⟨notBoundary, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨boundary, epochedOk⟩ | ⟨notBoundary, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · exact keys_trace (processEpoch_trace epochedOk) cachedKeys
     · rw [same]
       exact cachedKeys

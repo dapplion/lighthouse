@@ -85,10 +85,10 @@ theorem refreshed_getElem? (done : Nat → Bool) (state : BeaconState preset for
 theorem refreshed_putBalances {balances : Balances preset fork}
     (same : ∀ i, done i = true → balances.data.getD i 0 = state.balances.data.getD i 0) :
     refreshed done { state with balances } = { refreshed done state with balances } := by
-  have list : (RootedForkList.ofForkList ⟨refreshedList preset fork done state.validators.data balances.data, fun before => by
-        simpa [refreshedList] using state.validators.bound before⟩ : Validators preset fork) =
-      .ofForkList ⟨refreshedList preset fork done state.validators.data state.balances.data, fun before => by
-        simpa [refreshedList] using state.validators.bound before⟩ :=
+  have list : (RootedForkList.ofForkList ⟨refreshedList preset fork done state.validators.data balances.data, by
+        simpa [refreshedList] using state.validators.bound⟩ : Validators preset fork) =
+      .ofForkList ⟨refreshedList preset fork done state.validators.data state.balances.data, by
+        simpa [refreshedList] using state.validators.bound⟩ :=
     congrArg RootedForkList.ofForkList (View.forkList_ext (refreshedList_congr (fun _ _ => rfl) fun i _ set => same i set))
   exact congrArg (fun q => ({ state with validators := q, balances } : BeaconState preset fork)) list
 
@@ -188,14 +188,19 @@ theorem addValidatorToRegistry_refreshed (altair : .altair ≤ fork) (matched : 
     have current : (refreshed done state).currentEpochParticipation = state.currentEpochParticipation := rfl
     have scores : (refreshed done state).inactivityScores = state.inactivityScores := rfl
     simp only [bind, Except.bind, balances, previous, current, scores]
-    generalize getValidatorFromDeposit preset fork key credentials amount = x
-    by_cases fits : fork < .glamsterdam → state.validators.data.size + 1 ≤ preset.VALIDATOR_REGISTRY_LIMIT.toNat
-    · have old : setOrAppendRooted state.validators index x = .ok (state.validators.push x fun before => fits before) := by
+    cases getValidatorFromDeposit preset fork key credentials amount with
+    | error _ => rfl
+    | ok x =>
+    simp only [liftArith, Except.mapError]
+    by_cases fits : withinBound (forkLimit .glamsterdam fork preset.VALIDATOR_REGISTRY_LIMIT.toNat none)
+        (state.validators.data.size + 1)
+    · have old : setOrAppendRooted state.validators index x = .ok (state.validators.push x fits) := by
         rw [setOrAppendRooted, ite_eq_left last, dite_eq_left fits]
-      have fits' : fork < .glamsterdam → (refreshed done state).validators.data.size + 1 ≤ preset.VALIDATOR_REGISTRY_LIMIT.toNat := by
+      have fits' : withinBound (forkLimit .glamsterdam fork preset.VALIDATOR_REGISTRY_LIMIT.toNat none)
+          ((refreshed done state).validators.data.size + 1) := by
         rw [refreshed_size]; exact fits
       have new_ : setOrAppendRooted (refreshed done state).validators index x =
-          .ok ((refreshed done state).validators.push x fun before => fits' before) := by
+          .ok ((refreshed done state).validators.push x fits') := by
         rw [setOrAppendRooted, ite_eq_left last', dite_eq_left fits']
       rw [old, new_]
       cases raised : setOrAppendList state.balances index amount with
@@ -217,9 +222,9 @@ theorem addValidatorToRegistry_refreshed (altair : .altair ≤ fork) (matched : 
             | error _ => rfl
             | ok _ =>
               have list : (RootedForkList.ofForkList ⟨refreshedList preset fork done
-                    (state.validators.push x fun before => fits before).data bs.data, fun before => by
-                    simpa [refreshedList] using (state.validators.push x fun before => fits before).bound before⟩ :
-                  Validators preset fork) = (refreshed done state).validators.push x fun before => fits' before := by
+                    (state.validators.push x fits).data bs.data, by
+                    simpa [refreshedList] using (state.validators.push x fits).bound⟩ :
+                  Validators preset fork) = (refreshed done state).validators.push x fits' := by
                 apply RootedForkList.ext
                 show refreshedList preset fork done (state.validators.data.push x) bs.data = _
                 rw [value, refreshedList_push matched new]
@@ -229,7 +234,8 @@ theorem addValidatorToRegistry_refreshed (altair : .altair ≤ fork) (matched : 
                 previousEpochParticipation := fun _ => _
                 currentEpochParticipation := fun _ => _
                 inactivityScores := fun _ => _ } : BeaconState preset fork))) list.symm
-    · have fits' : ¬ (fork < .glamsterdam → (refreshed done state).validators.data.size + 1 ≤ preset.VALIDATOR_REGISTRY_LIMIT.toNat) := by
+    · have fits' : ¬ withinBound (forkLimit .glamsterdam fork preset.VALIDATOR_REGISTRY_LIMIT.toNat none)
+          ((refreshed done state).validators.data.size + 1) := by
         rw [refreshed_size]; exact fits
       rw [setOrAppendRooted, setOrAppendRooted, ite_eq_left last, ite_eq_left last', dite_eq_right fits, dite_eq_right fits']
       rfl
@@ -257,15 +263,12 @@ theorem applyPendingDeposit_refreshed (altair : .altair ≤ fork) (matched : Bal
   cases found : state.validators.data.findIdx? (·.pubkey == deposit.pubkey) with
   | none =>
     simp only
-    split
-    · rfl
-    · cases isValidDepositSignature config checks deposit.pubkey deposit.withdrawalCredentials
-        deposit.amount deposit.signature with
-      | error _ => rfl
-      | ok valid =>
-        cases valid with
-        | false => rfl
-        | true => exact addValidatorToRegistry_refreshed altair matched _ _ _ new
+    cases isValidDepositSignature config checks deposit.pubkey deposit.withdrawalCredentials deposit.amount deposit.signature with
+    | error _ => rfl
+    | ok valid =>
+      cases valid with
+      | false => rfl
+      | true => exact addValidatorToRegistry_refreshed altair matched _ _ _ new
   | some position =>
     simp only
     cases converted : ofNatChecked position with

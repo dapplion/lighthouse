@@ -4,10 +4,10 @@ public import LeanLh.Refines.EpochQueues.Tail
 public import LeanLh.Refines.Slots.Defs
 
 /-!
-# The queues keep the length of the availability bits
+# The queues keep the lengths of two fields of Gloas
 
-`QueuesKeep` of the area `EpochQueues` lets the fields of Gloas change. The next steps of the epoch need that the bits of
-the available payloads still have their length: the model of `BitVector<N>` does not give it.
+`QueuesKeep` of the area `EpochQueues` lets the fields of Gloas change. The next steps of the epoch need `GloasShaped`: the
+lengths of the bits of the available payloads and of the withdrawals of the next payload.
 -/
 
 @[expose] public section
@@ -21,15 +21,15 @@ open lean_entry.state_processing.per_epoch_processing.single_pass lean_entry.sta
 
 variable {f : Live} {spec : types.core.chain_spec.ChainSpec} {config : Config}
 
-/-- The number of the availability bits of a state. -/
-def availabilityLength : types.state.beacon_state.BeaconState → Nat
-  | .Gloas s => s.execution_payload_availability.bits.length
-  | _ => 0
+/-- The number of the availability bits of a state, and of the withdrawals of the next payload. -/
+def gloasLengths : types.state.beacon_state.BeaconState → Nat × Nat
+  | .Gloas s => (s.execution_payload_availability.bits.length, s.payload_expected_withdrawals.vals.length)
+  | _ => (0, 0)
 
-/-- The payments of the builders keep the availability bits. -/
-theorem payments_availability (setting : Setting spec config) {y z : View .gloas} {context : StateContext}
+/-- The payments of the builders keep both lengths. -/
+theorem payments_lengths (setting : Setting spec config) {y z : View .gloas} {context : StateContext}
     (room : y.extra.builder_pending_withdrawals.vals.length + 32 ≤ Usize.max) (run : PaymentsRun spec context y z) :
-    availabilityLength z.state = availabilityLength y.state := by
+    gloasLengths z.state = gloasLengths y.state := by
   obtain ⟨queue, payments, run', -⟩ := process_builder_pending_payments_ok setting y context (by decide) room
   have same := run.symm.trans run'
   rw [Result.ok.injEq, Prod.mk.injEq] at same
@@ -62,12 +62,13 @@ theorem afterLoop_shaped (setting : Setting spec config) {v : View f} {s : Beaco
     {w : View f} {cache' : PreEpochCache}
     (runs : ∀ k, afterLoop k v.state spec conf ctxt context.fork_name context.current_epoch context.next_epoch
         context.finalized_checkpoint context.is_in_inactivity_leak context.total_active_balance context.churn_limit
-        cache band set = k spec w.state cache') : AvailabilityShaped v → AvailabilityShaped w := by
+        cache band set = k spec w.state cache') : GloasShaped v → GloasShaped w := by
   cases f with
   | fulu => exact fun _ => trivial
   | gloas =>
   intro shaped
-  refine Eq.trans (b := availabilityLength v.state) (?_ : availabilityLength w.state = _) shaped
+  suffices same : gloasLengths w.state = gloasLengths v.state from
+    ⟨(congrArg Prod.fst same).trans shaped.1, Nat.le_trans (Nat.le_of_eq (congrArg Prod.snd same)) shaped.2⟩
   have start : v.abs = refreshed (loopDone s) (creditAll (specPlan s Live.gloas.electra' churn finalizedSlot).credits s) := start
   have outside : ∀ i, s.validators.data.size ≤ i → loopDone s i = false := fun i past => by
     rw [loopDone, decide_eq_false (by omega), Bool.false_and]
@@ -107,7 +108,7 @@ theorem afterLoop_shaped (setting : Setting spec config) {v : View f} {s : Beaco
     rw [this]
     have fits : (t.builderPendingWithdrawals (by decide)).data.size + 32 < 2 ^ 64 := fits
     omega
-  rw [← same, payments_availability setting small run4]
+  rw [← same, payments_lengths setting small run4]
   obtain ⟨_, _, _, _, yEq⟩ := yFields
   rw [yEq, wFields]
   rfl

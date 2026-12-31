@@ -95,8 +95,8 @@ variable {config : Config} {checks : SignatureChecks}
 /-- A block with no deposit keeps the sum of the effective balances. -/
 theorem effectiveBalanceSum_processBlock {fork : Fork} {s d : BeaconState Preset.mainnet fork}
     {engine : ExecutionEngine Preset.mainnet fork} {block : BeaconBlock Preset.mainnet fork}
-    (computed : processBlock config checks engine s block = .ok d) (notHeze : fork < .hegota)
-    (none : (block.body.deposits notHeze).data.size = 0) : effectiveBalanceSum d = effectiveBalanceSum s := by
+    (computed : processBlock config checks engine s block = .ok d)
+    (none : block.body.deposits.data.size = 0) : effectiveBalanceSum d = effectiveBalanceSum s := by
   have upper := processBlock_validators_size_le computed
   have lower := (stepKeeps_processBlock computed).1
   have count : blockDepositCount block.body = 0 := by
@@ -107,9 +107,9 @@ theorem effectiveBalanceSum_processBlock {fork : Fork} {s d : BeaconState Preset
 theorem EffectiveFits.after_block {fork : Fork} {s d : BeaconState Preset.mainnet fork}
     {engine : ExecutionEngine Preset.mainnet fork} {block : BeaconBlock Preset.mainnet fork}
     (fits : EffectiveFits s) (computed : processBlock config checks engine s block = .ok d)
-    (notHeze : fork < .hegota) (none : (block.body.deposits notHeze).data.size = 0) : EffectiveFits d := by
+    (none : block.body.deposits.data.size = 0) : EffectiveFits d := by
   unfold EffectiveFits at fits ⊢
-  rw [effectiveBalanceSum_processBlock computed notHeze none]
+  rw [effectiveBalanceSum_processBlock computed none]
   exact fits
 
 end LeanLh.Spec

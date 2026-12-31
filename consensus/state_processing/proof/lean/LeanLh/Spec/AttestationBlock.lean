@@ -106,7 +106,15 @@ theorem countPerSlot (h : SameBut s t) (e : Epoch) :
 theorem totalActive (h : SameBut s t) : getTotalActiveBalance t = getTotalActiveBalance s := by rw [h]; rfl
 
 theorem attesting (h : SameBut s t) (a : Attestation Preset.mainnet fork) :
-    getAttestingIndices t a = getAttestingIndices s a := by rw [h]; rfl
+    getAttestingIndices t a = getAttestingIndices s a := by
+  have alone : ∀ slot index, getBeaconCommittee t slot index = getBeaconCommittee s slot index := fun _ _ => by rw [h]; rfl
+  have together : ∀ slot bits indices offset, committeesAttesters t slot bits indices offset =
+      committeesAttesters s slot bits indices offset := by
+    intro slot bits indices
+    induction indices with
+    | nil => exact fun _ => rfl
+    | cons index rest ih => exact fun offset => by simp only [committeesAttesters, alone, ih]
+  simp only [getAttestingIndices, h.shuffle, h.countPerSlot, alone, together]
 
 theorem baseReward (h : SameBut s t) (total : Gwei) (i : ValidatorIndex) :
     getBaseReward t total i = getBaseReward s total i := by rw [h]; rfl

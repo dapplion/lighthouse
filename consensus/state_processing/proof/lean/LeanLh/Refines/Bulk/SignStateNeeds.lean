@@ -70,7 +70,7 @@ theorem SameButRoots.registryFits (same : SameButRoots s t) (h : RegistryFits s)
 
 theorem SameButRoots.onSchedule (same : SameButRoots s t) (h : OnSchedule config s) : OnSchedule config t := by
   have epoch : getCurrentEpoch t = getCurrentEpoch s := by simp only [getCurrentEpoch, same.slot]
-  exact ⟨h.ordered, by rw [epoch]; exact h.now, by rw [same.slot]; exact h.heze⟩
+  exact ⟨h.ordered, by rw [epoch]; exact h.now⟩
 
 theorem SameButRoots.epochStart {bound : Nat} (same : SameButRoots s t) (h : EpochStart config budget scoreBound bound s) :
     EpochStart config budget scoreBound bound t := by
@@ -180,7 +180,7 @@ theorem givenNeeds_onWay (setting : Setting spec config) (ready : ConfigReady co
       have epochReady : EpochReady config budget scoreBound (v.cached r blockRoot) := by
         refine epochReady_of_roots same' rfl rfl rfl rfl
           (epochReady_onWay (w := v.withRoots roots summaries) ready held.carried held.facts held.tracks held.previous held.started
-            needs.heze (by have := needs.early; omega) needs.few needs.supplies way (last h) cached
+            (by have := needs.early; omega) needs.few needs.supplies way (last h) cached
             (fun gloas => cached_slashings (slashings gloas h) r blockRoot) (progressive.moved rfl (currentEpoch_congr rfl)))
       refine (process_epoch_keep_corr setting (v.cached r blockRoot) (cached_caches caches _ _) ?_ epochReady).mono
         (fun _ _ ⟨r, w, run, state, keep⟩ => ⟨r, w, run, state, keep, keep.bits⟩) fun _ stop => stop

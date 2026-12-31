@@ -5,8 +5,8 @@ public import LeanLh.Refines.Operations.ListLengths
 /-!
 # The spec's `processOperations` on a block of Lighthouse
 
-At Fulu the block holds no deposit, or the spec rejects it. At Gloas the lists are within the limits, or the spec rejects
-the block. In the other case the operations run in sequence.
+A block with no deposit runs its operations in sequence. The spec rejects a block of Fulu with a deposit. The type of a block of
+Gloas has no deposit.
 -/
 
 @[expose] public section
@@ -44,42 +44,14 @@ def lastStep (config : Config) : {f : Live} → BodyOf f → BeaconState Preset.
     (body.payloadVotes.map payloadAttestation).toArray.foldlM
       (fun s a => processPayloadAttestation config .bls s (by decide) a) s
 
-/-- What the spec checks before any operation. -/
-def Accepted : {f : Live} → BodyOf f → Prop
-  | .fulu, body => body.deposits.val = []
-  | .gloas, body => WithinLimits body
-
-theorem Accepted.deposits {body : BodyOf f} (accepted : Accepted body) : body.deposits.val = [] := by
-  cases f with
-  | fulu => exact accepted
-  | gloas => exact WithinLimits.deposits accepted
-
-/-- The checks of the spec at Gloas. -/
-theorem withinLimits_iff (body : BodyOf .gloas) : WithinLimits body ↔
-    body.deposits.val = [] ∧ body.abs.proposerSlashings.data.size ≤ Preset.mainnet.MAX_PROPOSER_SLASHINGS.toNat ∧
-    body.abs.attesterSlashings.data.size ≤ Preset.mainnet.MAX_ATTESTER_SLASHINGS_ELECTRA.toNat ∧
-    body.abs.attestations.data.size ≤ Preset.mainnet.MAX_ATTESTATIONS_ELECTRA.toNat ∧
-    body.exits.val.length ≤ Preset.mainnet.MAX_VOLUNTARY_EXITS.toNat ∧
-    body.changes.val.length ≤ Preset.mainnet.MAX_BLS_TO_EXECUTION_CHANGES.toNat ∧
-    body.payloadVotes.length ≤ Preset.mainnet.MAX_PAYLOAD_ATTESTATIONS.toNat := by
-  have one : body.abs.proposerSlashings.data.size = body.proposerSlashings.val.length := by
-    simp [BodyOf.abs, bodyGloas, progressive, BodyOf.proposerSlashings, alloc.vec.Vec.deref]
-  have two : body.abs.attesterSlashings.data.size = body.attesterSlashings.length := by
-    simp [BodyOf.abs, bodyGloas, progressive, BodyOf.attesterSlashings]; rfl
-  have three : body.abs.attestations.data.size = body.attestations.length := by
-    simp [BodyOf.abs, bodyGloas, progressive, BodyOf.attestations]; rfl
-  rw [one, two, three]
-  exact ⟨fun ⟨a, b, c, d, e, g, h⟩ => ⟨d, a, b, c, e, g, h⟩, fun ⟨d, a, b, c, e, g, h⟩ => ⟨a, b, c, d, e, g, h⟩⟩
-
-/-- The spec's operations as checks, then the steps. -/
+/-- The spec's operations as a check of the deposits, then the steps. -/
 theorem processOperations_eq (s : BeaconState Preset.mainnet f.fork) (body : BodyOf f) (parentSlot : Consensus.Slot) :
-    (Accepted body → processOperations config .bls s body.abs parentSlot =
+    (body.deposits.val = [] → processOperations config .bls s body.abs parentSlot =
       sharedSteps config s body parentSlot >>= lastStep config body) ∧
-    (¬ Accepted body → ∃ e, processOperations config .bls s body.abs parentSlot = .error e) := by
+    (body.deposits.val ≠ [] → ∃ e, processOperations config .bls s body.abs parentSlot = .error e) := by
   cases f with
   | fulu =>
-    have before : Live.fulu.fork < Fork.hegota := by decide
-    have size : (body.abs.deposits before).data.size = 0 ↔ body.deposits.val = [] := by
+    have size : body.abs.deposits.data.size = 0 ↔ body.deposits.val = [] := by
       rw [BodyOf.abs_deposits]; simp
     unfold processOperations
     simp only [show ¬ Fork.glamsterdam ≤ Live.fulu.fork by decide, show Fork.pectra ≤ Live.fulu.fork by decide, ↓reduceDIte,
@@ -87,35 +59,20 @@ theorem processOperations_eq (s : BeaconState Preset.mainnet f.fork) (body : Bod
       show Fork.shapella ≤ Live.fulu.fork by decide, processExecutionRequests, BodyOf.abs_exits, BodyOf.abs_changes, lh]
     constructor
     · intro accepted
-      have accepted : body.deposits.val = [] := accepted
       simp only [ensure, lh, Array.eq_empty_of_size_eq_zero (size.mpr accepted), bind_assoc]
       rfl
     · intro rejected
-      simp only [ensure, show ¬ (body.abs.deposits before).data.size = 0 from fun h => rejected (size.mp h), ↓reduceIte, lh]
+      simp only [ensure, show ¬ body.abs.deposits.data.size = 0 from fun h => rejected (size.mp h), ↓reduceIte, lh]
       exact ⟨_, rfl⟩
   | gloas =>
-    have before : Live.gloas.fork < Fork.hegota := by decide
-    have size : (body.abs.deposits before).data.size = 0 ↔ body.deposits.val = [] := by
-      rw [BodyOf.abs_deposits]; simp
+    refine ⟨fun _ => ?_, fun some => absurd (no_deposits body) some⟩
     have votes (gloas) : (body.abs.payloadAttestations gloas).data = (body.payloadVotes.map payloadAttestation).toArray := by
-      simp [BodyOf.abs, bodyGloas, BodyOf.payloadVotes]
-    have limits := withinLimits_iff body
+      simp [BodyOf.abs, bodyGloas, limitedVec, BodyOf.payloadVotes]
+    have last : lastStep config body = fun s => (body.payloadVotes.map payloadAttestation).toArray.foldlM
+        (fun s a => processPayloadAttestation config .bls s (by decide) a) s := rfl
     unfold processOperations processOperationsGloas
-    simp only [show Fork.glamsterdam ≤ Live.gloas.fork by decide, ↓reduceDIte, before, sharedSteps, BodyOf.abs_exits,
-      BodyOf.abs_changes, votes, size, ensure, checkCount, List.size_toArray, List.length_map]
-    constructor
-    · intro accepted
-      obtain ⟨a, b, c, d, e, g, h⟩ := limits.mp accepted
-      have last : lastStep config body = fun s => (body.payloadVotes.map payloadAttestation).toArray.foldlM
-          (fun s a => processPayloadAttestation config .bls s (by decide) a) s := rfl
-      simp only [a, b, c, d, e, g, h, ↓reduceIte, lh, bind_assoc, last, List.size_toArray, List.length_map]
-    · intro rejected
-      rw [Accepted, limits] at rejected
-      simp only [not_and_or] at rejected
-      repeat' split
-      all_goals first
-        | exact ⟨_, rfl⟩
-        | (exfalso; simp_all; done)
+    simp only [show Fork.glamsterdam ≤ Live.gloas.fork by decide, ↓reduceDIte, sharedSteps, BodyOf.abs_exits,
+      BodyOf.abs_changes, votes, last, bind_assoc]
 
 end Operations
 

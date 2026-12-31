@@ -236,7 +236,7 @@ theorem Carried.within {fork bf : Fork} {config : Config} {s : BeaconState Prese
   have local_ := processSlotsAcross_localShaped slots held.shaped held.keys load (Nat.le_trans (by decide) fulu)
   exact Nat.le_trans (Nat.le_of_lt local_.1) (by decide)
 
-/-- The slots and the block of one transition keep `Carried`, from Fulu and short of Heze.
+/-- The slots and the block of one transition keep `Carried`, from Fulu.
 
 The block carries no deposit, and `EpochChain` holds at each epoch boundary on the way.
 From Gloas, `builderRoom` keeps the registry of builders within `2 ^ 40` entries. -/
@@ -244,8 +244,8 @@ theorem Carried.after_transition {fork bf : Fork} {config : Config} {checks : Si
     {st d : BeaconState Preset.mainnet bf} {engine : ExecutionEngine Preset.mainnet bf}
     {block : BeaconBlock Preset.mainnet bf} {slot : Consensus.Slot} (held : Carried ⟨fork, s⟩)
     (slots : processSlotsAcross config .bls ⟨fork, s⟩ slot = .ok ⟨bf, st⟩)
-    (applied : processBlock config checks engine st block = .ok d) (fulu : .fusaka ≤ fork) (notHeze : bf < .hegota)
-    (none : (block.body.deposits notHeze).data.size = 0) (load : registryLoad s < 2 ^ 32)
+    (applied : processBlock config checks engine st block = .ok d) (fulu : .fusaka ≤ fork)
+    (none : block.body.deposits.data.size = 0) (load : registryLoad s < 2 ^ 32)
     (chains : ∀ m f w (c : BeaconState Preset.mainnet f), advanceSlotsAcross config .bls m ⟨fork, s⟩ = .ok ⟨f, w⟩ →
       processSlot w = .ok c → (c.slot.toNat + 1) % 32 = 0 → c.slot.toNat < slot.toNat →
       ∃ bound, EpochChain config budget scoreBound bound c)
@@ -265,8 +265,8 @@ theorem Carried.after_transition {fork bf : Fork} {config : Config} {checks : Si
   have frame := frame_processBlock applied
   exact ⟨processBlock_shaped (by decide) applied shaped, frame.pubkeysDistinct keys, frame.invariant invariant,
     windowOk_after_block slots applied within held.nonempty held.window,
-    (processSlotsAcross_effectiveFits slots rfl fulu notHeze held.effective held.shaped held.keys load
-      held.invariant chains).after_block applied notHeze none,
+    (processSlotsAcross_effectiveFits slots rfl fulu held.effective held.shaped held.keys load
+      held.invariant chains).after_block applied none,
     Nat.lt_of_lt_of_le held.nonempty
       (Nat.le_trans (processSlotsAcross_registryGrows slots) (stepKeeps_processBlock applied).1),
     paymentsOk_processBlock (processSlotsAcross_paymentsOk slots held.payments)
@@ -287,10 +287,10 @@ theorem Carried.after_transition {fork bf : Fork} {config : Config} {checks : Si
       show d.latestBlockHeader.slot ≤ d.slot
       rw [latest, frame.slot, (processBlock_parentRoot applied).1]
       exact UInt64.le_refl _,
-    keysValid_processBlock applied notHeze none (keysValid_processSlotsAcross slots held.valid),
+    keysValid_processBlock applied none (keysValid_processSlotsAcross slots held.valid),
     fun electra => pendingFits_processBlock electra applied
       (processSlotsAcross_pendingOk slots held.pending electra),
-    fun early => votesFit_processBlock early applied (processSlotsAcross_votesOk slots held.votes early),
+    votesFit_processBlock applied (processSlotsAcross_votesOk slots held.votes),
     withdrawalsCounted_processBlock applied (processSlotsAcross_countedOk slots held.counted)⟩
 
 /-- One transition from Electra adds at most the load of its block to `registryLoad`. -/

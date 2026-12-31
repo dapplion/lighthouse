@@ -99,7 +99,8 @@ theorem change_set_iff (setting : Setting spec config) (v : View f)
       (∃ domain r, computeDomain config DOMAIN_BLS_TO_EXECUTION_CHANGE
           (genesisValidatorsRoot := v.abs.genesisValidatorsRoot) = .ok domain ∧
         computeSigningRoot (signedBlsChange signed).message domain = .ok r ∧
-        SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (bytesOfVector r) (signedBlsChange signed).signature = true) := by
+        SignatureChecks.bls.verify (signedBlsChange signed).message.fromBlsPubkey (bytesOfVector r)
+          (signedBlsChange signed).signature = true) := by
   obtain ⟨domain, r, domained, signs, sets⟩ := bls_execution_change_signature_set_corr setting v signed
   refine sets.iff ⟨fun good => ⟨domain, r, domained, signs, good⟩, ?_⟩
   rintro ⟨domain', r', domained', signs', good⟩

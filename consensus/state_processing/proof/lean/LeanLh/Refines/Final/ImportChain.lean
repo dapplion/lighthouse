@@ -157,7 +157,7 @@ theorem advanceHead_ok (setting : Setting spec config) (ready : ConfigReady conf
         simp only [processSlotsAcross, bind_ok_iff, ensure_ok_iff] at slots
         exact slots.choose_spec.1
       rw [start, UInt64.lt_iff_toNat_lt, View.abs_slot, u64_toNat, u64_toNat] at ahead
-      exact ⟨held.after_slots (needs.earlier (by rw [View.abs_slot, u64_toNat]; omega)) y.live.notHeze slots, needs.after held slots,
+      exact ⟨held.after_slots (needs.earlier (by rw [View.abs_slot, u64_toNat]; omega)) slots, needs.after held slots,
         Nat.le_of_lt ahead, fun same => absurd same (by omega)⟩
   obtain ⟨heldY, needsY, order, first⟩ := facts
   have one : target.val - y.view.slot.val = 1 := by omega
@@ -169,7 +169,7 @@ theorem advanceHead_ok (setting : Setting spec config) (ready : ConfigReady conf
   rw [one] at run
   rcases run with ⟨_, t, ran, walked, u, rfl, rfl, advanced, give⟩ | ⟨⟨r, state1⟩, err, ran, -, e, stopped⟩
   · have fits : RegistryFits u.view.abs :=
-      heldY.registry (heldY.after_slots (needsY.earlier le) u.live.notHeze walked) needsY.few walked
+      heldY.registry (heldY.after_slots (needsY.earlier le) walked) needsY.few walked
     obtain ⟨w₁, run₁, same₁, keep₁⟩ := (keep.after give).build setting fits .Current
     obtain ⟨w₂, run₂, same₂, keep₂⟩ := keep₁.build setting (by rw [same₁]; exact fits) .Next
     have abs := same₂.trans same₁
@@ -296,7 +296,7 @@ theorem lighthouse_import_chain (setting : Setting spec config) (ready : ConfigR
         obtain ⟨⟨live, block⟩, _, _, _⟩ := step
         cases live <;> exact ⟨rfl, rfl⟩
       have next : Imported config step.block.block.parent ⟨step.block.live, w⟩ :=
-        ⟨kept, start.spec.after_transition ready here.block.slots step.block.live.notHeze accepted here.block.hands,
+        ⟨kept, start.spec.after_transition ready here.block.slots accepted here.block.hands,
           reached.trans same.2.symm, by rw [same.1]; exact hashes⟩
       have tail := lighthouse_import_chain setting ready disabledEpoch cache rest step.block.block.parent ⟨step.block.live, w⟩ next
         fun before step' rest' s split reached => needs (step :: before) step' rest' s (by rw [split]; rfl) (by
@@ -328,16 +328,16 @@ theorem lighthouse_import_chain (setting : Setting spec config) (ready : ConfigR
 for blocks with no attester slashing. -/
 theorem lighthouse_import_chain_mainnet (h64 : System.Platform.numBits = 64) (rest : types.core.chain_spec.ChainSpec)
     (cache : Option BuildersCache) (steps : List ImportStep) (parent : Parent) (x : AnyView)
-    (start : Imported (mainnetWithGloas 505600) parent x)
+    (start : Imported Config.mainnet parent x)
     (needs : ∀ before step rest s, steps = before ++ step :: rest →
-      specBlocks (mainnetWithGloas 505600) (before.map (·.block)) x.forked = .ok s →
-        ImportStepNeeds (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) 501248#u64 s (lastParent parent before) step) :
+      specBlocks Config.mainnet (before.map (·.block)) x.forked = .ok s →
+        ImportStepNeeds Config.mainnet (2 ^ 57) (2 ^ 23) 501248#u64 s (lastParent parent before) step) :
     Corr (importBlocks 501248#u64 cache (mainnetSpec rest) steps parent x.state)
-      (specBlocks (mainnetWithGloas 505600) (steps.map (·.block)) x.forked)
+      (specBlocks Config.mainnet (steps.map (·.block)) x.forked)
       (fun r t => ∃ w : AnyView, r = (.Ok (), w.state) ∧ w.forked = t ∧
-        Imported (mainnetWithGloas 505600) (lastParent parent steps) w)
+        Imported Config.mainnet (lastParent parent steps) w)
       (fun r => ∃ e, r.1 = .Err e) :=
-  lighthouse_import_chain ⟨h64, specFits_mainnet rest⟩ (configReady_mainnetWithGloas (by decide)) 501248#u64 cache steps parent x start
+  lighthouse_import_chain ⟨h64, specFits_mainnet rest⟩ configReady_mainnet 501248#u64 cache steps parent x start
     needs
 
 end LeanLh.Refines

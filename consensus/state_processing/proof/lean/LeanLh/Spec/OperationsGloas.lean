@@ -74,17 +74,9 @@ open EthLib.Base.Uint64
 
 variable {fork : Fork}
 
-/-- From Gloas a block within its limits runs six folds, and the payload attestations come last. -/
+/-- From Gloas a block runs six folds, and the payload attestations come last. -/
 theorem processOperations_gloas (config : Config) (checks : SignatureChecks) (s : BeaconState Preset.mainnet fork)
-    (body : BeaconBlockBody Preset.mainnet fork) (parentSlot : UInt64) (gloas : .glamsterdam ≤ fork)
-    (hdeposits : ∀ before : fork < .hegota, (body.deposits before).data.size = 0)
-    (hps : body.proposerSlashings.data.size ≤ Preset.mainnet.MAX_PROPOSER_SLASHINGS.toNat)
-    (has : body.attesterSlashings.data.size ≤ Preset.mainnet.MAX_ATTESTER_SLASHINGS_ELECTRA.toNat)
-    (hat : body.attestations.data.size ≤ Preset.mainnet.MAX_ATTESTATIONS_ELECTRA.toNat)
-    (hve : body.voluntaryExits.data.size ≤ Preset.mainnet.MAX_VOLUNTARY_EXITS.toNat)
-    (hbc : (body.blsToExecutionChanges (Nat.le_trans (by decide) gloas)).data.size ≤
-      Preset.mainnet.MAX_BLS_TO_EXECUTION_CHANGES.toNat)
-    (hpa : (body.payloadAttestations gloas).data.size ≤ Preset.mainnet.MAX_PAYLOAD_ATTESTATIONS.toNat) :
+    (body : BeaconBlockBody Preset.mainnet fork) (parentSlot : UInt64) (gloas : .glamsterdam ≤ fork) :
     processOperations config checks s body parentSlot =
       (body.proposerSlashings.data.toList.foldlM (processProposerSlashing config checks) s >>= fun t1 =>
         body.attesterSlashings.data.toList.foldlM (processAttesterSlashing config checks) t1 >>= fun t2 =>
@@ -96,9 +88,7 @@ theorem processOperations_gloas (config : Config) (checks : SignatureChecks) (s 
         (body.payloadAttestations gloas).data.toList.foldlM (processPayloadAttestation config checks · gloas ·) t5) := by
   unfold processOperations processOperationsGloas
   simp only [gloas, ↓reduceDIte]
-  by_cases before : fork < .hegota
-  · simp [before, hdeposits before, checkCount, ensure, hps, has, hat, hve, hbc, hpa, Array.foldlM_toList]
-  · simp [before, checkCount, ensure, hps, has, hat, hve, hbc, hpa, Array.foldlM_toList]
+  simp only [Array.foldlM_toList]
 
 /-- The spec's arithmetic succeeds at every operation of a Gloas block body.
 

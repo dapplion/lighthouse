@@ -24,7 +24,8 @@ attribute [-lh] start_slot_eq
 
 /-- The step of the window. It writes the window only, and gives the committee cache of the epoch it adds. -/
 theorem process_ptc_window_corr (setting : Setting spec config) (v : View .gloas) (registry : v.abs.RegistryWithinLimit)
-    (fits : ActiveFits v.abs (getCurrentEpoch v.abs + 2)) (gloas : .glamsterdam ≤ Live.gloas.fork) :
+    (fits : ActiveFits v.abs (getCurrentEpoch v.abs + 2)) (gloas : .glamsterdam ≤ Live.gloas.fork)
+    (early : v.slot.val + 8192 < 2 ^ 64) :
     StepCorr (process_ptc_window v.state spec) (processPtcWindow v.abs gloas)
       (fun cache w => (∃ window, w = { v with extra := { v.extra with ptc_window := window } }) ∧
         CacheFor v.abs (getCurrentEpoch v.abs + 2) cache.value) := by
@@ -38,6 +39,11 @@ theorem process_ptc_window_corr (setting : Setting spec config) (v : View .gloas
     rw [UInt64.toNat_add]; show (_ + 2) % 2 ^ 64 = _; omega
   have sum' : addChecked (getCurrentEpoch v.abs + 1) 1 = .ok (getCurrentEpoch v.abs + 2) := by
     rw [← two]; exact ite_eq_left (by rw [next]; show _ + 1 + 1 < 2 ^ 64; omega)
+  obtain ⟨slots, slotsRun⟩ : ∃ slots, epochSlots Preset.mainnet (getCurrentEpoch v.abs + 2) = .ok slots := by
+    refine ⟨_, epochSlots_eq_ok_iff.mpr ⟨?_, rfl⟩⟩
+    have now : (getCurrentEpoch v.abs).toNat = v.slot.val / 32 := getCurrentEpoch_toNat v.abs
+    rw [twoVal, now, show Preset.mainnet.SLOTS_PER_EPOCH.toNat = 32 from rfl]
+    omega
   obtain ⟨cache, cacheRun, holds⟩ := initialize_committee_cache_for_lookahead_ok setting v
     (toU64 (getCurrentEpoch v.abs + 2)) registry
     (by rw [toU64_val, twoVal, getPreviousEpoch_toNat]; omega) (by rw [toU64_val, twoVal]; omega) (by rw [u64_toU64]; exact fits)
@@ -50,7 +56,7 @@ theorem process_ptc_window_corr (setting : Setting spec config) (v : View .gloas
     (by rw [cast_usize_val h64, v.extra.ptc_window.len_eq]; decide)
   unfold process_ptc_window processPtcWindow
   simp only [lh, start_slot_run, milhouse.vector.Clone.clone.U96, milhouse.vector.From.from.U96, milhouse.list.List.pop_front.U96,
-    setting.fits.min_seed_lookahead, sum, sum', checked, u64_toU64, cacheRun, popRun,
+    setting.fits.min_seed_lookahead, sum, sum', slotsRun, checked, u64_toU64, cacheRun, popRun,
     core.iter.traits.iterator.Iterator.map, balancesRun]
   unfold process_ptc_window_loop
   have size : kept.vals.length = 64 := by

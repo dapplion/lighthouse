@@ -89,7 +89,7 @@ theorem initiate_form {config : Config} {st st' : BeaconState Preset.mainnet for
       (∀ i, effectiveAt ⟨fork, st'⟩ i = effectiveAt ⟨fork, st⟩ i) := by
   obtain ⟨v, found, ⟨_, rfl⟩ | ⟨_, queued, ee, we, queue, _, set⟩⟩ := initiateValidatorExit_ok h
   · exact ⟨rfl, rfl, fun _ _ => rfl, fun _ => rfl⟩
-  · obtain ⟨left, earliest, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨left, earliest, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨inside, rfl⟩ := setValidator_ok set
     have hv := getValidator_some found
     have hlt : idx.toNat < st.validators.data.size := inside

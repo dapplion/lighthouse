@@ -26,14 +26,14 @@ def QueuesFit (s : BeaconState Preset.mainnet fork) (electra : .pectra ≤ fork)
 
 theorem QueuesFit.of_pre (s : BeaconState Preset.mainnet fork) (electra : .pectra ≤ fork) (pre : fork < .glamsterdam) :
     QueuesFit s electra :=
-  ⟨(s.pendingPartialWithdrawals electra).bound pre, (s.pendingConsolidations electra).bound pre⟩
+  ⟨(s.pendingPartialWithdrawals electra).size_le pre, (s.pendingConsolidations electra).size_le pre⟩
 
 theorem queuesFit_initiateValidatorExit {config : Config} {s t : BeaconState Preset.mainnet fork}
     {electra : .pectra ≤ fork} {index : ValidatorIndex} (ok : initiateValidatorExit config s index = .ok t)
     (fit : QueuesFit s electra) : QueuesFit t electra := by
   obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, _, _, queue, _, set⟩⟩ := initiateValidatorExit_ok ok
   · exact fit
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨_, rfl⟩ := setValidator_ok set
     exact fit
 

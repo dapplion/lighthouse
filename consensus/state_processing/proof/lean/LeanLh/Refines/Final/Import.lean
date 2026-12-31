@@ -38,13 +38,12 @@ theorem scheduled_after_slots {s : ForkedBeaconState Preset.mainnet} {slot : Con
     (needs : SlotsNeeds config budget scoreBound s slot)
     (walked : processSlotsAcross config .bls s slot = .ok ⟨live.fork, t⟩) :
     config.consensusForkAtEpoch (computeEpochAtSlot Preset.mainnet slot) = live.fork := by
-  have after : ChainSpecState config ⟨live.fork, t⟩ := held.after_slots needs live.notHeze walked
+  have after : ChainSpecState config ⟨live.fork, t⟩ := held.after_slots needs walked
   have reached : t.slot = slot := processSlotsAcross_slot walked
   have number : (getCurrentEpoch t).toNat = slot.toNat / 32 := by rw [← reached]; exact getCurrentEpoch_toNat t
   have epoch : computeEpochAtSlot Preset.mainnet slot = getCurrentEpoch t := by rw [← reached]; rfl
-  have heze := needs.heze
   rw [epoch]
-  exact forkAtEpoch_of_tracks after.tracks ⟨after.started, by rw [number]; omega⟩
+  exact forkAtEpoch_of_tracks after.tracks after.started
 
 /-! ## The steps of the code -/
 
@@ -281,7 +280,7 @@ theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady c
           by_contra other
           obtain ⟨e, same⟩ := bad other
           cases same
-        rcases early_steps setting ready cache held block keep.slots needs.few shaped (UInt64.not_lt.mp later) needs.heze needs.time scheduled
+        rcases early_steps setting ready cache held block keep.slots needs.few shaped (UInt64.not_lt.mp later) needs.time scheduled
             (knownRoot parentSlot x.view.slot stateRoot) hashed (blockProposer block.message) with
           ⟨e, after, signing⟩ | ⟨w, y, ctxt, r, ctxt1, paid, signing, made, checked, payload⟩
         · exact .inr ⟨_, _, importBlock_signature_state_error allowed read signing, rejected, _, rfl⟩
@@ -334,7 +333,7 @@ theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady c
   obtain rfl : t' = u.abs := (eq_of_heq (ForkedBeaconState.mk.inj whole).2).symm
   obtain rfl : liveW = f := Live.fork_injective (schedule.symm.trans scheduled)
   -- The caches, and what the block needs.
-  have heldT : ChainSpecState config ⟨liveW.fork, u.abs⟩ := held.after_slots needs liveW.notHeze walked
+  have heldT : ChainSpecState config ⟨liveW.fork, u.abs⟩ := held.after_slots needs walked
   have fits : RegistryFits u.abs := held.registry heldT needs.few walked
   have load : registryLoad u.abs ≤ 2 ^ 24 := by
     have advancedOk := walked
@@ -363,7 +362,7 @@ theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady c
     have : v.slot = blockSlot block.message := u64_injective (by rw [← View.abs_slot, ← at_slot]; exact reached)
     rw [← this]; exact made
   have blockNeeds := blockNeeds_of ready heldT fits load (by rw [reached]; exact early)
-    (by rw [reached, time]; exact needs.time) (by rw [reached]; exact needs.heze) formed'
+    (by rw [reached, time]; exact needs.time) formed'
   have states : ImportStates config v wv (blockSlot block.message) block :=
     { ready := signer.ready, epoch := (by rw [← at_slot]; exact epoch.symm), start, built := committees, needs := blockNeeds,
       landed := (by rw [← at_slot]; exact reached), reached := (by rw [← at_slot]; cases liveW <;> rfl), sources,
@@ -415,23 +414,24 @@ theorem lighthouse_import (setting : Setting spec config) (ready : ConfigReady c
 /-- **The import of a block on mainnet**, with the constants of `ChainSpec::mainnet()`. From the epoch 501248 it is only for a block with no attester
 slashing: `lighthouse_import_mainnet_refused` has the others. -/
 theorem lighthouse_import_mainnet (h64 : System.Platform.numBits = 64) (rest : types.core.chain_spec.ChainSpec)
-    (cache : Option BuildersCache) (route : Route) {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState (mainnetWithGloas 505600) s) (block : BlockOf f)
+    (cache : Option BuildersCache) (route : Route) {s : ForkedBeaconState Preset.mainnet}
+    (held : ChainSpecState Config.mainnet s) (block : BlockOf f)
     (allowed : ¬ SlashingsRefused 501248#u64 block)
-    (needs : SlotsNeeds (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) s block.abs.message.slot) (shaped : BlockShaped block)
-    (formed : ∀ t, processSlotsAcross (mainnetWithGloas 505600) .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ →
-      BlockWellFormed (mainnetWithGloas 505600) t block)
+    (needs : SlotsNeeds Config.mainnet (2 ^ 57) (2 ^ 23) s block.abs.message.slot) (shaped : BlockShaped block)
+    (formed : ∀ t, processSlotsAcross Config.mainnet .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ →
+      BlockWellFormed Config.mainnet t block)
     {x : AnyView} {parentSlot : types.core.slot_epoch.Slot} {stateRoot blockRoot : B256}
     (keep : LoadedKeep block.abs.message.slot.toNat x.view)
-    (loaded : ImportFrom (mainnetWithGloas 505600) s x stateRoot) (parent : s.state.slot = u64 parentSlot)
+    (loaded : ImportFrom Config.mainnet s x stateRoot) (parent : s.state.slot = u64 parentSlot)
     (order : x.view.abs.slot ≤ block.abs.message.slot ∨ x.forked = s)
     (hashed : treeRoot block.message.abs = ok blockRoot)
     (proposal : route = .gossip → s.state.slot < block.abs.message.slot ∧
-      ∀ t, processSlotsAcross (mainnetWithGloas 505600) .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ →
-        ProposalChecked (mainnetWithGloas 505600) t block) :
+      ∀ t, processSlotsAcross Config.mainnet .bls s block.abs.message.slot = .ok ⟨f.fork, t⟩ →
+        ProposalChecked Config.mainnet t block) :
     Corr (importBlock 501248#u64 cache route x.state parentSlot stateRoot blockRoot block.signed (mainnetSpec rest))
-      (stateTransitionAcross (mainnetWithGloas 505600) .bls (.constant true) s block.abs true) ImportAccepts
+      (stateTransitionAcross Config.mainnet .bls (.constant true) s block.abs true) ImportAccepts
       (fun r => ∃ e, r.1 = .Err e) :=
-  lighthouse_import ⟨h64, specFits_mainnet rest⟩ (configReady_mainnetWithGloas (by decide)) cache route held block allowed needs shaped formed keep
+  lighthouse_import ⟨h64, specFits_mainnet rest⟩ configReady_mainnet cache route held block allowed needs shaped formed keep
     loaded parent order hashed proposal
 
 /-- **The attester slashings on mainnet**: from the epoch 501248, the import refuses each block that has one, whatever the spec

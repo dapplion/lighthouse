@@ -65,7 +65,7 @@ theorem not_far_le_epoch {fork : Fork} (s : BeaconState Preset.mainnet fork) :
 /-- The state with `kept` as its pending deposits, as EthLib's onboarding leaves it. -/
 def withQueue (s : BeaconState Preset.mainnet .glamsterdam) (kept : Array PendingDeposit) :
     BeaconState Preset.mainnet .glamsterdam :=
-  { s with pendingDeposits := fun _ => ⟨kept, fun before => absurd before (by decide)⟩ }
+  { s with pendingDeposits := fun _ => ⟨kept, withinBound_forkLimit_none fun before => absurd before (by decide)⟩ }
 
 theorem mapM_range'_const {ε β : Type} (g : Nat → Except ε β) (c : β) (a : Nat) :
     ∀ n, (∀ i, i < n → g (a + i) = .ok c) → (List.range' a n).mapM g = .ok (List.replicate n c) := by

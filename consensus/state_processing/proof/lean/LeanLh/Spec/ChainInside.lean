@@ -248,8 +248,8 @@ private theorem moved_randao {st a b : BeaconState Preset.mainnet fork} {checks 
   obtain ⟨_, rfl⟩ := processRandao_eq ok
   exact ⟨Moved.of_plain Plain.of_validators rfl frame rfl, Raised.of_fixed fixed rfl (effectiveKept_data rfl)⟩
 
-private theorem moved_eth1 {st a b : BeaconState Preset.mainnet fork} {before : fork < .hegota}
-    {body : BeaconBlockBody Preset.mainnet fork} (ok : processEth1Data before a body = .ok b) :
+private theorem moved_eth1 {st a b : BeaconState Preset.mainnet fork}
+    {body : BeaconBlockBody Preset.mainnet fork} (ok : processEth1Data a body = .ok b) :
     Moved config st 0 a b ∧ Raised 0 0 a b := by
   have frame := (frame_processEth1Data ok).toFrame
   have fixed := fixed_eth1 ok
@@ -333,7 +333,7 @@ private theorem moved_blsChange {st a b : BeaconState Preset.mainnet fork} {chec
 
 private theorem moved_depositRequest {st a b : BeaconState Preset.mainnet fork} {electra : .pectra ≤ fork}
     {request : DepositRequest} (ok : processDepositRequest a electra request = .ok b) : Moved config st 0 a b :=
-  Moved.of_plain (Plain.depositRequest ok) (processDepositRequest_ok ok).2.1 (frame_processDepositRequest ok).toFrame
+  Moved.of_plain (Plain.depositRequest ok) (depositRequest_ok ok).2.1 (frame_processDepositRequest ok).toFrame
     (payloadInputs_processDepositRequest ok).proposerLookahead
 
 /-- A withdrawal request spends the cost of the largest partial withdrawal that the supply allows. -/
@@ -471,7 +471,7 @@ private theorem room_inside {frame : ChainFrame} {spent : ChainSpend} {st u : Be
     omega
   exact ⟨reached, ⟨baseRun.configPositive.exitQuotient, registryLe, increment, baseRun.minimum, baseRun.maximum,
     by decide, moved.frame.balancesMatch holds.invariant.balancesMatch, period, firstReached,
-    final.exitEpochAndUpdateChurnAtFork electra, final.consolidationQueue electra, exitsReached, carried, by omega⟩, by omega,
+    final.exitQueue electra, final.consolidationQueue electra, exitsReached, carried, by omega⟩, by omega,
     by omega⟩
 
 /-- Starting an exit succeeds at a state inside a block.
@@ -486,7 +486,7 @@ private theorem exit_total {frame : ChainFrame} {spent : ChainSpend} {st u : Bea
     ∃ exited, initiateValidatorExit config u index = .ok exited := by
   obtain ⟨reached, facts, -, -⟩ := room_inside fulu chain moved 0 (by simpa using costLe)
   exact initiateValidatorExit_total_of_electra (Nat.le_trans (by decide) fulu) facts.quotient facts.within
-    facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitEpochAndUpdateChurnAtFork facts.exits
+    facts.summed facts.increment facts.minimum facts.maximum inside facts.first facts.exitQueue facts.exits
     facts.carried facts.room
 
 /-- The supply at a state inside a block is within the budget.
@@ -586,7 +586,7 @@ private theorem slash_total {frame : ChainFrame} {spent : ChainSpend} {st u : Be
   have capLe : validator.effectiveBalance.toNat ≤ Preset.mainnet.largestEffectiveBalance :=
     effectiveSame.trans_le ((UInt64.le_iff_toNat_le.mp (holds.shaped.capped _
       (Array.getElem_mem insideStart))).trans
-        (withdrawalMaxEffectiveBalance_le_largestEffectiveBalance Preset.mainnet fork _))
+        (maxEffectiveBalanceAtFork_le_largestEffectiveBalance Preset.mainnet fork _))
   have sumTurn : effectiveBalanceSum u = effectiveBalanceSum st :=
     effectiveBalanceSum_eq_of_effectiveKept moved.size moved.kept
   have effectiveLe := runBounded.effective_le baseRun le
@@ -616,7 +616,8 @@ private theorem slash_total {frame : ChainFrame} {spent : ChainSpend} {st u : Be
     rw [balancesMatch]
     exact registered
   have : NeZero Preset.mainnet.EPOCHS_PER_SLASHINGS_VECTOR.toNat := ⟨by decide⟩
-  refine slashValidator_total_of_room found ⟨exitTurn, ?_, Uint64.ne_zero_of_neZero_toNat, fun amount read => ?_,
+  refine slashValidator_total_of_room (Preset.slashingDivisorsPositive_mainnet fork) found
+    ⟨exitTurn, ?_, Uint64.ne_zero_of_neZero_toNat, fun amount read => ?_,
     fun altair => ?_, ⟨proposer, _, proposed,
       getBalance_eq_ok_iff.mpr (Array.getElem?_eq_getElem proposerInside), ?_⟩,
     ⟨_, getBalance_eq_ok_iff.mpr (Array.getElem?_eq_getElem (balancesMatch ▸ inside))⟩⟩
@@ -660,10 +661,10 @@ def OperationsStart (config : Config) (frame : ChainFrame) (st u : BeaconState P
 /-- Before Gloas, the operations start after the header, the execution part, the RANDAO reveal and the vote. -/
 theorem OperationsStart.of_fulu {frame : ChainFrame} {engine : ExecutionEngine Preset.mainnet fork}
     {block : BeaconBlock Preset.mainnet fork} {st t u : BeaconState Preset.mainnet fork} {checks : SignatureChecks}
-    (bellatrix : .bellatrix ≤ fork) (early : fork < .hegota) (headed : processBlockHeader st block = .ok t)
+    (bellatrix : .bellatrix ≤ fork) (headed : processBlockHeader st block = .ok t)
     (reached : processBlockExecution config checks engine t block.body bellatrix >>=
       (fun t => processRandao config checks t block.body) >>=
-      (fun t => processEth1Data early t block.body) = .ok u) :
+      (fun t => processEth1Data t block.body) = .ok u) :
     OperationsStart config frame st u := by
   simp only [bind_ok_iff] at reached
   obtain ⟨_, ⟨_, executed, revealed⟩, voted⟩ := reached
@@ -960,7 +961,7 @@ theorem requests_total_of_fulu {frame : ChainFrame} {spent : ChainSpend}
     (headed : processBlockHeader st block = .ok t)
     (reached : processBlockExecution config checks engine t block.body (Nat.le_trans (by decide) fulu) >>=
       (fun t => processRandao config checks t block.body) >>=
-      (fun t => processEth1Data (Nat.lt_trans before (by decide)) t block.body) = .ok u) :
+      (fun t => processEth1Data t block.body) = .ok u) :
     ∀ x, block.body.proposerSlashings.data.toList.foldlM (processProposerSlashing config checks) u >>=
         block.body.attesterSlashings.data.toList.foldlM (processAttesterSlashing config checks) >>=
         block.body.attestations.data.toList.foldlM (fun st a => processAttestation config checks st parentSlot a) >>=
@@ -1079,8 +1080,13 @@ theorem ChainStart.at_block {bf : Fork} {frame : ChainFrame} {spent : ChainSpend
   obtain ⟨after, computed, advanced⟩ := chainHolds_processSlotsAcross conditions chain.fits holds altair later
     inside signers draws sized
   cases computed.symm.trans slots
-  obtain ⟨-, raised⟩ := raised_of_slots (preset := Preset.mainnet) (forked := ⟨fork, s⟩) (by decide)
-    holds.counted advanced.started (congrArg UInt64.toNat landed) (UInt64.lt_iff_toNat_lt.mp later) inside
+  have raised : blocks + 1 ≤ Preset.mainnet.chainBlocks frame.epochs := by
+    have counted : blocks ≤ s.slot.toNat + 1 - frame.startEpoch * 32 := holds.counted
+    have started := advanced.started
+    have before := UInt64.lt_iff_toNat_lt.mp later
+    rw [getCurrentEpoch_toNat, landed] at started
+    show blocks + 1 ≤ (frame.epochs + 1) * 32
+    omega
   refine ⟨conditions, chain.fits, chain.covers.spend chain.within, ⟨blocks, advanced, raised⟩, ?_, chain.period⟩
   have epoch := getCurrentEpoch_toNat st
   rw [landed, show Preset.mainnet.SLOTS_PER_EPOCH.toNat = 32 from rfl] at epoch
@@ -1133,12 +1139,12 @@ The signatures of the payload of the parent may be checked on their own. -/
 theorem OperationsStart.of_gloas {frame : ChainFrame} {spent : ChainSpend}
     {engine : ExecutionEngine Preset.mainnet fork} {block : BeaconBlock Preset.mainnet fork}
     {st t u : BeaconState Preset.mainnet fork} {early checks : SignatureChecks} {parentSlot : Consensus.Slot}
-    (gloas : .glamsterdam ≤ fork) (before : fork < .hegota) (chain : ChainAt config frame spent st)
+    (gloas : .glamsterdam ≤ fork) (chain : ChainAt config frame spent st)
     (bounded : BlockBounded frame.limits block.body) (headed : processBlockHeader st block = .ok t)
     (reached : (processParentExecutionPayloadAt config early t gloas block.body parentSlot >>= fun u =>
         processBlockExecution config checks engine u block.body (Nat.le_trans (by decide) gloas)) >>=
       (fun t => processRandao config checks t block.body) >>=
-      (fun t => processEth1Data before t block.body) = .ok u) :
+      (fun t => processEth1Data t block.body) = .ok u) :
     OperationsStart config frame st u := by
   simp only [bind_ok_iff] at reached
   obtain ⟨_, ⟨_, ⟨_, parented, executed⟩, revealed⟩, voted⟩ := reached

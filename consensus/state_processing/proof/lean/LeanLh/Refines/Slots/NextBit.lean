@@ -42,7 +42,7 @@ theorem nextUnset_abs (v : View f) (bits : BitsShaped v) (room : v.slot.val + 1 
   | fulu => rfl
   | gloas =>
     obtain ⟨next, up, value, -⟩ := next_slot (slot := v.slot) room
-    have length : v.extra.execution_payload_availability.bits.length = 8192 := bits.availability
+    have length : v.extra.execution_payload_availability.bits.length = 8192 := bits.availability.1
     have sum : addChecked (v.abs).slot 1 = .ok (u64 next) := by
       have small : (u64 v.slot).toNat + (1 : UInt64).toNat < 2 ^ 64 := room
       rw [addChecked, ite_eq_left small, checked_ok] at up
@@ -70,7 +70,7 @@ theorem nextUnset_slot (v : View f) : v.nextUnset.slot = v.slot := by cases f <;
 theorem nextUnset_bits {v : View f} (bits : BitsShaped v) : BitsShaped v.nextUnset := by
   cases f with
   | fulu => exact bits
-  | gloas => exact ⟨bits.justification, (List.length_set ..).trans bits.availability⟩
+  | gloas => exact ⟨bits.justification, (List.length_set ..).trans bits.availability.1, bits.availability.2⟩
 
 theorem nextUnset_caches {v : View f} (caches : CachesOk v) : CachesOk v.nextUnset := by
   cases f with

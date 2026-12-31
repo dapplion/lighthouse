@@ -23,10 +23,10 @@ variable {preset : Preset} {fork : Base.Fork} {config : Config} {checks : Signat
 /-! ## Credits to many validators at once -/
 
 /-- A list of balances with an amount added to each. -/
-def creditList {switch : Base.Fork} {limit : Nat} (credits : Nat → Nat)
-    (balances : ForkList switch fork Gwei limit) : ForkList switch fork Gwei limit :=
+def creditList {switch : Base.Fork} {limit : Nat} {later : Option Nat} (credits : Nat → Nat)
+    (balances : ForkList switch fork Gwei limit later) : ForkList switch fork Gwei limit later :=
   ⟨balances.data.mapIdx fun i b => b + (credits i).toUInt64,
-    fun before => by simpa using balances.bound before⟩
+    by simpa using balances.bound⟩
 
 /-- The state with an amount added to each balance. -/
 def creditAll (credits : Nat → Nat) (state : BeaconState preset fork) : BeaconState preset fork :=
@@ -99,8 +99,8 @@ theorem increaseBalance_eq_creditAll (state : BeaconState preset fork) {index : 
 
 /-! ## A credit commutes with a deposit to another validator -/
 
-theorem setOrAppendList_credit {switch : Base.Fork} {limit : Nat} {credits : Nat → Nat}
-    (balances : ForkList switch fork Gwei limit) {index : UInt64} (value : Gwei)
+theorem setOrAppendList_credit {switch : Base.Fork} {limit : Nat} {later : Option Nat} {credits : Nat → Nat}
+    (balances : ForkList switch fork Gwei limit later) {index : UInt64} (value : Gwei)
     (other : credits index.toNat = 0) :
     setOrAppendList (creditList credits balances) index value =
       (setOrAppendList balances index value).map (creditList credits) := by
@@ -187,8 +187,11 @@ theorem addValidatorToRegistry_credit {credits : Nat → Nat} (state : BeaconSta
     have balances : (creditAll credits state).balances = creditList credits state.balances := rfl
     have validators : (creditAll credits state).validators = state.validators := rfl
     simp only [bind, Except.bind, balances, commute, validators]
-    cases setOrAppendRooted state.validators index
-      (getValidatorFromDeposit preset fork key credentials amount) with
+    cases liftArith (getValidatorFromDeposit preset fork key credentials amount) with
+    | error _ => rfl
+    | ok validator =>
+    simp only
+    cases setOrAppendRooted state.validators index validator with
     | error _ => rfl
     | ok _ =>
       cases setOrAppendList state.balances index amount with
@@ -224,15 +227,13 @@ theorem applyPendingDeposit_credit {credits : Nat → Nat} (state : BeaconState 
   cases found : state.validators.data.findIdx? (·.pubkey == deposit.pubkey) with
   | none =>
     simp only
-    split
-    · rfl
-    · cases isValidDepositSignature config checks deposit.pubkey deposit.withdrawalCredentials
-        deposit.amount deposit.signature with
-      | error _ => rfl
-      | ok valid =>
-        cases valid with
-        | false => rfl
-        | true => exact addValidatorToRegistry_credit state altair _ _ _ (outside _ grown)
+    cases isValidDepositSignature config checks deposit.pubkey deposit.withdrawalCredentials
+      deposit.amount deposit.signature with
+    | error _ => rfl
+    | ok valid =>
+      cases valid with
+      | false => rfl
+      | true => exact addValidatorToRegistry_credit state altair _ _ _ (outside _ grown)
   | some position =>
     simp only
     cases converted : ofNatChecked position with
@@ -265,48 +266,50 @@ theorem applyPendingDeposit_withQueue (queue : .pectra ≤ fork → PendingDepos
   cases state.validators.data.findIdx? (·.pubkey == deposit.pubkey) with
   | none =>
     simp only
-    split
-    · rfl
-    · cases isValidDepositSignature config checks deposit.pubkey deposit.withdrawalCredentials
-        deposit.amount deposit.signature with
-      | error _ => rfl
-      | ok valid =>
-        cases valid with
-        | false => rfl
-        | true =>
-          simp only [bind, Except.bind, ite_true, addValidatorToRegistry, altair, dite_eq_left,
-            addValidatorToRegistryAltair]
-          have count : getIndexForNewValidator (withQueue queue carried state) =
-            getIndexForNewValidator state := rfl
-          have previous : (withQueue queue carried state).previousEpochParticipation =
-            state.previousEpochParticipation := rfl
-          have current : (withQueue queue carried state).currentEpochParticipation =
-            state.currentEpochParticipation := rfl
-          have scores : (withQueue queue carried state).inactivityScores =
-            state.inactivityScores := rfl
-          rw [count, validators, balances, previous, current, scores]
-          cases getIndexForNewValidator state with
+    cases isValidDepositSignature config checks deposit.pubkey deposit.withdrawalCredentials
+      deposit.amount deposit.signature with
+    | error _ => rfl
+    | ok valid =>
+      cases valid with
+      | false => rfl
+      | true =>
+        simp only [bind, Except.bind, ite_true, addValidatorToRegistry, altair, dite_eq_left,
+          addValidatorToRegistryAltair]
+        have count : getIndexForNewValidator (withQueue queue carried state) =
+          getIndexForNewValidator state := rfl
+        have previous : (withQueue queue carried state).previousEpochParticipation =
+          state.previousEpochParticipation := rfl
+        have current : (withQueue queue carried state).currentEpochParticipation =
+          state.currentEpochParticipation := rfl
+        have scores : (withQueue queue carried state).inactivityScores =
+          state.inactivityScores := rfl
+        rw [count, validators, balances, previous, current, scores]
+        cases getIndexForNewValidator state with
+        | error _ => rfl
+        | ok index =>
+          simp only
+          cases liftArith (getValidatorFromDeposit preset fork deposit.pubkey deposit.withdrawalCredentials
+            deposit.amount) with
           | error _ => rfl
-          | ok index =>
+          | ok validator =>
+          simp only
+          cases setOrAppendRooted state.validators index validator with
+          | error _ => rfl
+          | ok _ =>
             simp only
-            cases setOrAppendRooted state.validators index (getValidatorFromDeposit preset fork
-              deposit.pubkey deposit.withdrawalCredentials deposit.amount) with
+            cases setOrAppendList state.balances index deposit.amount with
             | error _ => rfl
             | ok _ =>
               simp only
-              cases setOrAppendList state.balances index deposit.amount with
+              cases setOrAppendList (state.previousEpochParticipation altair) index 0 with
               | error _ => rfl
               | ok _ =>
                 simp only
-                cases setOrAppendList (state.previousEpochParticipation altair) index 0 with
+                cases setOrAppendList (state.currentEpochParticipation altair) index 0 with
                 | error _ => rfl
                 | ok _ =>
                   simp only
-                  cases setOrAppendList (state.currentEpochParticipation altair) index 0 with
-                  | error _ => rfl
-                  | ok _ =>
-                    simp only
-                    cases setOrAppendList (state.inactivityScores altair) index 0 <;> rfl
+                  cases setOrAppendList (state.inactivityScores altair) index 0 <;> rfl
   | some position =>
     simp only
     cases ofNatChecked position with
@@ -360,8 +363,8 @@ structure Sees (target : BLSPubkey → Option DepositTarget) (size : Nat) (nextE
 variable {target : BLSPubkey → Option DepositTarget} {size : Nat} {nextEpoch : Epoch}
   {state after : BeaconState preset fork}
 
-theorem setOrAppendList_size_le {switch : Base.Fork} {α : Type} {limit : Nat}
-    {list next : ForkList switch fork α limit} {index : UInt64} {value : α}
+theorem setOrAppendList_size_le {switch : Base.Fork} {α : Type} {limit : Nat} {later : Option Nat}
+    {list next : ForkList switch fork α limit later} {index : UInt64} {value : α}
     (ok : setOrAppendList list index value = .ok next) : list.data.size ≤ next.data.size := by
   unfold setOrAppendList appendWithinLimit at ok
   split at ok
@@ -377,9 +380,10 @@ theorem addValidatorToRegistry_balances_size_le {key : BLSPubkey} {credentials :
   split at ok
   · simp only [addValidatorToRegistryAltair, liftAccessor_ok, bind_ok_iff, pure, Except.pure,
       Except.ok.injEq] at ok
-    obtain ⟨_, _, _, _, _, balancesOk, _, _, _, _, _, _, rfl⟩ := ok
+    obtain ⟨_, _, _, _, _, _, _, balancesOk, _, _, _, _, _, _, rfl⟩ := ok
     exact setOrAppendList_size_le balancesOk
-  · split at ok <;> cases ok
+  · obtain ⟨_, -, ok⟩ := bind_ok_iff.mp ok
+    split at ok <;> cases ok
     simp
 
 /-- A deposit keeps what the targets describe. -/
@@ -541,8 +545,8 @@ theorem creditAll_getD {credits : Nat → Nat} {i : Nat} (inside : i < state.bal
   rw [read] at fits
   rw [after, read, UInt64.toNat_add, toNat_toUInt64 (by omega), Nat.mod_eq_of_lt fits]
 
-theorem setOrAppendList_getD {switch : Base.Fork} {limit : Nat}
-    {list next : ForkList switch fork Gwei limit} {index : UInt64} {value : Gwei} {i : Nat}
+theorem setOrAppendList_getD {switch : Base.Fork} {limit : Nat} {later : Option Nat}
+    {list next : ForkList switch fork Gwei limit later} {index : UInt64} {value : Gwei} {i : Nat}
     (ok : setOrAppendList list index value = .ok next) (other : i ≠ index.toNat)
     (inside : i < list.data.size) : next.data.getD i 0 = list.data.getD i 0 := by
   unfold setOrAppendList appendWithinLimit at ok
@@ -560,10 +564,11 @@ theorem addValidatorToRegistry_getD {key : BLSPubkey} {credentials : Bytes32} {a
   split at ok
   · simp only [addValidatorToRegistryAltair, liftAccessor_ok, bind_ok_iff, pure, Except.pure,
       Except.ok.injEq] at ok
-    obtain ⟨index, indexOk, _, _, _, balancesOk, _, _, _, _, _, _, rfl⟩ := ok
+    obtain ⟨index, indexOk, _, _, _, _, _, balancesOk, _, _, _, _, _, _, rfl⟩ := ok
     have last := (getIndexForNewValidator_ok_iff.mp indexOk).2
     exact setOrAppendList_getD balancesOk (by omega) inside
-  · split at ok <;> cases ok
+  · obtain ⟨_, -, ok⟩ := bind_ok_iff.mp ok
+    split at ok <;> cases ok
     simp [Array.getElem?_push, inside, Nat.ne_of_lt inside]
 
 /-- A deposit to a new key keeps the balances of the registry. -/
@@ -573,14 +578,12 @@ theorem applyPendingDeposit_new_getD (sees : Sees target size nextEpoch state)
     (inside : i < size) : after.balances.data.getD i 0 = state.balances.data.getD i 0 := by
   unfold applyPendingDeposit at ok
   split at ok
-  · split at ok
+  · simp only [bind_ok_iff] at ok
+    obtain ⟨valid, -, ok⟩ := ok
+    split at ok
+    · exact addValidatorToRegistry_getD ok (Nat.lt_of_lt_of_le inside sees.validators)
+        (Nat.lt_of_lt_of_le inside sees.balances)
     · cases ok; rfl
-    · simp only [bind_ok_iff] at ok
-      obtain ⟨valid, -, ok⟩ := ok
-      split at ok
-      · exact addValidatorToRegistry_getD ok (Nat.lt_of_lt_of_le inside sees.validators)
-          (Nat.lt_of_lt_of_le inside sees.balances)
-      · cases ok; rfl
   · next position found =>
     have late := sees.fresh _ _ new found
     simp only [liftAccessor_ok, bind_ok_iff, liftArith, mapError_ok_iff] at ok
@@ -779,10 +782,8 @@ def specPlan (state : BeaconState preset fork) (electra : .pectra ≤ fork) (chu
 def DepositPlan.queueAfter (plan : DepositPlan) (queue : PendingDeposits preset fork)
     (short : (queue.data.toList.drop plan.next).length + plan.postponed.length ≤
       queue.data.toList.length) : PendingDeposits preset fork :=
-  ⟨(queue.data.toList.drop plan.next).toArray ++ plan.postponed.toArray, fun before => by
-    have := queue.bound before
-    simp only [Array.size_append, List.size_toArray, Array.length_toList] at *
-    omega⟩
+  ⟨(queue.data.toList.drop plan.next).toArray ++ plan.postponed.toArray,
+    Serialization.Ssz.withinBound_of_le (by simpa using short) queue.bound⟩
 
 /-- From Fulu a deposit waits only for finality. -/
 theorem depositWaits_of_fulu (fulu : .fusaka ≤ fork) (finalizedSlot : Slot)

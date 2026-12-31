@@ -137,6 +137,7 @@ theorem get_attestation_participation_flag_indices_corr (setting : Setting spec 
                 some (v.extra.execution_payload_availability.bits.getD i.val false) := by
               rw [View.abs_execution_payload_availability, place]
               exact bitsOf_get _ inside
+            replace bit' := readCircular_ok_iff.mpr bit'
             generalize v.extra.execution_payload_availability.bits.getD i.val false = available at bit bit'
             have nonzero : ¬ (8192#usize).val = 0 := by decide
             simp only [Bool.false_eq_true, ↓reduceIte, nonzero, lh, ssz.bitfield.Bitfield.get, bit, bit',

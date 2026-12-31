@@ -42,8 +42,8 @@ theorem refusesSlashings_eq (fits : SpecFits spec config) (disabledEpoch : types
     cases f <;> simp only [types.block.beacon_block.BeaconBlockRef.slot, BlockOf.message, MessageOf.ref] <;> congr 1
   have near : u64 (toU64 (computeEpochAtSlot Preset.mainnet block.abs.message.slot)) ≠ FAR_FUTURE_EPOCH := by
     simpa using epoch_of_slot_near (toU64 block.abs.message.slot)
-  obtain ⟨called, run, -, notIzar, -⟩ := fork_name_at_epoch_ok fits near
-  have before : izarEnabled called = false := by cases called <;> first | rfl | exact absurd rfl notIzar
+  obtain ⟨called, run, -, known, -⟩ := fork_name_at_epoch_ok fits near
+  have before : izarEnabled called = false := by cases called <;> first | rfl | exact absurd rfl known.2
   have epochs : disabledEpoch.val ≤ (toU64 (computeEpochAtSlot Preset.mainnet block.abs.message.slot)).val ↔
       u64 disabledEpoch ≤ computeEpochAtSlot Preset.mainnet block.abs.message.slot := by
     rw [UInt64.le_iff_toNat_le, ← u64_toNat, ← u64_toNat, u64_toU64]

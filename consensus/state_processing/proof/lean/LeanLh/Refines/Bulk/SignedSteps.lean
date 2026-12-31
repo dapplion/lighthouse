@@ -50,8 +50,8 @@ theorem signerStep_processRandao {body : BeaconBlockBody Preset.mainnet fork}
   obtain ⟨_, rfl⟩ := processRandao_eq ran
   exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, .of_validators rfl _, mixes⟩, rfl, fun _ => rfl⟩
 
-theorem signerStep_processEth1Data {before : fork < .hegota} {body : BeaconBlockBody Preset.mainnet fork}
-    (ran : processEth1Data before s body = .ok t) : SignerStep s t := by
+theorem signerStep_processEth1Data {body : BeaconBlockBody Preset.mainnet fork}
+    (ran : processEth1Data s body = .ok t) : SignerStep s t := by
   obtain ⟨_, _, rest⟩ := processEth1Data_eq ran
   rw [← rest]
   exact .of_fields
@@ -146,7 +146,7 @@ theorem signerStep_processPayloadAttestation {gloas : .glamsterdam ≤ fork} {at
 
 theorem signerStep_processDepositRequest {electra : .pectra ≤ fork} {request : DepositRequest}
     (ran : processDepositRequest s electra request = .ok t) : SignerStep s t := by
-  obtain ⟨-, -, -, _, _, rfl⟩ := processDepositRequest_ok ran
+  obtain ⟨-, -, -, _, _, rfl⟩ := depositRequest_ok ran
   exact .of_fields
 
 theorem signerStep_processWithdrawalRequest {electra : .pectra ≤ fork} {request : WithdrawalRequest}
@@ -170,9 +170,9 @@ theorem signerStep_processExecutionRequests {body : BeaconBlockBody Preset.mainn
     (.foldlM (fun _ _ _ ok => signerStep_processWithdrawalRequest ok) withdrawals)).trans
     (.foldlM (fun _ _ _ ok => signerStep_processConsolidationRequest ok) consolidations)
 
-theorem signerStep_processDeposit (electra : .pectra ≤ fork) {before : fork < .hegota} {deposit : Deposit}
+theorem signerStep_processDeposit (electra : .pectra ≤ fork) {deposit : Deposit}
     (known : ∃ v ∈ s.validators.data, v.pubkey = deposit.data.pubkey)
-    (ran : processDeposit config checks before s deposit = .ok t) : SignerStep s t := by
+    (ran : processDeposit config checks s deposit = .ok t) : SignerStep s t := by
   obtain ⟨_, _, next, _, applied⟩ := processDeposit_ok ran
   simp only [applyDeposit, electra, ↓reduceDIte, applyDepositElectra] at applied
   split at applied
@@ -203,8 +203,7 @@ theorem signerStep_processOperations (fulu : .fusaka ≤ fork) {body : BeaconBlo
       (.foldlM (fun _ _ _ ok => signerStep_processVoluntaryExit ok) run.exitedOk)).trans
       ((SignerStep.foldlM (fun _ _ _ ok => signerStep_processBlsToExecutionChange ok) run.changedOk).trans
         (.foldlM (fun _ _ _ ok => signerStep_processPayloadAttestation ok) run.payloadAttestedOk))
-  · have none : (body.deposits (Nat.lt_trans (Nat.lt_of_not_le gloas) (by decide))).data = #[] :=
-      Array.eq_empty_of_size_eq_zero (empty _)
+  · have none : body.deposits.data = #[] := Array.eq_empty_of_size_eq_zero empty
     simp only [processOperations, gloas, ↓reduceDIte, none, electra, processBlsToExecutionChanges, capella, bind_ok_iff,
       ← Array.foldlM_toList, List.foldlM_nil, pure, Except.pure, Except.ok.injEq, exists_eq_left', Array.toList_empty] at ran
     obtain ⟨_, -, _, -, _, proposers, _, attesters, _, attested, _, exits, _, changes, requests⟩ := ran

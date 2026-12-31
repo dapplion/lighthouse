@@ -48,7 +48,7 @@ def refreshedList (preset : Preset) (fork : Base.Fork) (done : Nat → Bool) (va
 /-- The state after the update of the effective balances of the validators in `done`. -/
 def refreshed (done : Nat → Bool) (t : BeaconState preset fork) : BeaconState preset fork :=
   { t with validators := .ofForkList ⟨refreshedList preset fork done t.validators.data t.balances.data,
-      fun before => by simpa [refreshedList] using t.validators.bound before⟩ }
+      by simpa [refreshedList] using t.validators.bound⟩ }
 
 /-! ## The caches that the single pass keeps -/
 

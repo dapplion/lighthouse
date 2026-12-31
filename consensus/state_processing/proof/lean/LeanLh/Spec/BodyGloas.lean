@@ -90,21 +90,21 @@ variable {fork : Fork}
 `early` checks the signatures of the payload of the parent, and `late` those of the later steps.
 The bid is one of the later steps. -/
 def gloasRestWith (config : Config) (early late : SignatureChecks) (engine : ExecutionEngine Preset.mainnet fork)
-    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork) (before : fork < .hegota)
+    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork)
     (st t : BeaconState Preset.mainnet fork) : Except TransitionError (BeaconState Preset.mainnet fork) :=
   (processParentExecutionPayloadAt config early t gloas block.body st.latestBlockHeader.slot >>= fun u =>
       processBlockExecution config late engine u block.body (Nat.le_trans (by decide) gloas)) >>= fun t0 =>
     processRandao config late t0 block.body >>= fun t1 =>
-    processEth1Data before t1 block.body >>= fun t2 =>
+    processEth1Data t1 block.body >>= fun t2 =>
     processOperations config late t2 block.body st.latestBlockHeader.slot >>= fun t3 =>
     processSyncAggregate config late t3 (Nat.le_trans (by decide) gloas)
       (block.body.syncAggregate (Nat.le_trans (by decide) gloas))
 
 /-- Silver checks the signatures of the payload of the parent in place, and batches the later ones. -/
 abbrev gloasRest (config : Config) (engine : ExecutionEngine Preset.mainnet fork)
-    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork) (before : fork < .hegota)
+    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork)
     (st t : BeaconState Preset.mainnet fork) : Except TransitionError (BeaconState Preset.mainnet fork) :=
-  gloasRestWith config .bls .acceptAll engine block gloas before st t
+  gloasRestWith config .bls .acceptAll engine block gloas st t
 
 /-- The spec's arithmetic succeeds at each step of a Gloas block after its header.
 
@@ -112,28 +112,28 @@ abbrev gloasRest (config : Config) (engine : ExecutionEngine Preset.mainnet fork
 Each field speaks of the states the spec reaches before that step.
 The signatures of the parent's payload are checked and every later one is accepted. -/
 structure GloasRoom (config : Config) (engine : ExecutionEngine Preset.mainnet fork)
-    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork) (before : fork < .hegota)
+    (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork)
     (st t : BeaconState Preset.mainnet fork) : Prop where
   payload : PayloadRoom config t gloas block.body st.latestBlockHeader.slot
   voted : ∀ u, (processParentExecutionPayloadAt config .bls t gloas block.body st.latestBlockHeader.slot >>= fun u =>
         processBlockExecution config .acceptAll engine u block.body (Nat.le_trans (by decide) gloas)) >>=
       (fun t => processRandao config .acceptAll t block.body) = .ok u →
-    ∃ after, processEth1Data before u block.body = .ok after
+    ∃ after, processEth1Data u block.body = .ok after
   operations : ∀ u, (processParentExecutionPayloadAt config .bls t gloas block.body st.latestBlockHeader.slot >>= fun u =>
         processBlockExecution config .acceptAll engine u block.body (Nat.le_trans (by decide) gloas)) >>=
       (fun t => processRandao config .acceptAll t block.body) >>=
-      (fun t => processEth1Data before t block.body) = .ok u →
+      (fun t => processEth1Data t block.body) = .ok u →
     GloasOperationsRoom config u block.body st.latestBlockHeader.slot (Nat.le_trans (by decide) gloas)
 
 /-- A Gloas block succeeds exactly when its header and `gloasRestWith` succeed, with one result. -/
 theorem processBlock_gloas (config : Config) (checks : SignatureChecks) (engine : ExecutionEngine Preset.mainnet fork)
     (s : BeaconState Preset.mainnet fork) (block : BeaconBlock Preset.mainnet fork) (gloas : .glamsterdam ≤ fork)
-    (before : fork < .hegota) (after : BeaconState Preset.mainnet fork) :
+    (after : BeaconState Preset.mainnet fork) :
     processBlock config checks engine s block = .ok after ↔
-      (processBlockHeader s block >>= fun t => gloasRestWith config checks checks engine block gloas before s t) =
+      (processBlockHeader s block >>= fun t => gloasRestWith config checks checks engine block gloas s t) =
         .ok after := by
   have altair : Fork.altair ≤ fork := Nat.le_trans (by decide) gloas
-  simp only [processBlock, altair, ↓reduceDIte, processBlockAltair_gloas config checks engine s block gloas before,
+  simp only [processBlock, altair, ↓reduceDIte, processBlockAltair_gloas config checks engine s block gloas,
     gloasRestWith, bind_assoc]
 
 end LeanLh.Spec

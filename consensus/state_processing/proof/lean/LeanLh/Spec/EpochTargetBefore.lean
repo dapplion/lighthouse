@@ -123,7 +123,7 @@ theorem flagsKept_addValidatorToRegistry {pubkey : Cryptography.Bls.BLSPubkey} {
   unfold addValidatorToRegistry at computed
   simp only [altair, ↓reduceDIte, addValidatorToRegistryAltair, liftAccessor_ok, bind_ok_iff, pure, Except.pure,
     Except.ok.injEq] at computed
-  obtain ⟨index, indexOk, _, _, _, _, _, _, current, currentOk, _, _, rfl⟩ := computed
+  obtain ⟨index, indexOk, _, _, _, _, _, _, _, _, current, currentOk, _, _, rfl⟩ := computed
   have atEnd : index.toNat = (a.currentEpochParticipation altair).data.size := by
     rw [(getIndexForNewValidator_ok_iff.mp indexOk).2, matched]
   simp only [setOrAppendList, atEnd, ↓reduceIte, appendWithinLimit] at currentOk
@@ -187,10 +187,8 @@ theorem targetKept_edge {k : EpochStage} (member : k ∈ EpochStage.stagesBefore
     have same := processSlashings_frame edge
     exact kept_of_same (by rw [same]) (by rw [same])
   case eth1Reset =>
-    split at edge
-    · have same := processEth1DataReset_frame edge
-      exact kept_of_same (by rw [same]) (by rw [same])
-    · exact edge ▸ kept_of_same rfl rfl
+    have same := processEth1DataReset_frame edge
+    exact kept_of_same (by rw [same]) (by rw [same])
   case pendingDeposits =>
     split at edge
     · exact ⟨fun i x found => ⟨x, processPendingDeposits_getElem? edge i x found, rfl⟩,
@@ -338,7 +336,7 @@ theorem EpochStart.aligned : EffectiveBalancesAligned s := start.invariant.align
 
 theorem EpochStart.capped : ∀ x ∈ s.validators.data, x.effectiveBalance.toNat ≤ Preset.mainnet.largestEffectiveBalance :=
   fun x member => Nat.le_trans (UInt64.le_iff_toNat_le.mp (start.shaped.capped x member))
-    (withdrawalMaxEffectiveBalance_le_largestEffectiveBalance Preset.mainnet fork x)
+    (maxEffectiveBalanceAtFork_le_largestEffectiveBalance Preset.mainnet fork x)
 
 theorem EpochStart.effective : ∀ x ∈ s.validators.data, x.effectiveBalance.toNat ≤ 2 ^ 42 := fun x member =>
   Nat.le_trans (start.capped x member) (by decide)

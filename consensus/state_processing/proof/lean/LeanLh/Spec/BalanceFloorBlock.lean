@@ -124,8 +124,8 @@ theorem setValidator {index : ValidatorIndex} {v w : Validator} (found : getVali
 theorem exit {index : ValidatorIndex} (ok : initiateValidatorExit config s index = .ok t) : ValidatorsStep config s t := by
   obtain ⟨v, found, ⟨-, rfl⟩ | ⟨far, queued, _, _, queue, sum, set⟩⟩ := initiateValidatorExit_ok ok
   · exact of_validators rfl rfl
-  · have same := (exitQueue_validators queue).1
-    exact (of_validators (congrArg (·.data) same) (frame_exitQueue queue).slot).trans
+  · have same := (exitEpochAndUpdateChurnAtFork_validators queue).1
+    exact (of_validators (congrArg (·.data) same) (frame_exitEpochAndUpdateChurnAtFork queue).slot).trans
       (setValidator ((getValidator_of_validators_eq same index).trans found) set (.exit far sum))
 
 /-- Only a validator that cannot withdraw yet is slashed. -/
@@ -151,7 +151,7 @@ theorem slash {index : ValidatorIndex} {v : Validator} (found : getValidator s i
     have same := decreaseBalance_validators run.loweredOk
     exact same
   have kept : run.result.validators = run.marked.validators :=
-    run.validators_result.trans ((increaseBalance_validators run.lastOk).trans
+    run.validators_result.trans ((increaseBalance_validators run.whistleblowerPaidOk).trans
       ((increaseBalance_validators run.raisedOk).trans lowered))
   have data : run.result.validators.data = run.exited.validators.data.set index.toNat
       { run.validator with slashed := true, withdrawableEpoch := max run.validator.withdrawableEpoch run.withdrawable } inside := by
@@ -184,8 +184,9 @@ theorem push {pubkey : Cryptography.Bls.BLSPubkey} {credentials : Bytes32}
     unfold addValidatorToRegistry at added
     split at added
     · simp only [addValidatorToRegistryAltair, liftAccessor_ok, bind_ok_iff, pure, Except.pure, Except.ok.injEq] at added
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := added
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := added
       rfl
+    obtain ⟨_, -, added⟩ := bind_ok_iff.mp added
     split at added
     · cases added
       rfl
@@ -198,7 +199,7 @@ theorem push {pubkey : Cryptography.Bls.BLSPubkey} {credentials : Bytes32}
     split at found
     · obtain rfl := Option.some.inj found
       refine ⟨?_, UInt64.le_refl _, fun set => absurd rfl set⟩
-      simp only [getValidatorFromDeposit, UInt64.toNat_min]
+      simp only [validatorOfDeposit, validatorOfRounded, UInt64.toNat_min]
       exact Nat.le_zero.mp (Nat.le_trans (Nat.min_le_left _ _) (by decide))
     · rw [none] at found
       cases found
@@ -279,7 +280,7 @@ theorem exit {index : ValidatorIndex} (ok : initiateValidatorExit config s index
       · rw [exited]
       · obtain ⟨_, exited⟩ := setValidator_ok set
         rw [exited]
-        exact (exitQueue_validators queue).2
+        exact (exitEpochAndUpdateChurnAtFork_validators queue).2
     simp [actualBalanceAt, same]
 
 /-- A slashing takes 1/4096 of the effective balance, once. -/
@@ -295,10 +296,10 @@ theorem slash (electra : .pectra ≤ fork) {index : ValidatorIndex} {v : Validat
     obtain ⟨_, marked⟩ := setValidator_ok run.markedOk
     rw [marked]
     rfl
-  have result : actualBalanceAt ⟨fork, run.result⟩ i.toNat = actualBalanceAt ⟨fork, run.last⟩ i.toNat := by
+  have result : actualBalanceAt ⟨fork, run.result⟩ i.toNat = actualBalanceAt ⟨fork, run.whistleblowerPaid⟩ i.toNat := by
     simp only [actualBalanceAt, run.balances_result]
-  have paidOut : actualBalanceAt ⟨fork, run.lowered⟩ i.toNat ≤ actualBalanceAt ⟨fork, run.last⟩ i.toNat := by
-    rw [actualBalanceAt_increaseBalance run.lastOk, actualBalanceAt_increaseBalance run.raisedOk]
+  have paidOut : actualBalanceAt ⟨fork, run.lowered⟩ i.toNat ≤ actualBalanceAt ⟨fork, run.whistleblowerPaid⟩ i.toNat := by
+    rw [actualBalanceAt_increaseBalance run.whistleblowerPaidOk, actualBalanceAt_increaseBalance run.raisedOk]
     omega
   have lowered := actualBalanceAt_decreaseBalance run.loweredOk i.toNat
   have start : actualBalanceAt ⟨fork, { run.marked with slashings := run.slashings }⟩ i.toNat =
@@ -309,7 +310,7 @@ theorem slash (electra : .pectra ≤ fork) {index : ValidatorIndex} {v : Validat
       · rw [exited]
       · obtain ⟨_, exited⟩ := setValidator_ok set
         rw [exited]
-        exact (exitQueue_validators queue).2
+        exact (exitEpochAndUpdateChurnAtFork_validators queue).2
     simp only [actualBalanceAt, same]
   rw [start, kept] at lowered
   rw [result]
@@ -370,14 +371,14 @@ theorem ValidatorsStep.consolidationRequest {electra : .pectra ≤ fork} {reques
       (.exit accepted.sourceStays run.withdrawalOk))).trans (.of_validators rfl rfl)
 
 /-- A deposit of a block gives a new validator no balance: the deposit waits in the queue. -/
-theorem FloorStep.deposit (electra : .pectra ≤ fork) {before : fork < .hegota} {deposit : Deposit}
-    (ok : processDeposit config checks before s deposit = .ok t) : FloorStep config 0 s t := by
+theorem FloorStep.deposit (electra : .pectra ≤ fork) {deposit : Deposit}
+    (ok : processDeposit config checks s deposit = .ok t) : FloorStep config 0 s t := by
   obtain ⟨_, _, next, _, applied⟩ := processDeposit_ok ok
   rcases applyDeposit_cases applied with rfl | ⟨_, middle, _, rfl | ⟨-, added⟩, -, rfl⟩ | ⟨early, -⟩
   · exact .of_same rfl rfl rfl
   · exact .of_same rfl rfl rfl
-  · have start : FloorStep config 0 s { s with eth1DepositIndex := fun _ => next } := .of_same rfl rfl rfl
-    have pushed : FloorStep config 0 { s with eth1DepositIndex := fun _ => next } middle := .of_rises (.push added)
+  · have start : FloorStep config 0 s { s with eth1DepositIndex := next } := .of_same rfl rfl rfl
+    have pushed : FloorStep config 0 { s with eth1DepositIndex := next } middle := .of_rises (.push added)
       fun i inside => by
         have same := (addValidatorToRegistry_kept (Nat.le_trans (by decide) electra) added inside).2.1
         simp only [actualBalanceAt, same, Nat.add_zero, Nat.le_refl]
@@ -392,7 +393,7 @@ theorem FloorStep.executionRequests {body : BeaconBlockBody Preset.mainnet fork}
   exact .of_ledger (processExecutionRequests_step_of (ValidatorsStep config) (fun _ => .of_validators rfl rfl)
     (fun one two => one.trans two)
     (fun ok => by
-      obtain ⟨-, same, -, _, _, rfl⟩ := processDepositRequest_ok ok
+      obtain ⟨-, same, -, _, _, rfl⟩ := depositRequest_ok ok
       exact .of_validators rfl rfl) .withdrawalRequest .consolidationRequest ok) ledger
 
 theorem FloorStep.parentPayload {gloas : .glamsterdam ≤ fork} {body : BeaconBlockBody Preset.mainnet fork}
@@ -482,7 +483,7 @@ theorem FloorStep.input (electra : .pectra ≤ fork) {engine : ExecutionEngine P
     (fun headed => by obtain ⟨_, _, rfl⟩ := processBlockHeader_eq headed; exact same rfl rfl rfl)
     (fun _ executed => ?_)
     (fun revealed => by obtain ⟨_, rfl⟩ := processRandao_eq revealed; exact same rfl rfl rfl)
-    (fun _ voted => by obtain ⟨_, _, rest⟩ := processEth1Data_eq voted; rw [← rest]; exact same rfl rfl rfl) started).2 within
+    (fun voted => by obtain ⟨_, _, rest⟩ := processEth1Data_eq voted; rw [← rest]; exact same rfl rfl rfl) started).2 within
   have validators := congrArg (·.data) (processBlockExecution_validators executed)
   refine ⟨congrArg Array.size validators, fun within => ?_⟩
   have step := ValidatorsStep.of_validators (config := config) validators (frame_processBlockExecution executed).slot
@@ -496,11 +497,13 @@ theorem FloorStep.input (electra : .pectra ≤ fork) {engine : ExecutionEngine P
 theorem FloorStep.block (electra : .pectra ≤ fork) {engine : ExecutionEngine Preset.mainnet fork}
     {block : BeaconBlock Preset.mainnet fork} (within : s.RegistryWithinLimit)
     (ok : processBlock config checks engine s block = .ok t) : FloorStep config (512 * syncRewardAt t) s t := by
-  obtain ⟨first, last, started, operated, -, synced⟩ := processBlock_operationsInput ok
+  obtain ⟨run, rfl⟩ := processBlock_ok ok
   have altair : .altair ≤ fork := Nat.le_trans (by decide) electra
-  simp only [altair, ↓reduceDIte] at synced
+  have started := OperationsInput.of_run run.input
+  have operated := run.operatedOk
+  have synced := run.syncedOk altair
   have tail := FloorStep.syncAggregate (config := config) synced
-  have same : syncRewardAt last = syncRewardAt t := by
+  have same : syncRewardAt run.operated = syncRewardAt run.result := by
     have validators := (BlockLedger.processSyncAggregate_kept synced).1
     have epoch := tail.epoch
     unfold syncRewardAt activeBalanceTotal isActiveAt

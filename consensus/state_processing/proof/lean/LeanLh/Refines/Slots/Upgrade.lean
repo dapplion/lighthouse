@@ -86,7 +86,7 @@ theorem upgrade_to_gloas_corr (setting : Setting spec config) (v : View .fulu) (
         subst shape
         exact {
           caches := caches_w.moved ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl, rfl, rfl, Nat.le_refl _⟩
-          bits := ⟨bits.justification, all_but_now_length v.slot⟩
+          bits := ⟨bits.justification, all_but_now_length v.slot, Nat.zero_le _⟩
           slot := rfl
           header := rfl
           validators := rfl

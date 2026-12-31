@@ -1,5 +1,6 @@
 module
 
+public import LeanLh.Spec.Lemmas
 public import LeanLh.Refines.Registry.Validator
 public import LeanLh.Refines.Committees.Totals
 
@@ -86,12 +87,14 @@ theorem compute_activation_exit_epoch_corr (setting : Setting spec config) (v : 
       simp only [lh]
       exact .both ⟨_, rfl, rfl⟩
 
-/-- The two steps of the code that round an amount down to an increment. -/
+/-- The two steps of the code that round an amount down to an increment, and the rule of the spec. -/
 theorem Registry.round_eq (setting : Setting spec config) (x : UInt64) :
     remChecked x (u64 spec.effective_balance_increment) = .ok (x % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT) ∧
-      subChecked x (x % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT) = .ok (roundToIncrement Preset.mainnet x) := by
+      subChecked x (x % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT) =
+        .ok (x - x % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT) ∧
+      roundToIncrement Preset.mainnet x = .ok (x - x % Preset.mainnet.EFFECTIVE_BALANCE_INCREMENT) := by
   rw [setting.fits.effective_balance_increment]
-  refine ⟨ite_eq_right increment_ne_zero', ite_eq_left ?_⟩
+  refine ⟨ite_eq_right increment_ne_zero', ite_eq_left ?_, LeanLh.Spec.roundToIncrement_eq LeanLh.Spec.increment_ne_zero x⟩
   rw [UInt64.le_iff_toNat_le, UInt64.toNat_mod]
   exact Nat.mod_le _ _
 
@@ -198,7 +201,7 @@ theorem Registry.active_count (setting : Setting spec config) (v : View f) {epoc
       (getActiveValidatorIndices v.abs epoch).length.toUInt64 := by
   obtain ⟨active, positions, shuffled, same⟩ := h.shuffle
   obtain ⟨seed, -, computed, -⟩ := attesterShuffle_ok shuffled
-  obtain ⟨-, rfl⟩ := computeShuffledPermutation_ok computed
+  obtain ⟨-, -, rfl⟩ := computeShuffledPermutation_ok computed
   have size := congrArg List.length same
   simp only [List.length_map, Array.length_toList, Shuffle.shuffledPositions_size, List.size_toArray] at size
   have h64 := setting.h64

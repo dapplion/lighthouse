@@ -29,7 +29,6 @@ def nameOf : Fork → ForkName
   | .pectra => .Electra
   | .fusaka => .Fulu
   | .glamsterdam => .Gloas
-  | .hegota => .Heze
   | _ => .Base
 
 theorem nameOf_live (f : Live) : nameOf f.fork = f.forkName := by cases f <;> rfl
@@ -106,8 +105,8 @@ theorem fork_name_at_epoch_ok (setting : Setting spec config) {epoch : types.cor
   have fits := setting.fits
   simp only [ChainSpec.fork_name_at_epoch, lh, core.slice.Slice.iter, fork_name_loop_ok, List.drop_zero, to_slice_val,
     Array.make, Array.from_val]
-  simp only [firstStarted, fits.izar_fork_epoch, show started epoch none = false from rfl,
-    started_iff known fits.heze_fork_epoch, started_iff known fits.gloas_fork_epoch,
+  simp only [firstStarted, fits.izar_fork_epoch, fits.heze_fork_epoch, show started epoch none = false from rfl,
+    started_iff known fits.gloas_fork_epoch,
     started_iff known fits.fulu_fork_epoch, started_iff known fits.electra_fork_epoch,
     started_iff known fits.deneb_fork_epoch, started_iff known fits.capella_fork_epoch,
     started_iff known fits.bellatrix_fork_epoch, started_iff known fits.altair_fork_epoch, Bool.false_eq_true,

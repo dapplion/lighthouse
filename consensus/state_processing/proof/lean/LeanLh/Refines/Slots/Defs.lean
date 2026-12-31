@@ -10,7 +10,7 @@ public import EthLib.Consensus.Proofs.ForkSchedule
 
 - `AnyView` is a view of either fork, as one slot can change the fork.
 - `cacheSlot` is the spec's `processSlot` without the availability of the next payload.
-- `OnSchedule` says that the fork of the state is the one of the schedule, and that Heze is not reached.
+- `OnSchedule` says that the fork of the state is the one of the schedule.
 - `UpgradeNeeds` and `SlotNeeds` are the conditions of the theorems.
 - `SlotKeep` is what one slot gives to the next step.
 - `advanceStates` is the loop of `complete_state_advance`.
@@ -64,25 +64,22 @@ def SlashingsBuilt (v : View f) : Prop := v.slashings_cache.latest_block_slot = 
 /-- The key cache has every validator. `build_caches` and the sync aggregate of a block fill it. -/
 def PubkeysBuilt (v : View f) : Prop := v.pubkey_cache.len.val = v.validators.vals.length
 
-/-- The fork of the state is the one of the schedule at its slot.
-
-The transition covers Fulu and Gloas, so the first slot of Heze is not reached. -/
+/-- The fork of the state is the one of the schedule at its slot. -/
 structure OnSchedule (config : Config) (t : BeaconState Preset.mainnet fork) : Prop where
   ordered : config.ForkEpochsOrdered
   now : config.consensusForkAtEpoch (getCurrentEpoch t) = fork
-  heze : t.slot.toNat + 1 < config.HEZE_FORK_EPOCH.toNat * 32
 
 /-- The slot of the state is the last one of its epoch. -/
 def LastSlot (t : BeaconState Preset.mainnet fork) : Prop := (t.slot.toNat + 1) % 32 = 0
 
-/-- The bit vectors have their length. The Rust type `BitVector<N>` gives it, and the model of the type does not. -/
-def AvailabilityShaped : {f : Live} → View f → Prop
+/-- The lengths that the spec's types give to two fields of a Gloas state: one bit for each slot, and at most 16 withdrawals. -/
+def GloasShaped : {f : Live} → View f → Prop
   | .fulu, _ => True
-  | .gloas, v => v.extra.execution_payload_availability.bits.length = 8192
+  | .gloas, v => v.extra.execution_payload_availability.bits.length = 8192 ∧ v.extra.payload_expected_withdrawals.vals.length ≤ 16
 
 structure BitsShaped (v : View f) : Prop where
   justification : v.justification_bits.bits.length = 4
-  availability : AvailabilityShaped v
+  availability : GloasShaped v
 
 /-- The total active balance is not the one of an old epoch. `build_caches` builds an empty one, but it keeps an
 old one, and then each read of it fails. -/

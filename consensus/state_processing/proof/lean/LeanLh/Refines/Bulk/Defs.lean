@@ -91,8 +91,7 @@ structure BodySigned (config : Config) (t : BeaconState Preset.mainnet f.fork)
   /-- Only the signature: the order of the indices is checked with the slashing. -/
   attesterSlashings : ∀ s ∈ signed.message.body.attesterSlashings.data.toList, ∀ a ∈ [s.attestation1, s.attestation2],
     SignedBy config t DOMAIN_BEACON_ATTESTER (some a.data.target.epoch) a.attestingIndices.data.toList a.data a.signature
-  /-- From Gloas the type of the spec has no limit for the attesters, and the spec checks their number with the signature.
-  Lighthouse cannot build the list of more. -/
+  /-- The type of the spec has a limit for the attesters, so the second part follows from the first. -/
   attestations : ∀ a ∈ signed.message.body.attestations.data.toList, Countable t a → ∃ indexed,
     getIndexedAttestation t a = .ok indexed ∧
     indexed.attestingIndices.data.toList.length ≤ maxAttesters Preset.mainnet f.fork ∧

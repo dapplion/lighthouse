@@ -77,19 +77,18 @@ theorem bidFixedBytes_length {fork : Fork} (bid : ExecutionPayloadBid Preset.mai
   simp [bidFixedBytes]
 
 /-- An encoded Gloas bid is its fixed part, then its encoded commitments. -/
-theorem bid_layout {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf < .hegota)
+theorem bid_layout {bf : Fork} (gloas : .glamsterdam ≤ bf)
     (bid : ExecutionPayloadBid Preset.mainnet bf) {e : ByteArray} (h : SszType.encode bid = .ok e) :
     ∃ cs : ByteArray, SszType.encode bid.blobKzgCommitments = .ok cs ∧
       e.data.toList = bidFixedBytes bid ++ cs.data.toList ∧ e.data.toList.length < 2 ^ 32 := by
-  cases bf <;> try first | exact absurd gloas (by decide) | exact absurd before (by decide)
-  ·
-    have hstruct : encodeStruct (bid.parentBlockHash, bid.parentBlockRoot, bid.blockHash, bid.prevRandao,
+  cases bf <;> try exact absurd gloas (by decide)
+  · have hstruct : encodeStruct (bid.parentBlockHash, bid.parentBlockRoot, bid.blockHash, bid.prevRandao,
         bid.feeRecipient, bid.gasLimit, bid.builderIndex, bid.slot, bid.value, bid.executionPayment,
-        bid.blobKzgCommitments, bid.executionRequestsRoot, bid.inclusionListBits) = .ok e := h
+        bid.blobKzgCommitments, bid.executionRequestsRoot) = .ok e := h
     unfold encodeStruct at hstruct
     cases hencodes : SszFields.encodes (bid.parentBlockHash, bid.parentBlockRoot, bid.blockHash, bid.prevRandao,
         bid.feeRecipient, bid.gasLimit, bid.builderIndex, bid.slot, bid.value, bid.executionPayment,
-        bid.blobKzgCommitments, bid.executionRequestsRoot, bid.inclusionListBits) with
+        bid.blobKzgCommitments, bid.executionRequestsRoot) with
     | error err => simp [hencodes, Bind.bind, Except.bind] at hstruct
     | ok l =>
       simp only [hencodes, Bind.bind, Except.bind] at hstruct
@@ -104,8 +103,7 @@ theorem bid_layout {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf < .heg
       obtain ⟨e9, r9, h9, hr9, rfl⟩ := encodes_prod hr8
       obtain ⟨e10, r10, h10, hr10, rfl⟩ := encodes_prod hr9
       obtain ⟨cs, r11, h11, hr11, rfl⟩ := encodes_prod hr10
-      obtain ⟨e12, r12, h12, hr12, rfl⟩ := encodes_prod hr11
-      obtain rfl := encodes_absent_last (by decide) hr12
+      obtain ⟨e12, h12, rfl⟩ := encodes_last hr11
       obtain rfl : e1 = ⟨bid.parentBlockHash.toArray⟩ :=
         (Except.ok.inj ((show SszType.encode bid.parentBlockHash = .ok ⟨_⟩ from rfl).symm.trans h1)).symm
       obtain rfl : e2 = ⟨bid.parentBlockRoot.toArray⟩ :=
@@ -142,22 +140,6 @@ theorem bid_layout {bf : Fork} (gloas : .glamsterdam ≤ bf) (before : bf < .heg
         have := hlayout.2
         simp at this ⊢
         omega
-
-theorem bid_eq {fork : Fork} (m : ExecutionPayloadBid Preset.mainnet fork) (hnot : ¬ .hegota ≤ fork)
-    {a b c d : Root} {e : ExecutionAddress} {f g i j k : UInt64}
-    {l : BlobKZGCommitments Preset.mainnet fork} {r : Root} {bits : Since .hegota fork (InclusionListBits Preset.mainnet)}
-    (ha : a = m.parentBlockHash) (hb : b = m.parentBlockRoot) (hc : c = m.blockHash) (hd : d = m.prevRandao)
-    (he : e = m.feeRecipient) (hf : f = m.gasLimit) (hg : g = m.builderIndex) (hi : i = m.slot)
-    (hj : j = m.value) (hk : k = m.executionPayment) (hl : l = m.blobKzgCommitments)
-    (hr : r = m.executionRequestsRoot) :
-    ({ parentBlockHash := a, parentBlockRoot := b, blockHash := c, prevRandao := d, feeRecipient := e,
-       gasLimit := f, builderIndex := g, slot := i, value := j, executionPayment := k, blobKzgCommitments := l,
-       executionRequestsRoot := r, inclusionListBits := bits } : ExecutionPayloadBid Preset.mainnet fork) = m := by
-  subst ha hb hc hd he hf hg hi hj hk hl hr
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, bits'⟩ := m
-  congr
-  funext present
-  exact absurd present hnot
 
 theorem segment (L pre s post : List UInt8) (o n : Nat) (h : L = pre ++ (s ++ post)) (ho : pre.length = o)
     (hn : s.length = n) : (L.drop o).take n = s := by

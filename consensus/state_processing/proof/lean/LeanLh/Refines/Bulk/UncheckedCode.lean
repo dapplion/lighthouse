@@ -90,7 +90,8 @@ def lastWith (verify : VerifySignatures) (spec : types.core.chain_spec.ChainSpec
       else ok (.Ok (), state, ctxt)
 
 theorem process_operations_with_fulu (verify : VerifySignatures) (spec : types.core.chain_spec.ChainSpec) (parent_slot : Option types.core.slot_epoch.Slot)
-    (body : types.block.beacon_block_body.BeaconBlockBodyFulu) (v : View .fulu) (ctxt : state_processing.consensus_context.ConsensusContext) :
+    (body : types.block.beacon_block_body.BeaconBlockBodyFulu) (v : View .fulu)
+    (ctxt : state_processing.consensus_context.ConsensusContext) :
     state_processing.per_block_processing.process_operations.process_operations v.state (.Fulu body) verify parent_slot
       ctxt spec = sharedWith (f := .fulu) verify spec parent_slot body v.state ctxt (lastWith (f := .fulu) verify spec body) := by
   have fulu : types.fork.fork_name.ForkName.gloas_enabled .Fulu = ok false :=
@@ -138,16 +139,18 @@ theorem process_operations_with_fulu (verify : VerifySignatures) (spec : types.c
     refine bind_same fun x => ?_
     obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
 
-theorem process_operations_with_gloas (verify : VerifySignatures) (spec : types.core.chain_spec.ChainSpec) (parent_slot : Option types.core.slot_epoch.Slot)
-    (body : types.block.beacon_block_body.BeaconBlockBodyGloas) (v : View .gloas) (ctxt : state_processing.consensus_context.ConsensusContext)
-    (checked : state_processing.per_block_processing.process_operations.verify_operation_list_lengths (.Gloas body) =
-      ok (.Ok ())) :
+theorem process_operations_with_gloas (verify : VerifySignatures) (spec : types.core.chain_spec.ChainSpec)
+    (parent_slot : Option types.core.slot_epoch.Slot)
+    (body : types.block.beacon_block_body.BeaconBlockBodyGloas) (v : View .gloas)
+    (ctxt : state_processing.consensus_context.ConsensusContext) :
     state_processing.per_block_processing.process_operations.process_operations v.state (.Gloas body) verify parent_slot
       ctxt spec = sharedWith (f := .gloas) verify spec parent_slot body v.state ctxt (lastWith (f := .gloas) verify spec body) := by
   have gloas : types.fork.fork_name.ForkName.gloas_enabled .Gloas = ok true :=
     Attestations.gloas_enabled_eq (f := .gloas)
   have read : types.block.beacon_block_body.BeaconBlockBodyRef.deposits (.Gloas body) = ok body.deposits.vec.deref :=
     deposits_slice (f := .gloas) body
+  have checked : state_processing.per_block_processing.process_operations.verify_operation_list_lengths (.Gloas body) =
+      ok (.Ok ()) := Operations.verify_operation_list_lengths_ok body
   simp only [state_processing.per_block_processing.process_operations.process_operations, sharedWith, depositsCode, lastWith,
     bind_eq, branch_bind, Attestations.fork_name_eq, gloas, checked, ↓reduceIte,
     read, BodyOf.ref, BodyOf.deposits, BodyOf.proposerSlashings, BodyOf.exits, BodyOf.changes, types.block.beacon_block_body.BeaconBlockBodyRef.proposer_slashings,
@@ -184,18 +187,6 @@ theorem process_operations_with_gloas (verify : VerifySignatures) (spec : types.
       obtain ⟨_ | e, s⟩ := x <;> simp only [Std.bind_assoc, lh]
     · refine bind_same fun x => ?_
       obtain ⟨_ | e, s, c⟩ := x <;> simp only [Std.bind_assoc, lh]
-
-theorem process_operations_with_long (verify : VerifySignatures) (spec : types.core.chain_spec.ChainSpec) (parent_slot : Option types.core.slot_epoch.Slot)
-    (body : types.block.beacon_block_body.BeaconBlockBodyGloas) (v : View .gloas)
-    (ctxt : state_processing.consensus_context.ConsensusContext) (e)
-    (checked : state_processing.per_block_processing.process_operations.verify_operation_list_lengths (.Gloas body) =
-      ok (.Err e)) :
-    state_processing.per_block_processing.process_operations.process_operations v.state (.Gloas body) verify parent_slot
-      ctxt spec = ok (.Err e, v.state, ctxt) := by
-  have gloas : types.fork.fork_name.ForkName.gloas_enabled .Gloas = ok true :=
-    Attestations.gloas_enabled_eq (f := .gloas)
-  simp only [state_processing.per_block_processing.process_operations.process_operations, Attestations.fork_name_eq, gloas,
-    checked, ↓reduceIte, lh]
 
 theorem lastWith_fulu (verify : VerifySignatures) (spec : types.core.chain_spec.ChainSpec) (body : types.block.beacon_block_body.BeaconBlockBodyFulu)
     (v : View .fulu) (ctxt : state_processing.consensus_context.ConsensusContext) :

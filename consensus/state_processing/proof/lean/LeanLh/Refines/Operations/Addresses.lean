@@ -85,7 +85,7 @@ theorem exit {s t : BeaconState Preset.mainnet fork} {index : ValidatorIndex}
     (ok : initiateValidatorExit config s index = .ok t) : AddressStep s t := by
   obtain ⟨x, found, ⟨-, rfl⟩ | ⟨-, _, _, _, queue, -, set⟩⟩ := initiateValidatorExit_ok ok
   · exact refl _
-  · obtain ⟨_, _, rfl⟩ := exitQueue_eq queue
+  · obtain ⟨_, _, rfl⟩ := exitEpochAndUpdateChurnAtFork_eq queue
     obtain ⟨inside, rfl⟩ := setValidator_ok set
     exact of_put (getValidator_eq_ok_iff.mp found) inside rfl (fun h => h) rfl
 

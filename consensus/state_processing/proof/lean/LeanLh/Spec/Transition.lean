@@ -101,7 +101,7 @@ def fuluRestWith {bf : Fork} (config : Config) (checks : SignatureChecks) (engin
     (st t : BeaconState Preset.mainnet bf) : Except TransitionError (BeaconState Preset.mainnet bf) :=
   processBlockExecution config checks engine t block.body (Nat.le_trans (by decide) fulu) >>= fun t0 =>
     processRandao config checks t0 block.body >>= fun t1 =>
-    processEth1Data (Nat.lt_trans before (by decide)) t1 block.body >>= fun t2 =>
+    processEth1Data t1 block.body >>= fun t2 =>
     processOperations config checks t2 block.body st.latestBlockHeader.slot >>= fun t3 =>
     processSyncAggregate config checks t3 (Nat.le_trans (by decide) fulu)
       (block.body.syncAggregate (Nat.le_trans (by decide) fulu))
@@ -112,7 +112,7 @@ def fuluRest {bf : Fork} (config : Config) (engine : ExecutionEngine Preset.main
     (st t : BeaconState Preset.mainnet bf) : Except TransitionError (BeaconState Preset.mainnet bf) :=
   processBlockExecution config .acceptAll engine t block.body (Nat.le_trans (by decide) fulu) >>= fun t0 =>
     processRandao config .acceptAll t0 block.body >>= fun t1 =>
-    processEth1Data (Nat.lt_trans before (by decide)) t1 block.body >>= fun t2 =>
+    processEth1Data t1 block.body >>= fun t2 =>
     processOperations config .acceptAll t2 block.body st.latestBlockHeader.slot >>= fun t3 =>
     processSyncAggregate config .acceptAll t3 (Nat.le_trans (by decide) fulu)
       (block.body.syncAggregate (Nat.le_trans (by decide) fulu))
@@ -128,10 +128,10 @@ structure FuluRoom {bf : Fork} (config : Config) (engine : ExecutionEngine Prese
     ∃ after, applyExpectedWithdrawals t (Nat.le_trans (by decide) fulu) exp = .ok after
   voted : ∀ u, processBlockExecution config .acceptAll engine t block.body (Nat.le_trans (by decide) fulu) >>=
       (fun t => processRandao config .acceptAll t block.body) = .ok u →
-    ∃ after, processEth1Data (Nat.lt_trans before (by decide)) u block.body = .ok after
+    ∃ after, processEth1Data u block.body = .ok after
   operations : ∀ u, processBlockExecution config .acceptAll engine t block.body (Nat.le_trans (by decide) fulu) >>=
       (fun t => processRandao config .acceptAll t block.body) >>=
-      (fun t => processEth1Data (Nat.lt_trans before (by decide)) t block.body) = .ok u →
+      (fun t => processEth1Data t block.body) = .ok u →
     OperationsRoom config u block.body st.latestBlockHeader.slot fulu before
 
 /-- With `fuluRest`, `blockAfterSlots` is `processSlotsAcross`, then `processBlock`, then the state root. -/
@@ -239,11 +239,8 @@ theorem fulu_attestation_bounds {bf : Fork} (fulu : .fusaka ≤ bf) (before : bf
       ∀ a ∈ block.body.attestations.data.toList, a.aggregationBits.bits.size ≤ 131072 := by
   have electra : Fork.pectra ≤ bf := Nat.le_trans (by decide) fulu
   refine ⟨?_, fun a _ => ?_⟩
-  · have h := block.body.attestations.bound before
-    have : (parameters Preset.mainnet bf).MAX_ATTESTATIONS.toNat = 8 := by
-      cases bf <;> first | rfl | exact absurd electra (by decide) | exact absurd before (by decide)
-    omega
-  · have h := a.aggregationBits.bound before
+  · exact Attestations.size_le electra block.body.attestations
+  · have h := a.aggregationBits.size_le before
     have : maxAttesters Preset.mainnet bf = 131072 := by
       unfold maxAttesters
       rw [if_pos electra]

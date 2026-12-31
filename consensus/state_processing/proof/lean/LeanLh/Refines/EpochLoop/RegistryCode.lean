@@ -1,5 +1,6 @@
 module
 
+public import LeanLh.Spec.Lemmas
 public import LeanLh.Refines.EpochLoop.RegistryRule
 public import LeanLh.Refines.Registry.ChurnUpdate
 
@@ -75,7 +76,7 @@ theorem activation_exit_epoch_corr (setting : Setting spec config) (e : types.co
 
 /-- The churn of an epoch before its split. -/
 def balanceChurn (config : Config) (preset : Preset) (fork : Base.Fork) (total : Gwei) : Except ArithError Gwei := do
-  return roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA
+  roundToIncrement preset (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA
     (← divChecked total (if .glamsterdam ≤ fork then config.CHURN_LIMIT_QUOTIENT_GLOAS else config.CHURN_LIMIT_QUOTIENT)))
 
 theorem balance_churn_corr (setting : Setting spec config) {ctx : StateContext} (named : ctx.fork_name = f.forkName) :
@@ -124,15 +125,17 @@ theorem exit_churn_corr (setting : Setting spec config) {ctx : StateContext} (na
       | error err => rw [share] at value; cases value
       | ok part =>
         rw [share] at value
-        have value : roundToIncrement Preset.mainnet (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA part) = u64 x :=
-          Except.ok.inj value
+        have value : roundToIncrement Preset.mainnet (max config.MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA part) = .ok (u64 x) :=
+          value
         simp only [run, lh, value]
         exact .inl ⟨_, _, rfl, rfl, _, rfl, rfl⟩
     · cases share : divChecked (u64 ctx.total_active_balance) config.CHURN_LIMIT_QUOTIENT with
       | error err =>
         simp only [run, lh]
         exact .inr ⟨_, _, rfl, rfl, _, rfl⟩
-      | ok share => rw [share] at value; cases value
+      | ok share =>
+        rw [share] at value
+        exact absurd ((LeanLh.Spec.roundToIncrement_eq LeanLh.Spec.increment_ne_zero _).symm.trans value) (by simp)
   | gloas =>
     simp only [show Fork.glamsterdam ≤ Live.gloas.fork by decide, ↓reduceIte, exitChurn, balanceChurn] at churn ⊢
     exact churn
@@ -185,8 +188,8 @@ theorem compute_exit_epoch_corr (setting : Setting spec config) {ctx : StateCont
       (do
         let first ← computeActivationExitEpoch Preset.mainnet (u64 ctx.current_epoch)
         let churn ← exitChurn config Preset.mainnet f.fork (u64 ctx.total_active_balance)
-        placeInChurnQueue (u64 earliest) first churn (u64 left) (u64 x.effective_balance))
-      (fun r q => ∃ e l, r = (.Ok e, ⟨x⟩, e, l) ∧ q = (u64 e, u64 l)) (fun r => ∃ e, r.1 = .Err e) := by
+        placeInChurnQueue ⟨u64 earliest, u64 left⟩ first churn (u64 x.effective_balance))
+      (fun r q => ∃ e l, r = (.Ok e, ⟨x⟩, e, l) ∧ q = ⟨u64 e, u64 l⟩) (fun r => ∃ e, r.1 = .Err e) := by
   have first := activation_exit_epoch_corr setting ctx.current_epoch
   have churn := exit_churn_corr setting named
   have enabled := gloas_of named

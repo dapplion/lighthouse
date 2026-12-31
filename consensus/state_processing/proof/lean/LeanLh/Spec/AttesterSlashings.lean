@@ -358,15 +358,6 @@ theorem maxAttesters_mainnet (electra : .pectra ≤ fork) : maxAttesters Preset.
   simp only [electra, ↓reduceIte]
   rfl
 
-theorem len_le_of_wellShaped {a : IndexedAttestation Preset.mainnet fork} (electra : .pectra ≤ fork)
-    (g : indicesWellShaped a = true) : a.attestingIndices.data.toList.length ≤ 131072 := by
-  have hmax := maxAttesters_mainnet electra
-  by_cases hg : Fork.glamsterdam ≤ fork
-  · rw [← hmax]
-    exact (of_decide_eq_true g).2.2 hg
-  · have hb := (a.attestingIndices.bound (Nat.lt_of_not_le hg)).trans hmax.le
-    simpa using hb
-
 theorem isValid_acceptAll (config : Config) {s : BeaconState Preset.mainnet fork}
     {a : IndexedAttestation Preset.mainnet fork} (good : indicesWellShaped a = true)
     (inRange : ∀ i ∈ a.attestingIndices.data.toList, i.toNat < s.validators.data.size) :
@@ -374,8 +365,8 @@ theorem isValid_acceptAll (config : Config) {s : BeaconState Preset.mainnet fork
   obtain ⟨domain, domained⟩ := getDomain_total config s DOMAIN_BEACON_ATTESTER (some a.data.target.epoch)
   obtain ⟨root, rooted⟩ :=
     computeSigningRoot_total a.data (Serialization.Ssz.SszType.AlwaysSized.sized _) domain
-  have hc : ¬ (a.attestingIndices.data.toList = [] ∨ a.attestingIndices.data.toList ≠ sortedSet a.attestingIndices.data.toList ∨
-      (.glamsterdam ≤ fork ∧ maxAttesters Preset.mainnet fork < a.attestingIndices.data.toList.length)) := by
+  have hc : ¬ (a.attestingIndices.data.toList = [] ∨
+      a.attestingIndices.data.toList ≠ sortedSet a.attestingIndices.data.toList) := by
     rw [← indicesWellShaped_eq_false_iff, good]
     simp
   simp only [isValidIndexedAttestation]

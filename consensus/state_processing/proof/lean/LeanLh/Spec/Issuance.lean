@@ -52,7 +52,8 @@ theorem voted_le_stake (altair : .altair ≤ fork) (within : s.RegistryWithinLim
         getTotalBalance s indices = .ok voted) ∧ voted.toNat ≤ max (10 ^ 9) (effectiveBalanceSum s) := by
     intro flagIndex
     obtain ⟨indices, listed, inside⟩ :=
-      getUnslashedParticipatingIndices_exists_ok within altair flagIndex.val.toUInt64 (.inl rfl) matched
+      getUnslashedParticipatingIndices_exists_ok within altair flagIndex.val.toUInt64
+        (by revert flagIndex; decide) (.inl rfl) matched
     obtain ⟨voted, weighed, le⟩ := getTotalBalance_exists_ok inside small
     exact ⟨voted, ⟨indices, listed, weighed⟩, le⟩
   choose voted weighed le using each

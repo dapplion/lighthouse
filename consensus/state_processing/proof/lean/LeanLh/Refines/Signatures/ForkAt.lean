@@ -20,7 +20,7 @@ open LeanLh.StateAbs lean_entry
 
 open types.fork.fork_name (ForkName)
 
-/-- The fork of the spec. The spec has no Izar. -/
+/-- The fork of the spec. EthLib has no Heze and no Izar: these names get a fork that no state has. -/
 def forkOf : ForkName → Fork
   | .Base => .phase0
   | .Altair => .altair
@@ -30,8 +30,11 @@ def forkOf : ForkName → Fork
   | .Electra => .pectra
   | .Fulu => .fusaka
   | .Gloas => .glamsterdam
-  | .Heze => .hegota
-  | .Izar => .hegota
+  | .Heze => .frontier
+  | .Izar => .frontier
+
+/-- The name of a fork that EthLib has. -/
+def Known (called : ForkName) : Prop := called ≠ .Heze ∧ called ≠ .Izar
 
 /-- The first fork of the list that has started. -/
 def firstStarted (epoch : types.core.slot_epoch.Epoch) : List (Option types.core.slot_epoch.Epoch × ForkName) → ForkName
@@ -104,12 +107,11 @@ theorem firstStarted_cons {epoch : types.core.slot_epoch.Epoch} (near : u64 epoc
 theorem fork_name_at_epoch_ok {config : Config} {spec : types.core.chain_spec.ChainSpec} (fits : SpecFits spec config)
     {epoch : types.core.slot_epoch.Epoch} (near : u64 epoch ≠ FAR_FUTURE_EPOCH) :
     ∃ called, types.core.chain_spec.ChainSpec.fork_name_at_epoch spec epoch = ok called ∧
-      forkOf called = config.consensusForkAtEpoch (u64 epoch) ∧ called ≠ .Izar ∧
+      forkOf called = config.consensusForkAtEpoch (u64 epoch) ∧ Known called ∧
       ∃ first, types.core.chain_spec.ChainSpec.fork_epoch spec called = ok (some first) ∧ u64 first ≤ u64 epoch := by
   have never : ¬ FAR_FUTURE_EPOCH ≤ u64 epoch := mt (forkEpoch_le_iff (first := none) near).mp (by simp)
   have run : types.core.chain_spec.ChainSpec.fork_name_at_epoch spec epoch =
-      ok (if config.HEZE_FORK_EPOCH ≤ u64 epoch then .Heze
-        else if config.GLOAS_FORK_EPOCH ≤ u64 epoch then .Gloas
+      ok (if config.GLOAS_FORK_EPOCH ≤ u64 epoch then .Gloas
         else if config.FULU_FORK_EPOCH ≤ u64 epoch then .Fulu
         else if config.ELECTRA_FORK_EPOCH ≤ u64 epoch then .Electra
         else if config.DENEB_FORK_EPOCH ≤ u64 epoch then .Deneb
@@ -124,7 +126,7 @@ theorem fork_name_at_epoch_ok {config : Config} {spec : types.core.chain_spec.Ch
     simp only [firstStarted_cons near, fits.izar_fork_epoch, fits.heze_fork_epoch, fits.gloas_fork_epoch,
       fits.fulu_fork_epoch, fits.electra_fork_epoch, fits.deneb_fork_epoch, fits.capella_fork_epoch,
       fits.bellatrix_fork_epoch, fits.altair_fork_epoch]
-    rw [forkEpoch, if_neg never]
+    simp only [forkEpoch, never, ↓reduceIte]
     rfl
   have start (o : Option types.core.slot_epoch.Epoch) (e : Epoch) (same : forkEpoch o = e) (le : e ≤ u64 epoch) :
       ∃ first, o = some first ∧ u64 first ≤ u64 epoch :=
@@ -132,9 +134,8 @@ theorem fork_name_at_epoch_ok {config : Config} {spec : types.core.chain_spec.Ch
   refine ⟨_, run, ?_⟩
   unfold Config.consensusForkAtEpoch
   repeat' split
-  all_goals refine ⟨rfl, nofun, ?_⟩
+  all_goals refine ⟨rfl, ⟨nofun, nofun⟩, ?_⟩
   all_goals simp only [types.core.chain_spec.ChainSpec.fork_epoch, lh, Result.ok.injEq]
-  · exact start _ _ fits.heze_fork_epoch ‹_›
   · exact start _ _ fits.gloas_fork_epoch ‹_›
   · exact start _ _ fits.fulu_fork_epoch ‹_›
   · exact start _ _ fits.electra_fork_epoch ‹_›
@@ -146,7 +147,7 @@ theorem fork_name_at_epoch_ok {config : Config} {spec : types.core.chain_spec.Ch
 
 /-- `fork_version_for_name` is `forkVersion`. -/
 theorem fork_version_for_name_ok {config : Config} {spec : types.core.chain_spec.ChainSpec} (fits : SpecFits spec config)
-    {called : ForkName} (known : called ≠ .Izar) :
+    {called : ForkName} (known : Known called) :
     ∃ version, types.core.chain_spec.ChainSpec.fork_version_for_name spec called = ok version ∧
       bytes version = config.forkVersion (forkOf called) := by
   cases called with
@@ -158,8 +159,8 @@ theorem fork_version_for_name_ok {config : Config} {spec : types.core.chain_spec
   | Electra => exact ⟨_, rfl, fits.electra_fork_version⟩
   | Fulu => exact ⟨_, rfl, fits.fulu_fork_version⟩
   | Gloas => exact ⟨_, rfl, fits.gloas_fork_version⟩
-  | Heze => exact ⟨_, rfl, fits.heze_fork_version⟩
-  | Izar => exact absurd rfl known
+  | Heze => exact absurd rfl known.1
+  | Izar => exact absurd rfl known.2
 
 /-- `fork_at_epoch`: at the epoch itself, the version is that of the schedule. -/
 theorem fork_at_epoch_ok {config : Config} {spec : types.core.chain_spec.ChainSpec} (fits : SpecFits spec config)

@@ -20,7 +20,7 @@ theorem genesisTime_advanceSlot {s t : BeaconState Preset.mainnet fork} (ok : ad
   have cachedFrame := frame_processSlot run.cachedOk
   refine Eq.trans ?_ cachedFrame.genesisTime
   show run.epoched.genesisTime = run.cached.genesisTime
-  obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+  obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
   · obtain ⟨justified, justifiedOk, frame⟩ := processEpoch_frame epochedOk
     exact frame.genesisTime.trans (processJustificationAndFinalization_keeps justifiedOk).1
   · rw [same]
@@ -42,11 +42,6 @@ theorem genesisTime_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     simp only [upgradeNext, bind_ok_iff, pure, Except.pure, Except.ok.injEq] at ok
     obtain ⟨_, upgraded, rfl⟩ := ok
     exact genesisTime_upgradeToGloas upgraded
-  case glamsterdam =>
-    simp only [upgradeNext, bind_ok_iff, pure, Except.pure, Except.ok.injEq] at ok
-    obtain ⟨_, upgraded, rfl⟩ := ok
-    obtain rfl := upgradeToHeze_ok_iff.mp upgraded
-    rfl
   all_goals first
     | (dsimp only at fulu; exact absurd fulu (by decide))
     | (simp only [upgradeNext] at ok; cases ok)

@@ -48,6 +48,17 @@ theorem later_epoch (s : State f) {epoch : Epoch}
   rw [b, a]
   rfl
 
+theorem window_epoch (s : State f) {epoch : Epoch}
+    (sum : liftArith (do
+      let epoch ← addChecked (← addChecked (getCurrentEpoch s) Preset.mainnet.MIN_SEED_LOOKAHEAD) 1
+      let _ ← epochSlots Preset.mainnet epoch
+      return epoch) = .ok epoch) : epoch.toNat = (getCurrentEpoch s).toNat + 2 := by
+  obtain ⟨first, one, rest⟩ := bind_ok_iff.mp (mapError_ok_iff.mp sum)
+  obtain ⟨last, two, rest⟩ := bind_ok_iff.mp rest
+  obtain ⟨_, -, same⟩ := bind_ok_iff.mp rest
+  obtain rfl := Except.ok.inj same
+  exact later_epoch s (mapError_ok_iff.mpr (bind_ok_iff.mpr ⟨first, one, two⟩))
+
 theorem lookahead_same {s m : State f} (same : DrawsSame s m) (fulu : .fusaka ≤ f.fork) :
     (processProposerLookahead m fulu).map (fun b => withLook b m) =
       (processProposerLookahead s fulu).map fun b => withLook b m := by
@@ -84,10 +95,13 @@ theorem window_same {s m : State f} (same : DrawsSame s m) (gloas : .glamsterdam
     simp only [computePtcOf, computeBalanceWeightedSelection_eq_of_eq (congrArg _ validators) (Iff.refl (Fork.pectra ≤ f.fork))]
   have put (b : State f) x : withWindow { b with ptcWindow := x } m = { m with ptcWindow := x } := rfl
   simp only [processPtcWindow, map_bind_except, map_pure_except, current, window, put]
-  cases sum : liftArith (do addChecked (← addChecked (getCurrentEpoch s) Preset.mainnet.MIN_SEED_LOOKAHEAD) 1) with
+  cases sum : liftArith (do
+      let epoch ← addChecked (← addChecked (getCurrentEpoch s) Preset.mainnet.MIN_SEED_LOOKAHEAD) 1
+      let _ ← epochSlots Preset.mainnet epoch
+      return epoch) with
   | error e => simp only [lh]
   | ok epoch =>
-    simp only [lh, attesterShuffle, seeds epoch _ (later_epoch s sum), active, count, ptc]
+    simp only [lh, attesterShuffle, seeds epoch _ (window_epoch s sum), active, count, ptc]
 
 theorem altair_le (f : Live) : Fork.altair ≤ f.fork := by cases f <;> decide
 theorem shapella_le (f : Live) : Fork.shapella ≤ f.fork := by cases f <;> decide
@@ -126,6 +140,8 @@ theorem drawsSame_of_step {r : EpochStage}
     obtain ⟨_, _, _, _, _, _, rfl⟩ := step
     exact ⟨rfl, rfl, rfl, rfl, seeds⟩
   · simp only [act, EpochStage.action, shapella_le f, ↓reduceDIte, processHistoricalSummariesUpdate, next_checked, lh] at step
+    split at step
+    · exact nomatch step
     split at step
     · simp only [bind_ok_iff] at step
       obtain ⟨_, _, _, _, step⟩ := step

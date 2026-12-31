@@ -151,7 +151,7 @@ theorem advanceSlot_queuesFit {s t : BeaconState Preset.mainnet fork} (electra :
     rw [cachedEq]
     exact fit
   have epoched : QueuesFit run.epoched electra := by
-    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · exact (processEpoch_trace epochedOk).transport (QueuesStep electra) (fun _ => id)
         (fun one two => two ∘ one) (fun _ _ _ _ ok => queuesStep_action electra ok) cached
     · rw [same]
@@ -182,12 +182,8 @@ theorem processUpgrades_queuesOk {forked after : ForkedBeaconState Preset.mainne
             obtain ⟨root, -, rest⟩ := bind_ok_iff.mp ok
             obtain ⟨window, -, onboarded⟩ := bind_ok_iff.mp rest
             obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-            exact ⟨(preState.pendingPartialWithdrawals (by decide)).bound (by decide),
-              (preState.pendingConsolidations (by decide)).bound (by decide)⟩)
-         | (obtain rfl := upgradeToHeze_ok_iff.mp ok
-            have fit : QueuesFit preState (show Fork.pectra ≤ Fork.glamsterdam by decide) :=
-              held (show Fork.pectra ≤ Fork.glamsterdam by decide)
-            exact fit))
+            exact ⟨(preState.pendingPartialWithdrawals (by decide)).size_le (by decide),
+              (preState.pendingConsolidations (by decide)).size_le (by decide)⟩))
 
 /-- A walk of slots keeps `QueuesOk`. -/
 theorem advanceSlotsAcross_queuesOk :

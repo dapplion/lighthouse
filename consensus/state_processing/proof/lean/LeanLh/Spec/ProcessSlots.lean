@@ -85,7 +85,7 @@ theorem advanceSlot_inside {t : BeaconState Preset.mainnet fork} {next : Consens
     simp only [advanceSlot, liftAccessor, liftArith, Except.mapError, addChecked_slot hnext, h]
     rfl
   | ok c => simp [advanceSlot, liftAccessor, liftArith, Except.mapError, addChecked_slot hnext, h,
-      epochIfLast_of_inside hin]
+      processEpochIfLastSlot_of_inside hin]
 
 theorem advanceSlot_last {t : BeaconState Preset.mainnet fork} {next : Consensus.Slot}
     (hnext : next.toNat = t.slot.toNat + 1) (last : next.toNat % 32 = 0) :
@@ -97,7 +97,7 @@ theorem advanceSlot_last {t : BeaconState Preset.mainnet fork} {next : Consensus
     simp only [advanceSlot, liftAccessor, liftArith, Except.mapError, addChecked_slot hnext, h]
     rfl
   | ok c => simp [advanceSlot, liftAccessor, liftArith, Except.mapError, addChecked_slot hnext, h,
-      epochIfLast_of_boundary hb]
+      processEpochIfLastSlot_of_boundary hb]
 
 /-- EthLib's side of `process_slots_to_boundary`, `d` slots before the target and `b` before the epoch's last slot. -/
 def toBoundary (config : Config) (d b : Nat) (t : BeaconState Preset.mainnet fork) :

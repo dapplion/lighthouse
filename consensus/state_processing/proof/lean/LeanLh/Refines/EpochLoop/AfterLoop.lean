@@ -137,7 +137,7 @@ theorem queues_ok (setting : Setting spec config) (constants : ConfigReady confi
       (∀ k, afterLoop k (settle x e l).state spec allOn env.deposits env.ctx.fork_name env.ctx.current_epoch env.ctx.next_epoch
         env.ctx.finalized_checkpoint env.ctx.is_in_inactivity_leak env.ctx.total_active_balance env.ctx.churn_limit
         cache env.band env.members = k spec y.state cache') ∧
-      QueuesKeep (settle x e l) y ∧ (AvailabilityShaped (settle x e l) → AvailabilityShaped y) ∧ cache'.epoch_key = key ∧
+      QueuesKeep (settle x e l) y ∧ (GloasShaped (settle x e l) → GloasShaped y) ∧ cache'.epoch_key = key ∧
       NextCacheOk y.abs.validators.data.toList (env.now + 1) cache' ∧
       CurrentTotalsOk y.abs.validators.data.toList (y.abs.currentEpochParticipation f.altair').data.toList env.now
         y.progressive_balances_cache := by

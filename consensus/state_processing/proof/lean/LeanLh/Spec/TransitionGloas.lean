@@ -80,12 +80,12 @@ open EthLib.Base.Uint64
 /-- `processBlock_gloas`, followed by any step. -/
 theorem processBlock_gloas_bind {bf : Fork} {β : Type} (config : Config) (checks : SignatureChecks)
     (engine : ExecutionEngine Preset.mainnet bf) (s : BeaconState Preset.mainnet bf)
-    (block : BeaconBlock Preset.mainnet bf) (gloas : .glamsterdam ≤ bf) (before : bf < .hegota)
+    (block : BeaconBlock Preset.mainnet bf) (gloas : .glamsterdam ≤ bf)
     (k : BeaconState Preset.mainnet bf → Except TransitionError β) (b : β) :
     (processBlock config checks engine s block >>= k) = .ok b ↔
       (processBlockHeader s block >>= fun t =>
-        gloasRestWith config checks checks engine block gloas before s t >>= k) = .ok b := by
-  have key := fun d => processBlock_gloas config checks engine s block gloas before d
+        gloasRestWith config checks checks engine block gloas s t >>= k) = .ok b := by
+  have key := fun d => processBlock_gloas config checks engine s block gloas d
   constructor
   · intro h
     obtain ⟨d, hd, hk⟩ := bind_ok_iff.1 h

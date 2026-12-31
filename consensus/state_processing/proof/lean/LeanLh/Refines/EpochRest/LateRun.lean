@@ -69,8 +69,7 @@ theorem cleared_rest (w : View f) (votes slashings mix summaries) : Rest w (clea
   current := rfl
   bits := fun h => by cases f <;> exact ⟨h.justification, h.availability⟩
 
-theorem act_votes (before : f.fork < .hegota) (s : State f) : act config .eth1Reset s = processEth1DataReset before s :=
-  dite_eq_left (c := f.fork < .hegota) before
+theorem act_votes (s : State f) : act config .eth1Reset s = processEth1DataReset s := rfl
 
 theorem act_slashings (s : State f) : act config .slashingsReset s = processSlashingsReset s := rfl
 
@@ -100,8 +99,7 @@ theorem resets_ok (setting : Setting spec config) (w : View f) (last : LastSlot 
       process_historical_summaries_update c.state = ok (.Ok (), d.state) ∧
       process_participation_flag_updates d.state = ok (.Ok (), y.state) ∧
       Rest w y ∧ SinglePass.runStages config lateStages w.abs = act config .syncCommittees y.abs := by
-  have before : f.fork < .hegota := by cases f <;> decide
-  obtain ⟨votes, runA, specA⟩ := process_eth1_data_reset_ok w last early before
+  obtain ⟨votes, runA, specA⟩ := process_eth1_data_reset_ok w last early
   obtain ⟨slashings, runB, specB⟩ := process_slashings_reset_ok setting { w with eth1_data_votes := votes }
   obtain ⟨mix, runC, specC⟩ := process_randao_mixes_reset_ok setting
     { w with eth1_data_votes := votes, slashings := slashings }
@@ -113,7 +111,7 @@ theorem resets_ok (setting : Setting spec config) (w : View f) (last : LastSlot 
       ((getCurrentEpoch w.abs).toNat + 1) mix) (shapella_le f) (by cases f <;> exact room)
   refine ⟨_, _, _, _, cleared w votes slashings mix summaries, runA, runB, runC, runD,
     process_participation_flag_updates_eq _, cleared_rest .., ?_⟩
-  have one := (act_votes (config := config) before w.abs).trans specA
+  have one := (act_votes (config := config) w.abs).trans specA
   have four := (act_history (config := config) _).trans specD
   have two := (act_slashings (config := config) _).trans specB
   have three := (act_mixes (config := config) _).trans specC

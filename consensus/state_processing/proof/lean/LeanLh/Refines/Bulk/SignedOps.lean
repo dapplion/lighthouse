@@ -76,18 +76,10 @@ theorem signedBy_of_indexed {a : IndexedAttestation Preset.mainnet f.fork}
   · cases valid
   · exact signedBy_of_run valid
 
-/-- Before Gloas the type has the limit, from Gloas the check does. -/
-theorem few_of_indexed {a : IndexedAttestation Preset.mainnet f.fork}
-    (valid : isValidIndexedAttestation config .bls s a = .ok true) :
+/-- The type has the limit. -/
+theorem few_of_indexed (a : IndexedAttestation Preset.mainnet f.fork) :
     a.attestingIndices.data.toList.length ≤ maxAttesters Preset.mainnet f.fork := by
-  by_cases gloas : .glamsterdam ≤ f.fork
-  · unfold isValidIndexedAttestation at valid
-    simp only at valid
-    split at valid
-    · cases valid
-    · rename_i good
-      exact Nat.le_of_not_lt fun more => good (.inr (.inr ⟨gloas, more⟩))
-  · simpa using a.attestingIndices.bound (Nat.lt_of_not_le gloas)
+  simpa using a.attestingIndices.size_le_limit
 
 theorem signedBy_of_payloadIndexed {a : IndexedPayloadAttestation Preset.mainnet}
     (valid : isValidIndexedPayloadAttestation config .bls s a = .ok true) :
@@ -175,7 +167,7 @@ theorem attestations_back {items : List (Attestation Preset.mainnet f.fork)}
     have back := fields.symm.facts (config := config)
     obtain ⟨target, same, -, committees, -, indexed, read, valid⟩ := processAttestation_inv config .bls _ _ f.altair _ _ passed
     have counted : Countable _ _ := ⟨target, same, committees⟩
-    exact ⟨(back.countable _).mpr counted, back.attestation counted ⟨indexed, read, few_of_indexed valid, signedBy_of_indexed valid⟩⟩
+    exact ⟨(back.countable _).mpr counted, back.attestation counted ⟨indexed, read, few_of_indexed _, signedBy_of_indexed valid⟩⟩
 
 theorem exits_back {items : List SignedVoluntaryExit} (ran : items.foldlM (processVoluntaryExit config .bls) t = .ok u) :
     ∀ x ∈ items, ∃ validator domain r, getValidator s x.message.validatorIndex = .ok validator ∧
@@ -245,7 +237,7 @@ theorem operationsSigned (versionsOk : Signatures.VersionsOk config s) {t : Beac
     exact ⟨slashings_back (.refl s) run.proposerSlashedOk, attesterSlashings_back one run.attesterSlashedOk,
       fun a listed => (votes a listed).1, fun a listed => (votes a listed).2, exits_back three run.exitedOk,
       fun _ => changes_back four run.changedOk, fun _ => payloadAttestations_back five versionsOk run.payloadAttestedOk⟩
-  · have none := deposits_empty (before := Nat.lt_trans (Nat.lt_of_not_le gloas) (by decide)) ran
+  · have none := deposits_empty ran
     simp only [processOperations, gloas, ↓reduceDIte, none, f.electra, processBlsToExecutionChanges, capella, bind_ok_iff,
       ← Array.foldlM_toList, List.foldlM_nil, pure, Except.pure, Except.ok.injEq, exists_eq_left'] at ran
     obtain ⟨_, -, _, -, _, proposers, _, attesters, _, attested, _, exits, _, changes, -⟩ := ran

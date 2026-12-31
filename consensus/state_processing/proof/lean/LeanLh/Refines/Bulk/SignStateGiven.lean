@@ -94,7 +94,7 @@ theorem per_slot_inside_given (setting : Setting spec config) (v : View f) (bits
     rfl
   | gloas =>
     have long : (v.slot.val + 1) % 8192 < (v.cached r blockRoot).extra.execution_payload_availability.bits.length :=
-      Nat.lt_of_lt_of_eq (Nat.mod_lt _ (by decide)) bits.availability.symm
+      Nat.lt_of_lt_of_eq (Nat.mod_lt _ (by decide)) bits.availability.1.symm
     simp only [label, run, lh, slot, up, rem, off, decide_false, Bool.false_eq_true, ↓reduceIte, ite_self,
       show Live.gloas.forkName = .Gloas from rfl, Selection.gloas_enabled_gloas, cast, one, small, sum, length, nonzero,
       place, ssz.bitfield.Bitfield.set, long]
@@ -176,7 +176,7 @@ theorem per_slot_processing_given (setting : Setting spec config) (v : View f) (
             refine .inl ⟨_, _, run', ?_, some summary, ⟨.gloas, y⟩, rfl, rfl, ?_, by subst frame; exact kept.header.trans keepW.header⟩
             · refine spec₂.trans ?_
               rw [upgraded, except_ok_bind, ← abs]
-              exact gloas_not_due (by rw [abs, slotG]; exact turn.heze)
+              exact gloas_not_due
             · refine ⟨?_, cachesY, ?_, fun _ => slashingsY, fun _ => ?_, fun _ => .inr totalY, fun _ => committees,
                 fun _ => pubkeysY, fun _ => ⟨slashingsY, pubkeysY⟩, fun inside => absurd lastSlot inside⟩
               · subst frame; exact (congrArg (·.val) kept.slot).trans value
@@ -192,13 +192,13 @@ theorem per_slot_processing_given (setting : Setting spec config) (v : View f) (
         have run' := per_slot_last_same setting v (some r) gloas_context needs.schedule.now (by omega) last slot slot' bitsW
           run ran value tests due built
         have stays : processUpgrades config .bls ⟨f.fork, y.abs⟩ = .ok ⟨f.fork, y.abs⟩ := by
-          have slotY : y.abs.slot = u64 next := by rw [abs, with_slot_abs]
           cases f with
           | fulu =>
+            have slotY : y.abs.slot = u64 next := by rw [abs, with_slot_abs]
             refine processUpgrades_of_not_due ?_
             rw [fulu_due (by rw [slotY]; exact first), slotY]
             exact decide_eq_false due
-          | gloas => exact gloas_not_due (by rw [slotY]; exact turn.heze)
+          | gloas => exact gloas_not_due
         refine .inl ⟨_, _, run', ?_, some summary, ⟨f, y⟩, rfl, rfl, ?_, by
           subst frame; exact Eq.trans (by cases f <;> rfl) keepW.header⟩
         · rw [slotRestAcross, advanced', ← abs]; exact stays

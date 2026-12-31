@@ -143,44 +143,43 @@ theorem EpochKept.toVotes {s t : BeaconState preset fork} (kept : EpochKept s t)
   simp only [Prod.mk.injEq] at kept ⊢
   exact ⟨kept.2.2.1, kept.2.2.2.2.1⟩
 
-/-- Before Heze, the eth1 votes number at most the slots of the period up to the slot of the state.
+/-- The eth1 votes number at most the slots of the period up to the slot of the state.
 
 A slot with no block yet leaves room for the vote of that block. -/
-def VotesFit (s : BeaconState preset fork) (early : fork < .hegota) : Prop :=
-  (s.eth1DataVotes early).data.size + (if s.latestBlockHeader.slot < s.slot then 1 else 0) ≤
+def VotesFit (s : BeaconState preset fork) : Prop :=
+  s.eth1DataVotes.data.size + (if s.latestBlockHeader.slot < s.slot then 1 else 0) ≤
     s.slot.toNat % votingPeriod preset + 1
 
-/-- `VotesFit` of a state at some fork, before Heze. -/
+/-- `VotesFit` of a state at some fork. -/
 def VotesOk (forked : ForkedBeaconState preset) : Prop :=
-  ∀ early : forked.fork < .hegota, VotesFit forked.state early
+  VotesFit forked.state
 
-theorem VotesFit.of_fields {other : Fork} {s : BeaconState preset fork} {t : BeaconState preset other}
-    {early : fork < .hegota} {later : other < .hegota} (slot : t.slot = s.slot)
+theorem VotesFit.of_fields {other : Fork} {s : BeaconState preset fork} {t : BeaconState preset other} (slot : t.slot = s.slot)
     (header : t.latestBlockHeader = s.latestBlockHeader)
-    (votes : (t.eth1DataVotes later).data = (s.eth1DataVotes early).data) (fits : VotesFit s early) :
-    VotesFit t later := by
+    (votes : t.eth1DataVotes.data = s.eth1DataVotes.data) (fits : VotesFit s) :
+    VotesFit t := by
   unfold VotesFit at fits ⊢
   rw [slot, header, votes]
   exact fits
 
 /-- A state whose slot has no block yet has room for one more vote. -/
-theorem VotesFit.room {s : BeaconState preset fork} {early : fork < .hegota} (fits : VotesFit s early)
+theorem VotesFit.room {s : BeaconState preset fork} (fits : VotesFit s)
     (older : s.latestBlockHeader.slot < s.slot) (positive : 0 < votingPeriod preset) :
-    (s.eth1DataVotes early).data.size < votingPeriod preset := by
+    s.eth1DataVotes.data.size < votingPeriod preset := by
   unfold VotesFit at fits
   simp only [older, ↓reduceIte] at fits
   have inside := Nat.mod_lt s.slot.toNat positive
   omega
 
 /-- The vote of a block succeeds when the list has room for it. -/
-theorem processEth1Data_ok_of_room {s : BeaconState preset fork} {early : fork < .hegota}
+theorem processEth1Data_ok_of_room {s : BeaconState preset fork}
     {body : BeaconBlockBody preset fork} (bounded : votingPeriod preset < 2 ^ 64)
-    (room : (s.eth1DataVotes early).data.size < votingPeriod preset) :
-    ∃ t, processEth1Data early s body = .ok t := by
+    (room : s.eth1DataVotes.data.size < votingPeriod preset) :
+    ∃ t, processEth1Data s body = .ok t := by
   have product : mulChecked preset.EPOCHS_PER_ETH1_VOTING_PERIOD preset.SLOTS_PER_EPOCH =
       .ok (preset.EPOCHS_PER_ETH1_VOTING_PERIOD * preset.SLOTS_PER_EPOCH) :=
     mulChecked_ok_iff.mpr ⟨bounded, by rw [UInt64.toNat_mul]; exact Nat.mod_eq_of_lt bounded⟩
-  have fits : ((s.eth1DataVotes early).data.push (body.eth1Data early)).size ≤
+  have fits : (s.eth1DataVotes.data.push body.eth1Data).size ≤
       preset.EPOCHS_PER_ETH1_VOTING_PERIOD.toNat * preset.SLOTS_PER_EPOCH.toNat := by
     rw [Array.size_push]
     exact room
@@ -313,10 +312,10 @@ theorem votesOperationLaws :
 
 /-- A block keeps the slot and appends its vote to the eth1 votes. -/
 theorem processBlock_votes {s t : BeaconState preset fork} {engine : ExecutionEngine preset fork}
-    {block : BeaconBlock preset fork} (early : fork < .hegota)
+    {block : BeaconBlock preset fork}
     (computed : processBlock config checks engine s block = .ok t) :
     t.slot = s.slot ∧
-      (t.eth1DataVotes early).data = (s.eth1DataVotes early).data.push (block.body.eth1Data early) := by
+      t.eth1DataVotes.data = s.eth1DataVotes.data.push block.body.eth1Data := by
   obtain ⟨first, last, started, -, -, -, operated, synced⟩ :=
     processBlock_parts_of (fun _ _ => True) VotesKept VotesKept (fun _ => trivial)
       (fun ok => votesOperationLaws.processOperations ok) VotesKept.refl
@@ -335,17 +334,17 @@ theorem processBlock_votes {s t : BeaconState preset fork} {engine : ExecutionEn
   have before : VotesKept s run.revealed :=
     parented.trans ((votesKept_blockHeader run.headedOk).trans (executed.trans (votesKept_randao run.revealedOk)))
   have after : VotesKept run.voted t := operated.trans synced
-  obtain ⟨pushed, -, rest⟩ := processEth1Data_eq (run.votedOk early)
+  obtain ⟨pushed, -, rest⟩ := processEth1Data_eq run.votedOk
   have voted : run.voted.slot = run.revealed.slot := congrArg (·.slot) rest
   refine ⟨after.slot.trans (voted.trans before.slot), ?_⟩
   rw [after.votes, pushed, before.votes]
 
 /-- A block keeps `VotesFit`: it adds one vote at a slot that had no block. -/
 theorem votesFit_processBlock {s t : BeaconState preset fork} {engine : ExecutionEngine preset fork}
-    {block : BeaconBlock preset fork} (early : fork < .hegota)
-    (computed : processBlock config checks engine s block = .ok t) (fits : VotesFit s early) :
-    VotesFit t early := by
-  obtain ⟨slot, pushed⟩ := processBlock_votes early computed
+    {block : BeaconBlock preset fork}
+    (computed : processBlock config checks engine s block = .ok t) (fits : VotesFit s) :
+    VotesFit t := by
+  obtain ⟨slot, pushed⟩ := processBlock_votes computed
   obtain ⟨_, _, header⟩ := latestBlockHeader_processBlock computed
   obtain ⟨placed, older, -⟩ := processBlock_parentRoot computed
   unfold VotesFit at fits ⊢
@@ -359,10 +358,10 @@ theorem votesFit_processBlock {s t : BeaconState preset fork} {engine : Executio
   omega
 
 /-- The vote of a block succeeds, when the steps from its header to the vote keep the votes. -/
-theorem VotesFit.voted {st t u : BeaconState preset fork} {early : fork < .hegota}
-    {block : BeaconBlock preset fork} (fits : VotesFit st early) (headed : processBlockHeader st block = .ok t)
+theorem VotesFit.voted {st t u : BeaconState preset fork}
+    {block : BeaconBlock preset fork} (fits : VotesFit st) (headed : processBlockHeader st block = .ok t)
     (kept : VotesKept t u) (positive : 0 < votingPeriod preset) (bounded : votingPeriod preset < 2 ^ 64) :
-    ∃ after, processEth1Data early u block.body = .ok after := by
+    ∃ after, processEth1Data u block.body = .ok after := by
   obtain ⟨placed, older, -⟩ := processBlockHeader_checks headed
   have room := fits.room (placed ▸ older) positive
   refine processEth1Data_ok_of_room bounded ?_
@@ -405,14 +404,16 @@ private theorem succ_mod_of_inside {slot period : Nat} (inside : (slot + 1) % pe
     exact absurd rfl inside
 
 /-- The reset keeps the votes or empties them, and empties them when the next epoch starts a period. -/
-theorem processEth1DataReset_votes {s t : BeaconState preset fork} {early : fork < .hegota}
-    (computed : processEth1DataReset early s = .ok t) :
-    ((t.eth1DataVotes early).data = (s.eth1DataVotes early).data ∨ (t.eth1DataVotes early).data = #[]) ∧
+theorem processEth1DataReset_votes {s t : BeaconState preset fork}
+    (computed : processEth1DataReset s = .ok t) :
+    (t.eth1DataVotes.data = s.eth1DataVotes.data ∨ t.eth1DataVotes.data = #[]) ∧
       (((getCurrentEpoch s).toNat + 1) % preset.EPOCHS_PER_ETH1_VOTING_PERIOD.toNat = 0 →
-        (t.eth1DataVotes early).data = #[]) := by
+        t.eth1DataVotes.data = #[]) := by
   simp only [processEth1DataReset, bind_ok_iff, liftAccessor_ok, liftArith, mapError_ok_iff] at computed
   obtain ⟨next, nextOk, computed⟩ := computed
   have sum := (addChecked_ok_iff.mp nextOk).2
+  split at computed
+  · cases computed
   split at computed
   · simp only [pure, Except.pure, Except.ok.injEq] at computed
     subst computed
@@ -447,27 +448,27 @@ theorem votesKept_action {stage : EpochStage} {s t : BeaconState preset fork} (v
 /-- One slot moves the slot on by one, and keeps the votes or empties them.
 
 It empties them when the next slot starts a voting period. -/
-theorem advanceSlot_votes {s t : BeaconState preset fork} (early : fork < .hegota)
+theorem advanceSlot_votes {s t : BeaconState preset fork}
     (computed : advanceSlot config checks s = .ok t) :
     t.slot.toNat = s.slot.toNat + 1 ∧
-      ((t.eth1DataVotes early).data = (s.eth1DataVotes early).data ∨ (t.eth1DataVotes early).data = #[]) ∧
-      ((s.slot.toNat + 1) % votingPeriod preset = 0 → (t.eth1DataVotes early).data = #[]) := by
+      (t.eth1DataVotes.data = s.eth1DataVotes.data ∨ t.eth1DataVotes.data = #[]) ∧
+      ((s.slot.toNat + 1) % votingPeriod preset = 0 → t.eth1DataVotes.data = #[]) := by
   obtain ⟨run, rfl⟩ := advanceSlot_steps computed
   obtain ⟨writes, cachedEq⟩ := processSlot_ok run.cachedOk
   have cached : VotesKept s run.cached := by
     rw [cachedEq]
     rfl
   refine ⟨run.next_toNat, ?_⟩
-  show ((run.epoched.eth1DataVotes early).data = _ ∨ (run.epoched.eth1DataVotes early).data = #[]) ∧
-    (_ → (run.epoched.eth1DataVotes early).data = #[])
-  obtain ⟨boundary, epochedOk⟩ | ⟨inside, same⟩ := epochIfLast_cases run.epochedOk
+  show (run.epoched.eth1DataVotes.data = _ ∨ run.epoched.eth1DataVotes.data = #[]) ∧
+    (_ → run.epoched.eth1DataVotes.data = #[])
+  obtain ⟨boundary, epochedOk⟩ | ⟨inside, same⟩ := processEpochIfLastSlot_cases run.epochedOk
   · obtain ⟨before, next, head, step, tail⟩ := processEpoch_cut .eth1Reset epochedOk
     have headKept : VotesKept run.cached before := head.transport VotesKept VotesKept.refl VotesKept.trans
       fun _ member _ _ ok => votesKept_action (by rintro rfl; exact absurd member (by decide)) ok
     have tailKept : VotesKept next run.epoched := tail.transport VotesKept VotesKept.refl VotesKept.trans
       fun _ member _ _ ok => votesKept_action (by rintro rfl; exact absurd member (by decide)) ok
     have edge := action_cases.mp step
-    simp only [Edge, early, ↓reduceDIte] at edge
+    simp only [Edge] at edge
     obtain ⟨either, due⟩ := processEth1DataReset_votes edge
     have reached := cached.trans headKept
     rw [tailKept.votes, ← reached.votes]
@@ -480,9 +481,9 @@ theorem advanceSlot_votes {s t : BeaconState preset fork} (early : fork < .hegot
     exact (period_start start).1
 
 /-- One slot keeps `VotesFit`, with the epoch at its end when one is due. -/
-theorem advanceSlot_votesFit {s t : BeaconState preset fork} (early : fork < .hegota)
-    (computed : advanceSlot config checks s = .ok t) (fits : VotesFit s early) : VotesFit t early := by
-  obtain ⟨slot, either, start⟩ := advanceSlot_votes early computed
+theorem advanceSlot_votesFit {s t : BeaconState preset fork}
+    (computed : advanceSlot config checks s = .ok t) (fits : VotesFit s) : VotesFit t := by
+  obtain ⟨slot, either, start⟩ := advanceSlot_votes computed
   unfold VotesFit at fits ⊢
   rw [slot]
   have flag : (if t.latestBlockHeader.slot < t.slot then 1 else 0) ≤ 1 := by split <;> omega
@@ -533,16 +534,16 @@ theorem processUpgrades_votesOk {forked after : ForkedBeaconState preset}
     obtain ⟨a, ok, rfl⟩ := stepOk
     obtain ⟨_, folded, _, rfl⟩ := upgradeToAltair_ok ok
     obtain ⟨_, rfl, -⟩ := foldlM_translateAttestation folded
-    exact fun _ => (held (show Fork.phase0 < Fork.hegota by decide)).of_fields rfl rfl rfl
+    exact held.of_fields rfl rfl rfl
   case altair =>
     subst stepOk
-    exact fun _ => (held (show Fork.altair < Fork.hegota by decide)).of_fields rfl rfl rfl
+    exact held.of_fields rfl rfl rfl
   case bellatrix =>
     subst stepOk
-    exact fun _ => (held (show Fork.bellatrix < Fork.hegota by decide)).of_fields rfl rfl rfl
+    exact held.of_fields rfl rfl rfl
   case shapella =>
     subst stepOk
-    exact fun _ => (held (show Fork.shapella < Fork.hegota by decide)).of_fields rfl rfl rfl
+    exact held.of_fields rfl rfl rfl
   case dencun =>
     obtain ⟨a, ok, rfl⟩ := stepOk
     simp only [upgradeToElectra, bind_ok_iff] at ok
@@ -554,29 +555,25 @@ theorem processUpgrades_votesOk {forked after : ForkedBeaconState preset}
     unfold EpochKept at kept
     simp only [Prod.mk.injEq] at kept
     obtain ⟨-, -, slot, header, votes, -⟩ := kept
-    exact fun later => (held (show Fork.dencun < Fork.hegota by decide)).of_fields slot header
-      (congrArg (fun list => (list later).data) votes)
+    exact held.of_fields slot header (congrArg (·.data) votes)
   case pectra =>
     obtain ⟨a, ok, rfl⟩ := stepOk
     simp only [upgradeToFulu, bind_ok_iff, pure, Except.pure, Except.ok.injEq] at ok
     obtain ⟨_, -, rfl⟩ := ok
-    exact fun _ => (held (show Fork.pectra < Fork.hegota by decide)).of_fields rfl rfl rfl
+    exact held.of_fields rfl rfl rfl
   case fusaka =>
     obtain ⟨a, ok, rfl⟩ := stepOk
     unfold upgradeToGloas at ok
     obtain ⟨root, -, rest⟩ := bind_ok_iff.mp ok
     obtain ⟨window, -, onboarded⟩ := bind_ok_iff.mp rest
     obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-    exact fun _ => (held (show Fork.fusaka < Fork.hegota by decide)).of_fields rfl rfl rfl
-  case glamsterdam =>
-    obtain ⟨a, ok, rfl⟩ := stepOk
-    exact fun later => absurd later (show ¬ Fork.hegota < Fork.hegota by decide)
+    exact held.of_fields rfl rfl rfl
 
 /-- One slot keeps `VotesOk`, with the upgrades due after it. -/
 theorem advanceSlotAcross_votesOk {forked after : ForkedBeaconState preset}
     (computed : advanceSlotAcross config checks forked = .ok after) (holds : VotesOk forked) : VotesOk after := by
   obtain ⟨advanced, advancedOk, upgraded⟩ := bind_ok_iff.mp computed
-  exact processUpgrades_votesOk upgraded fun early => advanceSlot_votesFit early advancedOk (holds early)
+  exact processUpgrades_votesOk upgraded (advanceSlot_votesFit advancedOk holds)
 
 /-- A walk of slots keeps `VotesOk`. -/
 theorem advanceSlotsAcross_votesOk :
@@ -610,21 +607,21 @@ theorem Run.votesOk {first last : ForkedBeaconState preset} (holds : VotesOk fir
     | slot computed => exact advanceSlotAcross_votesOk computed ih
     | block engine signed due applied =>
       obtain ⟨blockRun, rfl⟩ := applySignedBlock_steps applied
-      exact fun early => votesFit_processBlock early blockRun.processedOk (ih early)
+      exact votesFit_processBlock blockRun.processedOk ih
 
-private theorem stepKept_genesisDeposit {s t : BeaconState preset fork} {early : fork < .hegota}
+private theorem stepKept_genesisDeposit {s t : BeaconState preset fork}
     {leaves : Array DepositData} {entry : Deposit × Nat}
-    (ok : genesisDeposit config checks early leaves s entry = .ok t) : StepKept s t := by
+    (ok : genesisDeposit config checks leaves s entry = .ok t) : StepKept s t := by
   simp only [genesisDeposit, bind_ok_iff] at ok
   obtain ⟨root, _, ok⟩ := ok
-  have voted : StepKept s { s with eth1Data := fun _ => { s.eth1Data early with depositRoot := root } } :=
+  have voted : StepKept s { s with eth1Data := { s.eth1Data with depositRoot := root } } :=
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   exact voted.trans (stepKept_processDeposit ok)
 
 private theorem stepKept_activateAtGenesis {s t : BeaconState preset fork} {index : Nat}
     (ok : activateAtGenesis s index = .ok t) : StepKept s t := by
   simp only [activateAtGenesis, bind_ok_iff, liftAccessor_ok] at ok
-  obtain ⟨_, _, _, _, set⟩ := ok
+  obtain ⟨_, _, _, _, _, _, set⟩ := ok
   exact stepKept_setValidatorAt set
 
 /-- A genesis state has no eth1 votes. -/
@@ -636,16 +633,15 @@ theorem votesOk_of_genesis {g : ForkedBeaconState preset} (genesis : Genesis con
       root) activated :=
     (foldlM_ok_rel StepKept StepKept.refl StepKept.trans (fun _ _ _ ok => stepKept_genesisDeposit ok) dep).trans
       (foldlM_ok_rel StepKept StepKept.refl StepKept.trans (fun _ _ _ ok => stepKept_activateAtGenesis ok) act)
-  intro early
-  have votes : (activated.eth1DataVotes early).data = #[] := by
+  have votes : activated.eth1DataVotes.data = #[] := by
     rw [kept.votes]
     rfl
   have slot : activated.slot = 0 := by
     rw [kept.slot]
     rfl
-  unfold VotesFit
+  unfold VotesOk VotesFit
   rw [stateEq]
-  show (activated.eth1DataVotes early).data.size + (if activated.latestBlockHeader.slot < activated.slot then 1 else 0) ≤
+  show activated.eth1DataVotes.data.size + (if activated.latestBlockHeader.slot < activated.slot then 1 else 0) ≤
     activated.slot.toNat % votingPeriod preset + 1
   rw [votes, slot]
   split <;> simp

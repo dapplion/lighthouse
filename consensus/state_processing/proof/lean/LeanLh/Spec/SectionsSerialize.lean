@@ -71,12 +71,12 @@ variable {fork : Fork}
 
 theorem attestation_bits_before (before : fork < .glamsterdam) (a : Attestation Preset.mainnet fork) :
     a.aggregationBits.bits.size ≤ 131072 :=
-  Nat.le_trans (a.aggregationBits.bound before) (maxAttesters_le fork)
+  Nat.le_trans (a.aggregationBits.size_le before) (maxAttesters_le fork)
 
 theorem slashing_indices_before (before : fork < .glamsterdam) (x : AttesterSlashing Preset.mainnet fork) :
     x.attestation1.attestingIndices.data.size ≤ 131072 ∧ x.attestation2.attestingIndices.data.size ≤ 131072 :=
-  ⟨Nat.le_trans (x.attestation1.attestingIndices.bound before) (maxAttesters_le fork),
-    Nat.le_trans (x.attestation2.attestingIndices.bound before) (maxAttesters_le fork)⟩
+  ⟨Nat.le_trans (x.attestation1.attestingIndices.size_le before) (maxAttesters_le fork),
+    Nat.le_trans (x.attestation2.attestingIndices.size_le before) (maxAttesters_le fork)⟩
 
 theorem progressiveList_fixed_encode {α : Type} [SszType α] (f : α → List UInt8) (width : Nat)
     (hf : ∀ x : α, SszType.encode x = .ok ⟨(f x).toArray⟩) (hwidth : ∀ x, (f x).length = width)

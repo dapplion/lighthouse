@@ -10,7 +10,7 @@ public import LeanLh.Refines.Attestations.PayloadProcess
 
 The block theorem reads the indexed attestation after the checks of `processAttestation`. The bulk check reads it before. So
 here there is an answer for each attestation: a value, or an error. For an attestation that the spec can count, the value is
-the one of the spec, and an error means too many attesters.
+the one of the spec, and the read gives no error.
 
 `SignReady` is enough. The landed theorems have more hypotheses (`VotesReady`), which they do not use here.
 -/
@@ -37,7 +37,6 @@ theorem committees_of_built (setting : Setting spec config) (v : View f) (caches
     ∃ committees, types.state.beacon_state.BeaconState.get_beacon_committees_at_slot v.state slot = ok (.Ok committees) ∧
       CommitteesOf v.abs (u64 slot) committees.deref := by
   obtain ⟨committees, run, count, each⟩ := get_beacon_committees_at_slot_ok setting v caches slot recent built
-  have least := UInt64.le_iff_toNat_le.mp (one_le_getCommitteeCountPerSlot v.abs (computeEpochAtSlot Preset.mainnet (u64 slot)))
   have most : (getCommitteeCountPerSlot v.abs (computeEpochAtSlot Preset.mainnet (u64 slot))).toNat ≤ 64 := by
     have limit : (Preset.mainnet.MAX_COMMITTEES_PER_SLOT : UInt64).toNat = 64 := rfl
     simp only [getCommitteeCountPerSlot, committeeCountOf, Committees.toNat_max, Committees.toNat_min, limit, UInt64.toNat_one]
@@ -55,12 +54,8 @@ theorem committees_of_built (setting : Setting spec config) (v : View f) (caches
     rw [number] at read
     rw [read]
     simp [membersAt, List.getElem?_eq_getElem inside]
-  obtain ⟨active, positions, shuffle⟩ : ∃ active positions,
-      attesterShuffle v.abs (computeEpochAtSlot Preset.mainnet (u64 slot)) = .ok (active, positions) := by
-    have first := each' 0 (by rw [same, count]; exact least)
-    rw [getBeaconCommittee, bind_ok_iff] at first
-    obtain ⟨⟨active, positions⟩, shuffle, -⟩ := first
-    exact ⟨active, positions, shuffle⟩
+  obtain ⟨_, -, holds⟩ := committee_cache_at_slot_ok v caches slot recent built
+  obtain ⟨active, positions, shuffle, -⟩ := holds.shuffle
   exact ⟨committees, run, committeesOf_intro shuffle (by rw [same, count]) most each'⟩
 
 /-- For each slot, the committees of the spec or an error. -/
@@ -114,7 +109,8 @@ theorem attesters_total {T : Type} (setting : Setting spec config) (v : View f) 
     rw [AttestationOf.bits_eq sized, readBit, same]
     simp
   have size : bits.bits.length = a.abs.aggregationBits.bits.size := by rw [AttestationOf.bits_eq sized, same]; simp
-  have result := get_attesting_indices_ok setting.h64 behaviour committees bits a.committeeBits (by rw [same]; exact sized.bits')
+  have result := get_attesting_indices_ok setting.h64 behaviour committees bits a.committeeBits
+    (by rw [same]; exact Nat.le_trans sized.bits (by scalar_tac))
     sized.committees (of.distinct _ (committeeIdx_pairwise _)) of.each
   rw [read, size, ← AttestationOf.committeeIdx_eq] at result
   rcases result with ⟨xs, l, run, inside, walked, value⟩ | ⟨e, run, never⟩
@@ -125,10 +121,6 @@ theorem countable_checked {t : BeaconState Preset.mainnet f.fork} {a : Attestati
     CommitteesChecked t a (AttestationOf.electra f) :=
   (check_committees_inv t a (AttestationOf.electra f) countable.2.2).2
 
-/-- More attesters than the code can put in a list. -/
-def TooMany (t : BeaconState Preset.mainnet f.fork) (a : Attestation Preset.mainnet f.fork) : Prop :=
-  ∀ i, getIndexedAttestation t a = .ok i → maxAttesters Preset.mainnet f.fork < i.attestingIndices.data.toList.length
-
 /-- The signature of an attestation. -/
 def signatureOf : {f : Live} → AttestationOf f →
     bls.generic_aggregate_signature.GenericAggregateSignature PublicKey AggregatePublicKey PointSignature AggregateSignature
@@ -138,7 +130,7 @@ def signatureOf : {f : Live} → AttestationOf f →
 theorem indexed_total (setting : Setting spec config) (v : View f) (ready : SignReady v) (a : AttestationOf f) (sized : a.Sized) :
     (∃ i : IndexedOf f, a.indexed v.state = ok (.Ok i.owned) ∧ Signatures.indexedSignature i = signatureOf a ∧
         (Countable v.abs a.abs → getIndexedAttestation v.abs a.abs = .ok i.abs)) ∨
-      ∃ e, a.indexed v.state = ok (.Err e) ∧ (Countable v.abs a.abs → TooMany v.abs a.abs) := by
+      ∃ e, a.indexed v.state = ok (.Err e) ∧ ¬ Countable v.abs a.abs := by
   rcases committees_total setting v ready a.data.slot with ⟨committees, run, of⟩ | ⟨e, run⟩
   swap
   · have never : ¬ Countable v.abs a.abs := by
@@ -153,12 +145,12 @@ theorem indexed_total (setting : Setting spec config) (v : View f) (ready : Sign
       have run' : types.state.beacon_state.BeaconState.get_beacon_committees_at_slot v.state
           (types.attestation.attestation.AttestationElectra.data a).slot = ok (.Err e) := run
       simp only [AttestationOf.indexed, attesting_indices_electra.get_indexed_attestation_from_state, run', lh]
-      exact ⟨_, rfl, fun h => absurd h never⟩
+      exact ⟨_, rfl, never⟩
     | gloas =>
       have run' : types.state.beacon_state.BeaconState.get_beacon_committees_at_slot v.state
           (types.attestation.attestation.AttestationGloas.data a).slot = ok (.Err e) := run
       simp only [AttestationOf.indexed, attesting_indices_gloas.get_indexed_attestation_from_state, run', lh]
-      exact ⟨_, rfl, fun h => absurd h never⟩
+      exact ⟨_, rfl, never⟩
   have of' : CommitteesOf v.abs a.abs.data.slot committees.deref := by rw [AttestationOf.data_eq]; exact of
   have eth (countable : Countable v.abs a.abs) := attesters_eth (AttestationOf.electra f) of' countable.2.1
   have bits : ∀ l, WalksTo committees.deref a.abs (AttestationOf.electra f) l → l.length ≤ a.bits.length := by
@@ -177,7 +169,6 @@ theorem indexed_total (setting : Setting spec config) (v : View f) (ready : Sign
         have := bits l walks
         have := sized.bits
         have := length_sortedSet_le l
-        simp only [Live.limit] at *
         omega
       have made' : attesting_indices_electra.get_attesting_indices
           ssz.bitfield.Variable.U131072.Insts.SszBitfieldBitfieldBehaviour committees.deref
@@ -194,7 +185,7 @@ theorem indexed_total (setting : Setting spec config) (v : View f) (ready : Sign
           ssz.bitfield.Variable.U131072.Insts.SszBitfieldBitfieldBehaviour committees.deref
           (types.attestation.attestation.AttestationElectra.aggregation_bits a)
           (types.attestation.attestation.AttestationElectra.committee_bits a) = ok (.Err e) := made
-      refine .inr ⟨.BeaconStateError e, ?_, fun countable => absurd ((eth countable).1.mp (countable_checked countable)) never⟩
+      refine .inr ⟨.BeaconStateError e, ?_, fun countable => never ((eth countable).1.mp (countable_checked countable))⟩
       simp only [AttestationOf.indexed, attesting_indices_electra.get_indexed_attestation_from_state, run', lh,
         attesting_indices_electra.get_indexed_attestation, made']
   | gloas =>
@@ -208,32 +199,23 @@ theorem indexed_total (setting : Setting spec config) (v : View f) (ready : Sign
           ssz.bitfield.progressive.Progressive.Insts.SszBitfieldBitfieldBehaviour committees.deref
           (types.attestation.attestation.AttestationGloas.aggregation_bits a)
           (types.attestation.attestation.AttestationGloas.committee_bits a) = ok (.Ok xs) := made
-      by_cases short : xs.val.length ≤ 131072
-      case neg =>
-        refine .inr ⟨.BeaconStateError (.SszTypesError (.OutOfBounds xs.len 131072#usize)), ?_, fun countable i found => ?_⟩
-        · simp only [AttestationOf.indexed, attesting_indices_gloas.get_indexed_attestation_from_state, run', lh,
-            attesting_indices_gloas.get_indexed_attestation, made', core.result.Result.map_err,
-            ssz_types.progressive_variable_list.ProgressiveVariableList.new.U131072, short, ↓reduceDIte,
-            types.state.beacon_state.BeaconStateError.SszTypesError.constructor]
-        · rw [getIndexedAttestation, (eth countable).2 l walks] at found
-          have indices : i.attestingIndices.data.toList = sortedSet l := by
-            have : i = _ := (Except.ok.inj found).symm
-            rw [this]
-          have most : maxAttesters Preset.mainnet Live.gloas.fork = 131072 := by decide
-          rw [indices, most, ← length]
-          omega
+      have short : xs.val.length ≤ 131072 := by
+        have := bits l walks
+        have := sized.bits
+        have := length_sortedSet_le l
+        omega
       refine .inl ⟨⟨⟨xs, short⟩, a.data, a.signature⟩, ?_, rfl, fun countable => ?_⟩
       · simp only [AttestationOf.indexed, attesting_indices_gloas.get_indexed_attestation_from_state, run', lh,
           attesting_indices_gloas.get_indexed_attestation, made', core.result.Result.map_err,
           ssz_types.progressive_variable_list.ProgressiveVariableList.new.U131072, short, ↓reduceDIte]
         rfl
       · rw [getIndexedAttestation, (eth countable).2 l walks, ← value]
-        rfl
+        exact indexed_of_gloas a xs short
     · have made' : attesting_indices_electra.get_attesting_indices
           ssz.bitfield.progressive.Progressive.Insts.SszBitfieldBitfieldBehaviour committees.deref
           (types.attestation.attestation.AttestationGloas.aggregation_bits a)
           (types.attestation.attestation.AttestationGloas.committee_bits a) = ok (.Err e) := made
-      refine .inr ⟨.BeaconStateError e, ?_, fun countable => absurd ((eth countable).1.mp (countable_checked countable)) never⟩
+      refine .inr ⟨.BeaconStateError e, ?_, fun countable => never ((eth countable).1.mp (countable_checked countable))⟩
       simp only [AttestationOf.indexed, attesting_indices_gloas.get_indexed_attestation_from_state, run', lh,
         attesting_indices_gloas.get_indexed_attestation, made']
 
@@ -259,7 +241,7 @@ theorem context_indexed (setting : Setting spec config) (v : View f) (ready : Si
         IndexedOk v { ctxt with indexed_attestations := map } attestations ∧ Signatures.indexedSignature i = signatureOf a ∧
         (Countable v.abs a.abs → getIndexedAttestation v.abs a.abs = .ok i.abs)) ∨
       ∃ e, ConsensusContext.get_indexed_attestation ctxt v.state a.ref = ok (.Err e, ctxt) ∧
-        (Countable v.abs a.abs → TooMany v.abs a.abs) := by
+        ¬ Countable v.abs a.abs := by
   obtain ⟨r, rooted⟩ := attestation_root_ok (all a member)
   have key : treeRoot a.abs = ok (toRoot r) := by simp only [treeRoot, rooted]
   rcases get_indexed_attestation_eq ctxt v.state a key with ⟨stored, entry, hit⟩ | ⟨made, failed⟩

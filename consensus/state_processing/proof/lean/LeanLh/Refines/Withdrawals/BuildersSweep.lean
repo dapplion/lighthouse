@@ -54,13 +54,13 @@ theorem builders_loop_corr (setting : Setting spec config) (v : View .gloas) (ep
     (some : 0 < v.extra.builders.vals.length) (visits : Nat) (iter : core.ops.range.Range Usize)
     (left : iter.end.val - iter.start.val = visits)
     (index : U64) (all : alloc.vec.Vec types.withdrawal.withdrawal.Withdrawal) (count : U64) (at_ : U64) (bound : Nat)
-    (s : Array Withdrawal × WithdrawalIndex × Nat) (part : Part prior limit.val index all count s)
+    (s : WithdrawalsPart) (part : Part prior limit.val index all count s)
     (few : count.val + visits ≤ bound) (fits : bound < 2 ^ 64) :
     PartCorr prior limit.val bound
       (state_processing.per_block_processing.withdrawals.get_builders_sweep_withdrawals_loop iter v.state index all
         v.extra.builders epoch limit count at_)
       (getBuildersSweepWithdrawals.loop v.abs (by decide) prior (u64 epoch) v.extra.builders.vals.length stop visits
-        s.1 s.2.1 (u64 at_) s.2.2) := by
+        s.withdrawals s.withdrawalIndex (u64 at_) s.processedCount) := by
   induction visits generalizing iter index all count at_ s with
   | zero =>
     rw [builders_step]
@@ -76,11 +76,11 @@ theorem builders_loop_corr (setting : Setting spec config) (v : View .gloas) (ep
     have most := part.size
     by_cases full : limit.val ≤ all.val.length
     · have full' : alloc.vec.Vec.len all ≥ limit := by scalar_tac
-      have full'' : stop.toNat ≤ prior.size + s.1.size := by omega
+      have full'' : stop.toNat ≤ prior.size + s.withdrawals.size := by omega
       simp only [full', full'', ↓reduceIte, lh]
       exact .both ⟨count, rfl, by omega, part⟩
     have full' : ¬ alloc.vec.Vec.len all ≥ limit := by scalar_tac
-    have full'' : ¬ stop.toNat ≤ prior.size + s.1.size := by omega
+    have full'' : ¬ stop.toNat ≤ prior.size + s.withdrawals.size := by omega
     obtain ⟨count', counted, more⟩ := bump count (by omega)
     have wrap := wrap_eq setting.h64 (Model.BoundedList.len v.extra.builders) (by simpa using some)
     rw [len_val] at wrap
@@ -170,7 +170,7 @@ theorem get_builders_sweep_withdrawals_corr (setting : Setting spec config) (v :
       show (16#usize).val - (1#usize).val = 15 by decide, UScalar.le_equiv, inside, ↓reduceIte]
     have run := builders_loop_corr setting v v.currentEpoch (usizeOf 15) (by omega) (absList all.val) 15 room.symm some
       visits.val ⟨0#usize, visits⟩ (by simp) index all 0#u64 v.extra.next_withdrawal_builder_index
-      v.extra.builders.vals.length (#[], u64 index, 0) ⟨by simp, rfl, rfl, by omega⟩ (by simp; omega) most
+      v.extra.builders.vals.length ⟨#[], u64 index, 0⟩ ⟨by simp, rfl, rfl, by omega⟩ (by simp; omega) most
     rw [room, visitsIs] at run
     exact run
 

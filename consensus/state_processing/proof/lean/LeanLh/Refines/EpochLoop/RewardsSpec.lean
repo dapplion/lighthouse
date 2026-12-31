@@ -107,15 +107,15 @@ theorem getTotalBalance_participating (altair : .altair ≤ fork) (indexable : s
 theorem flagDelta_at (altair : .altair ≤ fork) (indexable : s.validators.data.size < 2 ^ 64)
     (sized : (s.previousEpochParticipation altair).data.size = s.validators.data.size)
     (differ : getPreviousEpoch s ≠ getCurrentEpoch s) {total : Gwei} (sum : getTotalActiveBalance s = .ok total)
-    {leak : Bool} (leaks : isInInactivityLeak s = .ok leak) (k : Nat) (small : k < 3) {d : Array Gwei × Array Gwei}
+    {leak : Bool} (leaks : isInInactivityLeak s = .ok leak) (k : Nat) (small : k < 3) {d : RewardsAndPenalties}
     (deltas : getFlagIndexDeltas s altair ⟨k, small⟩ = .ok d)
     {j : Nat} {v : Validator} {p : ParticipationFlags} (found : s.validators.data[j]? = some v)
     (flag : (s.previousEpochParticipation altair).data[j]? = some p) :
-    (eligibleAt (getPreviousEpoch s) v = false → d.1.getD j 0 = 0 ∧ d.2.getD j 0 = 0) ∧
+    (eligibleAt (getPreviousEpoch s) v = false → d.rewards.getD j 0 = 0 ∧ d.penalties.getD j 0 = 0) ∧
     (eligibleAt (getPreviousEpoch s) v = true → ∃ base, getBaseReward s total j.toUInt64 = .ok base ∧
-      (d.1.getD j 0).toNat = rewardTerm base.toNat (votedBalance s altair k / 10 ^ 9) (total.toNat / 10 ^ 9)
+      (d.rewards.getD j 0).toNat = rewardTerm base.toNat (votedBalance s altair k / 10 ^ 9) (total.toNat / 10 ^ 9)
         (voted (getPreviousEpoch s) v p k) leak k ∧
-      (d.2.getD j 0).toNat = penaltyTerm base.toNat (voted (getPreviousEpoch s) v p k) k) := by
+      (d.penalties.getD j 0).toNat = penaltyTerm base.toNat (voted (getPreviousEpoch s) v p k) k) := by
   have inside : j < s.validators.data.size := (Array.getElem?_eq_some_iff.mp found).1
   have here : s.validators.data[j] = v := by
     rw [Array.getElem?_eq_getElem inside] at found; exact Option.some.inj found
@@ -149,14 +149,14 @@ def inactivityTerm (hit : Bool) (effective score divisor : Nat) : Nat :=
   if hit then 0 else effective * score / divisor
 
 theorem inactivityDelta_at {config : Config} (altair : .altair ≤ fork) (indexable : s.validators.data.size < 2 ^ 64)
-    (differ : getPreviousEpoch s ≠ getCurrentEpoch s) {d : Array Gwei × Array Gwei}
+    (differ : getPreviousEpoch s ≠ getCurrentEpoch s) {d : RewardsAndPenalties}
     (deltas : getInactivityPenaltyDeltas config s = .ok d)
     {j : Nat} {v : Validator} {p : ParticipationFlags} {score : UInt64} (found : s.validators.data[j]? = some v)
     (flag : (s.previousEpochParticipation altair).data[j]? = some p)
     (scored : (s.inactivityScores altair).data[j]? = some score) :
-    d.1.getD j 0 = 0 ∧ (eligibleAt (getPreviousEpoch s) v = false → d.2.getD j 0 = 0) ∧
+    d.rewards.getD j 0 = 0 ∧ (eligibleAt (getPreviousEpoch s) v = false → d.penalties.getD j 0 = 0) ∧
     (eligibleAt (getPreviousEpoch s) v = true →
-      (d.2.getD j 0).toNat = inactivityTerm (voted (getPreviousEpoch s) v p 1) v.effectiveBalance.toNat score.toNat
+      (d.penalties.getD j 0).toNat = inactivityTerm (voted (getPreviousEpoch s) v p 1) v.effectiveBalance.toNat score.toNat
         (config.INACTIVITY_SCORE_BIAS.toNat * (parameters Preset.mainnet fork).INACTIVITY_PENALTY_QUOTIENT.toNat)) := by
   have inside : j < s.validators.data.size := (Array.getElem?_eq_some_iff.mp found).1
   have here : s.validators.data[j] = v := by

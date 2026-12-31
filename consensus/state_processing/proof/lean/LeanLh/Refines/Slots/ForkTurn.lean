@@ -43,7 +43,6 @@ structure Turn (config : Config) (f : Live) (epoch : Consensus.Epoch) : Prop whe
   electra : config.ELECTRA_FORK_EPOCH ≠ epoch
   fulu : config.FULU_FORK_EPOCH ≠ epoch
   gloas : f = .gloas → config.GLOAS_FORK_EPOCH ≠ epoch
-  heze : config.HEZE_FORK_EPOCH ≠ epoch
 
 theorem OnSchedule.turn {t : BeaconState Preset.mainnet f.fork} (h : OnSchedule config t) (last : LastSlot t)
     {epoch : Consensus.Epoch} (next : epoch.toNat = (t.slot.toNat + 1) / 32) : Turn config f epoch := by
@@ -51,24 +50,22 @@ theorem OnSchedule.turn {t : BeaconState Preset.mainnet f.fork} (h : OnSchedule 
   have current : (getCurrentEpoch t).toNat = t.slot.toNat / 32 := getCurrentEpoch_toNat t
   have boundary : (t.slot.toNat + 1) % 32 = 0 := last
   have before : (getCurrentEpoch t).toNat + 1 = epoch.toNat := by omega
-  have heze := h.heze
-  obtain ⟨a, b, c, d, e, g, i⟩ := h.ordered
-  obtain ⟨first, scheduled, started⟩ := Config.activationEpoch_forkAtEpoch (config := config) (getCurrentEpoch t)
+  obtain ⟨a, b, c, d, e, g⟩ := h.ordered
+  obtain ⟨first, scheduled, started⟩ := Config.activationEpoch_consensusForkAtEpoch (config := config) (getCurrentEpoch t)
   rw [now] at scheduled
-  simp only [UInt64.le_iff_toNat_le] at a b c d e g i started
+  simp only [UInt64.le_iff_toNat_le] at a b c d e g started
   have fulu : config.FULU_FORK_EPOCH.toNat < epoch.toNat := by
     cases f <;> (cases Option.some.inj scheduled; omega)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals first
     | (intro same; subst same; omega)
     | (rintro rfl same; cases Option.some.inj scheduled; subst same; omega)
 
-/-- No upgrade of a Gloas state is due before Heze. -/
-theorem gloas_not_due {t : BeaconState Preset.mainnet .glamsterdam}
-    (heze : config.HEZE_FORK_EPOCH ≠ computeEpochAtSlot Preset.mainnet t.slot) :
+/-- No upgrade of a Gloas state is due. -/
+theorem gloas_not_due {t : BeaconState Preset.mainnet .glamsterdam} :
     processUpgrades config .bls ⟨.glamsterdam, t⟩ = .ok ⟨.glamsterdam, t⟩ := by
   refine processUpgrades_of_not_due ?_
-  simp only [upgradeDue, Config.nextConsensusFork, Option.any_some, beq_eq_false_iff_ne.mpr (Ne.symm heze), Bool.and_false]
+  simp only [upgradeDue, Config.nextConsensusFork, Option.any_none, Bool.and_false]
 
 /-- At the first slot of an epoch, the upgrade of a Fulu state is due when Gloas starts there. -/
 theorem fulu_due {t : BeaconState Preset.mainnet .fusaka} (first : t.slot % Preset.mainnet.SLOTS_PER_EPOCH = 0) :

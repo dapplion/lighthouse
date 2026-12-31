@@ -109,32 +109,32 @@ theorem lighthouse_segment_epochs_refused (setting : Setting spec config) (disab
 /-- **Range sync on mainnet**, with the constants of `ChainSpec::mainnet()`. From the epoch 501248 `allowed` asks for blocks with no
 attester slashing. -/
 theorem lighthouse_segment_mainnet (h64 : System.Platform.numBits = 64) (others : types.core.chain_spec.ChainSpec)
-    (cache : Option BuildersCache) {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState (mainnetWithGloas 505600) s)
+    (cache : Option BuildersCache) {s : ForkedBeaconState Preset.mainnet} (held : ChainSpecState Config.mainnet s)
     (first : SyncBlock) (rest : List SyncBlock) (allowed : ∀ b ∈ first :: rest, b.Allowed 501248#u64)
-    (needs : SegmentNeeds (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) s (first :: rest))
+    (needs : SegmentNeeds Config.mainnet (2 ^ 57) (2 ^ 23) s (first :: rest))
     (epoch : ∀ b ∈ rest, b.block.epoch = first.block.epoch) (start : first.seen.dropped = false) {x : AnyView} {parent : Parent}
     (keep : LoadedKeep first.block.block.abs.message.slot.toNat x.view)
-    (loaded : ImportFrom (mainnetWithGloas 505600) s x parent.root) (parentIs : s.state.slot = u64 parent.slot)
+    (loaded : ImportFrom Config.mainnet s x parent.root) (parentIs : s.state.slot = u64 parent.slot)
     (order : x.view.abs.slot ≤ first.block.block.abs.message.slot ∨ x.forked = s) {load : Loader}
-    (loads : Loads (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) load) :
+    (loads : Loads Config.mainnet (2 ^ 57) (2 ^ 23) load) :
     Corr (importSegment 501248#u64 cache load (mainnetSpec others) x.state parent ((first :: rest).map (·.code)))
-      (specBlocks (mainnetWithGloas 505600) ((first :: rest).map (·.block)) s)
-      (SegmentAccepts (mainnetWithGloas 505600) (lastOf parent (first :: rest)))
-      (SegmentRejects (mainnetWithGloas 505600) s ((first :: rest).map (·.block))) :=
-  lighthouse_segment ⟨h64, specFits_mainnet others⟩ (configReady_mainnetWithGloas (by decide)) cache held first rest allowed needs epoch
+      (specBlocks Config.mainnet ((first :: rest).map (·.block)) s)
+      (SegmentAccepts Config.mainnet (lastOf parent (first :: rest)))
+      (SegmentRejects Config.mainnet s ((first :: rest).map (·.block))) :=
+  lighthouse_segment ⟨h64, specFits_mainnet others⟩ configReady_mainnet cache held first rest allowed needs epoch
     start keep loaded parentIs order loads
 
 /-- **A segment of many epochs on mainnet.** -/
 theorem lighthouse_segment_epochs_mainnet (h64 : System.Platform.numBits = 64) (others : types.core.chain_spec.ChainSpec)
-    (cache : Option BuildersCache) {parent : Parent} {x : AnyView} (start : Imported (mainnetWithGloas 505600) parent x)
+    (cache : Option BuildersCache) {parent : Parent} {x : AnyView} (start : Imported Config.mainnet parent x)
     (nonzero : NotEmpty (root parent.root)) (blocks : List SyncBlock) (allowed : ∀ b ∈ blocks, b.Allowed 501248#u64)
-    (needs : SegmentNeeds (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) x.forked blocks) {load : Loader}
-    (loads : Loads (mainnetWithGloas 505600) (2 ^ 57) (2 ^ 23) load) :
+    (needs : SegmentNeeds Config.mainnet (2 ^ 57) (2 ^ 23) x.forked blocks) {load : Loader}
+    (loads : Loads Config.mainnet (2 ^ 57) (2 ^ 23) load) :
     Corr (importEpochs 501248#u64 cache load (mainnetSpec others) x.state parent (blocks.map (·.code)))
-      (specBlocks (mainnetWithGloas 505600) (blocks.map (·.block)) x.forked)
-      (SegmentAccepts (mainnetWithGloas 505600) (lastOf parent blocks))
-      (SegmentRejects (mainnetWithGloas 505600) x.forked (blocks.map (·.block))) :=
-  lighthouse_segment_epochs ⟨h64, specFits_mainnet others⟩ (configReady_mainnetWithGloas (by decide)) cache start nonzero blocks allowed
+      (specBlocks Config.mainnet (blocks.map (·.block)) x.forked)
+      (SegmentAccepts Config.mainnet (lastOf parent blocks))
+      (SegmentRejects Config.mainnet x.forked (blocks.map (·.block))) :=
+  lighthouse_segment_epochs ⟨h64, specFits_mainnet others⟩ configReady_mainnet cache start nonzero blocks allowed
     needs loads
 
 /-- **The segment that EIP-8560 refuses on mainnet.** -/
@@ -142,7 +142,7 @@ theorem lighthouse_segment_refused_mainnet (h64 : System.Platform.numBits = 64) 
     (cache : Option BuildersCache) (load : Loader) (state : types.state.beacon_state.BeaconState) (parent : Parent)
     (blocks : List SyncBlock) (refused : ∃ b ∈ blocks, ¬ b.Allowed 501248#u64) :
     ∃ e, importSegment 501248#u64 cache load (mainnetSpec others) state parent (blocks.map (·.code)) = ok (.Err e, state) ∧
-      (Linked (mainnetWithGloas 505600) blocks → e = .attesterSlashingsDisabled) :=
+      (Linked Config.mainnet blocks → e = .attesterSlashingsDisabled) :=
   lighthouse_segment_refused ⟨h64, specFits_mainnet others⟩ 501248#u64 cache load state parent blocks refused
 
 end LeanLh.Refines

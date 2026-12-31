@@ -118,7 +118,7 @@ theorem attesterShuffle_eq {fork : Base.Fork} {t : BeaconState Preset.mainnet fo
   have value : (UInt64.ofNat (getActiveValidatorIndices t epoch).length).toNat = (getActiveValidatorIndices t epoch).length :=
     UInt64.toNat_ofNat_of_lt' small
   have permuted := computeShuffledPermutation_eq (preset := Preset.mainnet) (seed := seed)
-    (count := UInt64.ofNat (getActiveValidatorIndices t epoch).length) (by rw [value]; omega)
+    (count := UInt64.ofNat (getActiveValidatorIndices t epoch).length) (.inr (by rw [value]; omega)) (by decide)
   rw [value] at permuted
   simp only [attesterShuffle, seeded, checked, lh, List.size_toArray, ofNatChecked_of_lt small, Nat.toUInt64_eq, permuted]
   rfl

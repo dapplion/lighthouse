@@ -78,7 +78,7 @@ theorem builderQueueBound_advanceSlot {s t : BeaconState Preset.mainnet fork}
       first.withdrawals]
     omega
 
-/-- The upgrade to Gloas starts with an empty queue, and the upgrade to Heze keeps the queue. -/
+/-- The upgrade to Gloas starts with an empty queue. -/
 theorem builderQueueBound_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     {post : {post : ForkedBeaconState Preset.mainnet // pre.fork < post.fork}} (fulu : .fusaka ≤ pre.fork)
     (ok : upgradeNext config checks pre = .ok post) (held : BuilderQueueBound pre.state) :
@@ -95,10 +95,6 @@ theorem builderQueueBound_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     show ((_ : BeaconState Preset.mainnet .glamsterdam).builderPendingWithdrawals (by decide)).data.size ≤ _
     rw [empty]
     exact Nat.zero_le _
-  · obtain ⟨_, upgraded, rfl⟩ := ok
-    obtain rfl := upgradeToHeze_ok_iff.mp upgraded
-    intro _
-    exact held (Nat.le_refl _)
 
 /-- The slots before a block keep the bound, across epochs and upgrades. -/
 theorem builderQueueBound_processSlotsAcross {s t : ForkedBeaconState Preset.mainnet} {slot : Slot}
@@ -132,7 +128,8 @@ theorem builderQueue_processWithdrawals {s t : BeaconState Preset.mainnet fork} 
     (a.builderPendingWithdrawals gloas).data.size) (Nat.le_refl _) (fun {expected} _ applied => ?_) ok
   rw [applyExpectedWithdrawals_gloas s capella (Nat.le_trans (by decide) gloas) gloas] at applied
   simp only [bind_ok_iff] at applied
-  obtain ⟨paid, paidOk, indexed, indexedOk, swept, sweptOk, lastOk⟩ := applied
+  obtain ⟨paid, paidOk, indexed, indexedOk, recorded, recordedOk, swept, sweptOk, lastOk⟩ := applied
+  obtain ⟨_, rfl⟩ := updatePayloadExpectedWithdrawals_ok recordedOk
   have first : paid.builderPendingWithdrawals = s.builderPendingWithdrawals :=
     foldlM_ok_invariant (fun u => u.builderPendingWithdrawals = s.builderPendingWithdrawals)
       (fun _ _ _ before step => by rw [applyWithdrawal_eq step]; exact before) rfl paidOk
@@ -195,7 +192,7 @@ theorem builderQueue_processBlock {s t : BeaconState Preset.mainnet fork} (gloas
     (ok : processBlock config checks engine s block = .ok t) :
     (t.builderPendingWithdrawals gloas).data.size ≤ (s.builderPendingWithdrawals gloas).data.size + 1 := by
   obtain ⟨parented, headed, withdrawn, bidded, revealed, voted, operated, _, parentOk, headedOk, withdrawnOk, biddedOk,
-    revealedOk, votedOk, skipped, operatedOk, syncedOk⟩ := processBlock_gloas_ok gloas ok
+    revealedOk, votedOk, operatedOk, syncedOk⟩ := processBlock_gloas_ok gloas ok
   have one := builderQueue_parentPayload parentOk
   have two : headed.builderPendingWithdrawals = parented.builderPendingWithdrawals := by
     obtain ⟨_, -, rfl⟩ := processBlockHeader_eq headedOk
@@ -208,10 +205,8 @@ theorem builderQueue_processBlock {s t : BeaconState Preset.mainnet fork} (gloas
     obtain ⟨_, rfl⟩ := processRandao_eq revealedOk
     rfl
   have six : voted.builderPendingWithdrawals = revealed.builderPendingWithdrawals := by
-    by_cases before : fork < .hegota
-    · obtain ⟨-, -, rest⟩ := processEth1Data_eq (votedOk before)
-      exact congrArg (fun u => u.builderPendingWithdrawals) rest
-    · rw [skipped (Nat.le_of_not_lt before)]
+    obtain ⟨-, -, rest⟩ := processEth1Data_eq votedOk
+    exact congrArg (fun u => u.builderPendingWithdrawals) rest
   rw [builderQueue_processSyncAggregate syncedOk, builderQueue_processOperations gloas operatedOk, six, five, four]
   rw [two] at three
   omega

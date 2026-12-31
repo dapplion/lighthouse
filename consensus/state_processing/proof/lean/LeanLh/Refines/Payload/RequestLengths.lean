@@ -5,8 +5,8 @@ public import LeanLh.Refines.Payload.ExecutionPayload
 /-!
 # `verify_execution_request_list_lengths`
 
-The limits on the lists of requests in the payload of the parent. Lighthouse checks four lists, and two more from Heze.
-The spec has the same four, in the same order. The deposits have no limit on either side.
+The limits on the lists of requests in the payload of the parent. Lighthouse checks four lists. Their types have the same
+limits, in Lighthouse and in the spec, so the check accepts. The deposits have no limit on either side.
 -/
 
 @[expose] public section
@@ -42,32 +42,11 @@ theorem lengths_eq (requests : types.execution.execution_requests.ExecutionReque
     typenum.uint.Unsigned.to_usize.U8_U0, typenum.uint.Unsigned.to_usize.U1_U0, typenum.uint.Unsigned.to_usize.U32_U0]
   split_ifs <;> simp_all only [lh]
 
-theorem length_le_iff {T : Type} (xs : alloc.vec.Vec T) (max : Usize) (n : Nat) (size : n = xs.val.length)
-    (limit : UInt64) (same : max.val = limit.toNat) : xs.len ≤ max ↔ n ≤ limit.toNat := by
-  rw [UScalar.le_equiv, size, ← same]; simp
-
-theorem verify_execution_request_list_lengths_corr
-    (requests : types.execution.execution_requests.ExecutionRequestsGloas) :
-    ReadCorr (verify_execution_request_list_lengths (.Gloas requests))
-      (checkRequestCounts (requestsGloas requests) (by decide)) (fun _ _ => True) := by
-  have sizes : (requestsGloas requests).withdrawals.data.size = requests.withdrawals.vec.val.length ∧
-      (requestsGloas requests).consolidations.data.size = requests.consolidations.vec.val.length ∧
-      ((requestsGloas requests).builderDeposits (by decide)).data.size = requests.builder_deposits.vec.val.length ∧
-      ((requestsGloas requests).builderExits (by decide)).data.size = requests.builder_exits.vec.val.length := by
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [requestsGloas, progressive]
-  have limits : Preset.mainnet.MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD.toNat = 16 ∧
-      Preset.mainnet.MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD.toNat = 2 ∧
-      Preset.mainnet.MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD.toNat = 64 ∧
-      Preset.mainnet.MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD.toNat = 16 := by decide
-  rw [lengths_eq]
-  simp only [checkRequestCounts, checkCount]
-  refine Corr.check (length_le_iff _ _ _ sizes.1 _ ?_) (fun _ => ?_) fun _ => ⟨_, rfl, _, rfl⟩
-  · simp [limits]
-  refine Corr.check (length_le_iff _ _ _ sizes.2.1 _ ?_) (fun _ => ?_) fun _ => ⟨_, rfl, _, rfl⟩
-  · simp [limits]
-  refine Corr.check (length_le_iff _ _ _ sizes.2.2.1 _ ?_) (fun _ => ?_) fun _ => ⟨_, rfl, _, rfl⟩
-  · simp [limits]
-  refine Corr.check_last (length_le_iff _ _ _ sizes.2.2.2 _ ?_) ⟨_, rfl, trivial⟩ ⟨_, rfl, _, rfl⟩
-  simp [limits]
+/-- Each list is within its limit, so the code accepts the lengths. -/
+theorem verify_execution_request_list_lengths_ok (requests : types.execution.execution_requests.ExecutionRequestsGloas) :
+    verify_execution_request_list_lengths (.Gloas requests) = ok (.Ok ()) := by
+  have fits {T : Type} (xs : alloc.vec.Vec T) (max : Usize) (limit : xs.val.length ≤ max.val) : xs.len ≤ max := by scalar_tac
+  rw [lengths_eq, ite_eq_left (fits _ _ requests.withdrawals.len_le), ite_eq_left (fits _ _ requests.consolidations.len_le),
+    ite_eq_left (fits _ _ requests.builder_deposits.len_le), ite_eq_left (fits _ _ requests.builder_exits.len_le)]
 
 end LeanLh.Refines

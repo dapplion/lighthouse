@@ -54,7 +54,7 @@ theorem activation_ok {current first : Epoch} (h : computeActivationExitEpoch Pr
     omega
 
 theorem churnQueue_ge {earliest first churn left amount epoch rest : UInt64}
-    (h : placeInChurnQueue earliest first churn left amount = .ok (epoch, rest)) : first.toNat ≤ epoch.toNat := by
+    (h : placeInChurnQueue ⟨earliest, left⟩ first churn amount = .ok ⟨epoch, rest⟩) : first.toNat ≤ epoch.toNat := by
   have base : first.toNat ≤ (max earliest first).toNat := by
     rw [Committees.toNat_max]; exact Nat.le_max_right _ _
   unfold placeInChurnQueue at h
@@ -62,12 +62,12 @@ theorem churnQueue_ge {earliest first churn left amount epoch rest : UInt64}
   generalize max earliest first = start at h base
   generalize (if earliest < start then churn else left) = available at h
   split at h
-  · obtain ⟨rfl, -⟩ := Prod.mk.inj (Except.ok.inj h); exact base
+  · obtain ⟨rfl, -⟩ := ChurnQueue.mk.inj (Except.ok.inj h); exact base
   · obtain ⟨more, -, h⟩ := bind_ok_iff.mp h
     obtain ⟨last, moved, h⟩ := bind_ok_iff.mp h
     obtain ⟨_, -, h⟩ := bind_ok_iff.mp h
     obtain ⟨_, -, h⟩ := bind_ok_iff.mp h
-    obtain ⟨rfl, -⟩ := Prod.mk.inj (Except.ok.inj h)
+    obtain ⟨rfl, -⟩ := ChurnQueue.mk.inj (Except.ok.inj h)
     have := addChecked_ok moved
     omega
 

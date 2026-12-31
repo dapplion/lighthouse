@@ -97,11 +97,10 @@ theorem currentEpoch_toNat (s : BeaconState Preset.mainnet fork) : (getCurrentEp
   simp only [getCurrentEpoch, computeEpochAtSlot, UInt64.toNat_div]
   rfl
 
-/-- Before Heze, the fork of a state of Fulu or of Gloas is the fork of the schedule at its epoch. -/
+/-- The fork of a state of Fulu or of Gloas is the fork of the schedule at its epoch. -/
 theorem forkAtEpoch_current {s : BeaconState Preset.mainnet fork} (consensus : fork = .fusaka ∨ fork = .glamsterdam)
-    (tracks : ForkTracks config ⟨fork, s⟩) (held : VersionsKept config ⟨fork, s⟩)
-    (heze : getCurrentEpoch s < config.HEZE_FORK_EPOCH) : config.consensusForkAtEpoch (getCurrentEpoch s) = fork := by
-  have notHeze := UInt64.not_le.mpr heze
+    (tracks : ForkTracks config ⟨fork, s⟩) (held : VersionsKept config ⟨fork, s⟩) :
+    config.consensusForkAtEpoch (getCurrentEpoch s) = fork := by
   have epoch := currentEpoch_toNat s
   unfold Config.consensusForkAtEpoch
   rcases consensus with rfl | rfl
@@ -114,12 +113,12 @@ theorem forkAtEpoch_current {s : BeaconState Preset.mainnet fork} (consensus : f
       have since := held.since
       dsimp only at since
       rwa [held.fulu rfl] at since
-    simp only [notHeze, notGloas, started, ↓reduceIte]
+    simp only [notGloas, started, ↓reduceIte]
   · have started : config.GLOAS_FORK_EPOCH ≤ getCurrentEpoch s := by
       have since := held.since
       dsimp only at since
       rwa [held.gloas rfl] at since
-    simp only [notHeze, started, ↓reduceIte]
+    simp only [started, ↓reduceIte]
 
 /-- The current version of a state is the version of its fork. -/
 theorem VersionsKept.current {s : BeaconState Preset.mainnet fork} (held : VersionsKept config ⟨fork, s⟩)
@@ -135,7 +134,7 @@ Electra must start before Fulu, and Fulu before Gloas. Otherwise the epoch befor
 than the previous version of the state. -/
 theorem versionAt_schedule {s : BeaconState Preset.mainnet fork} (consensus : fork = .fusaka ∨ fork = .glamsterdam)
     (tracks : ForkTracks config ⟨fork, s⟩) (held : VersionsKept config ⟨fork, s⟩)
-    (heze : getCurrentEpoch s < config.HEZE_FORK_EPOCH) (electra : config.ELECTRA_FORK_EPOCH < config.FULU_FORK_EPOCH)
+    (electra : config.ELECTRA_FORK_EPOCH < config.FULU_FORK_EPOCH)
     (apart : config.FULU_FORK_EPOCH < config.GLOAS_FORK_EPOCH) {epoch : Epoch} (from_ : getPreviousEpoch s ≤ epoch)
     (upTo : epoch ≤ getCurrentEpoch s) : s.forkVersions.versionAt epoch = config.computeForkVersion epoch := by
   have now := currentEpoch_toNat s
@@ -146,10 +145,7 @@ theorem versionAt_schedule {s : BeaconState Preset.mainnet fork} (consensus : fo
     rw [getPreviousEpoch, Uint64.toNat_saturatingSub, one] at le
     omega
   rw [UInt64.le_iff_toNat_le] at upTo since
-  rw [UInt64.lt_iff_toNat_lt] at heze electra apart
-  have notHeze : ¬ config.HEZE_FORK_EPOCH ≤ epoch := by
-    rw [UInt64.le_iff_toNat_le]
-    omega
+  rw [UInt64.lt_iff_toNat_lt] at electra apart
   unfold ForkVersions.versionAt Config.computeForkVersion Config.consensusForkAtEpoch
   rcases consensus with rfl | rfl
   · have early := tracks.early.2 rfl
@@ -165,10 +161,10 @@ theorem versionAt_schedule {s : BeaconState Preset.mainnet fork} (consensus : fo
         rw [UInt64.le_iff_toNat_le]
         rw [UInt64.lt_iff_toNat_lt] at old
         omega
-      simp only [old, notHeze, notGloas, notFulu, reached, ↓reduceIte]
+      simp only [old, notGloas, notFulu, reached, ↓reduceIte]
       rfl
     · have reached := UInt64.not_lt.mp old
-      simp only [old, notHeze, notGloas, reached, ↓reduceIte]
+      simp only [old, notGloas, reached, ↓reduceIte]
       rfl
   · rw [held.gloas rfl] at since ⊢
     dsimp only at since ⊢
@@ -178,10 +174,10 @@ theorem versionAt_schedule {s : BeaconState Preset.mainnet fork} (consensus : fo
         rw [UInt64.le_iff_toNat_le]
         rw [UInt64.lt_iff_toNat_lt] at old
         omega
-      simp only [old, notHeze, notGloas, reached, ↓reduceIte]
+      simp only [old, notGloas, reached, ↓reduceIte]
       rfl
     · have reached := UInt64.not_lt.mp old
-      simp only [old, notHeze, reached, ↓reduceIte]
+      simp only [old, reached, ↓reduceIte]
       rfl
 
 end LeanLh.Spec

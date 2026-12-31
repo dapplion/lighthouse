@@ -253,7 +253,7 @@ theorem advanceSlot_pendingFits {s t : BeaconState preset fork} (electra : .pect
     rw [cachedEq]
     exact fits
   have epoched : PendingFits run.epoched electra := by
-    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨_, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · exact (processEpoch_trace epochedOk).transport (PendingStep electra) (fun _ => id)
         (fun one two => two ∘ one) (fun _ _ _ _ ok => pendingStep_action electra ok) cached
     · rw [same]
@@ -346,10 +346,6 @@ theorem processUpgrades_pendingOk {forked after : ForkedBeaconState preset}
     obtain ⟨window, -, onboarded⟩ := bind_ok_iff.mp rest
     obtain ⟨⟨builders, pending, rfl⟩, -⟩ := onboardBuildersFromPendingDeposits_spec onboarded
     exact fun _ index => held (show Fork.pectra ≤ Fork.fusaka by decide) index
-  case glamsterdam =>
-    obtain ⟨a, ok, rfl⟩ := stepOk
-    obtain rfl := upgradeToHeze_ok_iff.mp ok
-    exact fun _ index => held (show Fork.pectra ≤ Fork.glamsterdam by decide) index
 
 /-- A walk of slots keeps `PendingOk`. -/
 theorem advanceSlotsAcross_pendingOk :
@@ -492,11 +488,11 @@ theorem pendingFits_exits {u v x : BeaconState preset fork} {body : BeaconBlockB
 
 /-- The header, the execution part, the RANDAO reveal and the eth1 vote of a block keep `PendingFits`. -/
 theorem pendingFits_input {st t u : BeaconState preset fork} {engine : ExecutionEngine preset fork}
-    {block : BeaconBlock preset fork} {bellatrix : .bellatrix ≤ fork} {early : fork < .hegota}
+    {block : BeaconBlock preset fork} {bellatrix : .bellatrix ≤ fork}
     (electra : .pectra ≤ fork) (headed : processBlockHeader st block = .ok t)
     (reached : processBlockExecution config checks engine t block.body bellatrix >>=
       (fun t => processRandao config checks t block.body) >>=
-      (fun t => processEth1Data early t block.body) = .ok u)
+      (fun t => processEth1Data t block.body) = .ok u)
     (fits : PendingFits st electra) : PendingFits u electra := by
   have laws := pendingInputLaws (config := config) (checks := checks) (preset := preset) electra
   simp only [bind_ok_iff] at reached

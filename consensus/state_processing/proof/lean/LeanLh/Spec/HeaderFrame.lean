@@ -69,7 +69,8 @@ theorem computeConsolidationEpochAndUpdateChurn_withHeader (config : Config) (h 
 
 theorem exitQueue_withHeader (config : Config) (h : BeaconBlockHeader) (s : BeaconState Preset.mainnet fork)
     (b : Gwei) :
-    exitEpochAndUpdateChurnAtFork config (withHeader h s) b = (exitEpochAndUpdateChurnAtFork config s b).map (fun p => (withHeader h p.1, p.2)) := by
+    exitEpochAndUpdateChurnAtFork config (withHeader h s) b =
+      (exitEpochAndUpdateChurnAtFork config s b).map (fun p => (withHeader h p.1, p.2)) := by
   unfold exitEpochAndUpdateChurnAtFork
   split
   · exact computeExitEpochAndUpdateChurn_withHeader config h s _ b
@@ -270,10 +271,6 @@ def applyParentExecutionPayloadAt (config : Config) (checks : SignatureChecks)
     (requests : ExecutionRequests Preset.mainnet fork) (parentSlot : Consensus.Slot) :
     Except TransitionError (BeaconState Preset.mainnet fork) := do
   let parentBid := state.latestExecutionPayloadBid gloas
-  checkCount requests.withdrawals.data.size Preset.mainnet.MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD
-  checkCount requests.consolidations.data.size Preset.mainnet.MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD
-  checkCount (requests.builderDeposits gloas).data.size Preset.mainnet.MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD
-  checkCount (requests.builderExits gloas).data.size Preset.mainnet.MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD
   let state ← settleParentPaymentAt state gloas parentSlot
   let state ← processParentRequests config checks state gloas requests
   let bits ← liftAccessor (writeCircular (state.executionPayloadAvailability gloas).bits parentSlot true)

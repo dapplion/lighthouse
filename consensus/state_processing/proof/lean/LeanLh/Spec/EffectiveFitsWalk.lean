@@ -108,16 +108,16 @@ theorem EffectiveFits.of_data {fork f : Fork} {s : BeaconState Preset.mainnet fo
   rw [same]
   exact fits
 
-/-- The upgrades due at a slot keep the bound, from Fulu and short of Heze. -/
+/-- The upgrades due at a slot keep the bound, from Fulu. -/
 theorem processUpgrades_effectiveFits {forked after : ForkedBeaconState Preset.mainnet}
-    (computed : processUpgrades config .bls forked = .ok after) (fulu : .fusaka ≤ forked.fork)
-    (notHeze : after.fork < .hegota) (fits : EffectiveFits forked.state) : EffectiveFits after.state := by
-  have both : after.fork < .hegota → .fusaka ≤ after.fork ∧ EffectiveFits after.state := by
+    (computed : processUpgrades config .bls forked = .ok after) (fulu : .fusaka ≤ forked.fork) (fits : EffectiveFits forked.state) :
+    EffectiveFits after.state := by
+  have both : .fusaka ≤ after.fork ∧ EffectiveFits after.state := by
     refine processUpgrades_induction
-      (property := fun st => st.fork < .hegota → .fusaka ≤ st.fork ∧ EffectiveFits st.state)
-      ?_ (fun _ => ⟨fulu, fits⟩) computed
-    intro pre post held stepOk early
-    obtain ⟨preFulu, preFits⟩ := held (Nat.lt_trans post.property early)
+      (property := fun st => .fusaka ≤ st.fork ∧ EffectiveFits st.state)
+      ?_ ⟨fulu, fits⟩ computed
+    intro pre post held stepOk
+    obtain ⟨preFulu, preFits⟩ := held
     obtain ⟨preFork, preState⟩ := pre
     cases preFork <;>
       simp only [upgradeNext, bind_ok_iff, pure, Except.pure, Except.ok.injEq, throw, throwThe,
@@ -126,11 +126,8 @@ theorem processUpgrades_effectiveFits {forked after : ForkedBeaconState Preset.m
       | (dsimp only at preFulu
          exact absurd preFulu (by decide))
       | (obtain ⟨a, ok, rfl⟩ := stepOk
-         dsimp only at early ⊢
-         first
-           | exact ⟨by decide, preFits.of_data (upgradeToGloas_spec ok).1⟩
-           | exact absurd early (by decide))
-  exact (both notHeze).2
+         exact ⟨(by decide : Fork.fusaka ≤ Fork.glamsterdam), preFits.of_data (upgradeToGloas_spec ok).1⟩)
+  exact both.2
 
 /-- A walk of slots never moves to an earlier fork. -/
 theorem advanceSlotsAcross_fork_le {checks : SignatureChecks} :
@@ -148,30 +145,29 @@ theorem advanceSlotsAcross_fork_le {checks : SignatureChecks} :
 
 /-- A walk of slots keeps the bound, when each epoch on the way ends within it.
 
-The walk starts at Fulu or later and ends short of Heze. -/
+The walk starts at Fulu or later. -/
 theorem advanceSlotsAcross_effectiveFits :
     ∀ {count : Nat} {forked after : ForkedBeaconState Preset.mainnet},
-      advanceSlotsAcross config .bls count forked = .ok after → .fusaka ≤ forked.fork → after.fork < .hegota →
+      advanceSlotsAcross config .bls count forked = .ok after → .fusaka ≤ forked.fork →
       EffectiveFits forked.state →
       (∀ m f w (c t : BeaconState Preset.mainnet f), m < count →
         advanceSlotsAcross config .bls m forked = .ok ⟨f, w⟩ → processSlot w = .ok c →
         (c.slot.toNat + 1) % 32 = 0 → processEpoch config .bls c = .ok t → EffectiveFits t) →
       EffectiveFits after.state
-  | 0, forked, after, computed, _, _, fits, _ => by
+  | 0, forked, after, computed, _, fits, _ => by
     simp only [advanceSlotsAcross, pure, Except.pure, Except.ok.injEq] at computed
     exact computed ▸ fits
-  | count + 1, forked, after, computed, fulu, notHeze, fits, epochs => by
+  | count + 1, forked, after, computed, fulu, fits, epochs => by
     have whole := computed
     simp only [advanceSlotsAcross, bind_ok_iff] at computed
     obtain ⟨next, nextOk, rest⟩ := computed
     obtain ⟨advanced, advancedOk, upgraded⟩ := bind_ok_iff.mp nextOk
-    have later : next.fork < .hegota := Nat.lt_of_le_of_lt (advanceSlotsAcross_fork_le rest) notHeze
     have forward : forked.fork ≤ next.fork := processUpgrades_fork_le (forked := ⟨forked.fork, advanced⟩) upgraded
     have stepped : EffectiveFits advanced := by
       obtain ⟨run, rfl⟩ := advanceSlot_steps advancedOk
       obtain ⟨writes, cachedEq⟩ := processSlot_ok run.cachedOk
       have epoched : EffectiveFits run.epoched := by
-        obtain ⟨boundary, epochedOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+        obtain ⟨boundary, epochedOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
         · refine epochs 0 forked.fork forked.state run.cached run.epoched (Nat.succ_pos _) rfl run.cachedOk ?_
             epochedOk
           have summed := Uint64.addChecked_ok_iff.mp run.nextOk
@@ -185,8 +181,8 @@ theorem advanceSlotsAcross_effectiveFits :
         · rw [same]
           exact fits.of_data (by rw [cachedEq])
       exact epoched.of_data rfl
-    refine advanceSlotsAcross_effectiveFits rest (Nat.le_trans fulu forward) notHeze
-      (processUpgrades_effectiveFits upgraded fulu later stepped) ?_
+    refine advanceSlotsAcross_effectiveFits rest (Nat.le_trans fulu forward)
+      (processUpgrades_effectiveFits upgraded fulu stepped) ?_
     intro m f w c t small walked cached boundary epochOk
     refine epochs (m + 1) f w c t (Nat.succ_lt_succ small) ?_ cached boundary epochOk
     simp only [advanceSlotsAcross, bind_ok_iff]
@@ -196,7 +192,7 @@ theorem advanceSlotsAcross_effectiveFits :
 theorem processSlotsAcross_effectiveFits {fork : Fork} {budget scoreBound : Nat}
     {s : BeaconState Preset.mainnet fork} {slot : Consensus.Slot} {after : ForkedBeaconState Preset.mainnet}
     {target : Nat} (computed : processSlotsAcross config .bls ⟨fork, s⟩ slot = .ok after) (htarget : slot.toNat = target)
-    (fulu : .fusaka ≤ fork) (notHeze : after.fork < .hegota) (fits : EffectiveFits s)
+    (fulu : .fusaka ≤ fork) (fits : EffectiveFits s)
     (shaped : Consensus.Shaped s) (keys : (validatorKeys s).Nodup) (load : registryLoad s < 2 ^ 32)
     (invariant : Invariant s)
     (chains : ∀ m f w (c : BeaconState Preset.mainnet f), advanceSlotsAcross config .bls m ⟨fork, s⟩ = .ok ⟨f, w⟩ →
@@ -205,7 +201,7 @@ theorem processSlotsAcross_effectiveFits {fork : Fork} {budget scoreBound : Nat}
     EffectiveFits after.state := by
   simp only [processSlotsAcross, bind_ok_iff, ensure_ok_iff] at computed
   obtain ⟨_, _, advanced⟩ := computed
-  refine advanceSlotsAcross_effectiveFits advanced fulu notHeze fits ?_
+  refine advanceSlotsAcross_effectiveFits advanced fulu fits ?_
   intro m f w c t small walked cached boundary epochOk
   have reached := advanceSlotsAcross_slot m walked
   have slotEq : c.slot = w.slot := by

@@ -108,7 +108,7 @@ theorem verify_invalidKey {key : BLSPubkey} {e : BlsError} (h : G1.keyValidatePo
     (m : ByteArray) (s : BLSSignature) : SignatureChecks.bls.verify key m s = false := by
   show Signatures.coreVerify _ _ _ _ = false
   unfold Signatures.coreVerify
-  rw [exactBytes?_packBytes, exactBytes?_packBytes]
+  rw [exactBytes?_bytesOfVector, exactBytes?_bytesOfVector]
   dsimp only
   rw [h]
   cases G2.uncompress s <;> simp

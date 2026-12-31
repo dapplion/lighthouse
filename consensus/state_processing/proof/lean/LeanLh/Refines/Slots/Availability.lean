@@ -77,7 +77,7 @@ theorem deltas (x y : Array Gwei) (i : Nat) :
   unfold applyDeltas
   avail_frame [increase, decrease, ← liftAccessor_map]
 
-theorem allDeltas (x : Array Gwei × Array Gwei) :
+theorem allDeltas (x : RewardsAndPenalties) :
     applyAllDeltas (withAvail a s) x = (applyAllDeltas s x).map (withAvail a) :=
   foldlM_map (withAvail a) (deltas a · _ _) _ s
 
@@ -102,7 +102,8 @@ theorem exitEpoch (electra : .pectra ≤ fork) (b : Gwei) :
   avail_frame []
 
 theorem exits (b : Gwei) :
-    exitEpochAndUpdateChurnAtFork config (withAvail a s) b = (exitEpochAndUpdateChurnAtFork config s b).map (fun p => (withAvail a p.1, p.2)) := by
+    exitEpochAndUpdateChurnAtFork config (withAvail a s) b =
+      (exitEpochAndUpdateChurnAtFork config s b).map (fun p => (withAvail a p.1, p.2)) := by
   unfold exitEpochAndUpdateChurnAtFork
   split
   · exact exitEpoch a s config _ b
@@ -147,8 +148,8 @@ theorem slashings (electra : .pectra ≤ fork) :
   simp only [electra, ↓reduceIte]
   avail_frame [slashingLoop]
 
-theorem eth1Reset (before : fork < .hegota) :
-    processEth1DataReset before (withAvail a s) = (processEth1DataReset before s).map (withAvail a) := by
+theorem eth1Reset :
+    processEth1DataReset (withAvail a s) = (processEth1DataReset s).map (withAvail a) := by
   unfold processEth1DataReset
   avail_frame []
 
@@ -268,11 +269,9 @@ theorem epoch (gloas : .glamsterdam ≤ fork) :
       processParticipationFlagUpdates (withAvail a t) altair = withAvail a (processParticipationFlagUpdates t altair) :=
     fun _ => rfl
   unfold processEpoch processEpochAltair
-  by_cases before : fork < .hegota
-  all_goals
-    simp only [altair, capella, fulu, gloas, before, ↓reduceDIte, map_bind_except, bind_map_except, liftAccessor_map,
-      justification, inactivity, rewards, registry a _ config electra, slashings a _ electra, eth1Reset, pendingBalances,
-      builderPayments, effectiveBalances, slashingsReset, randaoReset, summaries, flags, syncCommittees, lookahead,
-      window, pure_bind]
+  simp only [altair, capella, fulu, gloas, ↓reduceDIte, map_bind_except, bind_map_except, liftAccessor_map,
+    justification, inactivity, rewards, registry a _ config electra, slashings a _ electra, eth1Reset, pendingBalances,
+    builderPayments, effectiveBalances, slashingsReset, randaoReset, summaries, flags, syncCommittees, lookahead,
+    window, pure_bind]
 
 end LeanLh.Refines.Availability

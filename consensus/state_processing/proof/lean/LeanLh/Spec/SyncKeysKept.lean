@@ -76,7 +76,7 @@ theorem syncCommitteesOk_advanceSlot {s t : BeaconState Preset.mainnet fork}
     rw [cachedEq]
     exact held
   have epoched : SyncCommitteesOk run.epoched := by
-    obtain ⟨_, epochOk⟩ | ⟨_, same⟩ := epochIfLast_cases run.epochedOk
+    obtain ⟨_, epochOk⟩ | ⟨_, same⟩ := processEpochIfLastSlot_cases run.epochedOk
     · exact syncCommitteesOk_processEpoch epochOk cached
     · rw [same]
       exact cached
@@ -127,9 +127,6 @@ theorem syncCommitteesOk_upgradeNext {pre : ForkedBeaconState Preset.mainnet}
     simp only [upgradeToGloas, bind_ok_iff] at upgraded
     obtain ⟨_, _, _, _, onboarded⟩ := upgraded
     obtain ⟨⟨_, _, rfl⟩, _⟩ := onboardBuildersFromPendingDeposits_spec onboarded
-    exact fun _ => held (by dsimp only; decide)
-  · obtain ⟨_, upgraded, rfl⟩ := ok
-    obtain rfl := upgradeToHeze_ok_iff.mp upgraded
     exact fun _ => held (by dsimp only; decide)
 
 /-- From Fulu, the slots before a block keep the property, across epochs and upgrades. -/

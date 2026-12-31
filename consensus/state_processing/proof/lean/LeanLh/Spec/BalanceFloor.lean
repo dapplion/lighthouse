@@ -159,7 +159,8 @@ theorem BalanceFloor.funded {s : BeaconState Preset.mainnet fork} (held : Balanc
     simp only [getBaseRewardPerIncrement, liftArith, mapError_ok_iff, bind_ok_iff, mulChecked_ok_iff, divChecked_ok_iff] at perOk
     obtain ⟨_, ⟨-, product⟩, -, quotient⟩ := perOk
     rw [quotient, product, increment, factor, toNat_integerSquareroot]
-  obtain ⟨u, same, value⟩ := getBaseReward_eq_mul_of_altair altair perOk baseOk
+  obtain ⟨u, _, same, perOk', value⟩ := getBaseReward_eq_mul_of_altair altair baseOk
+  obtain rfl := Except.ok.inj (perOk.symm.trans perOk')
   obtain rfl := Option.some.inj (same.symm.trans found)
   rw [increment, perValue] at value
   have blocks : slotsWithBlock s ≤ 32 := by

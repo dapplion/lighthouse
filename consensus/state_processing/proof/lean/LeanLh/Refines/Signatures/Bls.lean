@@ -41,7 +41,7 @@ theorem uncompress_noSignature : G2.uncompress (bytes Model.noSignature) = .erro
 theorem verify_noSignature (key : BLSPubkey) (message : ByteArray) :
     Signatures.verify key message (bytes Model.noSignature) = false := by
   unfold Signatures.verify Signatures.coreVerify
-  rw [exactBytes?_packBytes]
+  rw [exactBytes?_bytesOfVector]
   dsimp only
   rw [uncompress_noSignature]
 
@@ -106,7 +106,7 @@ theorem fastAggregateVerify_single (key : BLSPubkey) (m : ByteArray) (s : BLSSig
       rfl
     rw [sum]
     unfold Signatures.verify Signatures.coreVerify
-    rw [exactBytes?_packBytes, exactBytes?_packBytes]
+    rw [exactBytes?_bytesOfVector, exactBytes?_bytesOfVector]
     dsimp only
     rw [read]
     cases G2.uncompress s <;> simp

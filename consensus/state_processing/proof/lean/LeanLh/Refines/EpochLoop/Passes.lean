@@ -50,7 +50,7 @@ theorem Ready.epochEarly (ready : Ready config budget scoreBound t) : (getCurren
 theorem Ready.effective_le (ready : Ready config budget scoreBound t) {v : Validator} (member : v ∈ t.validators.data) :
     v.effectiveBalance.toNat ≤ 2048 * 10 ^ 9 :=
   ((UInt64.le_iff_toNat_le.mp (ready.capped v member)).trans
-    (withdrawalMaxEffectiveBalance_le_largestEffectiveBalance Preset.mainnet f.fork v)).trans (by decide)
+    (maxEffectiveBalanceAtFork_le_largestEffectiveBalance Preset.mainnet f.fork v)).trans (by decide)
 
 /-! ## The votes -/
 
@@ -82,7 +82,7 @@ theorem votes_total (constants : ConfigReady config budget scoreBound) (ready : 
   subst frame
   have capped : ∀ v ∈ t.validators.data, v.effectiveBalance.toNat ≤ Preset.mainnet.largestEffectiveBalance :=
     fun v member => (UInt64.le_iff_toNat_le.mp (ready.capped v member)).trans
-      (withdrawalMaxEffectiveBalance_le_largestEffectiveBalance Preset.mainnet f.fork v)
+      (maxEffectiveBalanceAtFork_le_largestEffectiveBalance Preset.mainnet f.fork v)
   obtain ⟨s2, rewards, -⟩ := processRewardsAndPenalties_total (state := { t with inactivityScores := scores })
     (late_altair f) Preset.divisorsPositive_mainnet constants.divisors constants.rewards ready.within ready.balances
     capped ready.summed ready.funded
