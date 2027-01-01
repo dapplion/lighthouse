@@ -2190,7 +2190,7 @@ mod tests {
                 .build_genesis_state(&keypairs, 0, Hash256::ZERO, &spec)
                 .unwrap();
             let validators = state.validators().as_base().unwrap().to_vec();
-            state.take_validators();
+            state.clear_validators();
             let mut monitor = ValidatorMonitor::new(
                 ValidatorMonitorConfig::default(),
                 Arc::new(Mutex::new(BeaconProposerCache::default())),

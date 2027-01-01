@@ -1,4 +1,5 @@
 mod activation_queue;
+mod attesting_set;
 mod balance;
 mod beacon_state;
 #[macro_use]
@@ -14,13 +15,14 @@ mod slashings_cache;
 mod validators_ref;
 
 pub use activation_queue::ActivationQueue;
+pub use attesting_set::AttestingSet;
 pub use balance::Balance;
 pub use beacon_state::{
     Balances, BalancesGloas, BalancesMut, BalancesOwned, BalancesRef, BeaconState,
     BeaconStateAltair, BeaconStateBase, BeaconStateBellatrix, BeaconStateCapella, BeaconStateDeneb,
     BeaconStateElectra, BeaconStateError, BeaconStateFulu, BeaconStateGloas, BeaconStateHash,
     BeaconStateHeze, BeaconStateIzar, BeaconStateRef, CACHED_EPOCHS, DEFAULT_PRE_ELECTRA_WS_PERIOD,
-    Validators, ValidatorsGloas, ValidatorsMut, ValidatorsOwned,
+    Validators, ValidatorsGloas, ValidatorsListIzar, ValidatorsMut, ValidatorsOwned,
 };
 pub use committee_cache::{
     CommitteeCache, compute_committee_index_in_epoch, compute_committee_range_in_epoch,

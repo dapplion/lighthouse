@@ -165,7 +165,11 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
      * New in Gloas
      */
     type PTCSize: Unsigned + Clone + Sync + Send + Debug + PartialEq;
+    /// [New in Izar]
+    type PTCSizeIzar: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type PtcWindowLength: Unsigned + Clone + Sync + Send + Debug + PartialEq;
+    /// [New in Izar]
+    type AttestingSetEpochs: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type MaxPayloadAttestations: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type BuilderPendingPaymentsLimit: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type MaxBuildersPerWithdrawalsSweep: Unsigned + Clone + Sync + Send + Debug + PartialEq;
@@ -186,6 +190,10 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
         + Send
         + Debug
         + PartialEq;
+    /*
+     * New in Izar
+     */
+    type AttestingSetLimit: Unsigned + Clone + Sync + Send + Debug + PartialEq;
 
     fn default_spec() -> ChainSpec;
 
@@ -545,7 +553,9 @@ macro_rules! preset_types {
         type MaxWithdrawalRequestsPerPayload = U<{ $spec::MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD }>;
         type MaxPendingDepositsPerEpoch = U<{ $spec::MAX_PENDING_DEPOSITS_PER_EPOCH }>;
         type PTCSize = U<{ $spec::PTC_SIZE }>;
+        type PTCSizeIzar = U<{ $spec::PTC_SIZE_IZAR }>;
         type PtcWindowLength = U<{ $spec::PTC_WINDOW_LENGTH }>;
+        type AttestingSetEpochs = U<{ $spec::ATTESTING_SET_EPOCHS }>;
         type MaxPayloadAttestations = U<{ $spec::MAX_PAYLOAD_ATTESTATIONS }>;
         type MaxBuildersPerWithdrawalsSweep = U<{ $spec::MAX_BUILDERS_PER_WITHDRAWALS_SWEEP }>;
         type MaxBuilderDepositRequestsPerPayload =
@@ -555,6 +565,7 @@ macro_rules! preset_types {
             U<{ $spec::MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD }>;
         type MaxBuilderPqRegistrationRequestsPerPayload =
             U<{ $spec::MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD }>;
+        type AttestingSetLimit = U<{ $spec::ATTESTING_SET_LIMIT }>;
     };
 }
 

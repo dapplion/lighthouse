@@ -1154,7 +1154,7 @@ impl PendingDepositsContext {
             // `true` both for the actual value & the default placeholder value (`FAR_FUTURE_EPOCH`).
             let mut is_validator_exited = false;
             let mut is_validator_withdrawn = false;
-            let opt_validator_index = state.pubkey_cache().get(&deposit.pubkey);
+            let opt_validator_index = state.pubkey_cache()?.get(&deposit.pubkey);
             if let Some(validator_index) = opt_validator_index {
                 let validator = state.get_validator(validator_index)?.as_base()?;
                 let already_exited = validator.exit_epoch < spec.far_future_epoch;
@@ -1196,7 +1196,7 @@ impl PendingDepositsContext {
                 processed_amount.safe_add_assign(deposit.amount)?;
 
                 // Deposit fits in the churn, process it. Increase balance and consume churn.
-                if let Some(validator_index) = state.pubkey_cache().get(&deposit.pubkey) {
+                if let Some(validator_index) = state.pubkey_cache()?.get(&deposit.pubkey) {
                     validator_deposits_to_process
                         .entry(validator_index)
                         .or_insert(0)

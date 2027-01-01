@@ -188,10 +188,11 @@ pub fn get_builders_sweep_withdrawals<E: EthSpec>(
     withdrawal_index: &mut u64,
     withdrawals: &mut Vec<Withdrawal>,
 ) -> Result<Option<u64>, BlockProcessingError> {
-    let Ok(builders) = state.builders() else {
+    if !state.fork_name_unchecked().gloas_enabled() {
         // Pre-Gloas, nothing to do.
         return Ok(None);
-    };
+    }
+    let builders = state.builders()?;
 
     if builders.is_empty() {
         return Ok(Some(0));

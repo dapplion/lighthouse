@@ -810,7 +810,7 @@ pub fn process_withdrawal_requests<E: EthSpec>(
         }
 
         // Verify pubkey exists
-        let Some(validator_index) = state.pubkey_cache().get(&request.validator_pubkey) else {
+        let Some(validator_index) = state.pubkey_cache()?.get(&request.validator_pubkey) else {
             continue;
         };
 
@@ -904,15 +904,13 @@ pub fn process_deposit_requests<E: EthSpec>(
         let slot = state.slot();
 
         // [New in Electra:EIP7251]
-        if let Ok(mut pending_deposits) = state.pending_deposits_mut() {
-            pending_deposits.push(PendingDeposit {
-                pubkey: request.pubkey,
-                withdrawal_credentials: request.withdrawal_credentials,
-                amount: request.amount,
-                signature: request.signature.clone(),
-                slot,
-            })?;
-        }
+        state.pending_deposits_mut()?.push(PendingDeposit {
+            pubkey: request.pubkey,
+            withdrawal_credentials: request.withdrawal_credentials,
+            amount: request.amount,
+            signature: request.signature.clone(),
+            slot,
+        })?;
     }
 
     Ok(())
@@ -1047,7 +1045,7 @@ fn is_valid_switch_to_compounding_request<E: EthSpec>(
 
     // Verify pubkey exists
     let Some(source_index) = state
-        .pubkey_cache()
+        .pubkey_cache()?
         .get(&consolidation_request.source_pubkey)
     else {
         // source validator doesn't exist
@@ -1097,7 +1095,7 @@ pub fn process_consolidation_request<E: EthSpec>(
 ) -> Result<(), BlockProcessingError> {
     if is_valid_switch_to_compounding_request(state, consolidation_request, spec)? {
         let Some(source_index) = state
-            .pubkey_cache()
+            .pubkey_cache()?
             .get(&consolidation_request.source_pubkey)
         else {
             // source validator doesn't exist. This is unreachable as `is_valid_switch_to_compounding_request`
@@ -1123,14 +1121,14 @@ pub fn process_consolidation_request<E: EthSpec>(
     }
 
     let Some(source_index) = state
-        .pubkey_cache()
+        .pubkey_cache()?
         .get(&consolidation_request.source_pubkey)
     else {
         // source validator doesn't exist
         return Ok(());
     };
     let Some(target_index) = state
-        .pubkey_cache()
+        .pubkey_cache()?
         .get(&consolidation_request.target_pubkey)
     else {
         // target validator doesn't exist
@@ -1221,7 +1219,7 @@ impl<'a> ValidatorPqRegistrationIndex<'a> {
         for request in requests {
             let target_pubkey = pq_consolidation_target(&request.pq_data);
             for pubkey in std::iter::once(request.validator_pubkey).chain(target_pubkey) {
-                if let Some(validator_index) = state.pubkey_cache().get(&pubkey) {
+                if let Some(validator_index) = state.pubkey_cache()?.get(&pubkey) {
                     positions.insert(validator_index as u64, None);
                 }
             }
@@ -1315,7 +1313,8 @@ fn process_validator_pq_registration_request<E: EthSpec>(
     index: &mut ValidatorPqRegistrationIndex,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    let Some(validator_index) = state.pubkey_cache().get(&request.validator_pubkey) else {
+    let pubkey_cache = state.pubkey_cache()?;
+    let Some(validator_index) = pubkey_cache.get(&request.validator_pubkey) else {
         return Ok(());
     };
     let validator = state.get_validator(validator_index)?.as_base()?;
@@ -1346,7 +1345,7 @@ fn process_validator_pq_registration_request<E: EthSpec>(
         (validator_index, request.pq_data)
     } else {
         let Some(target_index) = pq_consolidation_target(&request.pq_data)
-            .and_then(|target_pubkey| state.pubkey_cache().get(&target_pubkey))
+            .and_then(|target_pubkey| pubkey_cache.get(&target_pubkey))
         else {
             return Ok(());
         };
