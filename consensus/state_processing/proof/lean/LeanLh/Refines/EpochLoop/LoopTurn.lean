@@ -90,6 +90,14 @@ theorem effective (known : env.Ok spec config budget scoreBound) {k : Nat} {x : 
   have : env.v.validators.vals[k]? = some x := here
   simp [this]
 
+/-- A validator with an activation epoch has an eligibility epoch. -/
+theorem queued (known : env.Ok spec config budget scoreBound) {k : Nat} {x : types.validator.validator.Validator}
+    (here : env.list[k]? = some x) :
+    (validator x).activationEpoch ≠ FAR_FUTURE_EPOCH → (validator x).activationEligibilityEpoch ≠ FAR_FUTURE_EPOCH := by
+  refine known.ready.queued k (validator x) ?_
+  have : env.v.validators.vals[k]? = some x := here
+  simp [this]
+
 theorem context (known : env.Ok spec config budget scoreBound) : StateContextOk env.v env.ctx :=
   ⟨known.entry.current, known.entry.next, known.entry.named⟩
 

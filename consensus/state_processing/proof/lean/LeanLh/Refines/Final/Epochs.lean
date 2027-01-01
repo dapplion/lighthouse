@@ -157,6 +157,8 @@ theorem epochReady_onWay {s : ForkedBeaconState Preset.mainnet} {limit m : Nat} 
       rw [validators] at member
       have := active v member slashed
       simpa only [getCurrentEpoch, slot] using this
+    queued := activatedWereQueued_of_validators (congrArg (·.data) validators)
+      (activatedWereQueued_advanceSlotsAcross fulu held.invariant way.walked facts.queued)
     payments := by
       intro gloas
       have bound : BuilderQueueBound w.abs := (advanceSlotsAcross_walk

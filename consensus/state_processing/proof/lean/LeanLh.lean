@@ -404,6 +404,7 @@ import LeanLh.Refines.Withdrawals.Randao
 import LeanLh.Refines.Withdrawals.Ranges
 import LeanLh.Refines.Withdrawals.Sweep
 import LeanLh.Refines.Withdrawals.Updates
+import LeanLh.Spec.ActivatedWereQueued
 import LeanLh.Spec.ApplyParentPayload
 import LeanLh.Spec.AttestationApplied
 import LeanLh.Spec.AttestationApply

@@ -67,6 +67,7 @@ theorem Prepared.ready {v u : View f} (h : Prepared v u) (ready : EpochReady con
     slashings := ready.slashings
     progressive := current
     slashedStarted := abs ▸ ready.slashedStarted
+    queued := abs ▸ ready.queued
     payments := abs ▸ ready.payments }
 
 /-- What the transition gives from the state with the caches built, it gives from the state before. -/

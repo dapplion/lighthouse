@@ -19,7 +19,6 @@ open EthLib EthLib.Base EthLib.Consensus
 theorem configReady_mainnet : ConfigReady Config.mainnet (2 ^ 57) (2 ^ 23) where
   divisors := Config.divisorsPositive_mainnet
   rewards := rewardsFit_mainnet
-  ejection := by decide
   delay := by decide
 
 end LeanLh.Refines.SinglePass

@@ -438,6 +438,15 @@ theorem carried_of_genesis_run (ordered : config.ForkEpochsOrdered) (altair : 0 
     votes := votesOk_of_genesis_run genesis run
     counted := countedOk_of_genesis_run genesis run }
 
+/-- A validator with an activation epoch has an eligibility epoch, along a run from genesis. EthLib proves that the
+eligibility epoch of such a validator is at most the finalized epoch, which is not the far future. -/
+theorem activatedWereQueued_of_genesis_run (genesis : Genesis config checks g) (run : Run config checks g x) :
+    ActivatedWereQueued x.state := by
+  intro index validator found assigned far
+  have low := Run.eligibility_le_finalized run genesis index validator found assigned
+  rw [far] at low
+  exact UInt64.not_lt.mpr low (finalized_lt_far (Run.invariant genesis.invariant run))
+
 /-- `CarriedFacts` holds along a run from genesis. -/
 theorem carriedFacts_of_genesis_run (delay : 0 < config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY.toNat)
     (genesis : Genesis config checks g) (run : Run config checks g x) (fulu : .fusaka ≤ x.fork)
@@ -450,6 +459,7 @@ theorem carriedFacts_of_genesis_run (delay : 0 < config.MIN_VALIDATOR_WITHDRAWAB
   partials := partialsCompound_of_genesis_run genesis run
   committees := syncCommitteesOk_of_genesis_run genesis run
   slashed := slashedWereActive_of_genesis_run genesis run
+  queued := activatedWereQueued_of_genesis_run genesis run
   floor := balanceFloor_of_genesis_run delay genesis run fulu within
 
 end LeanLh.Spec

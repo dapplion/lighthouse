@@ -83,7 +83,6 @@ theorem sizes (known : env.Ok spec config budget scoreBound) :
 
 theorem branch (known : env.Ok spec config budget scoreBound) (constants : ConfigReady config budget scoreBound) :
     BranchFacts config (u64 env.ctx.current_epoch) (u64 env.ctx.finalized_checkpoint.epoch) where
-  ejection := constants.ejection
   finality := by
     rw [known.entry.current, known.entry.finalized]
     exact UInt64.le_trans known.ready.finalized (getPreviousEpoch_le _)
@@ -170,8 +169,9 @@ theorem loop_step (setting : Setting spec config) (constants : ConfigReady confi
   have countRest : ((env.list.drop w.done.length).map fun x => exiting (validator x)).sum ≤ env.list.length - w.done.length := by
     simpa [Function.comp_def] using countRest
   have early := known.ready.epochEarly
+  have queued := known.queued here
   have rule := process_single_registry_update_corr setting known.entry.named (known.branch constants) x
-    (infoAt env.previous env.ctx.current_epoch i x p c base) facts.built (by omega) e l
+    (infoAt env.previous env.ctx.current_epoch i x p c base) queued facts.built (by omega) e l
   rw [known.entry.current, known.entry.finalized, facts.earliest, facts.left] at rule
   rcases rule with ⟨r, after, run, ruled, x', exits', e', l', rfl, rfl, counted⟩ | ⟨r, failure, run, ruled, failed, stopped⟩
   · have entry := registryRule_kept (by omega) ruled

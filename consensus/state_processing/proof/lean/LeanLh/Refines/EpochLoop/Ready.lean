@@ -3,6 +3,7 @@ module
 public import LeanLh.Refines.EpochLoop.Basics
 public import LeanLh.Refines.Selection.Defs
 public import LeanLh.Refines.Slots.Defs
+public import LeanLh.Spec.ActivatedWereQueued
 public import LeanLh.Spec.Issuance
 public import LeanLh.Spec.Rewards
 
@@ -32,9 +33,6 @@ to `2^23`. -/
 structure ConfigReady (config : Config) (budget scoreBound : Nat) : Prop where
   divisors : config.DivisorsPositive
   rewards : RewardsFit Preset.mainnet config budget scoreBound
-  /-- The code has three separate `if`s for the registry where the spec has `else if`. With this no validator
-  joins the activation queue and is ejected at once. -/
-  ejection : config.EJECTION_BALANCE < Preset.mainnet.MIN_ACTIVATION_BALANCE
   /-- The exit epoch that an ejection writes is not the far future. -/
   delay : 0 < config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY.toNat
 
@@ -71,6 +69,10 @@ structure Ready (config : Config) (budget scoreBound : Nat) (t : BeaconState Pre
   /-- The epoch cache can miss a validator that joined in this epoch. The code reads the base reward of each slashed
   validator there, so it must have been in the registry before. -/
   slashedStarted : SlashedStarted t
+  /-- The code has three separate `if`s for the registry where the spec has `else if`. A validator that can join the
+  activation queue has no eligibility epoch. With this it has no activation epoch, so it is not active and the code
+  does not eject it at once. -/
+  queued : LeanLh.Spec.ActivatedWereQueued t
   slashed : slashedBalanceSum t * (parameters Preset.mainnet f.fork).PROPORTIONAL_SLASHING_MULTIPLIER.toNat < 2 ^ 64
   /-- Each pending consolidation names two validators. The code looks up all of them, the spec only those it
   reaches. -/

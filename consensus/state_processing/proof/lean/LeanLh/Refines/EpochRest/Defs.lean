@@ -70,6 +70,9 @@ structure EpochReady (config : Config) (budget scoreBound : Nat) (v : View f) : 
   /-- A slashed validator was active when it was slashed. The code looks up its base reward in a cache that can miss a
   validator that joined in this epoch. -/
   slashedStarted : SinglePass.SlashedStarted v.abs
+  /-- A validator with an activation epoch has an eligibility epoch. So a validator that joins the activation queue is
+  not active, and the code, with its three separate `if`s for the registry, does not eject it at once. -/
+  queued : Spec.ActivatedWereQueued v.abs
   /-- The spec has no limit for this list. The code counts it with 64 bits. -/
   payments : ∀ gloas : .glamsterdam ≤ f.fork, (v.abs.builderPendingWithdrawals gloas).data.size + 32 < 2 ^ 64
 

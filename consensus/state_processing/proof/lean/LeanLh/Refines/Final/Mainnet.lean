@@ -15,7 +15,7 @@ namespace LeanLh.Refines
 open EthLib EthLib.Base EthLib.Consensus
 
 theorem configReady_mainnet : ConfigReady Config.mainnet (2 ^ 57) (2 ^ 23) where
-  constants := ⟨Config.divisorsPositive_mainnet, rewardsFit_mainnet, by decide, by decide⟩
+  constants := ⟨Config.divisorsPositive_mainnet, rewardsFit_mainnet, by decide⟩
   ordered := Config.forkEpochsOrdered_mainnet
   electra := by decide
   apart := by decide
