@@ -11,7 +11,7 @@ use crate::{
     attestation::Checkpoint,
     core::{Address, Bytes40, ChainSpec, Epoch, EthSpec, Hash256},
     fork::ForkName,
-    state::BeaconState,
+    state::{BeaconState, BeaconStateError},
 };
 
 /// Information about a `BeaconChain` validator.
@@ -75,13 +75,29 @@ pub struct Validator {
     pub withdrawable_epoch: Epoch,
 }
 
-impl ValidatorRef<'_> {
+impl<'a> ValidatorRef<'a> {
+    /// The pre-Izar record. Errors for an Izar validator.
+    pub fn as_base(self) -> Result<&'a ValidatorBase, BeaconStateError> {
+        match self {
+            Self::Base(validator) => Ok(validator),
+            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+
     pub fn is_active_at(&self, epoch: Epoch) -> bool {
         self.activation_epoch() <= epoch && epoch < self.exit_epoch()
     }
 
     pub fn is_slashable_at(&self, epoch: Epoch) -> bool {
         !self.slashed() && self.activation_epoch() <= epoch && epoch < self.withdrawable_epoch()
+    }
+
+    pub fn is_exited_at(&self, epoch: Epoch) -> bool {
+        self.exit_epoch() <= epoch
+    }
+
+    pub fn is_withdrawable_at(&self, epoch: Epoch) -> bool {
+        epoch >= self.withdrawable_epoch()
     }
 }
 
@@ -127,12 +143,12 @@ impl ValidatorBase {
 
     /// Returns `true` if the validator is considered exited at some epoch.
     pub fn is_exited_at(&self, epoch: Epoch) -> bool {
-        self.exit_epoch <= epoch
+        ValidatorRef::Base(self).is_exited_at(epoch)
     }
 
     /// Returns `true` if the validator is able to withdraw at some epoch.
     pub fn is_withdrawable_at(&self, epoch: Epoch) -> bool {
-        epoch >= self.withdrawable_epoch
+        ValidatorRef::Base(self).is_withdrawable_at(epoch)
     }
 
     /// Returns `true` if the validator is eligible to join the activation queue.

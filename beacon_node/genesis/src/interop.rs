@@ -232,7 +232,7 @@ mod test {
             );
         }
 
-        for v in state.validators() {
+        for v in state.validators().as_base().unwrap() {
             let creds = v.withdrawal_credentials;
             assert_eq!(
                 creds.as_slice()[0],
@@ -419,7 +419,7 @@ mod test {
             );
         }
 
-        for (index, v) in state.validators().iter().enumerate() {
+        for (index, v) in state.validators().as_base().unwrap().iter().enumerate() {
             let withdrawal_credientials = v.withdrawal_credentials;
             let creds = withdrawal_credientials.as_slice();
             if index % 2 == 0 {

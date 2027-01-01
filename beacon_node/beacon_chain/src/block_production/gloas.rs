@@ -262,6 +262,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // The per-proposal context addressing each `getExecutionPayloadBid`.
         let proposer_pubkey = state
             .get_validator(partial_beacon_block.proposer_index as usize)?
+            .as_base()?
             .pubkey;
         let ctx = BidRequestContext {
             slot: produce_at_slot,

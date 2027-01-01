@@ -487,7 +487,13 @@ impl<E: EthSpec> ValidatorMonitor<E> {
         // Start after known indices without walking the entire registry. A shorter fork can have
         // fewer validators than we have already indexed, in which case there is nothing to add.
         let start_index = self.indices.len();
-        if let Ok(validators) = state.validators().iter_from(start_index) {
+        let validators = state.validators().as_base();
+        if let Err(e) = &validators {
+            error!(error = ?e, "Validator monitor cannot index new validators");
+        }
+        if let Ok(validators) = validators
+            && let Ok(validators) = validators.iter_from(start_index)
+        {
             for (i, validator) in (start_index..).zip(validators) {
                 let i = i as u64;
                 if let Some(validator) = self.validators.get_mut(&validator.pubkey) {
@@ -534,12 +540,12 @@ impl<E: EthSpec> ValidatorMonitor<E> {
                     metrics::set_int_gauge(
                         &metrics::VALIDATOR_MONITOR_EFFECTIVE_BALANCE_GWEI,
                         &[id],
-                        u64_to_i64(validator.effective_balance),
+                        u64_to_i64(validator.effective_balance()),
                     );
                     metrics::set_int_gauge(
                         &metrics::VALIDATOR_MONITOR_SLASHED,
                         &[id],
-                        i64::from(validator.slashed),
+                        i64::from(validator.slashed()),
                     );
                     metrics::set_int_gauge(
                         &metrics::VALIDATOR_MONITOR_ACTIVE,
@@ -559,22 +565,22 @@ impl<E: EthSpec> ValidatorMonitor<E> {
                     metrics::set_int_gauge(
                         &metrics::VALIDATOR_ACTIVATION_ELIGIBILITY_EPOCH,
                         &[id],
-                        u64_to_i64(validator.activation_eligibility_epoch),
+                        u64_to_i64(validator.activation_eligibility_epoch()),
                     );
                     metrics::set_int_gauge(
                         &metrics::VALIDATOR_ACTIVATION_EPOCH,
                         &[id],
-                        u64_to_i64(validator.activation_epoch),
+                        u64_to_i64(validator.activation_epoch()),
                     );
                     metrics::set_int_gauge(
                         &metrics::VALIDATOR_EXIT_EPOCH,
                         &[id],
-                        u64_to_i64(validator.exit_epoch),
+                        u64_to_i64(validator.exit_epoch()),
                     );
                     metrics::set_int_gauge(
                         &metrics::VALIDATOR_WITHDRAWABLE_EPOCH,
                         &[id],
-                        u64_to_i64(validator.withdrawable_epoch),
+                        u64_to_i64(validator.withdrawable_epoch()),
                     );
                 }
             }
@@ -2183,7 +2189,7 @@ mod tests {
                 .set_opt_execution_payload_header(generate_genesis_header::<E>(&spec))
                 .build_genesis_state(&keypairs, 0, Hash256::ZERO, &spec)
                 .unwrap();
-            let validators = state.validators().to_vec();
+            let validators = state.validators().as_base().unwrap().to_vec();
             state.take_validators();
             let mut monitor = ValidatorMonitor::new(
                 ValidatorMonitorConfig::default(),
@@ -2211,7 +2217,7 @@ mod tests {
             // Leave the append and the new validator's pubkey update pending in Milhouse.
             state.validators_mut().push(validators[31].clone()).unwrap();
             state.validators_mut().get_mut(32).unwrap().pubkey = validators[32].pubkey;
-            assert!(state.validators().has_pending_updates());
+            assert!(state.validators().as_base().unwrap().has_pending_updates());
             monitor.process_valid_state(Epoch::new(0), &state, &spec);
             assert_eq!(monitor.validators[&validators[32].pubkey].index, Some(32));
             let expected_indices = validators

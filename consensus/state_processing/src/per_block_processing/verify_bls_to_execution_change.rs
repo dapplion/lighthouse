@@ -25,7 +25,8 @@ pub fn verify_bls_to_execution_change<E: EthSpec>(
     let validator = state
         .validators()
         .get(address_change.validator_index as usize)
-        .ok_or_else(|| error(Invalid::ValidatorUnknown(address_change.validator_index)))?;
+        .ok_or_else(|| error(Invalid::ValidatorUnknown(address_change.validator_index)))?
+        .as_base()?;
 
     verify!(
         validator

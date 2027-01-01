@@ -34,6 +34,7 @@ pub fn initialize_progressive_balances_cache<E: EthSpec>(
     let mut current_epoch_cache = EpochTotalBalances::new(spec);
     for ((validator, current_epoch_flags), previous_epoch_flags) in state
         .validators()
+        .as_base()?
         .iter()
         .zip(state.current_epoch_participation()?)
         .zip(state.previous_epoch_participation()?)

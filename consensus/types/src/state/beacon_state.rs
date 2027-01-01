@@ -48,11 +48,11 @@ use crate::{
     pq_registration::{BuilderPqRegistration, ValidatorPqRegistration},
     state::{
         BlockRootsIter, CommitteeCache, EpochCache, EpochCacheError, ExitCache, HistoricalBatch,
-        HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache,
+        HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache, ValidatorsRef,
         get_active_validator_indices,
     },
     sync_committee::{SyncCommittee, SyncDuty},
-    validator::ValidatorBase,
+    validator::{ValidatorBase, ValidatorRef},
     withdrawal::PendingPartialWithdrawal,
 };
 
@@ -83,12 +83,6 @@ pub type BalancesGloas = ProgressiveList<u64>;
 
 // Views over list fields that are (fixed-capacity) `List`s pre-Gloas and `ProgressiveList`s
 // from Gloas onwards (EIP-7688).
-pub type ValidatorsRef<'a, E> = AnyListRef<
-    'a,
-    ValidatorBase,
-    <E as EthSpec>::ValidatorRegistryLimit,
-    BTreeMap<usize, ValidatorBase>,
->;
 pub type ValidatorsMut<'a, E> = AnyListMut<
     'a,
     ValidatorBase,
@@ -959,14 +953,35 @@ impl<E: EthSpec> BeaconState<E> {
     // Accessors for the dual-representation (EIP-7688) list fields. These intentionally use the
     // same names as the getters superstruct used to generate, so that call sites which only use
     // the API common to `List` and `ProgressiveList` keep working unchanged.
-    impl_any_list_accessors!(
-        validators,
-        validators_mut,
-        ValidatorsRef<'_, E>,
-        ValidatorsMut<'_, E>,
-        basic(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Heze, Izar)
-    );
+    pub fn validators(&self) -> ValidatorsRef<'_, E> {
+        ValidatorsRef::Base(match self {
+            Self::Base(state) => AnyListRef::Basic(&state.validators),
+            Self::Altair(state) => AnyListRef::Basic(&state.validators),
+            Self::Bellatrix(state) => AnyListRef::Basic(&state.validators),
+            Self::Capella(state) => AnyListRef::Basic(&state.validators),
+            Self::Deneb(state) => AnyListRef::Basic(&state.validators),
+            Self::Electra(state) => AnyListRef::Basic(&state.validators),
+            Self::Fulu(state) => AnyListRef::Basic(&state.validators),
+            Self::Gloas(state) => AnyListRef::Progressive(&state.validators),
+            Self::Heze(state) => AnyListRef::Progressive(&state.validators),
+            Self::Izar(state) => AnyListRef::Progressive(&state.validators),
+        })
+    }
+
+    pub fn validators_mut(&mut self) -> ValidatorsMut<'_, E> {
+        match self {
+            Self::Base(state) => AnyListMut::Basic(&mut state.validators),
+            Self::Altair(state) => AnyListMut::Basic(&mut state.validators),
+            Self::Bellatrix(state) => AnyListMut::Basic(&mut state.validators),
+            Self::Capella(state) => AnyListMut::Basic(&mut state.validators),
+            Self::Deneb(state) => AnyListMut::Basic(&mut state.validators),
+            Self::Electra(state) => AnyListMut::Basic(&mut state.validators),
+            Self::Fulu(state) => AnyListMut::Basic(&mut state.validators),
+            Self::Gloas(state) => AnyListMut::Progressive(&mut state.validators),
+            Self::Heze(state) => AnyListMut::Progressive(&mut state.validators),
+            Self::Izar(state) => AnyListMut::Progressive(&mut state.validators),
+        }
+    }
 
     impl_any_list_accessors!(
         balances,
@@ -1232,7 +1247,10 @@ impl<E: EthSpec> BeaconState<E> {
         if epoch >= self.compute_activation_exit_epoch(self.current_epoch(), spec)? {
             Err(BeaconStateError::EpochOutOfBounds)
         } else {
-            Ok(get_active_validator_indices(self.validators(), epoch))
+            Ok(get_active_validator_indices(
+                self.validators().as_base()?,
+                epoch,
+            ))
         }
     }
 
@@ -1815,7 +1833,7 @@ impl<E: EthSpec> BeaconState<E> {
                     .get(shuffled_index)
                     .ok_or(BeaconStateError::ShuffleIndexOutOfBounds(shuffled_index))?;
                 let random_value = self.shuffling_random_value(i, seed.as_slice())?;
-                let effective_balance = self.get_validator(candidate_index)?.effective_balance;
+                let effective_balance = self.get_validator(candidate_index)?.effective_balance();
                 if effective_balance.safe_mul(max_random_value)?
                     >= max_effective_balance.safe_mul(random_value)?
                 {
@@ -1836,12 +1854,7 @@ impl<E: EthSpec> BeaconState<E> {
 
         let pubkeys = sync_committee_indices
             .iter()
-            .map(|&index| {
-                self.validators()
-                    .get(index)
-                    .map(|v| v.pubkey)
-                    .ok_or(BeaconStateError::UnknownValidator(index))
-            })
+            .map(|&index| self.get_validator(index)?.as_base().map(|v| v.pubkey))
             .collect::<Result<Vec<_>, _>>()?;
         let decompressed_pubkeys = pubkeys
             .iter()
@@ -1870,7 +1883,10 @@ impl<E: EthSpec> BeaconState<E> {
         Ok(validator_indices
             .iter()
             .map(|&validator_index| {
-                let pubkey = self.get_validator(validator_index as usize)?.pubkey;
+                let pubkey = self
+                    .get_validator(validator_index as usize)?
+                    .as_base()?
+                    .pubkey;
 
                 Ok(SyncDuty::from_sync_committee(
                     validator_index,
@@ -2431,7 +2447,7 @@ impl<E: EthSpec> BeaconState<E> {
     pub fn get_validator(
         &self,
         validator_index: usize,
-    ) -> Result<&ValidatorBase, BeaconStateError> {
+    ) -> Result<ValidatorRef<'_>, BeaconStateError> {
         self.validators()
             .get(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))
@@ -2563,7 +2579,7 @@ impl<E: EthSpec> BeaconState<E> {
     /// Return the effective balance for a validator with the given `validator_index`.
     pub fn get_effective_balance(&self, validator_index: usize) -> Result<u64, BeaconStateError> {
         self.get_validator(validator_index)
-            .map(|v| v.effective_balance)
+            .map(|v| v.effective_balance())
     }
 
     /// Get the inactivity score for a single validator.
@@ -2684,7 +2700,7 @@ impl<E: EthSpec> BeaconState<E> {
 
         let mut total_active_balance = 0;
 
-        for validator in self.validators() {
+        for validator in self.validators().as_base()? {
             if validator.is_active_at(current_epoch) {
                 total_active_balance.safe_add_assign(validator.effective_balance)?;
             }
@@ -3007,7 +3023,12 @@ impl<E: EthSpec> BeaconState<E> {
         let mut pubkey_cache = mem::take(self.pubkey_cache_mut());
         let start_index = pubkey_cache.len();
 
-        for (i, validator) in self.validators().iter_from(start_index)?.enumerate() {
+        for (i, validator) in self
+            .validators()
+            .as_base()?
+            .iter_from(start_index)?
+            .enumerate()
+        {
             let index = start_index.safe_add(i)?;
             let success = pubkey_cache.insert(validator.pubkey, index);
             if !success {
@@ -3121,10 +3142,11 @@ impl<E: EthSpec> BeaconState<E> {
     pub fn is_eligible_validator(
         &self,
         previous_epoch: Epoch,
-        val: &ValidatorBase,
+        val: ValidatorRef<'_>,
     ) -> Result<bool, BeaconStateError> {
         Ok(val.is_active_at(previous_epoch)
-            || (val.slashed && previous_epoch.safe_add(Epoch::new(1))? < val.withdrawable_epoch))
+            || (val.slashed()
+                && previous_epoch.safe_add(Epoch::new(1))? < val.withdrawable_epoch()))
     }
 
     /// Passing `previous_epoch` to this function rather than computing it internally provides
@@ -3314,7 +3336,7 @@ impl<E: EthSpec> BeaconState<E> {
         if *balance > spec.min_activation_balance {
             let excess_balance = balance.safe_sub(spec.min_activation_balance)?;
             *balance = spec.min_activation_balance;
-            let validator = self.get_validator(validator_index)?.clone();
+            let validator = self.get_validator(validator_index)?.as_base()?.clone();
             self.pending_deposits_mut()?.push(PendingDeposit {
                 pubkey: validator.pubkey,
                 withdrawal_credentials: validator.withdrawal_credentials,

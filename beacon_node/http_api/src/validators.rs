@@ -34,6 +34,8 @@ pub fn get_beacon_state_validators<T: BeaconChainTypes>(
                 Ok((
                     state
                         .validators()
+                        .as_base()
+                        .map_err(warp_utils::reject::beacon_state_error)?
                         .iter()
                         .zip(state.balances().iter())
                         .enumerate()
@@ -103,6 +105,8 @@ pub fn get_beacon_state_validator_balances<T: BeaconChainTypes>(
                 Ok((
                     state
                         .validators()
+                        .as_base()
+                        .map_err(warp_utils::reject::beacon_state_error)?
                         .iter()
                         .zip(state.balances().iter())
                         .enumerate()
@@ -151,6 +155,8 @@ pub fn get_beacon_state_validator_identities<T: BeaconChainTypes>(
                     // From the BeaconState, extract the Validator data and convert it into ValidatorIdentityData type
                     state
                         .validators()
+                        .as_base()
+                        .map_err(warp_utils::reject::beacon_state_error)?
                         .iter()
                         .enumerate()
                         // filter by validator id(s) if provided

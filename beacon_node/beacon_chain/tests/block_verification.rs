@@ -2252,7 +2252,7 @@ async fn gloas_get_head_prunes_stale_justified_empty_payload_branch() {
         attestation_state
             .validators()
             .iter()
-            .all(|validator| !validator.slashed),
+            .all(|validator| !validator.slashed()),
         "reproducer must not rely on slashed validators"
     );
 

@@ -244,7 +244,13 @@ async fn gloas_block_production_filters_exits_with_parent_partial_withdrawals() 
         .withdrawals
         .push(WithdrawalRequest {
             source_address: withdrawal_address,
-            validator_pubkey: harness.get_current_state().get_validator(0).unwrap().pubkey,
+            validator_pubkey: harness
+                .get_current_state()
+                .get_validator(0)
+                .unwrap()
+                .as_base()
+                .unwrap()
+                .pubkey,
             amount: withdrawal_amount,
         })
         .unwrap();
@@ -320,11 +326,11 @@ async fn gloas_block_production_filters_exits_with_parent_partial_withdrawals() 
     assert_eq!(pending_withdrawal.validator_index, 0);
     assert_eq!(pending_withdrawal.amount, withdrawal_amount);
     assert_eq!(
-        state.get_validator(0).unwrap().exit_epoch,
+        state.get_validator(0).unwrap().exit_epoch(),
         spec.far_future_epoch
     );
     assert_ne!(
-        state.get_validator(1).unwrap().exit_epoch,
+        state.get_validator(1).unwrap().exit_epoch(),
         spec.far_future_epoch
     );
 }

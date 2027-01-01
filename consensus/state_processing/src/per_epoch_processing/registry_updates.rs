@@ -22,6 +22,7 @@ pub fn process_registry_updates<E: EthSpec>(
     let fork_name = state.fork_name_unchecked();
     let indices_to_update: Vec<_> = state
         .validators()
+        .as_base()?
         .iter()
         .enumerate()
         .filter(|(_, validator)| {

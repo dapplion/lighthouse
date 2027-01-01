@@ -1656,7 +1656,7 @@ mod test {
             );
         }
 
-        for v in state.validators() {
+        for v in state.validators().as_base().unwrap() {
             let creds = v.withdrawal_credentials.as_slice();
             assert_eq!(
                 creds[0], spec.bls_withdrawal_prefix_byte,

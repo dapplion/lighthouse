@@ -162,7 +162,7 @@ pub fn initialize_epoch_cache<E: EthSpec>(
     let mut effective_balances = Vec::with_capacity(state.validators().len());
     let mut activation_queue = ActivationQueue::default();
 
-    for (index, validator) in state.validators().iter().enumerate() {
+    for (index, validator) in state.validators().as_base()?.iter().enumerate() {
         effective_balances.push(validator.effective_balance);
 
         // Add to speculative activation queue.

@@ -210,7 +210,7 @@ impl ForkChoiceTest {
             let proposer_index = state
                 .get_beacon_proposer_index(slot, &self.harness.chain.spec)
                 .unwrap();
-            if state.validators().get(proposer_index).unwrap().slashed {
+            if state.validators().get(proposer_index).unwrap().slashed() {
                 self.harness.advance_slot();
                 continue;
             }
@@ -412,12 +412,12 @@ impl ForkChoiceTest {
             .into_iter()
             .enumerate()
             .map(|(i, v)| {
-                if !v.slashed && v.is_active_at(current_epoch) {
+                if !v.slashed() && v.is_active_at(current_epoch) {
                     num_active_validators += 1;
-                    v.effective_balance
+                    v.effective_balance()
                 } else {
-                    if v.slashed && v.is_active_at(current_epoch) {
-                        slashed_balances.insert(i as u64, v.effective_balance);
+                    if v.slashed() && v.is_active_at(current_epoch) {
+                        slashed_balances.insert(i as u64, v.effective_balance());
                     }
                     0
                 }

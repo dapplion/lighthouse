@@ -153,7 +153,7 @@ pub fn get_pending_partial_withdrawals<E: EthSpec>(
         }
 
         let validator_index = withdrawal.validator_index;
-        let validator = state.get_validator(validator_index as usize)?;
+        let validator = state.get_validator(validator_index as usize)?.as_base()?;
         let balance = get_balance_after_withdrawals(state, validator_index, withdrawals)?;
 
         if is_eligible_for_partial_withdrawals(validator, balance, spec) {
@@ -277,7 +277,7 @@ pub fn get_validators_sweep_withdrawals<E: EthSpec>(
             break;
         }
 
-        let validator = state.get_validator(validator_index as usize)?;
+        let validator = state.get_validator(validator_index as usize)?.as_base()?;
         let balance = get_balance_after_withdrawals(state, validator_index, withdrawals)?;
 
         if validator.is_fully_withdrawable_validator(balance, epoch, spec, fork_name) {

@@ -1784,6 +1784,8 @@ async fn proposer_shuffling_changing_with_lookahead() {
     let validator_to_topup = pre_deposit_state
         .get_validator(validator_to_topup_index)
         .unwrap()
+        .as_base()
+        .unwrap()
         .clone();
 
     // Craft a block with a deposit request and consolidation.
@@ -1877,6 +1879,8 @@ async fn proposer_shuffling_changing_with_lookahead() {
 
     let validator = current_epoch_state
         .get_validator(validator_to_topup_index)
+        .unwrap()
+        .as_base()
         .unwrap();
     assert!(validator.has_compounding_withdrawal_credential(spec));
     assert_eq!(validator.effective_balance, 95_000_000_000);
@@ -2071,7 +2075,7 @@ async fn build_across_gloas_boundary(
         .await;
     assert_eq!(head_state.current_epoch(), end_epoch);
     for &index in to_slash {
-        assert!(head_state.get_validator(index as usize).unwrap().slashed);
+        assert!(head_state.get_validator(index as usize).unwrap().slashed());
     }
     head_state
 }
@@ -2210,6 +2214,8 @@ async fn heze_block_production_across_boundary() {
     assert!(
         head_state
             .get_validator(1)
+            .unwrap()
+            .as_base()
             .unwrap()
             .has_compounding_withdrawal_credential(&harness.spec),
         "the first Heze block should process the consolidation request"

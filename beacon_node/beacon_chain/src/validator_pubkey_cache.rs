@@ -119,7 +119,11 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
             // They can't be skipped because the cache is indexed by position.
             let mut new_pubkeys = vec![];
             let mut num_finalized = 0;
-            for validator in state.validators().iter_from(self.pubkeys.len())? {
+            for validator in state
+                .validators()
+                .as_base()?
+                .iter_from(self.pubkeys.len())?
+            {
                 new_pubkeys.push(validator.pubkey);
                 if validator.activation_eligibility_epoch <= finalized_epoch {
                     num_finalized = new_pubkeys.len();
@@ -263,9 +267,12 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         if let Some(index) = self.get_index(pubkey) {
             return (index < state.validators().len()).then_some(index);
         }
-        // A validator missing from the cache can only be beyond the end of it.
+        // A validator missing from the cache can only be beyond the end of it. An Izar registry holds
+        // no BLS keys.
         state
             .validators()
+            .as_base()
+            .ok()?
             .iter_from(self.len())
             .ok()?
             .position(|validator| validator.pubkey == *pubkey)
@@ -344,7 +351,9 @@ impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
             self.head
                 .beacon_state
                 .validators()
-                .get(i)
+                .get(i)?
+                .as_base()
+                .ok()
                 .map(|validator| validator.pubkey)
         })
     }
@@ -959,6 +968,7 @@ mod test {
                 &keypairs[0],
                 genesis_state
                     .get_validator(0)
+                    .and_then(types::ValidatorRef::as_base)
                     .unwrap()
                     .withdrawal_credentials,
                 churn_limit,
@@ -1004,7 +1014,7 @@ mod test {
             .add_block_at_slot(Slot::new(1), attacker.get_current_state())
             .await
             .unwrap();
-        assert!(side_state.get_validator(0).unwrap().slashed);
+        assert!(side_state.get_validator(0).unwrap().slashed());
         let (_, side_block_2, side_state) = attacker
             .add_block_at_slot(gloas_fork_slot, side_state)
             .await
@@ -1012,7 +1022,12 @@ mod test {
         assert!(side_state.fork_name_unchecked().gloas_enabled());
         assert_eq!(side_state.validators().len(), num_initial + 1);
         assert_eq!(
-            side_state.get_validator(new_index).unwrap().pubkey,
+            side_state
+                .get_validator(new_index)
+                .unwrap()
+                .as_base()
+                .unwrap()
+                .pubkey,
             pubkey_a
         );
         let side_blocks = [side_block_1, side_block_2];
@@ -1104,7 +1119,15 @@ mod test {
         }
 
         // Validator 64 is B on the canonical chain, which the victim has followed.
-        assert_eq!(state.get_validator(new_index).unwrap().pubkey, pubkey_b);
+        assert_eq!(
+            state
+                .get_validator(new_index)
+                .unwrap()
+                .as_base()
+                .unwrap()
+                .pubkey,
+            pubkey_b
+        );
         assert_eq!(victim.head_block_root(), honest.head_block_root());
 
         // The victim's cache has B's key for validator 64 and so does the copy on disk, which is

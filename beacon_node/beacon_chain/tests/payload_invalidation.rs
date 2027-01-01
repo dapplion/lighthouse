@@ -1629,7 +1629,7 @@ async fn weights_after_resetting_optimistic_status() {
             .validators()
             .get(0)
             .unwrap()
-            .effective_balance
+            .effective_balance()
             * (VALIDATOR_COUNT as u64 / E::slots_per_epoch()),
         "proposer boost should be removed from the head block and the votes of the head slot's committee applied"
     );

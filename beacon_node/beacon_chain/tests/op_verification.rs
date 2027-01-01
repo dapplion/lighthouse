@@ -170,7 +170,7 @@ async fn voluntary_exit_duplicate_in_state() {
             .validators()
             .get(exited_validator as usize)
             .unwrap()
-            .exit_epoch,
+            .exit_epoch(),
         spec.far_future_epoch
     );
 
@@ -198,7 +198,7 @@ async fn voluntary_exit_duplicate_in_state() {
         .validators()
         .get(exited_validator as usize)
         .unwrap()
-        .exit_epoch;
+        .exit_epoch();
     let epochs_to_advance = (exit_epoch - state.current_epoch()).as_u64() + 1;
     harness.advance_slot();
     harness
@@ -324,7 +324,7 @@ async fn proposer_slashing_duplicate_in_state() {
             .validators()
             .get(slashed_validator as usize)
             .unwrap()
-            .slashed
+            .slashed()
     );
 
     // Clear the in-memory gossip cache & try to verify the same slashing on gossip.
@@ -393,7 +393,7 @@ async fn slashings_cache_matches_state_after_block_import() {
             state
                 .get_validator(validator_index as usize)
                 .unwrap()
-                .slashed,
+                .slashed(),
             "validator {validator_index} should be slashed in the state"
         );
     }
@@ -402,7 +402,7 @@ async fn slashings_cache_matches_state_after_block_import() {
     for index in 0..state.validators().len() {
         assert_eq!(
             state.slashings_cache().is_slashed(index),
-            state.get_validator(index).unwrap().slashed,
+            state.get_validator(index).unwrap().slashed(),
             "slashings cache disagrees with state at validator {index}"
         );
     }
@@ -509,7 +509,7 @@ async fn attester_slashing_duplicate_in_state() {
             .validators()
             .get(slashed_validator as usize)
             .unwrap()
-            .slashed
+            .slashed()
     );
 
     // Clear the in-memory gossip cache & try to verify the same slashing on gossip.
@@ -854,7 +854,7 @@ async fn base_attester_slashing_included_in_electra_block() {
             .validators()
             .get(slashed_validator as usize)
             .unwrap()
-            .slashed
+            .slashed()
     );
 }
 
@@ -900,7 +900,7 @@ async fn gloas_attester_slashing_included_in_electra_block() {
             .validators()
             .get(slashed_validator as usize)
             .unwrap()
-            .slashed
+            .slashed()
     );
 }
 
@@ -957,7 +957,7 @@ async fn base_attester_slashing_included_in_gloas_block() {
             .validators()
             .get(slashed_validator as usize)
             .unwrap()
-            .slashed
+            .slashed()
     );
 }
 
@@ -1002,6 +1002,6 @@ async fn electra_attester_slashing_included_in_gloas_block() {
             .validators()
             .get(slashed_validator as usize)
             .unwrap()
-            .slashed
+            .slashed()
     );
 }

@@ -501,6 +501,8 @@ mod test {
                         .get_current_state()
                         .get_validator(index)
                         .unwrap()
+                        .as_base()
+                        .unwrap()
                         .clone()
                 })
                 .collect::<Vec<_>>();

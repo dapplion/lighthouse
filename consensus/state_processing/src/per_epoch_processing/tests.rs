@@ -71,7 +71,7 @@ async fn ejected_validator_keeps_pq_registration() {
 
     process_epoch(&mut state, &spec).unwrap();
     assert_ne!(
-        state.get_validator(0).unwrap().exit_epoch,
+        state.get_validator(0).unwrap().exit_epoch(),
         spec.far_future_epoch
     );
     assert_eq!(
@@ -148,6 +148,8 @@ async fn process_pending_deposits(
 fn is_validator(state: &BeaconState<Spec>, deposit: &PendingDeposit) -> bool {
     state
         .validators()
+        .as_base()
+        .unwrap()
         .iter()
         .any(|validator| validator.pubkey == deposit.pubkey)
 }
@@ -207,7 +209,12 @@ async fn new_bls_withdrawal_credentials_by_deposit_slot() {
     process_epoch(&mut state, &spec).unwrap();
     assert_eq!(state.validators().len(), validator_count + 1);
     assert_eq!(
-        state.get_validator(validator_count).unwrap().pubkey,
+        state
+            .get_validator(validator_count)
+            .unwrap()
+            .as_base()
+            .unwrap()
+            .pubkey,
         deposits[0].pubkey
     );
     assert_eq!(
@@ -224,7 +231,7 @@ async fn top_up_to_bls_withdrawal_credentials_validator_is_applied_from_heze() {
 
     let (pre_state, state) =
         process_pending_deposits(Some(Epoch::new(0)), std::slice::from_ref(&deposit)).await;
-    let validator = pre_state.get_validator(0).unwrap();
+    let validator = pre_state.get_validator(0).unwrap().as_base().unwrap();
     assert_eq!(validator.pubkey, deposit.pubkey);
     assert_eq!(
         validator.withdrawal_credentials.as_slice()[0],
@@ -275,6 +282,7 @@ async fn bls_withdrawal_credentials_deposit_followed_by_execution_deposit_from_h
         assert_eq!(
             state
                 .get_validator(validator_index)
+                .and_then(types::ValidatorRef::as_base)
                 .unwrap()
                 .withdrawal_credentials,
             expected.withdrawal_credentials

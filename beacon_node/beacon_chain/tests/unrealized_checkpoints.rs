@@ -220,7 +220,7 @@ where
         .validators()
         .get(0)
         .expect("validator 0 should exist")
-        .effective_balance;
+        .effective_balance();
     let slash_count_needed = total_active_balance
         .checked_sub(required_balance)
         .expect("total active balance should be at least the required balance")
@@ -310,7 +310,7 @@ where
         .validators()
         .iter()
         .enumerate()
-        .filter_map(|(index, validator)| validator.slashed.then_some(index as u64))
+        .filter_map(|(index, validator)| validator.slashed().then_some(index as u64))
         .collect::<Vec<_>>();
     let child_total_active_balance = child_state
         .get_total_active_balance()

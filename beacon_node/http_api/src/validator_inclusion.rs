@@ -87,7 +87,10 @@ pub fn validator_inclusion_data<T: BeaconChainTypes>(
 
     // Obtain the validator *before* transitioning the state into the next epoch.
     let validator = if let Ok(validator) = state.get_validator(validator_index) {
-        validator.clone()
+        validator
+            .as_base()
+            .map_err(warp_utils::reject::beacon_state_error)?
+            .clone()
     } else {
         return Ok(None);
     };

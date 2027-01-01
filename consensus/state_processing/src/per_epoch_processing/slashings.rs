@@ -25,6 +25,7 @@ pub fn process_slashings<E: EthSpec>(
         epoch.safe_add(E::EpochsPerSlashingsVector::to_u64().safe_div(2)?)?;
     let indices = state
         .validators()
+        .as_base()?
         .iter()
         .enumerate()
         .filter(|(_, validator)| {

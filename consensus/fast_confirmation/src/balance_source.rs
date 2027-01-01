@@ -77,7 +77,10 @@ impl BalanceSourceData {
     ) -> Result<Self, Error> {
         let current_epoch = state.current_epoch();
         let key = BalanceSourceKey::compute(state, block_root)?;
-        let validators = state.validators();
+        let validators = state
+            .validators()
+            .as_base()
+            .map_err(|e| Error::UnableToObtainCheckpointState(format!("{e:?}")))?;
         let mut effective_balances = Vec::with_capacity(validators.len());
         let mut slashed = Vec::with_capacity(validators.len());
         let mut total_active_balance = 0u64;

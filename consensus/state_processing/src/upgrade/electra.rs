@@ -17,6 +17,7 @@ pub fn upgrade_to_electra<E: EthSpec>(
     let activation_exit_epoch = spec.compute_activation_exit_epoch(epoch)?;
     let earliest_exit_epoch = pre_state
         .validators()
+        .as_base()?
         .iter()
         .filter(|v| v.exit_epoch != spec.far_future_epoch)
         .map(|v| v.exit_epoch)
@@ -41,7 +42,7 @@ pub fn upgrade_to_electra<E: EthSpec>(
     *post.consolidation_balance_to_consume_mut()? = post.get_consolidation_churn_limit(spec)?;
 
     // Add validators that are not yet active to pending balance deposits
-    let validators = post.validators();
+    let validators = post.validators().as_base()?;
     let pre_activation = validators
         .iter()
         .enumerate()
@@ -80,7 +81,7 @@ pub fn upgrade_to_electra<E: EthSpec>(
     }
 
     // Ensure early adopters of compounding credentials go through the activation churn
-    let validators = post.validators().to_owned_list();
+    let validators = post.validators().as_base()?.to_owned_list();
     for (index, validator) in validators.iter().enumerate() {
         if validator.has_compounding_withdrawal_credential(spec) {
             post.queue_excess_active_balance(index, spec)?;

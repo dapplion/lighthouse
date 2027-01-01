@@ -151,7 +151,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             proposer_slashing_reward.safe_add_assign(
                 state
                     .get_validator(proposer_slashing.proposer_index() as usize)?
-                    .effective_balance
+                    .effective_balance()
                     .safe_div(state.get_whistleblower_reward_quotient(&self.spec))?,
             )?;
         }
@@ -173,7 +173,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 attester_slashing_reward.safe_add_assign(
                     state
                         .get_validator(attester_index as usize)?
-                        .effective_balance
+                        .effective_balance()
                         .safe_div(state.get_whistleblower_reward_quotient(&self.spec))?,
                 )?;
             }
@@ -241,7 +241,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 SqrtTotalActiveBalance::new(processing_epoch_end.get_total_active_balance()?);
             for attester in get_attesting_indices_from_state(state, attestation)? {
                 let validator = processing_epoch_end.get_validator(attester as usize)?;
-                if !validator.slashed
+                if !validator.slashed()
                     && !rewarded_attesters.contains(&attester)
                     && !has_earlier_attestation(
                         state,
@@ -251,7 +251,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     )?
                 {
                     let base_reward = base::get_base_reward(
-                        validator.effective_balance,
+                        validator.effective_balance(),
                         sqrt_total_active_balance,
                         &self.spec,
                     )?;

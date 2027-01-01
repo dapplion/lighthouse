@@ -814,7 +814,7 @@ pub fn process_withdrawal_requests<E: EthSpec>(
             continue;
         };
 
-        let validator = state.get_validator(validator_index)?;
+        let validator = state.get_validator(validator_index)?.as_base()?;
         // Verify withdrawal credentials
         let has_correct_credential = validator.has_execution_withdrawal_credential(spec);
         let is_correct_source_address = validator
@@ -1054,7 +1054,7 @@ fn is_valid_switch_to_compounding_request<E: EthSpec>(
         return Ok(false);
     };
 
-    let source_validator = state.get_validator(source_index)?;
+    let source_validator = state.get_validator(source_index)?.as_base()?;
     // Verify the source withdrawal credentials
     // Note: We need to specifically check for eth1 withdrawal credentials here
     // If the validator is already compounding, the compounding request is not valid.
@@ -1137,7 +1137,7 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     };
 
-    let source_validator = state.get_validator(source_index)?;
+    let source_validator = state.get_validator(source_index)?.as_base()?;
     // Verify the source withdrawal credentials
     if let Some(withdrawal_address) = source_validator.get_execution_withdrawal_address(spec) {
         if withdrawal_address != consolidation_request.source_address {
@@ -1148,7 +1148,7 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     }
 
-    let target_validator = state.get_validator(target_index)?;
+    let target_validator = state.get_validator(target_index)?.as_base()?;
     // Verify the target has compounding withdrawal credentials
     if !target_validator.has_compounding_withdrawal_credential(spec) {
         return Ok(());
@@ -1318,7 +1318,7 @@ fn process_validator_pq_registration_request<E: EthSpec>(
     let Some(validator_index) = state.pubkey_cache().get(&request.validator_pubkey) else {
         return Ok(());
     };
-    let validator = state.get_validator(validator_index)?;
+    let validator = state.get_validator(validator_index)?.as_base()?;
 
     // Verify the validator has not initiated an exit
     if validator.exit_epoch != spec.far_future_epoch {
@@ -1350,7 +1350,7 @@ fn process_validator_pq_registration_request<E: EthSpec>(
         else {
             return Ok(());
         };
-        let target_validator = state.get_validator(target_index)?;
+        let target_validator = state.get_validator(target_index)?.as_base()?;
         let target_index = target_index as u64;
 
         // Verify the target is another validator

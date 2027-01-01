@@ -578,7 +578,7 @@ pub fn process_ptc_window<E: EthSpec>(
     let effective_balances: Vec<u64> = state
         .validators()
         .iter()
-        .map(|validator| validator.effective_balance)
+        .map(|validator| validator.effective_balance())
         .collect();
 
     for i in 0..slots_per_epoch {
@@ -1156,7 +1156,7 @@ impl PendingDepositsContext {
             let mut is_validator_withdrawn = false;
             let opt_validator_index = state.pubkey_cache().get(&deposit.pubkey);
             if let Some(validator_index) = opt_validator_index {
-                let validator = state.get_validator(validator_index)?;
+                let validator = state.get_validator(validator_index)?.as_base()?;
                 let already_exited = validator.exit_epoch < spec.far_future_epoch;
                 // In the spec process_registry_updates is called before process_pending_deposits
                 // so we must account for process_registry_updates ejecting the validator for low balance
@@ -1287,7 +1287,7 @@ fn process_pending_consolidations<E: EthSpec>(
     for pending_consolidation in pending_consolidations.iter() {
         let source_index = pending_consolidation.source_index as usize;
         let target_index = pending_consolidation.target_index as usize;
-        let source_validator = state.get_validator(source_index)?;
+        let source_validator = state.get_validator(source_index)?.as_base()?;
         if source_validator.slashed {
             next_pending_consolidation.safe_add_assign(1)?;
             continue;

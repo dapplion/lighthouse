@@ -2,7 +2,7 @@
 use arbitrary::Arbitrary;
 use rpds::HashTrieSetSync as HashTrieSet;
 
-use crate::{core::Slot, state::BeaconStateError, validator::ValidatorBase};
+use crate::{core::Slot, state::BeaconStateError, validator::ValidatorRef};
 
 /// Persistent (cheap to clone) cache of all slashed validator indices.
 #[cfg_attr(feature = "arbitrary", derive(Arbitrary))]
@@ -17,13 +17,13 @@ impl SlashingsCache {
     /// Initialize a new cache for the given list of validators.
     pub fn new<'a, V, I>(latest_block_slot: Slot, validators: V) -> Self
     where
-        V: IntoIterator<Item = &'a ValidatorBase, IntoIter = I>,
-        I: ExactSizeIterator + Iterator<Item = &'a ValidatorBase>,
+        V: IntoIterator<Item = ValidatorRef<'a>, IntoIter = I>,
+        I: ExactSizeIterator + Iterator<Item = ValidatorRef<'a>>,
     {
         let slashed_validators = validators
             .into_iter()
             .enumerate()
-            .filter_map(|(i, validator)| validator.slashed.then_some(i))
+            .filter_map(|(i, validator)| validator.slashed().then_some(i))
             .collect();
         Self {
             latest_block_slot: Some(latest_block_slot),
@@ -68,6 +68,7 @@ impl SlashingsCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ValidatorBase;
     use crate::{Epoch, Hash256};
     use bls::PublicKeyBytes;
 
@@ -100,17 +101,17 @@ mod tests {
     #[test]
     fn new_captures_slashed_indices() {
         let validators = validators();
-        let cache = SlashingsCache::new(Slot::new(7), validators.iter());
+        let cache = SlashingsCache::new(Slot::new(7), validators.iter().map(ValidatorRef::Base));
 
         // The cache is initialized at the block slot it was built for.
         assert!(cache.is_initialized(Slot::new(7)));
         assert!(!cache.is_initialized(Slot::new(8)));
 
         // Each index reports the same `slashed` status as the source validator.
-        for (index, validator) in validators.iter().enumerate() {
+        for (index, validator) in validators.iter().map(ValidatorRef::Base).enumerate() {
             assert_eq!(
                 cache.is_slashed(index),
-                validator.slashed,
+                validator.slashed(),
                 "validator {index} slashed status mismatch"
             );
         }
@@ -140,7 +141,7 @@ mod tests {
 
     #[test]
     fn check_initialized_matches_block_slot() {
-        let cache = SlashingsCache::new(Slot::new(3), validators().iter());
+        let cache = SlashingsCache::new(Slot::new(3), validators().iter().map(ValidatorRef::Base));
 
         assert_eq!(cache.check_initialized(Slot::new(3)), Ok(()));
         assert_eq!(
@@ -154,7 +155,8 @@ mod tests {
 
     #[test]
     fn record_validator_slashing_requires_matching_slot() {
-        let mut cache = SlashingsCache::new(Slot::new(3), validators().iter());
+        let mut cache =
+            SlashingsCache::new(Slot::new(3), validators().iter().map(ValidatorRef::Base));
 
         // Index 0 starts unslashed.
         assert!(!cache.is_slashed(0));
@@ -176,7 +178,8 @@ mod tests {
 
     #[test]
     fn update_latest_block_slot_preserves_slashed_set() {
-        let mut cache = SlashingsCache::new(Slot::new(3), validators().iter());
+        let mut cache =
+            SlashingsCache::new(Slot::new(3), validators().iter().map(ValidatorRef::Base));
 
         cache.update_latest_block_slot(Slot::new(4));
 

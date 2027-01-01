@@ -961,6 +961,7 @@ where
         let head_state = &head.snapshot.beacon_state;
         let validator = head_state
             .get_validator(validator_index)
+            .and_then(ValidatorRef::as_base)
             .expect("validator should exist");
 
         assert!(
