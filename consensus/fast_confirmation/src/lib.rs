@@ -1625,7 +1625,7 @@ mod tests {
         let mut state: BeaconState<E> = BeaconState::new(0, Default::default(), spec);
         for validator in validators {
             let balance = validator.effective_balance;
-            state.validators_mut().push(validator).unwrap();
+            state.validators_mut().unwrap().push(validator).unwrap();
             state.balances_mut().push(balance).unwrap();
         }
         state
@@ -1822,6 +1822,7 @@ mod tests {
             };
             state
                 .validators_mut()
+                .unwrap()
                 .push(validator)
                 .expect("push validator");
             state

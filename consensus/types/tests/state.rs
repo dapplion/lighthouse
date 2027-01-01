@@ -96,6 +96,7 @@ async fn test_beacon_proposer_index<E: EthSpec>() {
     let slot0_candidate0 = ith_candidate(&state, Slot::new(0), 0, &spec);
     state
         .validators_mut()
+        .unwrap()
         .get_mut(slot0_candidate0)
         .unwrap()
         .effective_balance = 0;

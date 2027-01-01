@@ -61,7 +61,7 @@ pub fn upgrade_to_electra<E: EthSpec>(
         *balance = 0_u64;
 
         let validator = post
-            .validators_mut()
+            .validators_mut()?
             .into_get_mut(index)
             .ok_or(Error::UnknownValidator(index))?;
         validator.effective_balance = 0;

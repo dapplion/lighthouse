@@ -969,8 +969,8 @@ impl<E: EthSpec> BeaconState<E> {
         })
     }
 
-    pub fn validators_mut(&mut self) -> ValidatorsMut<'_, E> {
-        match self {
+    pub fn validators_mut(&mut self) -> Result<ValidatorsMut<'_, E>, BeaconStateError> {
+        Ok(match self {
             Self::Base(state) => AnyListMut::Basic(&mut state.validators),
             Self::Altair(state) => AnyListMut::Basic(&mut state.validators),
             Self::Bellatrix(state) => AnyListMut::Basic(&mut state.validators),
@@ -981,7 +981,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Gloas(state) => AnyListMut::Progressive(&mut state.validators),
             Self::Heze(state) => AnyListMut::Progressive(&mut state.validators),
             Self::Izar(state) => AnyListMut::Progressive(&mut state.validators),
-        }
+        })
     }
 
     impl_any_list_accessors!(
@@ -2136,18 +2136,21 @@ impl<E: EthSpec> BeaconState<E> {
     /// Convenience accessor for validators and balances simultaneously.
     pub fn validators_and_balances_and_progressive_balances_mut<'a>(
         &'a mut self,
-    ) -> (
-        ValidatorsMut<'a, E>,
-        BalancesMut<'a, E>,
-        &'a mut ProgressiveBalancesCache,
-    ) {
+    ) -> Result<
+        (
+            ValidatorsMut<'a, E>,
+            BalancesMut<'a, E>,
+            &'a mut ProgressiveBalancesCache,
+        ),
+        BeaconStateError,
+    > {
         macro_rules! validators_and_balances {
             ($state:expr, $list_variant:ident) => {
-                (
+                Ok((
                     AnyListMut::$list_variant(&mut $state.validators),
                     AnyListMut::$list_variant(&mut $state.balances),
                     &mut $state.progressive_balances_cache,
-                )
+                ))
             };
         }
 
@@ -2459,7 +2462,7 @@ impl<E: EthSpec> BeaconState<E> {
         &mut self,
         validator_index: usize,
     ) -> Result<&mut ValidatorBase, BeaconStateError> {
-        self.validators_mut()
+        self.validators_mut()?
             .into_get_mut(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))
     }
@@ -2483,7 +2486,7 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<usize, BeaconStateError> {
         let index = self.validators().len();
         let fork_name = self.fork_name_unchecked();
-        self.validators_mut().push(ValidatorBase::from_deposit(
+        self.validators_mut()?.push(ValidatorBase::from_deposit(
             pubkey,
             withdrawal_credentials,
             amount,
@@ -2572,7 +2575,7 @@ impl<E: EthSpec> BeaconState<E> {
         &mut self,
         validator_index: usize,
     ) -> Result<milhouse::Cow<'_, ValidatorBase>, BeaconStateError> {
-        self.validators_mut()
+        self.validators_mut()?
             .into_get_cow(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))
     }
@@ -3134,7 +3137,7 @@ impl<E: EthSpec> BeaconState<E> {
     ///
     /// Initialize the tree hash cache if it isn't already initialized.
     pub fn update_validators_tree_hash_cache(&mut self) -> Result<Hash256, BeaconStateError> {
-        self.validators_mut().apply_updates()?;
+        self.validators_mut()?.apply_updates()?;
         Ok(self.validators().tree_hash_root())
     }
 
@@ -3356,7 +3359,7 @@ impl<E: EthSpec> BeaconState<E> {
         spec: &ChainSpec,
     ) -> Result<(), BeaconStateError> {
         let validator = self
-            .validators_mut()
+            .validators_mut()?
             .into_get_mut(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))?;
         AsMut::<[u8; 32]>::as_mut(&mut validator.withdrawal_credentials)[0] =

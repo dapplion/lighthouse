@@ -151,6 +151,7 @@ fn all_benches(c: &mut Criterion) {
                     for _ in 0..16 {
                         state
                             .validators_mut()
+                            .unwrap()
                             .push(ValidatorBase::default())
                             .expect("should push validator");
                         state

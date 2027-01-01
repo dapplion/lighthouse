@@ -92,6 +92,7 @@ mod tests {
     ) {
         state
             .validators_mut()
+            .unwrap()
             .push(ValidatorBase {
                 effective_balance,
                 slashed,
