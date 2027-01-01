@@ -140,6 +140,7 @@ theorem epochReady_of_roots {c c' : View f} (same : SameButRoots c.abs c'.abs) (
       have := h.slashedStarted
       unfold SinglePass.SlashedStarted at this ⊢
       rw [back.validators, epoch]; exact this
+    queued := Spec.activatedWereQueued_of_validators (congrArg (·.data) back.validators) h.queued
     payments := by
       intro gloas
       have := h.payments gloas

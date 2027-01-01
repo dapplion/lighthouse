@@ -21,7 +21,7 @@ variable {f : Live} {config : Config} {budget scoreBound bound : Nat}
 
 theorem Ready.of_start {t : BeaconState Preset.mainnet f.fork} (start : Spec.EpochStart config budget scoreBound bound t)
     (registry : RegistryFits t) (flags : Consensus.FlagsActive t) (early : t.slot.toNat + 2 ^ 32 < 2 ^ 64)
-    (finalized : FinalizedSettled t) (slashedStarted : SlashedStarted t)
+    (finalized : FinalizedSettled t) (slashedStarted : SlashedStarted t) (queued : LeanLh.Spec.ActivatedWereQueued t)
     (payments : ∀ gloas : .glamsterdam ≤ f.fork, (t.builderPendingWithdrawals gloas).data.size + 32 < 2 ^ 64) :
     Ready config budget scoreBound t where
   registry
@@ -42,6 +42,7 @@ theorem Ready.of_start {t : BeaconState Preset.mainnet f.fork} (start : Spec.Epo
   scored := fun score member => Nat.le_trans (Nat.add_le_add_right (start.scored score member) _) start.room
   scoreBound := start.fits
   slashedStarted
+  queued
   slashed := start.slashed
   consolidations := start.shaped.inside
   payments

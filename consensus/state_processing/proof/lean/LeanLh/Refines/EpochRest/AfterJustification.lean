@@ -67,6 +67,7 @@ theorem ready_written {t t' : BeaconState Preset.mainnet f.fork} (ready : Single
     scored := ready.scored
     scoreBound := ready.scoreBound
     slashedStarted := ready.slashedStarted
+    queued := ready.queued
     slashed := ready.slashed
     consolidations := ready.consolidations
     payments := ready.payments
@@ -81,7 +82,8 @@ theorem EpochReady.singlePass {v : View f} (ready : EpochReady config budget sco
     SinglePass.Ready config budget scoreBound (EpochRest.written s v).abs := by
   obtain ⟨bound, start⟩ := ready.start
   have before : FinalizedSettled v.abs := UInt64.le_trans (UInt64.le_trans start.ordered.1 start.ordered.2) start.settled
-  exact EpochRest.ready_written (.of_start start ready.registry ready.flags ready.early before ready.slashedStarted ready.payments)
+  exact EpochRest.ready_written
+    (.of_start start ready.registry ready.flags ready.early before ready.slashedStarted ready.queued ready.payments)
     (EpochRest.written_abs s v) (processJustificationAndFinalization_finalizedSettled start.ordered start.settled step)
 
 end LeanLh.Refines

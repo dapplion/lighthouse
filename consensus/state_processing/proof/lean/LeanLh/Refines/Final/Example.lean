@@ -295,6 +295,8 @@ theorem facts : CarriedFacts Config.mainnet start.forked where
   partials := fun _ entry member => absurd member (Array.not_mem_empty entry)
   committees := fun _ => ⟨committee_keys, committee_keys⟩
   slashed := of_member (by decide +kernel)
+  queued := fun _ v found _ => of_member (property := (·.activationEligibilityEpoch ≠ FAR_FUTURE_EPOCH)) (by decide +kernel) v
+    (Array.mem_of_getElem? found)
   floor := .of_hysteresis (by decide +kernel) rfl
     (of_member ⟨by decide +kernel, fun dated => absurd rfl dated⟩)
     ⟨fun i v b found read _ => (pair found read).1, fun i v b found read => (pair found read).2⟩

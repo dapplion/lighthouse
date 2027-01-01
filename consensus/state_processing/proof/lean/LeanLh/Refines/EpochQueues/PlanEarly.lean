@@ -2,13 +2,16 @@ module
 
 public import EthLib.Consensus.Proofs.Transition.EffectiveKept
 public import LeanLh.Refines.EpochQueues.PlanSpec
+public import LeanLh.Spec.ActivatedWereQueued
 
 /-!
 # Lighthouse makes the plan of the deposits early
 
 `PendingDepositsContext::new` reads the registry before the registry updates of the epoch. The spec
 reads it after them. An update can start the exit of a validator, so Lighthouse also counts a
-validator as exiting when the update will eject it. This file is about EthLib only.
+validator as exiting when the update will eject it. It counts so by the balance of an active validator alone, and
+the spec does not eject a validator that joins the activation queue. No such validator is active
+(`ActivatedWereQueued`). This file is about EthLib only.
 -/
 
 @[expose] public section
@@ -87,19 +90,18 @@ structure EntryStep (config : Config) (epoch : Epoch) (before after : Validator)
     before.exitEpoch < FAR_FUTURE_EPOCH ∨ willExit config epoch before = true
   withdrawn : after.withdrawableEpoch < epoch + 1 ↔ before.withdrawableEpoch < epoch + 1
 
-/-- The facts about the configuration and the registry that make the early reading right. -/
+/-- The fact about the configuration that makes the early reading right. -/
 structure EarlyFacts (preset : Preset) (config : Config) : Prop where
-  /-- A validator that joins the activation queue is not one to eject. -/
-  ejection : config.EJECTION_BALANCE < preset.MIN_ACTIVATION_BALANCE
   /-- The exit epoch that an ejection writes is not the far future. -/
   delay : 0 < config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY.toNat
 
-theorem earlyFacts_mainnet : EarlyFacts .mainnet .mainnet := ⟨by decide, by decide⟩
+theorem earlyFacts_mainnet : EarlyFacts .mainnet .mainnet := ⟨by decide⟩
 
 theorem updateRegistryEntryElectra_step (electra : .pectra ≤ fork)
     (facts : EarlyFacts preset config)
     {state after : BeaconState preset fork} {activationEpoch : Epoch} {index : Nat} {v : Validator}
     (read : state.validators.data[index]? = some v) (ordered : v.exitEpoch ≤ v.withdrawableEpoch)
+    (queued : v.activationEpoch ≠ FAR_FUTURE_EPOCH → v.activationEligibilityEpoch ≠ FAR_FUTURE_EPOCH)
     (ok : updateRegistryEntryElectra config activationEpoch state index = .ok after) :
     RegistryStep state after ∧ ∃ w inside, after.validators.data =
       state.validators.data.set index w inside ∧
@@ -118,17 +120,16 @@ theorem updateRegistryEntryElectra_step (electra : .pectra ≤ fork)
   obtain ⟨v', found, ok⟩ := ok
   obtain rfl : v' = v := Option.some.inj ((getValidatorAt_eq_ok_iff.mp found).symm.trans read)
   split at ok
-  · next queued =>
+  · next joins =>
     simp only [bind_ok_iff, liftAccessor_ok] at ok
     obtain ⟨_, _, set⟩ := ok
     obtain ⟨_, rfl⟩ := setValidatorAt_ok set
     refine ⟨⟨_, _, _, rfl⟩, _, inside, rfl, kept _ rfl rfl rfl ?_⟩
-    simp only [isEligibleForActivationQueue, electra, ite_true, Bool.and_eq_true,
-      decide_eq_true_eq, UInt64.le_iff_toNat_le] at queued
-    have low := UInt64.lt_iff_toNat_lt.mp facts.ejection
-    have high : ¬ v'.effectiveBalance ≤ config.EJECTION_BALANCE := by
-      rw [UInt64.le_iff_toNat_le]; omega
-    simp [willExit, high]
+    -- It has no eligibility epoch, so it has no activation epoch and is not active.
+    have idle : isActiveValidator v' (getCurrentEpoch state) = false := LeanLh.Spec.not_active_of_queue queued joins
+    show (isActiveValidator v' (getCurrentEpoch state) && _) = false
+    rw [idle]
+    rfl
   split at ok
   · next ejected =>
     simp only [bind_ok_iff, liftAccessor_ok, liftArith, mapError_ok_iff] at ok
@@ -180,7 +181,7 @@ theorem updateRegistryEntryElectra_step (electra : .pectra ≤ fork)
 
 theorem foldlM_updateRegistryEntryElectra (electra : .pectra ≤ fork)
     (facts : EarlyFacts preset config) {state : BeaconState preset fork}
-    (ordered : ExitsOrdered state) (activationEpoch : Epoch) (count : Nat) :
+    (ordered : ExitsOrdered state) (queued : LeanLh.Spec.ActivatedWereQueued state) (activationEpoch : Epoch) (count : Nat) :
     ∀ after, (List.range count).foldlM (updateRegistryEntryElectra config activationEpoch) state =
         .ok after → count ≤ state.validators.data.size →
       RegistryStep state after ∧ after.validators.data.size = state.validators.data.size ∧
@@ -205,7 +206,7 @@ theorem foldlM_updateRegistryEntryElectra (electra : .pectra ≤ fork)
     obtain ⟨u, now, -, untouched⟩ := entries count _ read
     obtain rfl := untouched (Nat.le_refl _)
     obtain ⟨two, w, inside, written, entry⟩ := updateRegistryEntryElectra_step electra facts now
-      (ordered _ (Array.getElem_mem _)) step
+      (ordered _ (Array.getElem_mem _)) (queued count _ read) step
     have epoch : getCurrentEpoch middle = getCurrentEpoch state := by
       obtain ⟨_, _, _, rfl⟩ := one; rfl
     rw [epoch] at entry
@@ -221,10 +222,11 @@ theorem foldlM_updateRegistryEntryElectra (electra : .pectra ≤ fork)
 /-- After the registry updates, the spec reads the targets that Lighthouse reads before them. -/
 theorem specTarget_processRegistryUpdates (electra : .pectra ≤ fork)
     (facts : EarlyFacts preset config) {state after : BeaconState preset fork}
-    (ordered : ExitsOrdered state) (ok : processRegistryUpdates config state = .ok after) :
+    (ordered : ExitsOrdered state) (queued : LeanLh.Spec.ActivatedWereQueued state)
+    (ok : processRegistryUpdates config state = .ok after) :
     RegistryStep state after ∧ specTarget after = earlyTarget config state := by
   obtain ⟨activationEpoch, -, folded⟩ := processRegistryUpdates_ok_of_electra electra ok
-  obtain ⟨step, size, entries⟩ := foldlM_updateRegistryEntryElectra electra facts ordered
+  obtain ⟨step, size, entries⟩ := foldlM_updateRegistryEntryElectra electra facts ordered queued
     activationEpoch _ after folded (Nat.le_refl _)
   refine ⟨step, funext fun key => ?_⟩
   have epoch : getCurrentEpoch after = getCurrentEpoch state := by
@@ -281,7 +283,7 @@ inactivity scores, the balances, the registry, then takes the slashing penalties
 deposit votes. The plan that the spec then follows is the one that Lighthouse made. -/
 theorem specPlan_eq_earlyPlan (electra : .pectra ≤ fork) (facts : EarlyFacts preset config)
     {start rewarded registered ready : BeaconState preset fork} (ordered : ExitsOrdered start)
-    (before : BalanceStep start rewarded)
+    (queued : LeanLh.Spec.ActivatedWereQueued start) (before : BalanceStep start rewarded)
     (registry : processRegistryUpdates config rewarded = .ok registered)
     (after : BalanceStep registered ready) (churn : Gwei) (finalizedSlot : Consensus.Slot) :
     specPlan ready electra churn finalizedSlot =
@@ -292,8 +294,8 @@ theorem specPlan_eq_earlyPlan (electra : .pectra ≤ fork) (facts : EarlyFacts p
       ready.pendingDeposits = start.pendingDeposits := by
   obtain ⟨_, _, _, rfl⟩ := before
   have churnLimit := depositChurnLimit_processRegistryUpdates registry
-  have read := fun kept => specTarget_processRegistryUpdates electra facts kept registry
-  obtain ⟨⟨_, _, _, rfl⟩, targets⟩ := read ordered
+  have read := fun kept joined => specTarget_processRegistryUpdates electra facts kept joined registry
+  obtain ⟨⟨_, _, _, rfl⟩, targets⟩ := read ordered queued
   obtain ⟨_, _, _, rfl⟩ := after
   refine ⟨?_, churnLimit, rfl, rfl, rfl⟩
   exact congrArg (fun target => depositPlan target (depositWaits start finalizedSlot)
@@ -321,7 +323,7 @@ theorem BalanceStep.of_votes {state after : BeaconState preset fork}
 pass. -/
 theorem processPendingDeposits_eq_early {checks : SignatureChecks} (electra : .pectra ≤ fork)
     (facts : EarlyFacts preset config) {start rewarded registered ready : BeaconState preset fork}
-    (ordered : ExitsOrdered start) (before : BalanceStep start rewarded)
+    (ordered : ExitsOrdered start) (queued : LeanLh.Spec.ActivatedWereQueued start) (before : BalanceStep start rewarded)
     (registry : processRegistryUpdates config rewarded = .ok registered)
     (after : BalanceStep registered ready) {churn : Gwei} {finalizedSlot : Consensus.Slot}
     (inputs : DepositInputs config ready electra churn finalizedSlot) {plan : DepositPlan}
@@ -336,7 +338,7 @@ theorem processPendingDeposits_eq_early {checks : SignatureChecks} (electra : .p
             depositBalanceToConsume := fun _ => (plan.carried
               ((start.depositBalanceToConsume electra).toNat + churn.toNat)).toUInt64 } := by
   obtain ⟨same, -, -, consume, queue⟩ :=
-    specPlan_eq_earlyPlan electra facts ordered before registry after churn finalizedSlot
+    specPlan_eq_earlyPlan electra facts ordered queued before registry after churn finalizedSlot
   obtain rfl : plan = specPlan ready electra churn finalizedSlot := made.trans same.symm
   have eq := processPendingDeposits_eq (checks := checks) inputs fits
   rw [← consume, ← queue]
@@ -346,7 +348,7 @@ theorem processPendingDeposits_eq_early {checks : SignatureChecks} (electra : .p
 theorem epoch_specPlan_eq_earlyPlan (electra : .pectra ≤ fork) {altair : .altair ≤ fork}
     (facts : EarlyFacts preset config)
     {justified scored rewarded registered slashed ready : BeaconState preset fork}
-    (ordered : ExitsOrdered justified)
+    (ordered : ExitsOrdered justified) (queued : LeanLh.Spec.ActivatedWereQueued justified)
     (inactivity : processInactivityUpdates config justified altair = .ok scored)
     (rewards : processRewardsAndPenalties config scored = .ok rewarded)
     (registry : processRegistryUpdates config rewarded = .ok registered)
@@ -357,7 +359,7 @@ theorem epoch_specPlan_eq_earlyPlan (electra : .pectra ≤ fork) {altair : .alta
       depositChurnLimitAtFork config ready = depositChurnLimitAtFork config justified ∧
       ready.finalizedCheckpoint = justified.finalizedCheckpoint := by
   have last : BalanceStep slashed ready := .of_votes votes
-  obtain ⟨plan, churnLimit, finality, -⟩ := specPlan_eq_earlyPlan electra facts ordered
+  obtain ⟨plan, churnLimit, finality, -⟩ := specPlan_eq_earlyPlan electra facts ordered queued
     ((BalanceStep.of_inactivity inactivity).trans (.of_rewards rewards)) registry
     ((BalanceStep.of_slashings slashings).trans last) churn finalizedSlot
   exact ⟨plan, churnLimit, finality⟩

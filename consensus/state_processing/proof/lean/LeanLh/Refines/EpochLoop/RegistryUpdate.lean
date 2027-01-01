@@ -2,6 +2,7 @@ module
 
 public import LeanLh.Refines.EpochLoop.RegistryCode
 public import LeanLh.Refines.EpochLoop.Steps
+public import LeanLh.Spec.ActivatedWereQueued
 
 /-!
 # `process_single_registry_update`
@@ -147,8 +148,6 @@ theorem active_not_activated {v w : Validator} {current finalized : Epoch}
 
 /-- The facts under which the three separate `if`s of the code take the branches of the `else if` of the spec. -/
 structure BranchFacts (config : Config) (current finalized : Epoch) : Prop where
-  /-- So no validator joins the activation queue and starts to exit at once. -/
-  ejection : config.EJECTION_BALANCE < Preset.mainnet.MIN_ACTIVATION_BALANCE
   /-- So a validator that joins the queue now is not activated at once. -/
   finality : finalized ≤ current
   delay : 0 < config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY.toNat
@@ -157,6 +156,7 @@ theorem process_single_registry_update_post_electra_corr (setting : Setting spec
     (named : ctx.fork_name = f.forkName)
     (facts : BranchFacts config (u64 ctx.current_epoch) (u64 ctx.finalized_checkpoint.epoch))
     (x : types.validator.validator.Validator)
+    (queued : (validator x).activationEpoch ≠ FAR_FUTURE_EPOCH → (validator x).activationEligibilityEpoch ≠ FAR_FUTURE_EPOCH)
     {cache : types.state.exit_cache.ExitCache} (initialized : cache.initialized = true)
     (room : cache.max_exit_epoch_churn.val + 1 < 2 ^ 64)
     (earliest : types.core.slot_epoch.Epoch) (left : U64) :
@@ -180,10 +180,12 @@ theorem process_single_registry_update_post_electra_corr (setting : Setting spec
       simp only [failed, lh]
       exact .stop ⟨_, rfl⟩
     | ok n =>
-      have high : ¬ x.effective_balance ≤ spec.ejection_balance := fun h => by
-        simp only [isEligibleForActivationQueue, if_pos (late_electra f), Bool.and_eq_true,
-          decide_eq_true_eq] at queue
-        exact absurd (UInt64.lt_of_le_of_lt (low.mp h) facts.ejection) (UInt64.not_lt.mpr queue.2)
+      -- The validator has no eligibility epoch, so it has no activation epoch and the second `if` does not eject it.
+      have idle : isActiveValidator (validator { x with activation_eligibility_epoch := toU64 n })
+          (u64 ctx.current_epoch) = false := by
+        have rested : isActiveValidator (validator x) (u64 ctx.current_epoch) = false :=
+          LeanLh.Spec.not_active_of_queue queued queue
+        exact rested
       have value : n.toNat = (u64 ctx.current_epoch).toNat + 1 := by
         unfold addChecked at next
         split at next
@@ -198,7 +200,7 @@ theorem process_single_registry_update_post_electra_corr (setting : Setting spec
           have := UInt64.le_iff_toNat_le.mp facts.finality
           omega
         simp [canActivate, validator, late]
-      simp only [lh, high, stays, ↓reduceIte, Bool.false_eq_true, ite_self]
+      simp only [lh, idle, stays, ↓reduceIte, Bool.false_eq_true]
       exact .both ⟨_, cache, earliest, left, rfl, by simp only [validator, u64_toU64], initialized, Nat.le_refl _⟩
   simp only [queue, Bool.false_eq_true, ↓reduceIte]
   by_cases active : isActiveValidator (validator x) (u64 ctx.current_epoch) = true
@@ -235,6 +237,7 @@ theorem process_single_registry_update_corr (setting : Setting spec config) {ctx
     (named : ctx.fork_name = f.forkName)
     (facts : BranchFacts config (u64 ctx.current_epoch) (u64 ctx.finalized_checkpoint.epoch))
     (x : types.validator.validator.Validator) (info : ValidatorInfo)
+    (queued : (validator x).activationEpoch ≠ FAR_FUTURE_EPOCH → (validator x).activationEligibilityEpoch ≠ FAR_FUTURE_EPOCH)
     {cache : types.state.exit_cache.ExitCache} (initialized : cache.initialized = true)
     (room : cache.max_exit_epoch_churn.val + 1 < 2 ^ 64)
     (earliest : types.core.slot_epoch.Epoch) (left : U64) :
@@ -247,7 +250,7 @@ theorem process_single_registry_update_corr (setting : Setting spec config) {ctx
   have electra : types.fork.fork_name.ForkName.electra_enabled ctx.fork_name = ok true := by
     rw [named]; exact electra_enabled_eq
   simp only [process_single_registry_update, electra, lh, ↓reduceIte]
-  rcases process_single_registry_update_post_electra_corr setting named facts x initialized room earliest left with
+  rcases process_single_registry_update_post_electra_corr setting named facts x queued initialized room earliest left with
     ⟨_, _, run, step, x', cache', e, l, rfl, rfl, grown⟩ | ⟨a, err, run, step, e, stopped⟩
   · simp only [run, lh, step]
     exact .both ⟨x', cache', e, l, rfl, rfl, grown⟩

@@ -216,7 +216,7 @@ theorem plan (h : Slashed config t s1 s2 total sum w s4) (constants : ConfigRead
       depositChurnLimitAtFork config s4 = depositChurnLimitAtFork config t ∧ s4.finalizedCheckpoint = t.finalizedCheckpoint ∧
       s4.depositBalanceToConsume = t.depositBalanceToConsume ∧ s4.pendingDeposits = t.pendingDeposits := by
   obtain ⟨s3, registry, slashings⟩ := h.passes
-  exact specPlan_eq_earlyPlan f.electra' ⟨constants.ejection, constants.delay⟩ ready.ordered
+  exact specPlan_eq_earlyPlan f.electra' ⟨constants.delay⟩ ready.ordered ready.queued
     ((BalanceStep.of_inactivity inactivity).trans (.of_rewards rewards)) registry (.of_slashings slashings) churn slot
 
 end Slashed

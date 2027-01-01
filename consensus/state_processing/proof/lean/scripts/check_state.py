@@ -53,6 +53,7 @@ cap = np.where(wc0 == 2, 2048 * 10**9, 32 * 10**9)
 check('EffectiveBalancesCapped', bool((v['eb'] <= cap).all()))
 check('PartialsCompound', bool((wc0[pw['i']] == 2).all()))
 check('SlashedWereActive', bool(((v['sl'] == 0) | (v['act'] <= epoch)).all()), int(v['sl'].sum()))
+check('ActivatedWereQueued', bool(((v['act'] == 2**64 - 1) | (v['elig'] != 2**64 - 1)).all()))
 # BalanceFloor: `delay` is MIN_VALIDATOR_WITHDRAWABILITY_DELAY, `seats` what all 512 seats of a sync committee pay for one block.
 total = max(10**9, int(v['eb'][active(epoch)].sum(dtype=np.uint64))); per = 10**9 * 64 // math.isqrt(total)
 seats = 512 * (per * (total // 10**9) * 2 // 64 // 32 // 512); blocks = max(0, hslot + 1 - epoch * 32); delay, far = 256, 2**64 - 1

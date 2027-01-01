@@ -54,6 +54,10 @@ withdrawals for the next payload. The upgrade to Gloas, each slot and each block
     before it stops at zero, and the spec stops at zero after each one. A validator that can withdraw in full is not in `BalanceFloor`.
     The step from `BalanceFloor` to the penalties needs the limit on the stake below: with more than about 140.5 million ETH, a
     validator of 1 ETH that has all 512 seats of the sync committee and misses each slot of an epoch could end below its base reward.
+  - `ActivatedWereQueued`: each validator with an activation epoch has an activation eligibility epoch. Lighthouse tests whether
+    a validator joins the activation queue and whether it is ejected with two separate `if`s, and the spec with `else if`. A
+    validator that can join the queue has no eligibility epoch, so with this it is not active and neither side ejects it. The
+    proof needs no order between `EJECTION_BALANCE` and `MIN_ACTIVATION_BALANCE` for this.
   - `DepositsEnded`: the deposits of the eth1 chain are all in the state, as on mainnet. The theorems say nothing about a state
     that still waits for one.
 - Instead of `ChainSpecState`: a run of the spec from genesis to the first state (`lighthouse_transition_from_genesis` in
@@ -91,7 +95,7 @@ The conditions of `lighthouse_mainnet` do not exclude each other: `Final/Example
 validator and one block after the end of an epoch. That block has no valid signature, so the example does not show an accepted block.
 
 The conditions on the spec state hold on mainnet. `lean/scripts/check_state.py` and `check_keys.py` read a finalized state
-of a beacon node and check each one. The state at slot 15968736 (2026-12-28, 2,427,756 validators) has them all. That is one state:
+of a beacon node and check each one. The state at slot 15995808 (2027-01-01, 2,428,976 validators) has them all. That is one state:
 the conditions at later epoch ends are checked with the values of that day.
 
 ## Where Lighthouse and the spec are not the same

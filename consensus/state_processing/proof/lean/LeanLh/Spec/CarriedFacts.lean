@@ -1,5 +1,6 @@
 module
 
+public import LeanLh.Spec.ActivatedWereQueued
 public import LeanLh.Spec.BalanceFloorWalk
 public import LeanLh.Spec.BidOfLatestBlock
 public import LeanLh.Spec.BuilderQueueBound
@@ -39,6 +40,7 @@ structure CarriedFacts (config : Config) (st : ForkedBeaconState Preset.mainnet)
   partials : PartialsCompound st.state
   committees : SyncCommitteesOk st.state
   slashed : SlashedWereActive st.state
+  queued : ActivatedWereQueued st.state
   floor : BalanceFloor config st.state
 
 /-- The slots before a block keep the facts, from Fulu, across epochs and upgrades. -/
@@ -50,7 +52,8 @@ theorem CarriedFacts.processSlotsAcross {s t : ForkedBeaconState Preset.mainnet}
     effectiveBalancesCapped_processSlotsAcross fulu ok held.capped,
     builderQueueBound_processSlotsAcross fulu ok held.queue, partialsCompound_processSlotsAcross fulu ok held.partials,
     syncCommitteesOk_processSlotsAcross fulu ok held.committees,
-    slashedWereActive_processSlotsAcross fulu ok held.slashed, balanceFloor_processSlotsAcross fulu valid ok held.floor⟩
+    slashedWereActive_processSlotsAcross fulu ok held.slashed,
+    activatedWereQueued_processSlotsAcross fulu valid ok held.queued, balanceFloor_processSlotsAcross fulu valid ok held.floor⟩
 
 /-- A block keeps the facts, from Electra. -/
 theorem CarriedFacts.processBlock {fork : Fork} {s t : BeaconState Preset.mainnet fork}
@@ -61,7 +64,7 @@ theorem CarriedFacts.processBlock {fork : Fork} {s t : BeaconState Preset.mainne
     versionsKept_processBlock ok held.versions, effectiveBalancesCapped_processBlock ok held.capped,
     builderQueueBound_processBlock ok held.queue, partialsCompound_processBlock electra ok held.partials,
     syncCommitteesOk_processBlock ok held.committees, slashedWereActive_processBlock ok held.slashed,
-    balanceFloor_processBlock electra within ok held.floor⟩
+    activatedWereQueued_processBlock ok held.queued, balanceFloor_processBlock electra within ok held.floor⟩
 
 /-- The slots and the block of one transition keep the facts, from Fulu. -/
 theorem CarriedFacts.after_transition {fork : Fork} {forked : ForkedBeaconState Preset.mainnet}
