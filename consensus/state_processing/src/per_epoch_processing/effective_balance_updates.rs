@@ -21,6 +21,7 @@ pub fn process_effective_balance_updates<E: EthSpec>(
     let downward_threshold = hysteresis_increment.safe_mul(spec.hysteresis_downward_multiplier)?;
     let upward_threshold = hysteresis_increment.safe_mul(spec.hysteresis_upward_multiplier)?;
     let (validators, balances, _) = state.validators_and_balances_and_progressive_balances_mut();
+    // This fn only runs for phase0.
     let mut validators = validators.into_base()?;
     let mut validators_iter = validators.iter_cow();
 

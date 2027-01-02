@@ -261,6 +261,7 @@ pub fn process_activations<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BeaconStateError> {
     let (validators, balances, _) = state.validators_and_balances_and_progressive_balances_mut();
+    // This fn only runs for phase0.
     let mut validators = validators.into_base()?;
     let mut validators_iter = validators.iter_cow();
     while let Some((index, validator)) = validators_iter.next_cow() {
