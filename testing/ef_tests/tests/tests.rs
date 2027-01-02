@@ -312,7 +312,10 @@ mod ssz_static {
     ssz_static_test!(signed_beacon_block_header, SignedBeaconBlockHeaderBase);
     ssz_static_test!(signed_voluntary_exit, SignedVoluntaryExit);
     ssz_static_test!(signing_data, SigningData);
-    ssz_static_test!(validator, ValidatorBase);
+    #[test]
+    fn validator() {
+        SszStaticHandler::<ValidatorBase, Spec>::pre_izar().run();
+    }
     ssz_static_test!(voluntary_exit, VoluntaryExit);
 
     #[test]

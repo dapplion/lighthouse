@@ -353,6 +353,10 @@ impl<T, E> SszStaticHandler<T, E> {
         Self::for_forks(ForkName::list_all()[0..5].to_vec())
     }
 
+    pub fn pre_izar() -> Self {
+        Self::for_forks(ForkName::list_all()[0..9].to_vec())
+    }
+
     pub fn pre_heze() -> Self {
         Self::for_forks(ForkName::list_all()[0..8].to_vec())
     }
