@@ -108,10 +108,10 @@ mod tests {
         assert!(!cache.is_initialized(Slot::new(8)));
 
         // Each index reports the same `slashed` status as the source validator.
-        for (index, validator) in validators.iter().map(ValidatorRef::Base).enumerate() {
+        for (index, validator) in validators.iter().enumerate() {
             assert_eq!(
                 cache.is_slashed(index),
-                validator.slashed(),
+                validator.slashed,
                 "validator {index} slashed status mismatch"
             );
         }
