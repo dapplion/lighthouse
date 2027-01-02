@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use tree_hash::Hash256;
 
 use crate::{
-    core::EthSpec,
+    attestation::Checkpoint,
+    core::{ChainSpec, Epoch, EthSpec},
+    fork::ForkName,
     state::BeaconStateError,
     validator::{ValidatorBase, ValidatorIzar, ValidatorRef, ValidatorRefMut},
 };
@@ -208,6 +210,48 @@ impl ValidatorCow<'_> {
             Self::Base(validator) => ValidatorRef::Base(validator),
             Self::Izar(validator) => ValidatorRef::Izar(validator),
         }
+    }
+
+    pub fn effective_balance(&self) -> u64 {
+        self.to_ref().effective_balance()
+    }
+
+    pub fn slashed(&self) -> bool {
+        self.to_ref().slashed()
+    }
+
+    pub fn exit_epoch(&self) -> Epoch {
+        self.to_ref().exit_epoch()
+    }
+
+    pub fn withdrawable_epoch(&self) -> Epoch {
+        self.to_ref().withdrawable_epoch()
+    }
+
+    pub fn is_active_at(&self, epoch: Epoch) -> bool {
+        self.to_ref().is_active_at(epoch)
+    }
+
+    pub fn is_eligible_for_activation_queue(
+        &self,
+        spec: &ChainSpec,
+        current_fork: ForkName,
+    ) -> bool {
+        self.to_ref()
+            .is_eligible_for_activation_queue(spec, current_fork)
+    }
+
+    pub fn is_eligible_for_activation_with_finalized_checkpoint(
+        &self,
+        finalized_checkpoint: &Checkpoint,
+        spec: &ChainSpec,
+    ) -> bool {
+        self.to_ref()
+            .is_eligible_for_activation_with_finalized_checkpoint(finalized_checkpoint, spec)
+    }
+
+    pub fn get_max_effective_balance(&self, spec: &ChainSpec, current_fork: ForkName) -> u64 {
+        self.to_ref().get_max_effective_balance(spec, current_fork)
     }
 
     pub fn make_mut(&mut self) -> Result<ValidatorRefMut<'_>, MilhouseError> {
