@@ -40,5 +40,5 @@ pub use pubkey_cache::PubkeyCache;
 pub use slashings_cache::SlashingsCache;
 pub use validators_ref::{
     ValidatorsBaseMut, ValidatorsBaseRef, ValidatorsIter, ValidatorsIzarMut, ValidatorsIzarRef,
-    ValidatorsMut, ValidatorsRef,
+    ValidatorsMut, ValidatorsRef, ValidatorsVec,
 };

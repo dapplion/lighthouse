@@ -5,7 +5,7 @@ use ssz::Encode;
 use std::hint::black_box;
 use std::sync::Arc;
 use types::{
-    BeaconState, Epoch, Eth1Data, EthSpec, Hash256, Spec, ValidatorBase,
+    BeaconState, Epoch, Eth1Data, EthSpec, Hash256, Spec, ValidatorBase, ValidatorsVec,
     test_utils::generate_deterministic_keypair,
 };
 
@@ -40,7 +40,9 @@ fn get_state<E: EthSpec>(validator_count: usize) -> BeaconState<E> {
             withdrawable_epoch: Epoch::from(u64::MAX),
         })
         .collect();
-    state.set_validators_from_iter(validators).unwrap();
+    state
+        .set_validators(&ValidatorsVec::Base(validators))
+        .unwrap();
 
     state
 }

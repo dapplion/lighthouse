@@ -51,7 +51,8 @@ use crate::{
     state::{
         AttestingSet, BlockRootsIter, CommitteeCache, EpochCache, EpochCacheError, ExitCache,
         HistoricalBatch, HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache,
-        ValidatorsBaseMut, ValidatorsMut, ValidatorsRef, get_active_validator_indices,
+        ValidatorsBaseMut, ValidatorsMut, ValidatorsRef, ValidatorsVec,
+        get_active_validator_indices,
     },
     sync_committee::{SyncCommittee, SyncDuty},
     validator::{ValidatorBase, ValidatorIzar, ValidatorRef, ValidatorRefMut},
@@ -2239,21 +2240,31 @@ impl<E: EthSpec> BeaconState<E> {
         }
     }
 
-    /// Replace the validators list with an empty list.
+    /// Take ownership of the validators list, leaving an empty list in its place.
     ///
     /// Used by the database layer for efficient diffing.
-    pub fn clear_validators<'a>(&'a mut self) {
+    pub fn take_validators<'a>(&'a mut self) -> ValidatorsVec {
+        let validators = match self.validators() {
+            ValidatorsRef::Base(list) => ValidatorsVec::Base(list.to_vec()),
+            ValidatorsRef::Izar(list) => ValidatorsVec::Izar(list.to_vec()),
+        };
         map_beacon_state_ref_mut!(&'a _, self.to_mut(), |inner, cons| {
             let _: fn(_) -> BeaconStateRefMut<'a, E> = cons;
             inner.validators = Default::default();
-        })
+        });
+        validators
     }
 
     /// Replace the validators list, preserving the fork-appropriate representation.
-    pub fn set_validators_from_iter(
-        &mut self,
-        iter: impl IntoIterator<Item = ValidatorBase>,
-    ) -> Result<(), BeaconStateError> {
+    pub fn set_validators(&mut self, validators: &ValidatorsVec) -> Result<(), BeaconStateError> {
+        let iter = match validators {
+            ValidatorsVec::Base(validators) => validators.iter().cloned(),
+            ValidatorsVec::Izar(validators) => {
+                *self.validators_izar_mut()? =
+                    ProgressiveList::try_from_iter(validators.iter().cloned())?;
+                return Ok(());
+            }
+        };
         match self {
             Self::Base(state) => state.validators = List::try_from_iter(iter)?,
             Self::Altair(state) => state.validators = List::try_from_iter(iter)?,
@@ -4382,6 +4393,15 @@ mod izar_state_tests {
                 Err(BeaconStateError::IncorrectStateVariant)
             );
         }
+    }
+
+    #[test]
+    fn set_validators_of_other_fork_errors() {
+        let mut izar = izar_state();
+        let mut heze = BeaconState::<Spec>::Heze(test_arbitrary_instance());
+        let error = Err(BeaconStateError::IncorrectStateVariant);
+        assert_eq!(heze.set_validators(&izar.take_validators()), error);
+        assert_eq!(izar.set_validators(&heze.take_validators()), error);
     }
 
     #[test]

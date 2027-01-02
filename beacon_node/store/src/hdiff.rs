@@ -2,7 +2,7 @@
 use crate::{DBColumn, StoreConfig, StoreItem, metrics};
 use bls::PublicKeyBytes;
 use itertools::Itertools;
-use milhouse::{List, ProgressiveList};
+use milhouse::List;
 use serde::{Deserialize, Serialize};
 use ssz::{Decode, Encode};
 use ssz_derive::{Decode, Encode};
@@ -11,7 +11,7 @@ use std::ops::RangeInclusive;
 use std::str::FromStr;
 use std::sync::LazyLock;
 use superstruct::superstruct;
-use types::state::{HistoricalSummary, ValidatorsRef};
+use types::state::{HistoricalSummary, ValidatorsVec};
 use types::{BeaconState, ChainSpec, Epoch, EthSpec, Hash256, Slot, ValidatorBase, ValidatorIzar};
 
 static EMPTY_PUBKEY: LazyLock<PublicKeyBytes> = LazyLock::new(PublicKeyBytes::empty);
@@ -95,20 +95,13 @@ pub enum StorageStrategy {
     Snapshot,
 }
 
-/// The validator registry of an `HDiffBuffer`, whose records change at Izar.
-#[derive(Debug, PartialEq, Eq, Clone)]
-enum ValidatorsBuffer {
-    Base(Vec<ValidatorBase>),
-    Izar(Vec<ValidatorIzar>),
-}
-
 /// Hierarchical diff output and working buffer.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct HDiffBuffer {
     state: Vec<u8>,
     balances: Vec<u64>,
     inactivity_scores: Vec<u64>,
-    validators: ValidatorsBuffer,
+    validators: ValidatorsVec,
     historical_roots: Vec<Hash256>,
     historical_summaries: Vec<HistoricalSummary>,
 }
@@ -194,11 +187,7 @@ impl HDiffBuffer {
             // is post altair, all its items will show up in the diff as is.
             vec![]
         };
-        let validators = match beacon_state.validators() {
-            ValidatorsRef::Base(validators) => ValidatorsBuffer::Base(validators.to_vec()),
-            ValidatorsRef::Izar(validators) => ValidatorsBuffer::Izar(validators.to_vec()),
-        };
-        beacon_state.clear_validators();
+        let validators = beacon_state.take_validators();
         let historical_roots = std::mem::take(beacon_state.historical_roots_mut()).to_vec();
         let historical_summaries =
             if let Ok(historical_summaries) = beacon_state.historical_summaries_mut() {
@@ -239,18 +228,9 @@ impl HDiffBuffer {
                 .map_err(|_| Error::InvalidBalancesLength)?;
         }
 
-        match &self.validators {
-            ValidatorsBuffer::Base(validators) => state
-                .set_validators_from_iter(validators.iter().cloned())
-                .map_err(|_| Error::InvalidBalancesLength)?,
-            ValidatorsBuffer::Izar(validators) => {
-                *state
-                    .validators_izar_mut()
-                    .map_err(|_| Error::IncompatibleValidators)? =
-                    ProgressiveList::try_from_iter(validators.iter().cloned())
-                        .map_err(|_| Error::InvalidBalancesLength)?;
-            }
-        }
+        state
+            .set_validators(&self.validators)
+            .map_err(|_| Error::InvalidBalancesLength)?;
 
         *state.historical_roots_mut() = List::try_from_iter(self.historical_roots.iter().copied())
             .map_err(|_| Error::InvalidBalancesLength)?;
@@ -269,10 +249,10 @@ impl HDiffBuffer {
             + self.balances.len() * std::mem::size_of::<u64>()
             + self.inactivity_scores.len() * std::mem::size_of::<u64>()
             + match &self.validators {
-                ValidatorsBuffer::Base(validators) => {
+                ValidatorsVec::Base(validators) => {
                     validators.len() * std::mem::size_of::<ValidatorBase>()
                 }
-                ValidatorsBuffer::Izar(validators) => {
+                ValidatorsVec::Izar(validators) => {
                     validators.len() * std::mem::size_of::<ValidatorIzar>()
                 }
             }
@@ -295,17 +275,17 @@ impl HDiff {
             config,
         )?;
         let validators_diff = match (&source.validators, &target.validators) {
-            (ValidatorsBuffer::Base(xs), ValidatorsBuffer::Base(ys)) => {
+            (ValidatorsVec::Base(xs), ValidatorsVec::Base(ys)) => {
                 ValidatorsDiff::compute(xs, ys, config)?
             }
             // The fork replaces every record, so the diff has all of them.
-            (ValidatorsBuffer::Base(_), ValidatorsBuffer::Izar(ys)) => {
+            (ValidatorsVec::Base(_), ValidatorsVec::Izar(ys)) => {
                 ValidatorsDiff::compute_izar(&[], ys, config)?
             }
-            (ValidatorsBuffer::Izar(xs), ValidatorsBuffer::Izar(ys)) => {
+            (ValidatorsVec::Izar(xs), ValidatorsVec::Izar(ys)) => {
                 ValidatorsDiff::compute_izar(xs, ys, config)?
             }
-            (ValidatorsBuffer::Izar(_), ValidatorsBuffer::Base(_)) => {
+            (ValidatorsVec::Izar(_), ValidatorsVec::Base(_)) => {
                 return Err(Error::IncompatibleValidators);
             }
         };
@@ -314,7 +294,7 @@ impl HDiff {
         let historical_summaries =
             AppendOnlyDiff::compute(&source.historical_summaries, &target.historical_summaries)?;
 
-        if let ValidatorsBuffer::Izar(_) = &target.validators {
+        if let ValidatorsVec::Izar(_) = &target.validators {
             return Ok(HDiff::V1(HDiffV1 {
                 state_diff,
                 balances_diff,
@@ -342,19 +322,17 @@ impl HDiff {
         self.inactivity_scores_diff()
             .apply(&mut source.inactivity_scores, config)?;
         match (self, &mut source.validators) {
-            (HDiff::V0(diff), ValidatorsBuffer::Base(xs)) => {
-                diff.validators_diff.apply(xs, config)?
-            }
-            (HDiff::V0(_), ValidatorsBuffer::Izar(_)) => {
+            (HDiff::V0(diff), ValidatorsVec::Base(xs)) => diff.validators_diff.apply(xs, config)?,
+            (HDiff::V0(_), ValidatorsVec::Izar(_)) => {
                 return Err(Error::IncompatibleValidators);
             }
-            (HDiff::V1(diff), ValidatorsBuffer::Izar(xs)) => {
+            (HDiff::V1(diff), ValidatorsVec::Izar(xs)) => {
                 diff.validators_diff.apply_izar(xs, config)?
             }
-            (HDiff::V1(diff), ValidatorsBuffer::Base(_)) => {
+            (HDiff::V1(diff), ValidatorsVec::Base(_)) => {
                 let mut xs = vec![];
                 diff.validators_diff.apply_izar(&mut xs, config)?;
-                source.validators = ValidatorsBuffer::Izar(xs);
+                source.validators = ValidatorsVec::Izar(xs);
             }
         }
         self.historical_roots().apply(&mut source.historical_roots);
@@ -1097,7 +1075,7 @@ mod tests {
         }
     }
 
-    fn buffer_with_validators(validators: ValidatorsBuffer) -> HDiffBuffer {
+    fn buffer_with_validators(validators: ValidatorsVec) -> HDiffBuffer {
         HDiffBuffer {
             state: vec![1, 2, 3, 4],
             balances: vec![],
@@ -1111,16 +1089,16 @@ mod tests {
     #[test]
     fn izar_validators_diff() {
         let config = StoreConfig::default();
-        let base = buffer_with_validators(ValidatorsBuffer::Base(
+        let base = buffer_with_validators(ValidatorsVec::Base(
             (0..4).map(|_| rand_validator(&mut rng())).collect(),
         ));
         let izar =
-            buffer_with_validators(ValidatorsBuffer::Izar((0..4).map(izar_validator).collect()));
+            buffer_with_validators(ValidatorsVec::Izar((0..4).map(izar_validator).collect()));
         let mut later_validators = (0..6).map(izar_validator).collect::<Vec<_>>();
         later_validators[2].slashed = true;
         // Every field can go back to zero, unlike in the `V0` diff.
         later_validators[3].effective_balance = 0;
-        let later = buffer_with_validators(ValidatorsBuffer::Izar(later_validators));
+        let later = buffer_with_validators(ValidatorsVec::Izar(later_validators));
 
         for (source, target) in [
             (&base, &izar),
@@ -1193,7 +1171,7 @@ mod tests {
             state: vec![0, 1, 2, 3, 3, 2, 1, 0],
             balances: pre_balances,
             inactivity_scores: pre_inactivity_scores,
-            validators: ValidatorsBuffer::Base(pre_validators),
+            validators: ValidatorsVec::Base(pre_validators),
             historical_roots: pre_historical_roots,
             historical_summaries: pre_historical_summaries,
         };
@@ -1201,7 +1179,7 @@ mod tests {
             state: vec![0, 1, 3, 2, 2, 3, 1, 1],
             balances: post_balances,
             inactivity_scores: post_inactivity_scores,
-            validators: ValidatorsBuffer::Base(post_validators),
+            validators: ValidatorsVec::Base(post_validators),
             historical_roots: post_historical_roots,
             historical_summaries: post_historical_summaries,
         };
