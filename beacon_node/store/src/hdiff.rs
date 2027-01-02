@@ -99,6 +99,7 @@ pub struct HDiffBuffer {
     state: Vec<u8>,
     balances: Vec<u64>,
     inactivity_scores: Vec<u64>,
+    // TODO(izar): store the Izar validators and their diffs.
     validators: Vec<ValidatorBase>,
     historical_roots: Vec<Hash256>,
     historical_summaries: Vec<HistoricalSummary>,
