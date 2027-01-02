@@ -20,9 +20,9 @@ use beacon_chain::payload_envelope_verification::{
 use beacon_chain::proposer_preferences_verification::ProposerPreferencesError;
 use beacon_chain::store::Error;
 use beacon_chain::{
-    AvailabilityProcessingStatus, BeaconChainError, BeaconChainTypes, BlockError, ExitInvalid,
-    ExitValidationError, ForkChoiceError, GossipVerifiedBlock, InvalidPayloadAttestation,
-    NotifyExecutionLayer,
+    AvailabilityProcessingStatus, BeaconChainError, BeaconChainTypes, BlockError,
+    BlsExecutionChangeValidationError, ExitInvalid, ExitValidationError, ForkChoiceError,
+    GossipVerifiedBlock, InvalidPayloadAttestation, NotifyExecutionLayer,
     attestation_verification::{self, Error as AttnError, VerifiedAttestation},
     data_availability_checker::AvailabilityCheckErrorCategory,
     light_client_finality_update_verification::Error as LightClientFinalityUpdateError,
@@ -51,14 +51,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use store::hot_cold_store::HotColdDBError;
 use tracing::{Span, debug, error, info, instrument, trace, warn};
 use types::{
-    Attestation, AttestationData, AttestationRef, AttesterSlashing, ColumnIndex, DataColumnSidecar,
-    DataColumnSubnetId, EthSpec, Hash256, IndexedAttestation, LightClientFinalityUpdate,
-    LightClientOptimisticUpdate, PartialDataColumn, PayloadAttestationMessage, ProposerSlashing,
-    SignedAggregateAndProof, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedContributionAndProof, SignedExecutionPayloadBid, SignedExecutionPayloadEnvelope,
-    SignedProposerPreferences, SignedVoluntaryExit, SingleAttestation, Slot, SubnetId,
-    SyncCommitteeMessage, SyncSubnetId, block::BlockImportSource, data::CellBitmap,
-    execution::SignedExecutionProofEnvelope,
+    Attestation, AttestationData, AttestationRef, AttesterSlashing, BeaconStateError, ColumnIndex,
+    DataColumnSidecar, DataColumnSubnetId, EthSpec, Hash256, IndexedAttestation,
+    LightClientFinalityUpdate, LightClientOptimisticUpdate, PartialDataColumn,
+    PayloadAttestationMessage, ProposerSlashing, SignedAggregateAndProof, SignedBeaconBlock,
+    SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBid,
+    SignedExecutionPayloadEnvelope, SignedProposerPreferences, SignedVoluntaryExit,
+    SingleAttestation, Slot, SubnetId, SyncCommitteeMessage, SyncSubnetId,
+    block::BlockImportSource, data::CellBitmap, execution::SignedExecutionProofEnvelope,
 };
 
 use beacon_processor::work_reprocessing_queue::QueuedColumnReconstruction;
@@ -2356,7 +2356,17 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     "Dropping invalid BLS to execution change"
                 );
                 // We ignore pre-capella messages without penalizing peers.
-                if matches!(e, BeaconChainError::BlsToExecutionPriorToCapella) {
+                // Izar removes this message, so an Izar head cannot verify it. Honest peers still
+                // send it on the Heze topic after the fork.
+                if matches!(
+                    e,
+                    BeaconChainError::BlsToExecutionPriorToCapella
+                        | BeaconChainError::BlsExecutionChangeValidationError(
+                            BlsExecutionChangeValidationError::BeaconStateError(
+                                BeaconStateError::IncorrectStateVariant
+                            )
+                        )
+                ) {
                     self.propagate_validation_result(
                         message_id,
                         peer_id,

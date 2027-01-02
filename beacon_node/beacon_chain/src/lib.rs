@@ -110,8 +110,8 @@ pub use migrate::MigratorConfig;
 pub use parking_lot;
 pub use slot_clock;
 pub use state_processing::per_block_processing::errors::{
-    AttestationValidationError, AttesterSlashingValidationError, DepositValidationError,
-    ExitInvalid, ExitValidationError, ProposerSlashingValidationError,
+    AttestationValidationError, AttesterSlashingValidationError, BlsExecutionChangeValidationError,
+    DepositValidationError, ExitInvalid, ExitValidationError, ProposerSlashingValidationError,
 };
 pub use store;
 pub use types;
