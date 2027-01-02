@@ -39,10 +39,9 @@ use crate::{
         active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     )))
 )]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Encode, TreeHash)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TreeHash)]
 #[serde(untagged)]
 #[tree_hash(enum_behaviour = "transparent")]
-#[ssz(enum_behaviour = "transparent")]
 pub struct Validator {
     #[superstruct(only(Izar))]
     #[serde(with = "serde_utils::quoted_u8")]
