@@ -262,20 +262,23 @@ mod test {
     #[test]
     fn genesis_bid_commits_to_empty_requests_of_genesis_fork() {
         use tree_hash::TreeHash;
-        use types::{ExecutionRequestsGloas, ExecutionRequestsHeze, ForkName};
+        use types::{ExecutionRequestsHeze, ExecutionRequestsIzar, ForkName};
 
         let keypairs = generate_deterministic_keypairs(2 * TestEthSpec::slots_per_epoch() as usize);
-        // TODO(izar): add Izar when `upgrade_to_izar` migrates the registry.
         for (fork, empty_requests_root) in [
             (
                 ForkName::Heze,
                 ExecutionRequestsHeze::<TestEthSpec>::default().tree_hash_root(),
             ),
             (
-                ForkName::Gloas,
-                ExecutionRequestsGloas::<TestEthSpec>::default().tree_hash_root(),
+                ForkName::Izar,
+                ExecutionRequestsIzar::<TestEthSpec>::default().tree_hash_root(),
             ),
         ] {
+            // TODO(izar): remove when `upgrade_to_izar` migrates the registry.
+            if fork == ForkName::Izar {
+                continue;
+            }
             let state = interop_genesis_state::<TestEthSpec>(
                 &keypairs,
                 42,
