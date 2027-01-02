@@ -1,6 +1,8 @@
 mod activation_queue;
+mod attesting_set;
 mod balance;
 mod beacon_state;
+mod builders_ref;
 #[macro_use]
 mod committee_cache;
 mod epoch_cache;
@@ -14,14 +16,16 @@ mod slashings_cache;
 mod validators_ref;
 
 pub use activation_queue::ActivationQueue;
+pub use attesting_set::AttestingSet;
 pub use balance::Balance;
 pub use beacon_state::{
     Balances, BalancesGloas, BalancesMut, BalancesOwned, BalancesRef, BeaconState,
     BeaconStateAltair, BeaconStateBase, BeaconStateBellatrix, BeaconStateCapella, BeaconStateDeneb,
     BeaconStateElectra, BeaconStateError, BeaconStateFulu, BeaconStateGloas, BeaconStateHash,
     BeaconStateHeze, BeaconStateIzar, BeaconStateRef, CACHED_EPOCHS, DEFAULT_PRE_ELECTRA_WS_PERIOD,
-    Validators, ValidatorsGloas, ValidatorsMut, ValidatorsOwned,
+    Validators, ValidatorsGloas, ValidatorsIzar, ValidatorsOwned,
 };
+pub use builders_ref::{BuildersMut, BuildersRef};
 pub use committee_cache::{
     CommitteeCache, compute_committee_index_in_epoch, compute_committee_range_in_epoch,
     get_active_validator_indices,
@@ -36,4 +40,7 @@ pub use progressive_balances_cache::{
 };
 pub use pubkey_cache::PubkeyCache;
 pub use slashings_cache::SlashingsCache;
-pub use validators_ref::{ValidatorsBaseRef, ValidatorsIter, ValidatorsIzarRef, ValidatorsRef};
+pub use validators_ref::{
+    ValidatorsBaseMut, ValidatorsBaseRef, ValidatorsIter, ValidatorsIzarMut, ValidatorsIzarRef,
+    ValidatorsMut, ValidatorsRef,
+};

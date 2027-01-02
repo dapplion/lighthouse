@@ -381,7 +381,7 @@ pub struct BuilderData {
     #[serde(with = "serde_utils::quoted_u64")]
     pub index: u64,
     pub status: BuilderStatus,
-    pub builder: Builder,
+    pub builder: BuilderBase,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -394,7 +394,7 @@ pub enum BuilderStatus {
 
 impl BuilderStatus {
     pub fn from_builder(
-        builder: &Builder,
+        builder: &BuilderBase,
         finalized_epoch: Epoch,
         far_future_epoch: Epoch,
     ) -> Self {

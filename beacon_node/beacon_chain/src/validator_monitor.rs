@@ -2183,6 +2183,7 @@ mod tests {
         type E = Spec;
         let keypairs = generate_deterministic_keypairs(33);
 
+        // TODO(izar): add Izar once the monitor supports XMSS keys.
         for fork in [ForkName::Base, ForkName::Gloas] {
             let spec = fork.make_genesis_spec(E::default_spec());
             let mut state = InteropGenesisBuilder::<E>::new()
@@ -2216,7 +2217,11 @@ mod tests {
 
             // Leave the append and the new validator's pubkey update pending in Milhouse.
             state.validators_mut().push(validators[31].clone()).unwrap();
-            state.validators_mut().get_mut(32).unwrap().pubkey = validators[32].pubkey;
+            *state
+                .get_validator_mut(32)
+                .unwrap()
+                .pubkey_base_mut()
+                .unwrap() = validators[32].pubkey;
             assert!(state.validators().as_base().unwrap().has_pending_updates());
             monitor.process_valid_state(Epoch::new(0), &state, &spec);
             assert_eq!(monitor.validators[&validators[32].pubkey].index, Some(32));

@@ -40,7 +40,9 @@ pub fn upgrade_state_to_izar<E: EthSpec>(
         state_roots: pre.state_roots.clone(),
         historical_roots: mem::take(&mut pre.historical_roots),
         // Registry
-        validators: mem::take(&mut pre.validators),
+        // TODO(izar): the registry, the builders and the attesting sets are not migrated yet, so this
+        // state is not valid for processing.
+        validators: <_>::default(),
         balances: mem::take(&mut pre.balances),
         // Randomness
         randao_mixes: pre.randao_mixes.clone(),
@@ -56,9 +58,6 @@ pub fn upgrade_state_to_izar<E: EthSpec>(
         finalized_checkpoint: pre.finalized_checkpoint,
         // Inactivity
         inactivity_scores: mem::take(&mut pre.inactivity_scores),
-        // Sync committees
-        current_sync_committee: pre.current_sync_committee.clone(),
-        next_sync_committee: pre.next_sync_committee.clone(),
         // Execution Bid
         latest_execution_payload_bid: pre.latest_execution_payload_bid.clone(),
         // Capella
@@ -71,20 +70,22 @@ pub fn upgrade_state_to_izar<E: EthSpec>(
         earliest_exit_epoch: pre.earliest_exit_epoch,
         consolidation_balance_to_consume: pre.consolidation_balance_to_consume,
         earliest_consolidation_epoch: pre.earliest_consolidation_epoch,
-        pending_deposits: pre.pending_deposits.clone(),
         pending_partial_withdrawals: pre.pending_partial_withdrawals.clone(),
         pending_consolidations: pre.pending_consolidations.clone(),
         proposer_lookahead: mem::take(&mut pre.proposer_lookahead),
         // Gloas
-        builders: mem::take(&mut pre.builders),
+        builders: <_>::default(),
         next_withdrawal_builder_index: pre.next_withdrawal_builder_index,
         execution_payload_availability: pre.execution_payload_availability.clone(),
         builder_pending_payments: pre.builder_pending_payments.clone(),
         builder_pending_withdrawals: mem::take(&mut pre.builder_pending_withdrawals),
         latest_block_hash: pre.latest_block_hash,
         payload_expected_withdrawals: mem::take(&mut pre.payload_expected_withdrawals),
-        ptc_window: pre.ptc_window.clone(),
+        ptc_window: <_>::default(),
         // Izar removes `validator_pq_registrations` and `builder_pq_registrations` (EIP-8530)
+        attesting_sets: <_>::default(),
+        core_entry_balance: 0,
+        pending_validator_deposits: <_>::default(),
         // Caches
         total_active_balance: pre.total_active_balance,
         progressive_balances_cache: mem::take(&mut pre.progressive_balances_cache),

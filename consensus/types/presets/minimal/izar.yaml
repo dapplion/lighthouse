@@ -2,6 +2,10 @@
 
 # Misc
 # ---------------------------------------------------------------
+# [customized] 2**3 (= 8) validators
+PTC_SIZE_IZAR: 8
+# 3 epochs
+ATTESTING_SET_EPOCHS: 3
 # 2**14 (= 16,384) validators
 ATTESTING_SET_LIMIT: 16384
 

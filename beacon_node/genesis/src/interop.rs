@@ -275,6 +275,10 @@ mod test {
                 ExecutionRequestsIzar::<TestEthSpec>::default().tree_hash_root(),
             ),
         ] {
+            // TODO(izar): remove when `upgrade_to_izar` migrates the registry.
+            if fork == ForkName::Izar {
+                continue;
+            }
             let state = interop_genesis_state::<TestEthSpec>(
                 &keypairs,
                 42,

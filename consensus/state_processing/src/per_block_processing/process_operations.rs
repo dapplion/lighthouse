@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use typenum::U33;
 use types::consts::altair::{PARTICIPATION_FLAG_WEIGHTS, PROPOSER_WEIGHT, WEIGHT_DENOMINATOR};
 use types::consts::gloas::PAYLOAD_BUILDER_VERSION;
-use types::is_builder_withdrawal_credential;
+use types::{WithdrawalCredentials, is_builder_withdrawal_credential};
 
 pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     state: &mut BeaconState<E>,
@@ -628,18 +628,16 @@ fn initiate_builder_exit<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BeaconStateError> {
     let current_epoch = state.current_epoch();
-    let builder = state
-        .builders_mut()?
-        .get_mut(builder_index as usize)
-        .ok_or(BeaconStateError::UnknownBuilder(builder_index))?;
+    let mut builder = state.get_builder_mut(builder_index)?;
+    let withdrawable_epoch = builder.withdrawable_epoch_mut();
 
     // Return if builder already initiated exit
-    if builder.withdrawable_epoch != spec.far_future_epoch {
+    if *withdrawable_epoch != spec.far_future_epoch {
         return Ok(());
     }
 
     // Set builder exit epoch
-    builder.withdrawable_epoch = current_epoch.safe_add(spec.min_builder_withdrawability_delay)?;
+    *withdrawable_epoch = current_epoch.safe_add(spec.min_builder_withdrawability_delay)?;
 
     Ok(())
 }
@@ -658,12 +656,13 @@ pub fn process_bls_to_execution_changes<E: EthSpec>(
         verify_bls_to_execution_change(state, signed_address_change, verify_signatures, spec)
             .map_err(|e| e.into_with_index(i))?;
 
-        state
+        let withdrawal_credentials = WithdrawalCredentials::type_0x01(
+            signed_address_change.message.to_execution_address,
+            spec,
+        );
+        *state
             .get_validator_mut(signed_address_change.message.validator_index as usize)?
-            .change_withdrawal_credentials(
-                &signed_address_change.message.to_execution_address,
-                spec,
-            );
+            .withdrawal_credentials_mut()? = withdrawal_credentials.into();
     }
 
     Ok(())
@@ -920,15 +919,13 @@ pub fn process_deposit_requests<E: EthSpec>(
         let slot = state.slot();
 
         // [New in Electra:EIP7251]
-        if let Ok(mut pending_deposits) = state.pending_deposits_mut() {
-            pending_deposits.push(PendingDeposit {
-                pubkey: request.pubkey,
-                withdrawal_credentials: request.withdrawal_credentials,
-                amount: request.amount,
-                signature: request.signature.clone(),
-                slot,
-            })?;
-        }
+        state.pending_deposits_mut()?.push(PendingDeposit {
+            pubkey: request.pubkey,
+            withdrawal_credentials: request.withdrawal_credentials,
+            amount: request.amount,
+            signature: request.signature.clone(),
+            slot,
+        })?;
     }
 
     Ok(())
@@ -957,6 +954,7 @@ fn process_builder_deposit_request<E: EthSpec>(
 
     let builder_index = state
         .builders()?
+        .as_base()?
         .iter()
         .position(|builder| builder.pubkey == builder_deposit_request.pubkey);
 
@@ -976,18 +974,19 @@ fn process_builder_deposit_request<E: EthSpec>(
         }
         Some(builder_index) => {
             let current_epoch = state.current_epoch();
-            let builder = state
-                .builders_mut()?
-                .get_mut(builder_index)
-                .ok_or(BeaconStateError::UnknownBuilder(builder_index as u64))?;
+            let builder_index = builder_index as u64;
+            let builder = state.get_builder(builder_index)?;
 
-            if builder.withdrawable_epoch != spec.far_future_epoch && builder.balance == 0 {
-                builder.withdrawable_epoch =
+            if builder.withdrawable_epoch() != spec.far_future_epoch && builder.balance() == 0 {
+                *state
+                    .get_builder_mut(builder_index)?
+                    .withdrawable_epoch_mut() =
                     current_epoch.safe_add(spec.min_builder_withdrawability_delay)?;
             }
 
-            builder
-                .balance
+            state
+                .get_builder_mut(builder_index)?
+                .balance_mut()
                 .safe_add_assign(builder_deposit_request.amount)?;
         }
     }
@@ -1014,6 +1013,7 @@ fn process_builder_exit_request<E: EthSpec>(
 ) -> Result<(), BlockProcessingError> {
     let Some(builder_index) = state
         .builders()?
+        .as_base()?
         .iter()
         .position(|builder| builder.pubkey == builder_exit_request.pubkey)
         .map(|i| i as u64)
@@ -1025,7 +1025,8 @@ fn process_builder_exit_request<E: EthSpec>(
         return Ok(());
     }
 
-    if state.get_builder(builder_index)?.execution_address != builder_exit_request.source_address {
+    if state.get_builder(builder_index)?.execution_address() != builder_exit_request.source_address
+    {
         return Ok(());
     }
 
@@ -1199,9 +1200,10 @@ pub fn process_consolidation_request<E: EthSpec>(
     // Initiate source validator exit and append pending consolidation
     let source_exit_epoch = state
         .compute_consolidation_epoch_and_update_churn(source_validator.effective_balance, spec)?;
-    let source_validator = state.get_validator_mut(source_index)?;
-    source_validator.exit_epoch = source_exit_epoch;
-    source_validator.withdrawable_epoch =
+    *state.get_validator_mut(source_index)?.exit_epoch_mut() = source_exit_epoch;
+    *state
+        .get_validator_mut(source_index)?
+        .withdrawable_epoch_mut() =
         source_exit_epoch.safe_add(spec.min_validator_withdrawability_delay)?;
     state
         .pending_consolidations_mut()?
@@ -1449,7 +1451,7 @@ impl BuilderPqRegistrationIndex {
             registered.insert(request.pq_data, false);
         }
 
-        for (i, builder) in state.builders()?.iter().enumerate() {
+        for (i, builder) in state.builders()?.as_base()?.iter().enumerate() {
             if let Some(builder_index) = builder_indices.get_mut(&builder.pubkey) {
                 // Use the first builder with the public key, as the spec does
                 builder_index.get_or_insert(i as u64);
@@ -1508,11 +1510,11 @@ fn process_builder_pq_registration_request<E: EthSpec>(
     let builder = state.get_builder(builder_index)?;
 
     // Verify the builder has not initiated an exit
-    if builder.withdrawable_epoch != spec.far_future_epoch {
+    if builder.withdrawable_epoch() != spec.far_future_epoch {
         return Ok(());
     }
     // Verify the request comes from the builder's execution address
-    if builder.execution_address != request.source_address {
+    if builder.execution_address() != request.source_address {
         return Ok(());
     }
     // Verify the PQ data is not already registered

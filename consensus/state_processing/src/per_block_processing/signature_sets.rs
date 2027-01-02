@@ -90,7 +90,7 @@ where
         .ok()?
         .get(builder_index as usize)
         .and_then(|b| {
-            let pk: Option<PublicKey> = b.pubkey.decompress().ok();
+            let pk: Option<PublicKey> = b.as_base().ok()?.pubkey.decompress().ok();
             pk
         })
         .map(Cow::Owned)

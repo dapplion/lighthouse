@@ -7,8 +7,8 @@ use state_processing::signature_sets::{
     execution_payload_bid_signature_set, get_builder_pubkey_from_state,
 };
 use types::{
-    BeaconState, ChainSpec, EthSpec, ExecutionBlockHash, Hash256, SignedExecutionPayloadBid,
-    SignedProposerPreferences, Slot,
+    BeaconState, BuilderRef, ChainSpec, EthSpec, ExecutionBlockHash, Hash256,
+    SignedExecutionPayloadBid, SignedProposerPreferences, Slot,
 };
 
 /// Fully validate a bid fetched directly from a builder, for inclusion in a block being produced.
@@ -90,6 +90,7 @@ pub fn verify_direct_bid<E: EthSpec>(
     if !expected_builder_pubkeys.is_empty() {
         let actual = state
             .get_builder(bid.builder_index)
+            .and_then(BuilderRef::as_base)
             .map_err(|_| PayloadBidError::InvalidBuilder {
                 builder_index: bid.builder_index,
             })?

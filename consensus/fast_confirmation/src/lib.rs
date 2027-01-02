@@ -1876,7 +1876,8 @@ mod tests {
         // Simulate a slashing landing in a new head block within the same epoch (mirroring what
         // `slash_validator` does to the state).
         let effective_balance = spec.max_effective_balance;
-        state.get_validator_mut(0).expect("validator 0").slashed = true;
+        let mut validator = state.get_validator_mut(0).expect("validator 0");
+        *validator.slashed_mut() = true;
         state
             .set_slashings(state.current_epoch(), effective_balance)
             .expect("set slashings");

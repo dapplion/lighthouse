@@ -392,6 +392,10 @@ impl HezePreset {
 #[serde(rename_all = "UPPERCASE")]
 pub struct IzarPreset {
     #[serde(with = "serde_utils::quoted_u64")]
+    pub ptc_size_izar: u64,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub attesting_set_epochs: u64,
+    #[serde(with = "serde_utils::quoted_u64")]
     pub attesting_set_limit: u64,
     #[serde(with = "serde_utils::quoted_u64")]
     pub max_attestations_izar: u64,
@@ -400,6 +404,8 @@ pub struct IzarPreset {
 impl IzarPreset {
     pub fn from_chain_spec<E: EthSpec>(_spec: &ChainSpec) -> Self {
         Self {
+            ptc_size_izar: E::PTCSizeIzar::to_u64(),
+            attesting_set_epochs: E::AttestingSetEpochs::to_u64(),
             attesting_set_limit: E::AttestingSetLimit::to_u64(),
             max_attestations_izar: E::MaxAttestationsIzar::to_u64(),
         }
