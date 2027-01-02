@@ -903,7 +903,7 @@ where
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[metastruct(exclude)]
     #[superstruct(only(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze))]
-    pub pubkey_cache: PubkeyCache<PublicKeyBytes>,
+    pub pubkey_cache: PubkeyCache,
     #[serde(skip_serializing, skip_deserializing)]
     #[ssz(skip_serializing, skip_deserializing)]
     #[tree_hash(skip_hashing)]
@@ -986,9 +986,6 @@ impl<E: EthSpec> BeaconState<E> {
     // the API common to `List` and `ProgressiveList` keep working unchanged.
     pub fn validators(&self) -> ValidatorsRef<'_, E> {
         ValidatorsRef::Base(match self {
-            Self::Izar(state) => {
-                return ValidatorsRef::Izar(AnyListRef::Progressive(&state.validators));
-            }
             Self::Base(state) => AnyListRef::Basic(&state.validators),
             Self::Altair(state) => AnyListRef::Basic(&state.validators),
             Self::Bellatrix(state) => AnyListRef::Basic(&state.validators),
@@ -998,6 +995,9 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Fulu(state) => AnyListRef::Basic(&state.validators),
             Self::Gloas(state) => AnyListRef::Progressive(&state.validators),
             Self::Heze(state) => AnyListRef::Progressive(&state.validators),
+            Self::Izar(state) => {
+                return ValidatorsRef::Izar(AnyListRef::Progressive(&state.validators));
+            }
         })
     }
 
@@ -1814,12 +1814,11 @@ impl<E: EthSpec> BeaconState<E> {
         sync_committee: &SyncCommittee<E>,
     ) -> Result<Vec<usize>, BeaconStateError> {
         self.update_pubkey_cache()?;
-        let pubkey_cache = self.pubkey_cache()?;
         sync_committee
             .pubkeys
             .iter()
             .map(|pubkey| {
-                pubkey_cache
+                self.pubkey_cache()?
                     .get(pubkey)
                     .ok_or(BeaconStateError::PubkeyCacheInconsistent)
             })
@@ -2177,9 +2176,9 @@ impl<E: EthSpec> BeaconState<E> {
         &'a mut ProgressiveBalancesCache,
     ) {
         macro_rules! validators_and_balances {
-            ($state:expr, $record:ident, $list_variant:ident) => {
+            ($state:expr, $list_variant:ident) => {
                 (
-                    ValidatorsMut::$record(AnyListMut::$list_variant(&mut $state.validators)),
+                    ValidatorsMut::Base(AnyListMut::$list_variant(&mut $state.validators)),
                     AnyListMut::$list_variant(&mut $state.balances),
                     &mut $state.progressive_balances_cache,
                 )
@@ -2187,16 +2186,20 @@ impl<E: EthSpec> BeaconState<E> {
         }
 
         match self {
-            Self::Base(state) => validators_and_balances!(state, Base, Basic),
-            Self::Altair(state) => validators_and_balances!(state, Base, Basic),
-            Self::Bellatrix(state) => validators_and_balances!(state, Base, Basic),
-            Self::Capella(state) => validators_and_balances!(state, Base, Basic),
-            Self::Deneb(state) => validators_and_balances!(state, Base, Basic),
-            Self::Electra(state) => validators_and_balances!(state, Base, Basic),
-            Self::Fulu(state) => validators_and_balances!(state, Base, Basic),
-            Self::Gloas(state) => validators_and_balances!(state, Base, Progressive),
-            Self::Heze(state) => validators_and_balances!(state, Base, Progressive),
-            Self::Izar(state) => validators_and_balances!(state, Izar, Progressive),
+            Self::Base(state) => validators_and_balances!(state, Basic),
+            Self::Altair(state) => validators_and_balances!(state, Basic),
+            Self::Bellatrix(state) => validators_and_balances!(state, Basic),
+            Self::Capella(state) => validators_and_balances!(state, Basic),
+            Self::Deneb(state) => validators_and_balances!(state, Basic),
+            Self::Electra(state) => validators_and_balances!(state, Basic),
+            Self::Fulu(state) => validators_and_balances!(state, Basic),
+            Self::Gloas(state) => validators_and_balances!(state, Progressive),
+            Self::Heze(state) => validators_and_balances!(state, Progressive),
+            Self::Izar(state) => (
+                ValidatorsMut::Izar(AnyListMut::Progressive(&mut state.validators)),
+                AnyListMut::Progressive(&mut state.balances),
+                &mut state.progressive_balances_cache,
+            ),
         }
     }
 
@@ -2232,9 +2235,7 @@ impl<E: EthSpec> BeaconState<E> {
         }
 
         match self {
-            BeaconState::Base(_) | BeaconState::Izar(_) => {
-                Err(BeaconStateError::IncorrectStateVariant)
-            }
+            BeaconState::Base(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Altair(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Bellatrix(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Capella(state) => mutable_validator_fields!(state, Basic),
@@ -2243,6 +2244,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Fulu(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Gloas(state) => mutable_validator_fields!(state, Progressive),
             BeaconState::Heze(state) => mutable_validator_fields!(state, Progressive),
+            BeaconState::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
 
@@ -2397,12 +2399,12 @@ impl<E: EthSpec> BeaconState<E> {
             | Self::Altair(_)
             | Self::Bellatrix(_)
             | Self::Capella(_)
-            | Self::Deneb(_)
-            | Self::Izar(_) => return Err(BeaconStateError::IncorrectStateVariant),
+            | Self::Deneb(_) => return Err(BeaconStateError::IncorrectStateVariant),
             Self::Electra(state) => state.pending_deposits = List::try_from_iter(iter)?,
             Self::Fulu(state) => state.pending_deposits = List::try_from_iter(iter)?,
             Self::Gloas(state) => state.pending_deposits = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.pending_deposits = ProgressiveList::try_from_iter(iter)?,
+            Self::Izar(_) => return Err(BeaconStateError::IncorrectStateVariant),
         }
         Ok(())
     }
@@ -2519,15 +2521,14 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<usize, BeaconStateError> {
         let index = self.validators().len();
         let fork_name = self.fork_name_unchecked();
-        self.validators_mut()
-            .into_base()?
-            .push(ValidatorBase::from_deposit(
-                pubkey,
-                withdrawal_credentials,
-                amount,
-                fork_name,
-                spec,
-            ))?;
+        let mut validators = self.validators_mut().into_base()?;
+        validators.push(ValidatorBase::from_deposit(
+            pubkey,
+            withdrawal_credentials,
+            amount,
+            fork_name,
+            spec,
+        ))?;
         self.balances_mut().push(amount)?;
 
         // Altair or later initializations.
@@ -3625,20 +3626,24 @@ impl<E: EthSpec> BeaconState<E> {
         base: &Self,
         spec: &ChainSpec,
     ) -> Result<(), BeaconStateError> {
-        // Izar validators have new keys and committees are chosen differently, so no cache is valid
-        // on both sides of the fork.
-        if self.fork_name_unchecked().izar_enabled() != base.fork_name_unchecked().izar_enabled() {
+        // TODO(izar): Izar has new keys and committees, so its caches are not rebased yet.
+        if self.fork_name_unchecked().izar_enabled() || base.fork_name_unchecked().izar_enabled() {
             return Ok(());
         }
 
+        // Use pubkey cache from `base` if it contains superior information (likely if our cache is
+        // uninitialized). Be careful not to use a cache which has *more* validators than expected,
+        // as other code expects `self.pubkey_cache().len() <= self.validators.len()`.
         let num_validators = self.validators().len();
-        if let (Self::Izar(state), Self::Izar(base)) = (&mut *self, base) {
-            state
-                .pubkey_cache
-                .rebase_on(&base.pubkey_cache, num_validators);
-        } else {
-            self.pubkey_cache_mut()?
-                .rebase_on(base.pubkey_cache()?, num_validators);
+        let pubkey_cache = self.pubkey_cache_mut()?;
+        let base_pubkey_cache = base.pubkey_cache()?;
+
+        let current_cache_is_incomplete = pubkey_cache.len() < num_validators;
+        let base_cache_is_compatible = base_pubkey_cache.len() <= num_validators;
+        let base_cache_is_superior = base_pubkey_cache.len() > pubkey_cache.len();
+
+        if current_cache_is_incomplete && base_cache_is_compatible && base_cache_is_superior {
+            *pubkey_cache = base_pubkey_cache.clone();
         }
 
         // Use committee caches from `base` if they are relevant.

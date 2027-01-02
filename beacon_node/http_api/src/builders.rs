@@ -15,7 +15,7 @@ pub fn get_beacon_state_builders<T: BeaconChainTypes>(
             |state, execution_optimistic, finalized| {
                 let builders = state.builders().map_err(|_| {
                     warp_utils::reject::custom_bad_request(
-                        "Builders are only available for Gloas and Heze states".to_string(),
+                        "Builders are not available for pre-Gloas states".to_string(),
                     )
                 })?;
                 let finalized_epoch = state.finalized_checkpoint().epoch;

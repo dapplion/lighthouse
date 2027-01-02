@@ -1,12 +1,12 @@
-use std::hash::Hash;
-
+use bls::PublicKeyBytes;
 use rpds::HashTrieMapSync as HashTrieMap;
+use std::hash::Hash;
 
 type ValidatorIndex = usize;
 
 #[allow(clippy::len_without_is_empty)]
 #[derive(Debug, PartialEq, Clone)]
-pub struct PubkeyCache<K: Eq + Hash> {
+pub struct PubkeyCache<K: Eq + Hash = PublicKeyBytes> {
     /// Maintain the number of keys added to the map. It is not sufficient to just use the
     /// HashTrieMap len, as it does not increase when duplicate keys are added. Duplicate keys are
     /// used during testing.
@@ -51,15 +51,6 @@ impl<K: Eq + Hash + Clone> PubkeyCache<K> {
     /// Looks up a validator index's by their public key.
     pub fn get(&self, pubkey: &K) -> Option<ValidatorIndex> {
         self.map.get(pubkey).copied()
-    }
-
-    /// Use the cache from `base` if it contains superior information (likely if our cache is
-    /// uninitialized). Be careful not to use a cache which has *more* validators than expected,
-    /// as other code expects the length of the cache to be at most `num_validators`.
-    pub fn rebase_on(&mut self, base: &Self, num_validators: usize) {
-        if self.len < num_validators && base.len <= num_validators && base.len > self.len {
-            *self = base.clone();
-        }
     }
 }
 

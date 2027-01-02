@@ -302,35 +302,38 @@ impl HDiff {
             AppendOnlyDiff::compute(&source.historical_roots, &target.historical_roots)?;
         let historical_summaries =
             AppendOnlyDiff::compute(&source.historical_summaries, &target.historical_summaries)?;
-
-        match (&source.validators, &target.validators) {
-            (ValidatorsBuffer::Base(xs), ValidatorsBuffer::Base(ys)) => Ok(HDiff::V0(HDiffV0 {
-                state_diff,
-                balances_diff,
-                inactivity_scores_diff,
-                validators_diff: ValidatorsDiff::compute(xs, ys, config)?,
-                historical_roots,
-                historical_summaries,
-            })),
+        let validators_diff = match (&source.validators, &target.validators) {
+            (ValidatorsBuffer::Base(xs), ValidatorsBuffer::Base(ys)) => {
+                ValidatorsDiff::compute(xs, ys, config)?
+            }
             (source_validators, ValidatorsBuffer::Izar(ys)) => {
                 let xs = match source_validators {
                     // The fork replaces every record, so the diff has all of them.
                     ValidatorsBuffer::Base(_) => &[],
                     ValidatorsBuffer::Izar(xs) => xs.as_slice(),
                 };
-                Ok(HDiff::V1(HDiffV1 {
+                return Ok(HDiff::V1(HDiffV1 {
                     state_diff,
                     balances_diff,
                     inactivity_scores_diff,
                     validators_diff: ValidatorsDiffIzar::compute(xs, ys, config)?,
                     historical_roots,
                     historical_summaries,
-                }))
+                }));
             }
             (ValidatorsBuffer::Izar(_), ValidatorsBuffer::Base(_)) => {
-                Err(Error::IncompatibleValidators)
+                return Err(Error::IncompatibleValidators);
             }
-        }
+        };
+
+        Ok(HDiff::V0(HDiffV0 {
+            state_diff,
+            balances_diff,
+            inactivity_scores_diff,
+            validators_diff,
+            historical_roots,
+            historical_summaries,
+        }))
     }
 
     pub fn apply(&self, source: &mut HDiffBuffer, config: &StoreConfig) -> Result<(), Error> {
