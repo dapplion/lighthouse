@@ -43,9 +43,7 @@ use crate::{
         expr = "BeaconStateError::IncorrectStateVariant"
     )
 )]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TreeHash)]
-#[serde(untagged)]
-#[tree_hash(enum_behaviour = "transparent")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Validator {
     #[superstruct(only(Izar))]
     #[serde(with = "serde_utils::quoted_u8")]
