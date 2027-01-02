@@ -1387,6 +1387,7 @@ where
 
         let builder_pubkey = state
             .get_builder(builder_index)
+            .and_then(BuilderRef::as_base)
             .expect("builder should be registered")
             .pubkey;
         let keypair = self
@@ -1456,6 +1457,7 @@ where
 
         let builder_pubkey = post_state
             .get_builder(bid.builder_index)
+            .and_then(BuilderRef::as_base)
             .expect("builder should be registered")
             .pubkey;
         let keypair = self

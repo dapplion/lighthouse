@@ -266,7 +266,7 @@ mod ssz_static {
     use ef_tests::{Handler, SszStaticHandler, SszStaticTHCHandler, SszStaticWithSpecHandler};
     use types::state::HistoricalSummary;
     use types::{
-        AttesterSlashingBase, AttesterSlashingElectra, Builder, BuilderPendingPayment,
+        AttesterSlashingBase, AttesterSlashingElectra, BuilderBase, BuilderPendingPayment,
         BuilderPendingWithdrawal, ConsolidationRequest, DepositRequest, ExecutionPayloadBid,
         IndexedPayloadAttestation, LightClientBootstrapAltair, PayloadAttestation,
         PayloadAttestationData, PayloadAttestationMessage, PendingDeposit,
@@ -581,10 +581,16 @@ mod ssz_static {
         SszStaticHandler::<ExecutionRequestsHeze<Spec>, Spec>::heze_only().run();
     }
 
+    // `Handler::run` skips Izar, so the containers that are complete run their fork directly.
+    #[test]
+    fn builder_izar() {
+        SszStaticHandler::<BuilderIzar, Spec>::default().run_for_fork(ForkName::Izar);
+    }
+
     // Gloas and later
     #[test]
     fn builder() {
-        SszStaticHandler::<Builder, Spec>::gloas_and_later().run();
+        SszStaticHandler::<BuilderBase, Spec>::gloas_and_later().run();
     }
 
     #[test]

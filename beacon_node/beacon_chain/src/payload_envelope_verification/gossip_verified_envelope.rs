@@ -341,9 +341,11 @@ fn verify_unknown_block_envelope<T: BeaconChainTypes>(
         let pubkey = head
             .beacon_state
             .get_builder(builder_index)
-            .ok()
-            .and_then(|builder| builder.pubkey.decompress().ok())
-            .ok_or_else(|| rejected("builder not in head state"))?;
+            .map_err(|_| rejected("builder not in head state"))?
+            .as_base()?
+            .pubkey
+            .decompress()
+            .map_err(|_| rejected("builder not in head state"))?;
         signed_envelope.verify_signature(&pubkey, &fork, ctx.genesis_validators_root, ctx.spec)?
     };
     if !is_valid {

@@ -12,7 +12,8 @@ use std::collections::HashMap;
 use typenum::U33;
 use types::consts::altair::{PARTICIPATION_FLAG_WEIGHTS, PROPOSER_WEIGHT, WEIGHT_DENOMINATOR};
 use types::consts::gloas::PAYLOAD_BUILDER_VERSION;
-use types::is_builder_withdrawal_credential;
+use types::consts::izar::XMSS_DEPOSIT_PREFIX;
+use types::{BuildersRef, is_builder_withdrawal_credential};
 
 pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     state: &mut BeaconState<E>,
@@ -628,18 +629,16 @@ fn initiate_builder_exit<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BeaconStateError> {
     let current_epoch = state.current_epoch();
-    let builder = state
-        .builders_mut()?
-        .get_mut(builder_index as usize)
-        .ok_or(BeaconStateError::UnknownBuilder(builder_index))?;
+    let mut builder = state.get_builder_mut(builder_index)?;
+    let withdrawable_epoch = builder.withdrawable_epoch_mut();
 
     // Return if builder already initiated exit
-    if builder.withdrawable_epoch != spec.far_future_epoch {
+    if *withdrawable_epoch != spec.far_future_epoch {
         return Ok(());
     }
 
     // Set builder exit epoch
-    builder.withdrawable_epoch = current_epoch.safe_add(spec.min_builder_withdrawability_delay)?;
+    *withdrawable_epoch = current_epoch.safe_add(spec.min_builder_withdrawability_delay)?;
 
     Ok(())
 }
@@ -955,8 +954,10 @@ fn process_builder_deposit_request<E: EthSpec>(
         return Ok(());
     }
 
+    // TODO(izar): process the deposits of Izar builders, and refund those of a Heze payload.
     let builder_index = state
         .builders()?
+        .as_base()?
         .iter()
         .position(|builder| builder.pubkey == builder_deposit_request.pubkey);
 
@@ -976,18 +977,19 @@ fn process_builder_deposit_request<E: EthSpec>(
         }
         Some(builder_index) => {
             let current_epoch = state.current_epoch();
-            let builder = state
-                .builders_mut()?
-                .get_mut(builder_index)
-                .ok_or(BeaconStateError::UnknownBuilder(builder_index as u64))?;
+            let builder_index = builder_index as u64;
+            let builder = state.get_builder(builder_index)?;
 
-            if builder.withdrawable_epoch != spec.far_future_epoch && builder.balance == 0 {
-                builder.withdrawable_epoch =
+            if builder.withdrawable_epoch() != spec.far_future_epoch && builder.balance() == 0 {
+                *state
+                    .get_builder_mut(builder_index)?
+                    .withdrawable_epoch_mut() =
                     current_epoch.safe_add(spec.min_builder_withdrawability_delay)?;
             }
 
-            builder
-                .balance
+            state
+                .get_builder_mut(builder_index)?
+                .balance_mut()
                 .safe_add_assign(builder_deposit_request.amount)?;
         }
     }
@@ -1012,12 +1014,22 @@ fn process_builder_exit_request<E: EthSpec>(
     builder_exit_request: &BuilderExitRequest,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    let Some(builder_index) = state
-        .builders()?
-        .iter()
-        .position(|builder| builder.pubkey == builder_exit_request.pubkey)
-        .map(|i| i as u64)
-    else {
+    let builder_index = match state.builders()? {
+        BuildersRef::Base(builders) => builders
+            .iter()
+            .position(|builder| builder.pubkey == builder_exit_request.pubkey),
+        // [Modified in Izar:EIP8530] No builder has a BLS public key, which has no prefix.
+        BuildersRef::Izar(builders) => builder_exit_request
+            .pubkey
+            .serialize()
+            .strip_prefix(&XMSS_DEPOSIT_PREFIX)
+            .and_then(|pubkey| {
+                builders
+                    .iter()
+                    .position(|builder| builder.pubkey.as_ref() == pubkey)
+            }),
+    };
+    let Some(builder_index) = builder_index.map(|i| i as u64) else {
         return Ok(());
     };
 
@@ -1025,7 +1037,8 @@ fn process_builder_exit_request<E: EthSpec>(
         return Ok(());
     }
 
-    if state.get_builder(builder_index)?.execution_address != builder_exit_request.source_address {
+    if state.get_builder(builder_index)?.execution_address() != builder_exit_request.source_address
+    {
         return Ok(());
     }
 
@@ -1449,7 +1462,7 @@ impl BuilderPqRegistrationIndex {
             registered.insert(request.pq_data, false);
         }
 
-        for (i, builder) in state.builders()?.iter().enumerate() {
+        for (i, builder) in state.builders()?.as_base()?.iter().enumerate() {
             if let Some(builder_index) = builder_indices.get_mut(&builder.pubkey) {
                 // Use the first builder with the public key, as the spec does
                 builder_index.get_or_insert(i as u64);
@@ -1508,11 +1521,11 @@ fn process_builder_pq_registration_request<E: EthSpec>(
     let builder = state.get_builder(builder_index)?;
 
     // Verify the builder has not initiated an exit
-    if builder.withdrawable_epoch != spec.far_future_epoch {
+    if builder.withdrawable_epoch() != spec.far_future_epoch {
         return Ok(());
     }
     // Verify the request comes from the builder's execution address
-    if builder.execution_address != request.source_address {
+    if builder.execution_address() != request.source_address {
         return Ok(());
     }
     // Verify the PQ data is not already registered

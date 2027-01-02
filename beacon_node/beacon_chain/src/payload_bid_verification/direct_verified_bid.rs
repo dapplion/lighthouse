@@ -93,6 +93,7 @@ pub fn verify_direct_bid<E: EthSpec>(
             .map_err(|_| PayloadBidError::InvalidBuilder {
                 builder_index: bid.builder_index,
             })?
+            .as_base()?
             .pubkey;
         if !expected_builder_pubkeys.contains(&actual) {
             return Err(PayloadBidError::UnexpectedBuilder {

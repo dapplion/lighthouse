@@ -42,3 +42,7 @@ pub mod gloas {
     pub const PTC_TIMELINESS_INDEX: usize = 1;
     pub const NUM_BLOCK_TIMELINESS_DEADLINES: usize = 2;
 }
+pub mod izar {
+    /// The first bytes of a 48-byte public key in a request that holds an XMSS public key.
+    pub const XMSS_DEPOSIT_PREFIX: [u8; 8] = [0; 8];
+}

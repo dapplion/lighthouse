@@ -1178,6 +1178,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 );
                 return false;
             };
+            // TODO(izar): check the exits and bans of Izar builders, which have XMSS keys.
+            let Ok(builder) = builder.as_base() else {
+                debug!(
+                    builder_index,
+                    "Skipping bid from an Izar builder, not supported yet"
+                );
+                return false;
+            };
 
             // The parent's exit requests apply to the state before this block's bid is processed,
             // so a bid from a builder the parent payload exits fails `process_execution_payload_bid`.

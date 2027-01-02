@@ -10,6 +10,7 @@ use crate::{BlockReplayError, BlockReplayer, per_block_processing};
 use crate::{
     BlockSignatureStrategy, ConsensusContext, VerifyBlockRoot, VerifySignatures,
     per_block_processing::process_operations,
+    per_block_processing::withdrawals::{get_builder_withdrawals, get_builders_sweep_withdrawals},
 };
 use beacon_chain::test_utils::{BeaconChainHarness, EphemeralHarnessType};
 use bls::{AggregateSignature, Keypair, PublicKeyBytes, Signature, SignatureBytes};
@@ -21,6 +22,7 @@ use std::sync::{Arc, LazyLock};
 use test_utils::generate_deterministic_keypairs;
 use tree_hash::TreeHash;
 use types::*;
+use xmss::XmssPublicKey;
 
 pub const MAX_VALIDATOR_COUNT: usize = 97;
 pub const NUM_DEPOSITS: u64 = 1;
@@ -1432,9 +1434,9 @@ async fn builder_pq_registration_requests() {
     let address = Address::repeat_byte(0x42);
     for i in 0..2 {
         state
-            .builders_mut()
+            .builders_base_mut()
             .unwrap()
-            .push(Builder {
+            .push(BuilderBase {
                 pubkey: KEYPAIRS[VALIDATOR_COUNT + i].pk.compress(),
                 version: 0,
                 execution_address: address,
@@ -1497,7 +1499,7 @@ async fn builder_pq_registration_requests() {
     }];
     process_operations::process_builder_exit_requests(&mut state, &exit_requests, &spec).unwrap();
     assert_ne!(
-        state.get_builder(0).unwrap().withdrawable_epoch,
+        state.get_builder(0).unwrap().withdrawable_epoch(),
         spec.far_future_epoch
     );
     let registrations = vec![
@@ -1534,7 +1536,7 @@ async fn pq_registration_requests_match_spec_scan() {
             address,
         );
         let pubkey = KEYPAIRS[VALIDATOR_COUNT + index].pk.compress();
-        let builder = Builder {
+        let builder = BuilderBase {
             pubkey,
             version: 0,
             execution_address: address,
@@ -1542,7 +1544,7 @@ async fn pq_registration_requests_match_spec_scan() {
             deposit_epoch: Epoch::new(0),
             withdrawable_epoch: spec.far_future_epoch,
         };
-        state.builders_mut().unwrap().push(builder).unwrap();
+        state.builders_base_mut().unwrap().push(builder).unwrap();
     }
 
     let mut rng = StdRng::seed_from_u64(42);
@@ -1858,6 +1860,129 @@ async fn first_izar_block_ignores_pq_registration_requests_of_a_full_heze_parent
     };
 
     assert_eq!(process(requests_with_registration), process(requests));
+}
+
+/// The upgrade gives a registered builder its XMSS key, and exits the unregistered ones. Exit
+/// requests then find a builder by its XMSS key only.
+#[tokio::test]
+async fn izar_builder_upgrade_and_exit() {
+    let (mut state, spec) = get_heze_state().await;
+    let address = Address::repeat_byte(0x42);
+    let xmss_key = Bytes40::repeat_byte(1);
+    // The builders are registered, unregistered, and registered but exiting.
+    let withdrawable_epochs = [spec.far_future_epoch, spec.far_future_epoch, Epoch::new(7)];
+    for (i, withdrawable_epoch) in withdrawable_epochs.into_iter().enumerate() {
+        let pubkey = KEYPAIRS[VALIDATOR_COUNT + i].pk.compress();
+        let builder = BuilderBase {
+            pubkey,
+            version: 0,
+            execution_address: address,
+            balance: spec.min_deposit_amount,
+            deposit_epoch: Epoch::new(0),
+            withdrawable_epoch,
+        };
+        state.builders_base_mut().unwrap().push(builder).unwrap();
+        if i != 1 {
+            state
+                .builder_pq_registrations_mut()
+                .unwrap()
+                .push(BuilderPqRegistration {
+                    builder_pubkey: pubkey,
+                    pq_data: xmss_key,
+                    slot: Slot::new(0),
+                })
+                .unwrap();
+        }
+    }
+    let bls_keys = state.builders().unwrap().as_base().unwrap().to_vec();
+    *state.finalized_checkpoint_mut() = Checkpoint {
+        epoch: Epoch::new(1),
+        root: Hash256::ZERO,
+    };
+    crate::upgrade::upgrade_to_izar(&mut state, &spec).unwrap();
+
+    let upgrade_epoch = state.current_epoch();
+    let upgraded = state
+        .builders_izar()
+        .unwrap()
+        .iter()
+        .map(|builder| (builder.pubkey, builder.withdrawable_epoch))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        upgraded,
+        [
+            (xmss_key.0.into(), spec.far_future_epoch),
+            (
+                compute_legacy_xmss_pubkey(&bls_keys[1].pubkey),
+                upgrade_epoch
+            ),
+            (
+                compute_legacy_xmss_pubkey(&bls_keys[2].pubkey),
+                upgrade_epoch
+            ),
+        ]
+    );
+
+    let exit = |state: &mut BeaconState<Spec>, pubkey: PublicKeyBytes| {
+        let request = BuilderExitRequest {
+            source_address: address,
+            pubkey,
+        };
+        process_operations::process_builder_exit_requests(state, &[request], &spec).unwrap();
+        state.get_builder(0).unwrap().withdrawable_epoch()
+    };
+    assert_eq!(exit(&mut state, bls_keys[0].pubkey), spec.far_future_epoch);
+    let mut request_key = [0; 48];
+    request_key[8..].copy_from_slice(xmss_key.as_slice());
+    assert_eq!(
+        exit(
+            &mut state,
+            PublicKeyBytes::deserialize(&request_key).unwrap()
+        ),
+        upgrade_epoch + spec.min_builder_withdrawability_delay
+    );
+}
+
+/// The sweep of an exited builder leaves the balance of its pending payments, and the pending
+/// withdrawals of builders take at most half of a payload.
+#[tokio::test]
+async fn izar_builder_withdrawals() {
+    let (mut state, spec) = get_heze_state().await;
+    crate::upgrade::upgrade_to_izar(&mut state, &spec).unwrap();
+    let limit = Spec::max_withdrawals_per_payload() / 2;
+    let builder = BuilderIzar {
+        pubkey: XmssPublicKey::empty(),
+        version: 0,
+        execution_address: Address::repeat_byte(0x42),
+        balance: 100,
+        deposit_epoch: Epoch::new(0),
+        withdrawable_epoch: state.current_epoch(),
+    };
+    let builders = state.builders_izar_mut().unwrap();
+    builders.push(builder).unwrap();
+    for _ in 0..limit + 1 {
+        state
+            .builder_pending_withdrawals_mut()
+            .unwrap()
+            .push(BuilderPendingWithdrawal {
+                fee_recipient: Address::ZERO,
+                amount: 1,
+                builder_index: 0,
+            })
+            .unwrap();
+    }
+
+    let mut index = 0;
+    let mut pending = vec![];
+    let processed = get_builder_withdrawals(&state, &mut index, &mut pending).unwrap();
+    assert_eq!(processed, Some(limit as u64));
+    assert_eq!(pending.len(), limit);
+
+    let mut sweep = vec![];
+    get_builders_sweep_withdrawals(&state, &mut index, &mut sweep).unwrap();
+    assert_eq!(sweep.len(), 1);
+    assert_eq!(sweep[0].address, Address::repeat_byte(0x42));
+    assert_eq!(sweep[0].amount, 100 - (limit as u64 + 1));
 }
 
 #[tokio::test]

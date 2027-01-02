@@ -841,10 +841,10 @@ pub fn process_execution_payload_bid<E: EthSpec>(
 
         // Verify that the builder is a payload builder
         block_verify!(
-            builder.version == PAYLOAD_BUILDER_VERSION,
+            builder.version() == PAYLOAD_BUILDER_VERSION,
             ExecutionPayloadBidInvalid::InvalidBuilderVersion {
                 builder_index,
-                version: builder.version,
+                version: builder.version(),
             }
             .into()
         );
@@ -854,7 +854,7 @@ pub fn process_execution_payload_bid<E: EthSpec>(
             state.can_builder_cover_bid(builder_index, amount, spec)?,
             ExecutionPayloadBidInvalid::InsufficientBalance {
                 builder_index,
-                builder_balance: builder.balance,
+                builder_balance: builder.balance(),
                 bid_value: amount,
             }
             .into()

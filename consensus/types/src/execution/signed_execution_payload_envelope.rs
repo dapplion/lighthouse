@@ -222,7 +222,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             let validator_index = state.latest_block_header().proposer_index;
             state.get_validator(validator_index as usize)?.pubkey
         } else {
-            state.get_builder(builder_index)?.pubkey
+            state.get_builder(builder_index)?.as_base()?.pubkey
         };
 
         // TODO(gloas): Could use pubkey cache on state here, but it probably isn't worth

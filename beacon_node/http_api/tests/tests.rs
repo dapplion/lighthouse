@@ -54,7 +54,7 @@ use tokio::time::Duration;
 use tree_hash::TreeHash;
 use types::ApplicationDomain;
 use types::{
-    Address, Builder, Domain, EthSpec, ExecutionBlockHash, ExecutionPayloadBid, Hash256,
+    Address, BuilderBase, Domain, EthSpec, ExecutionBlockHash, ExecutionPayloadBid, Hash256,
     ProposerPreferences, RelativeEpoch, SelectionProof, SignedExecutionPayloadBid,
     SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
     SignedRoot, SingleAttestation, Slot, Spec,
@@ -1430,7 +1430,7 @@ impl ApiTester {
         );
 
         let builder =
-            |keypair_index: usize, deposit_epoch: Epoch, withdrawable_epoch: Epoch| Builder {
+            |keypair_index: usize, deposit_epoch: Epoch, withdrawable_epoch: Epoch| BuilderBase {
                 pubkey: self.validator_keypairs()[keypair_index].pk.clone().into(),
                 version: PAYLOAD_BUILDER_VERSION,
                 execution_address: Address::repeat_byte(keypair_index as u8 + 1),
@@ -1443,7 +1443,7 @@ impl ApiTester {
         let pending = builder(1, finalized_epoch, self.chain.spec.far_future_epoch);
         let pending_id = BuilderId::PublicKey(pending.pubkey);
         let exited = builder(2, Epoch::new(0), state.current_epoch());
-        let builders = state.builders_mut().unwrap();
+        let builders = state.builders_base_mut().unwrap();
         assert!(builders.is_empty());
         builders.push(active).unwrap();
         builders.push(pending).unwrap();

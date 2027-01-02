@@ -90,7 +90,8 @@ where
         .ok()?
         .get(builder_index as usize)
         .and_then(|b| {
-            let pk: Option<PublicKey> = b.pubkey.decompress().ok();
+            // TODO(izar): an Izar builder has no BLS key, so it is reported as unknown.
+            let pk: Option<PublicKey> = b.as_base().ok()?.pubkey.decompress().ok();
             pk
         })
         .map(Cow::Owned)
@@ -515,13 +516,12 @@ where
         state.genesis_validators_root(),
     );
 
-    let pubkey = get_builder_pubkey(builder_index).ok_or(Error::BuilderUnknown(builder_index))?;
     let message = execution_payload_bid.signing_root(domain);
 
     match signed_execution_payload_bid {
         SignedExecutionPayloadBidRef::Gloas(bid) => Ok(Some(SignatureSet::single_pubkey(
             &bid.signature,
-            pubkey,
+            get_builder_pubkey(builder_index).ok_or(Error::BuilderUnknown(builder_index))?,
             message,
         ))),
         SignedExecutionPayloadBidRef::Izar(bid) => {

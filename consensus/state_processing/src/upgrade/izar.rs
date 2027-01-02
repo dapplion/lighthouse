@@ -1,5 +1,11 @@
+use bls::PublicKeyBytes;
+use milhouse::ProgressiveList;
+use std::collections::{HashMap, HashSet};
 use std::mem;
-use types::{BeaconState, BeaconStateError as Error, BeaconStateIzar, ChainSpec, EthSpec, Fork};
+use types::{
+    BeaconState, BeaconStateError as Error, BeaconStateHeze, BeaconStateIzar, BuilderIzar,
+    ChainSpec, Epoch, EthSpec, Fork, compute_legacy_xmss_pubkey, core::Bytes40,
+};
 
 /// Transform a `Heze` state into an `Izar` state.
 pub fn upgrade_to_izar<E: EthSpec>(
@@ -76,9 +82,10 @@ pub fn upgrade_state_to_izar<E: EthSpec>(
         pending_consolidations: pre.pending_consolidations.clone(),
         proposer_lookahead: mem::take(&mut pre.proposer_lookahead),
         // Gloas
-        builders: mem::take(&mut pre.builders),
+        builders: upgrade_builders_to_izar(pre, epoch, spec)?,
         next_withdrawal_builder_index: pre.next_withdrawal_builder_index,
         execution_payload_availability: pre.execution_payload_availability.clone(),
+        // TODO(izar): settle the payments of unregistered builders (`process_builder_payments`).
         builder_pending_payments: pre.builder_pending_payments.clone(),
         builder_pending_withdrawals: mem::take(&mut pre.builder_pending_withdrawals),
         latest_block_hash: pre.latest_block_hash,
@@ -96,4 +103,50 @@ pub fn upgrade_state_to_izar<E: EthSpec>(
     });
 
     Ok(post)
+}
+
+/// Return the registrations of builders that have not initiated an exit, by builder public key.
+fn get_eligible_builder_pq_registrations<E: EthSpec>(
+    pre: &BeaconStateHeze<E>,
+    spec: &ChainSpec,
+) -> HashMap<PublicKeyBytes, Bytes40> {
+    let not_exiting_builder_pubkeys: HashSet<PublicKeyBytes> = pre
+        .builders
+        .iter()
+        .filter(|builder| builder.withdrawable_epoch == spec.far_future_epoch)
+        .map(|builder| builder.pubkey)
+        .collect();
+    pre.builder_pq_registrations
+        .iter()
+        .filter(|registration| not_exiting_builder_pubkeys.contains(&registration.builder_pubkey))
+        .map(|registration| (registration.builder_pubkey, registration.pq_data))
+        .collect()
+}
+
+/// Return the builders with their XMSS public keys. An unregistered builder gets a key derived from
+/// its BLS public key and is exited.
+fn upgrade_builders_to_izar<E: EthSpec>(
+    pre: &BeaconStateHeze<E>,
+    epoch: Epoch,
+    spec: &ChainSpec,
+) -> Result<ProgressiveList<BuilderIzar>, Error> {
+    let registered = get_eligible_builder_pq_registrations(pre, spec);
+    let builders = pre.builders.iter().map(|builder| {
+        let (pubkey, withdrawable_epoch) = match registered.get(&builder.pubkey) {
+            Some(pq_data) => (pq_data.0.into(), builder.withdrawable_epoch),
+            None => (
+                compute_legacy_xmss_pubkey(&builder.pubkey),
+                builder.withdrawable_epoch.min(epoch),
+            ),
+        };
+        BuilderIzar {
+            pubkey,
+            version: builder.version,
+            execution_address: builder.execution_address,
+            balance: builder.balance,
+            deposit_epoch: builder.deposit_epoch,
+            withdrawable_epoch,
+        }
+    });
+    Ok(ProgressiveList::try_from_iter(builders)?)
 }

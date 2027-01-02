@@ -72,7 +72,12 @@ async fn finalize(harness: &Harness) {
 }
 
 fn builder_pubkey(state: &BeaconState<E>, builder_index: BuilderIndex) -> PublicKeyBytes {
-    state.get_builder(builder_index).unwrap().pubkey
+    state
+        .get_builder(builder_index)
+        .unwrap()
+        .as_base()
+        .unwrap()
+        .pubkey
 }
 
 fn block_builder_index(block: &SignedBeaconBlock<E>) -> BuilderIndex {
