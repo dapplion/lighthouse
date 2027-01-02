@@ -229,7 +229,6 @@ mod attester_slashings_tests {
         assert!(config.attester_slashings_disabled(Epoch::new(5), &spec));
         assert!(config.attester_slashings_disabled(Epoch::new(10), &spec));
 
-        // The rule continues at Izar.
         spec.izar_fork_epoch = Some(Epoch::new(20));
         assert!(config.attester_slashings_disabled(Epoch::new(19), &spec));
         assert!(config.attester_slashings_disabled(Epoch::new(20), &spec));
