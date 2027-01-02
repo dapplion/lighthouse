@@ -490,12 +490,10 @@ impl<E: EthSpec> ValidatorMonitor<E> {
         if let Ok(validators) = state.validators().iter_from(start_index) {
             for (i, validator) in (start_index..).zip(validators) {
                 let i = i as u64;
-                let pubkey = match validator.pubkey_base() {
-                    Ok(pubkey) => pubkey,
-                    Err(e) => {
-                        error!(error = ?e, "Validator monitor cannot index new validators");
-                        break;
-                    }
+                // TODO(izar): index the XMSS keys.
+                let Ok(pubkey) = validator.pubkey_base() else {
+                    error!("Validator monitor cannot index Izar validators");
+                    break;
                 };
                 if let Some(validator) = self.validators.get_mut(pubkey) {
                     validator.set_index(i)

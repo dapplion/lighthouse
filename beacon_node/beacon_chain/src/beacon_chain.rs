@@ -6894,24 +6894,22 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     let bid_stream_proposer = pre_payload_attributes
                         .as_ref()
                         .filter(|_| chain.builder_bid_streams().is_some())
-                        .map(|attributes| {
+                        .and_then(|attributes| {
                             let pubkey = cached_head
                                 .snapshot
                                 .beacon_state
                                 .validators()
                                 .get(attributes.proposer_index as usize)
-                                .map(|validator| validator.pubkey_base().copied())
-                                .transpose()?;
+                                // TODO(izar): open the bid streams with the XMSS key.
+                                .and_then(|validator| validator.pubkey_base().ok().copied());
                             if pubkey.is_none() {
                                 debug!(
                                     proposer_index = attributes.proposer_index,
                                     "Unknown proposer pubkey; not opening builder bid streams"
                                 );
                             }
-                            Ok::<_, Error>(pubkey)
-                        })
-                        .transpose()?
-                        .flatten();
+                            pubkey
+                        });
                     let proposer_shuffling_decision_root = cached_head
                         .snapshot
                         .beacon_state

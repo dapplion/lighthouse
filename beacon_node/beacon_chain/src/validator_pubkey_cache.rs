@@ -264,8 +264,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
             return (index < state.validators().len()).then_some(index);
         }
         // A validator missing from the cache can only be beyond the end of it.
-        // TODO(izar): index the XMSS keys. Until then an Izar state looks like it has no uncached
-        // validators.
+        // TODO(izar): index the XMSS keys. Until then an uncached Izar validator looks unknown.
         state
             .validators()
             .as_base()
