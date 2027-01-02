@@ -916,6 +916,11 @@ pub fn process_deposit_requests<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
     for request in deposit_requests {
+        // TODO(izar): add the deposit to `pending_validator_deposits`.
+        if let ValidatorsRef::Izar(_) = state.validators() {
+            return Err(BeaconStateError::IncorrectStateVariant.into());
+        }
+
         // Set deposit receipt start index if pre-Fulu.
         // Support for the former Eth1 bridge deposit mechanism was removed in Fulu.
         if !state.fork_name_unchecked().fulu_enabled()
