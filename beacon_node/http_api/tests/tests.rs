@@ -148,10 +148,12 @@ impl ApiTester {
     }
 
     pub async fn new_with_hard_forks() -> Self {
-        let config = ApiTesterConfig {
+        let mut config = ApiTesterConfig {
             spec: test_spec::<E>(),
             ..Default::default()
         };
+        // This allows for testing voluntary exits without building out a massive chain.
+        config.spec.shard_committee_period = 2;
         Self::new_from_config(config).await
     }
 
@@ -10904,11 +10906,7 @@ async fn get_events_altair() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_lighthouse_attestation_weight() {
-    let config = ApiTesterConfig {
-        spec: ForkName::Electra.make_genesis_spec(E::default_spec()),
-        ..<_>::default()
-    };
-    ApiTester::new_from_config(config)
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_lighthouse_attestation_weight()
         .await;
@@ -10970,7 +10968,7 @@ async fn get_head_v2_events_pre_gloas() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_unsupported_media_response() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .post_beacon_states_validator_balances_unsupported_media_failure()
         .await;
@@ -10978,7 +10976,7 @@ async fn test_unsupported_media_response() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_get_state_hashes() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_beacon_states_root_finalized()
         .await
@@ -10992,7 +10990,7 @@ async fn beacon_get_state_hashes() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_get_state_info() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_beacon_genesis()
         .await
@@ -11175,12 +11173,15 @@ async fn beacon_get_pools() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn post_beacon_blocks_valid() {
-    ApiTester::new().await.test_post_beacon_blocks_valid().await;
+    ApiTester::new_with_hard_forks()
+        .await
+        .test_post_beacon_blocks_valid()
+        .await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn post_beacon_blocks_ssz_valid() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_blocks_ssz_valid()
         .await;
@@ -11188,7 +11189,7 @@ async fn post_beacon_blocks_ssz_valid() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_post_beacon_blocks_ssz_invalid() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_blocks_ssz_invalid()
         .await;
@@ -11196,7 +11197,7 @@ async fn test_post_beacon_blocks_ssz_invalid() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn post_beacon_blocks_invalid() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_blocks_invalid()
         .await;
@@ -11300,7 +11301,7 @@ async fn beacon_pools_post_attester_slashings_valid_v2() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_pools_post_attester_slashings_invalid_v2() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_pool_attester_slashings_invalid_v2()
         .await;
@@ -11308,7 +11309,7 @@ async fn beacon_pools_post_attester_slashings_invalid_v2() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_pools_post_proposer_slashings_valid() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_pool_proposer_slashings_valid()
         .await;
@@ -11316,7 +11317,7 @@ async fn beacon_pools_post_proposer_slashings_valid() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_pools_post_proposer_slashings_invalid() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_pool_proposer_slashings_invalid()
         .await;
@@ -11324,7 +11325,7 @@ async fn beacon_pools_post_proposer_slashings_invalid() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_pools_post_voluntary_exits_valid() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_pool_voluntary_exits_valid()
         .await;
@@ -11332,7 +11333,7 @@ async fn beacon_pools_post_voluntary_exits_valid() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_pools_post_voluntary_exits_invalid() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_pool_voluntary_exits_invalid()
         .await;
@@ -11340,7 +11341,7 @@ async fn beacon_pools_post_voluntary_exits_invalid() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_get() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_config_fork_schedule()
         .await
@@ -11366,7 +11367,7 @@ async fn debug_get() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn node_get() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_node_version()
         .await
@@ -11451,7 +11452,7 @@ async fn get_validator_duties_early() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_duties_attester() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_validator_duties_attester()
         .await;
@@ -11459,7 +11460,7 @@ async fn get_validator_duties_attester() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_duties_attester_with_skip_slots() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .skip_slots(E::slots_per_epoch() * 2)
         .test_get_validator_duties_attester()
@@ -11682,7 +11683,7 @@ async fn blinded_block_production_verify_randao_invalid_blinded_payload_premerge
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_attestation_data() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_validator_attestation_data()
         .await;
@@ -11690,7 +11691,7 @@ async fn get_validator_attestation_data() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_attestation_data_ssz() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_validator_attestation_data_ssz()
         .await;
@@ -11698,7 +11699,7 @@ async fn get_validator_attestation_data_ssz() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_attestation_data_with_skip_slots() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .skip_slots(E::slots_per_epoch() * 2)
         .test_get_validator_attestation_data()
@@ -11847,7 +11848,7 @@ async fn get_validator_aggregate_attestation_v1() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_aggregate_attestation_v2() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_validator_aggregate_attestation_v2()
         .await;
@@ -11872,7 +11873,7 @@ async fn get_validator_aggregate_attestation_with_skip_slots_v1() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_aggregate_attestation_with_skip_slots_v2() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .skip_slots(E::slots_per_epoch() * 2)
         .test_get_validator_aggregate_attestation_v2()
@@ -11949,7 +11950,7 @@ async fn get_validator_aggregate_and_proofs_invalid_with_skip_slots_v2() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_validator_beacon_committee_subscriptions() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_validator_beacon_committee_subscriptions()
         .await;
@@ -11957,7 +11958,7 @@ async fn get_validator_beacon_committee_subscriptions() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn post_validator_register_validator() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_validator_register_validator()
         .await;
@@ -11965,7 +11966,7 @@ async fn post_validator_register_validator() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn post_validator_register_validator_slashed() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_validator_register_validator_slashed()
         .await;
@@ -12454,7 +12455,7 @@ async fn get_blob_sidecars_pre_deneb() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn post_validator_liveness_epoch() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_validator_liveness_epoch()
         .await;
@@ -12462,7 +12463,7 @@ async fn post_validator_liveness_epoch() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn lighthouse_endpoints() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_get_lighthouse_health()
         .await
@@ -12529,45 +12530,24 @@ async fn expected_withdrawals_valid_capella() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn get_beacon_rewards_blocks_fulu() {
-    let mut config = ApiTesterConfig::default();
-    config.spec.altair_fork_epoch = Some(Epoch::new(0));
-    config.spec.bellatrix_fork_epoch = Some(Epoch::new(0));
-    config.spec.capella_fork_epoch = Some(Epoch::new(0));
-    config.spec.deneb_fork_epoch = Some(Epoch::new(0));
-    config.spec.electra_fork_epoch = Some(Epoch::new(0));
-    config.spec.fulu_fork_epoch = Some(Epoch::new(0));
-    ApiTester::new_from_config(config)
+async fn get_beacon_rewards_blocks() {
+    ApiTester::new_with_hard_forks()
         .await
         .test_beacon_block_rewards_fulu()
         .await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn get_beacon_rewards_sync_committee_fulu() {
-    let mut config = ApiTesterConfig::default();
-    config.spec.altair_fork_epoch = Some(Epoch::new(0));
-    config.spec.bellatrix_fork_epoch = Some(Epoch::new(0));
-    config.spec.capella_fork_epoch = Some(Epoch::new(0));
-    config.spec.deneb_fork_epoch = Some(Epoch::new(0));
-    config.spec.electra_fork_epoch = Some(Epoch::new(0));
-    config.spec.fulu_fork_epoch = Some(Epoch::new(0));
-    ApiTester::new_from_config(config)
+async fn get_beacon_rewards_sync_committee() {
+    ApiTester::new_with_hard_forks()
         .await
         .test_beacon_sync_committee_rewards_fulu()
         .await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn get_beacon_rewards_attestations_fulu() {
-    let mut config = ApiTesterConfig::default();
-    config.spec.altair_fork_epoch = Some(Epoch::new(0));
-    config.spec.bellatrix_fork_epoch = Some(Epoch::new(0));
-    config.spec.capella_fork_epoch = Some(Epoch::new(0));
-    config.spec.deneb_fork_epoch = Some(Epoch::new(0));
-    config.spec.electra_fork_epoch = Some(Epoch::new(0));
-    config.spec.fulu_fork_epoch = Some(Epoch::new(0));
-    ApiTester::new_from_config(config)
+async fn get_beacon_rewards_attestations() {
+    ApiTester::new_with_hard_forks()
         .await
         .test_beacon_attestation_rewards_fulu()
         .await;
