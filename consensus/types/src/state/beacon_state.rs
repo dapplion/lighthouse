@@ -21,7 +21,6 @@ use tracing::instrument;
 use tree_hash::TreeHash;
 use tree_hash_derive::TreeHash;
 use typenum::Unsigned;
-use xmss::XmssPublicKey;
 
 use crate::{
     ExecutionBlockHash, ExecutionPayloadBid,
@@ -902,15 +901,7 @@ where
     #[tree_hash(skip_hashing)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[metastruct(exclude)]
-    #[superstruct(only(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze))]
     pub pubkey_cache: PubkeyCache,
-    #[serde(skip_serializing, skip_deserializing)]
-    #[ssz(skip_serializing, skip_deserializing)]
-    #[tree_hash(skip_hashing)]
-    #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[metastruct(exclude)]
-    #[superstruct(only(Izar), partial_getter(rename = "pubkey_cache_izar"))]
-    pub pubkey_cache: PubkeyCache<XmssPublicKey>,
     #[serde(skip_serializing, skip_deserializing)]
     #[ssz(skip_serializing, skip_deserializing)]
     #[tree_hash(skip_hashing)]
@@ -1209,7 +1200,7 @@ impl<E: EthSpec> BeaconState<E> {
         pubkey: &PublicKeyBytes,
     ) -> Result<Option<usize>, BeaconStateError> {
         self.update_pubkey_cache()?;
-        Ok(self.pubkey_cache()?.get(pubkey))
+        Ok(self.pubkey_cache().get(pubkey))
     }
 
     /// The epoch corresponding to `self.slot()`.
@@ -1818,7 +1809,7 @@ impl<E: EthSpec> BeaconState<E> {
             .pubkeys
             .iter()
             .map(|pubkey| {
-                self.pubkey_cache()?
+                self.pubkey_cache()
                     .get(pubkey)
                     .ok_or(BeaconStateError::PubkeyCacheInconsistent)
             })
@@ -2547,7 +2538,7 @@ impl<E: EthSpec> BeaconState<E> {
         // Doing this here while we know the pubkey and index is marginally quicker than doing it in
         // a call to `update_pubkey_cache` later because we don't need to index into the validators
         // tree again.
-        let pubkey_cache = self.pubkey_cache_mut()?;
+        let pubkey_cache = self.pubkey_cache_mut();
         if pubkey_cache.len() == index {
             let success = pubkey_cache.insert(pubkey, index);
             if !success {
@@ -3050,20 +3041,10 @@ impl<E: EthSpec> BeaconState<E> {
     /// never re-add a pubkey.
     #[instrument(skip_all, level = "debug")]
     pub fn update_pubkey_cache(&mut self) -> Result<(), BeaconStateError> {
-        if let Self::Izar(state) = self {
-            let start_index = state.pubkey_cache.len();
-            for (index, validator) in (start_index..).zip(state.validators.iter_from(start_index)?)
-            {
-                if !state.pubkey_cache.insert(validator.pubkey, index) {
-                    return Err(BeaconStateError::PubkeyCacheInconsistent);
-                }
-            }
-            return Ok(());
-        }
-
-        let mut pubkey_cache = mem::take(self.pubkey_cache_mut()?);
+        let mut pubkey_cache = mem::take(self.pubkey_cache_mut());
         let start_index = pubkey_cache.len();
 
+        // TODO(izar): index the XMSS keys
         for (i, validator) in self
             .validators()
             .as_base()?
@@ -3076,17 +3057,14 @@ impl<E: EthSpec> BeaconState<E> {
                 return Err(BeaconStateError::PubkeyCacheInconsistent);
             }
         }
-        *self.pubkey_cache_mut()? = pubkey_cache;
+        *self.pubkey_cache_mut() = pubkey_cache;
 
         Ok(())
     }
 
     /// Completely drops the `pubkey_cache`, replacing it with a new, empty cache.
-    pub fn drop_pubkey_cache<'a>(&'a mut self) {
-        map_beacon_state_ref_mut!(&'a _, self.to_mut(), |inner, cons| {
-            let _: fn(_) -> BeaconStateRefMut<'a, E> = cons;
-            inner.pubkey_cache = PubkeyCache::default();
-        })
+    pub fn drop_pubkey_cache(&mut self) {
+        *self.pubkey_cache_mut() = PubkeyCache::default()
     }
 
     pub fn has_pending_mutations(&self) -> bool {
@@ -3626,17 +3604,12 @@ impl<E: EthSpec> BeaconState<E> {
         base: &Self,
         spec: &ChainSpec,
     ) -> Result<(), BeaconStateError> {
-        // TODO(izar): Izar has new keys and committees, so its caches are not rebased yet.
-        if self.fork_name_unchecked().izar_enabled() || base.fork_name_unchecked().izar_enabled() {
-            return Ok(());
-        }
-
         // Use pubkey cache from `base` if it contains superior information (likely if our cache is
         // uninitialized). Be careful not to use a cache which has *more* validators than expected,
         // as other code expects `self.pubkey_cache().len() <= self.validators.len()`.
         let num_validators = self.validators().len();
-        let pubkey_cache = self.pubkey_cache_mut()?;
-        let base_pubkey_cache = base.pubkey_cache()?;
+        let pubkey_cache = self.pubkey_cache_mut();
+        let base_pubkey_cache = base.pubkey_cache();
 
         let current_cache_is_incomplete = pubkey_cache.len() < num_validators;
         let base_cache_is_compatible = base_pubkey_cache.len() <= num_validators;
@@ -4353,21 +4326,13 @@ mod izar_state_tests {
     use super::*;
     use crate::{Spec, test_utils::test_arbitrary_instance};
 
-    const NUM_VALIDATORS: u8 = 64;
-
     fn izar_state() -> BeaconState<Spec> {
         let mut state: BeaconStateIzar<Spec> = test_arbitrary_instance();
         state.slot = Slot::new(0);
-        for i in 0..NUM_VALIDATORS {
-            let mut validator: ValidatorIzar = test_arbitrary_instance();
-            validator.pubkey = izar_pubkey(i);
-            state.validators.push(validator).unwrap();
+        for _ in 0..64 {
+            state.validators.push(test_arbitrary_instance()).unwrap();
         }
         BeaconState::Izar(state)
-    }
-
-    fn izar_pubkey(i: u8) -> XmssPublicKey {
-        XmssPublicKey::from([i; xmss::XMSS_PUBLIC_KEY_BYTES_LEN])
     }
 
     /// The proof `active_fields` must be at the same positions as the `tree_hash` ones.
@@ -4382,51 +4347,6 @@ mod izar_state_tests {
             )
             .unwrap(),
             root
-        );
-    }
-
-    /// BLS keys and Heze committees are not valid in an Izar state.
-    #[test]
-    fn rebase_on_heze_keeps_no_caches() {
-        let spec = Spec::default_spec();
-        let mut base: BeaconStateHeze<Spec> = test_arbitrary_instance();
-        base.slot = Slot::new(0);
-        for i in 0..NUM_VALIDATORS {
-            let mut validator: ValidatorBase = test_arbitrary_instance();
-            validator.pubkey = PublicKeyBytes::deserialize(&[i; 48]).unwrap();
-            validator.effective_balance = spec.max_effective_balance;
-            validator.activation_epoch = Epoch::new(0);
-            validator.exit_epoch = spec.far_future_epoch;
-            base.validators.push(validator).unwrap();
-        }
-        let mut base = BeaconState::Heze(base);
-        base.apply_pending_mutations().unwrap();
-        base.build_all_committee_caches(&spec).unwrap();
-        base.update_pubkey_cache().unwrap();
-
-        let mut state = izar_state();
-        state.rebase_on(&base, &spec).unwrap();
-
-        assert_eq!(state.pubkey_cache_izar().unwrap().len(), 0);
-        for relative_epoch in [
-            RelativeEpoch::Previous,
-            RelativeEpoch::Current,
-            RelativeEpoch::Next,
-        ] {
-            assert!(!state.committee_cache_is_initialized(relative_epoch));
-        }
-    }
-
-    #[test]
-    fn pubkey_cache_holds_xmss_keys() {
-        let mut state = izar_state();
-        state.update_pubkey_cache().unwrap();
-        let cache = state.pubkey_cache_izar().unwrap();
-        assert_eq!(cache.len(), usize::from(NUM_VALIDATORS));
-        assert_eq!(cache.get(&izar_pubkey(3)), Some(3));
-        assert_eq!(
-            state.get_validator_index(&PublicKeyBytes::empty()),
-            Err(BeaconStateError::IncorrectStateVariant)
         );
     }
 
@@ -4451,13 +4371,22 @@ mod izar_state_tests {
         assert_eq!(state.compute_current_sync_committee_proof(), Err(error));
     }
 
+    /// The cache must not count as built, also when the registry is empty.
+    #[test]
+    fn update_pubkey_cache_errors() {
+        let empty = BeaconState::<Spec>::Izar(test_arbitrary_instance());
+        assert!(empty.validators().is_empty());
+        for mut state in [empty, izar_state()] {
+            assert_eq!(
+                state.update_pubkey_cache(),
+                Err(BeaconStateError::IncorrectStateVariant)
+            );
+        }
+    }
+
     #[test]
     fn get_validator_mut_izar() {
-        let mut state: BeaconStateIzar<Spec> = test_arbitrary_instance();
-        state.validators = <_>::default();
-        state.validators.push(test_arbitrary_instance()).unwrap();
-        let mut state = BeaconState::Izar(state);
-
+        let mut state = izar_state();
         let exit_epoch = state.get_validator(0).unwrap().exit_epoch() + 1;
         *state.get_validator_mut(0).unwrap().exit_epoch_mut() = exit_epoch;
         assert_eq!(state.get_validator(0).unwrap().exit_epoch(), exit_epoch);

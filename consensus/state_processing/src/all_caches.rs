@@ -44,9 +44,7 @@ impl<E: EthSpec> AllCaches for BeaconState<E> {
             && self
                 .progressive_balances_cache()
                 .is_initialized_at(current_epoch)
-            && self
-                .pubkey_cache()
-                .is_ok_and(|cache| cache.len() == self.validators().len())
+            && self.pubkey_cache().len() == self.validators().len()
             && self.exit_cache().check_initialized().is_ok()
             && self.slashings_cache_is_initialized()
             && self
