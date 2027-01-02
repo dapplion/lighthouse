@@ -17,7 +17,7 @@ use ssz_types::FixedVector;
 use std::sync::Arc;
 use types::{
     AttestationShufflingId, BeaconStateError, CommitteeCache, EthSpec, RelativeEpoch,
-    RelativeEpochError,
+    RelativeEpochError, ValidatorRef,
 };
 use warp::{Filter, Reply, filters::BoxedFilter, http::response::Builder};
 use warp_utils::query::multi_key_query;
@@ -788,20 +788,25 @@ pub fn get_beacon_state_validators_id<T: BeaconChainTypes>(
                                     ValidatorId::Index(index) => Some(*index as usize),
                                 };
 
-                                let validators = state
-                                    .validators()
-                                    .as_base()
-                                    .map_err(warp_utils::reject::beacon_state_error)?;
-
                                 Ok((
                                     index_opt
                                         .and_then(|index| {
-                                            let validator = validators.get(index)?;
+                                            let validator = match state.validators().get(index)? {
+                                                ValidatorRef::Base(validator) => validator,
+                                                // TODO(izar): return the Izar record.
+                                                ValidatorRef::Izar(_) => {
+                                                    return Some(Err(
+                                                        warp_utils::reject::beacon_state_error(
+                                                            BeaconStateError::IncorrectStateVariant,
+                                                        ),
+                                                    ));
+                                                }
+                                            };
                                             let balance = *state.balances().get(index)?;
                                             let epoch = state.current_epoch();
                                             let far_future_epoch = chain.spec.far_future_epoch;
 
-                                            Some(eth2::types::ValidatorData {
+                                            Some(Ok(eth2::types::ValidatorData {
                                                 index: index as u64,
                                                 balance,
                                                 status:
@@ -811,14 +816,14 @@ pub fn get_beacon_state_validators_id<T: BeaconChainTypes>(
                                                         far_future_epoch,
                                                     ),
                                                 validator: validator.clone(),
-                                            })
+                                            }))
                                         })
                                         .ok_or_else(|| {
                                             warp_utils::reject::custom_not_found(format!(
                                                 "unknown validator: {}",
                                                 validator_id
                                             ))
-                                        })?,
+                                        })??,
                                     execution_optimistic,
                                     finalized,
                                 ))

@@ -114,17 +114,18 @@ impl<E: EthSpec> BlsToExecutionChanges<E> {
                 .get(validator_index as usize)
                 .is_none_or(|validator| {
                     // From Izar no address change can be included, so all of them are pruned.
-                    let prune = validator.as_base().map_or(true, |validator| {
-                        validator.has_execution_withdrawal_credential(spec)
-                    }) && head_block
-                        .message()
-                        .body()
-                        .bls_to_execution_changes()
-                        .map_or(true, |recent_changes| {
-                            !recent_changes
-                                .iter()
-                                .any(|c| c.message.validator_index == validator_index)
-                        });
+                    let prune = validator
+                        .has_execution_withdrawal_credential(spec)
+                        .unwrap_or(true)
+                        && head_block
+                            .message()
+                            .body()
+                            .bls_to_execution_changes()
+                            .map_or(true, |recent_changes| {
+                                !recent_changes
+                                    .iter()
+                                    .any(|c| c.message.validator_index == validator_index)
+                            });
                     if prune {
                         validator_indices_pruned.push(validator_index);
                     }

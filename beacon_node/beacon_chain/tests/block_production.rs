@@ -244,13 +244,12 @@ async fn gloas_block_production_filters_exits_with_parent_partial_withdrawals() 
         .withdrawals
         .push(WithdrawalRequest {
             source_address: withdrawal_address,
-            validator_pubkey: harness
+            validator_pubkey: *harness
                 .get_current_state()
                 .get_validator(0)
                 .unwrap()
-                .as_base()
-                .unwrap()
-                .pubkey,
+                .pubkey_base()
+                .unwrap(),
             amount: withdrawal_amount,
         })
         .unwrap();

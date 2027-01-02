@@ -5,6 +5,7 @@ use eth2::types::{
     ValidatorId, ValidatorIdentityData, ValidatorStatus,
 };
 use std::{collections::HashSet, sync::Arc};
+use types::{BeaconStateError, ValidatorsRef};
 
 pub fn get_beacon_state_validators<T: BeaconChainTypes>(
     state_id: StateId,
@@ -31,11 +32,15 @@ pub fn get_beacon_state_validators<T: BeaconChainTypes>(
                     .filter(|list| !list.is_empty())
                     .map(HashSet::from_iter);
 
+                // TODO(izar): return the Izar records.
+                let ValidatorsRef::Base(validators) = state.validators() else {
+                    return Err(warp_utils::reject::beacon_state_error(
+                        BeaconStateError::IncorrectStateVariant,
+                    ));
+                };
+
                 Ok((
-                    state
-                        .validators()
-                        .as_base()
-                        .map_err(warp_utils::reject::beacon_state_error)?
+                    validators
                         .iter()
                         .zip(state.balances().iter())
                         .enumerate()
@@ -102,11 +107,15 @@ pub fn get_beacon_state_validator_balances<T: BeaconChainTypes>(
                     None => None,
                 };
 
+                // TODO(izar): filter by XMSS key.
+                let ValidatorsRef::Base(validators) = state.validators() else {
+                    return Err(warp_utils::reject::beacon_state_error(
+                        BeaconStateError::IncorrectStateVariant,
+                    ));
+                };
+
                 Ok((
-                    state
-                        .validators()
-                        .as_base()
-                        .map_err(warp_utils::reject::beacon_state_error)?
+                    validators
                         .iter()
                         .zip(state.balances().iter())
                         .enumerate()
@@ -151,12 +160,16 @@ pub fn get_beacon_state_validator_identities<T: BeaconChainTypes>(
                     None => None,
                 };
 
+                // TODO(izar): return the XMSS keys.
+                let ValidatorsRef::Base(validators) = state.validators() else {
+                    return Err(warp_utils::reject::beacon_state_error(
+                        BeaconStateError::IncorrectStateVariant,
+                    ));
+                };
+
                 Ok((
                     // From the BeaconState, extract the Validator data and convert it into ValidatorIdentityData type
-                    state
-                        .validators()
-                        .as_base()
-                        .map_err(warp_utils::reject::beacon_state_error)?
+                    validators
                         .iter()
                         .enumerate()
                         // filter by validator id(s) if provided

@@ -1783,18 +1783,15 @@ async fn proposer_shuffling_changing_with_lookahead() {
     let validator_to_topup_index = 1;
     let validator_to_topup = pre_deposit_state
         .get_validator(validator_to_topup_index)
-        .unwrap()
-        .as_base()
-        .unwrap()
-        .clone();
+        .unwrap();
 
     // Craft a block with a deposit request and consolidation.
     // XXX: This is a really nasty way to do this, but we need better test facilities in
     // MockExecutionLayer to address this.
     let deposit_request: DepositRequest = DepositRequest {
         index: pre_deposit_state.eth1_deposit_index().unwrap(),
-        pubkey: validator_to_topup.pubkey,
-        withdrawal_credentials: validator_to_topup.withdrawal_credentials,
+        pubkey: *validator_to_topup.pubkey_base().unwrap(),
+        withdrawal_credentials: *validator_to_topup.withdrawal_credentials().unwrap(),
         amount: 63_000_000_000,
         signature: SignatureBytes::empty(),
     };
@@ -1803,8 +1800,8 @@ async fn proposer_shuffling_changing_with_lookahead() {
         source_address: validator_to_topup
             .get_execution_withdrawal_address(spec)
             .unwrap(),
-        source_pubkey: validator_to_topup.pubkey,
-        target_pubkey: validator_to_topup.pubkey,
+        source_pubkey: *validator_to_topup.pubkey_base().unwrap(),
+        target_pubkey: *validator_to_topup.pubkey_base().unwrap(),
     };
 
     let execution_requests = ExecutionRequestsElectra::<E> {
@@ -1879,11 +1876,13 @@ async fn proposer_shuffling_changing_with_lookahead() {
 
     let validator = current_epoch_state
         .get_validator(validator_to_topup_index)
-        .unwrap()
-        .as_base()
         .unwrap();
-    assert!(validator.has_compounding_withdrawal_credential(spec));
-    assert_eq!(validator.effective_balance, 95_000_000_000);
+    assert!(
+        validator
+            .has_compounding_withdrawal_credential(spec)
+            .unwrap()
+    );
+    assert_eq!(validator.effective_balance(), 95_000_000_000);
 
     // The shuffling for the current epoch from `prev_epoch_state` should match the shuffling
     // for the current epoch from `current_epoch_state` because we should be correctly using the
@@ -2215,9 +2214,8 @@ async fn heze_block_production_across_boundary() {
         head_state
             .get_validator(1)
             .unwrap()
-            .as_base()
-            .unwrap()
-            .has_compounding_withdrawal_credential(&harness.spec),
+            .has_compounding_withdrawal_credential(&harness.spec)
+            .unwrap(),
         "the first Heze block should process the consolidation request"
     );
 

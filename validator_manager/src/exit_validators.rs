@@ -496,25 +496,20 @@ mod test {
                 .index_of_validators_to_exit
                 .iter()
                 .map(|&index| {
-                    self.beacon_node
-                        .harness
-                        .get_current_state()
-                        .get_validator(index)
-                        .unwrap()
-                        .as_base()
-                        .unwrap()
-                        .clone()
+                    let state = self.beacon_node.harness.get_current_state();
+                    let validator = state.get_validator(index).unwrap();
+                    (validator.exit_epoch(), validator.withdrawable_epoch())
                 })
                 .collect::<Vec<_>>();
 
             let validator_exit_epoch = validator_data
                 .iter()
-                .map(|validator| validator.exit_epoch)
+                .map(|(exit_epoch, _)| *exit_epoch)
                 .collect::<Vec<_>>();
 
             let validator_withdrawable_epoch = validator_data
                 .iter()
-                .map(|validator| validator.withdrawable_epoch)
+                .map(|(_, withdrawable_epoch)| *withdrawable_epoch)
                 .collect::<Vec<_>>();
 
             let current_epoch = self.beacon_node.harness.get_current_state().current_epoch();

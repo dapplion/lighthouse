@@ -1245,10 +1245,10 @@ impl<E: EthSpec> BeaconState<E> {
             Err(BeaconStateError::EpochOutOfBounds)
         } else {
             // TODO(izar): return the attesting set of `epoch`.
-            Ok(get_active_validator_indices(
-                self.validators().as_base()?,
-                epoch,
-            ))
+            let ValidatorsRef::Base(validators) = self.validators() else {
+                return Err(BeaconStateError::IncorrectStateVariant);
+            };
+            Ok(get_active_validator_indices(validators, epoch))
         }
     }
 
@@ -2657,7 +2657,10 @@ impl<E: EthSpec> BeaconState<E> {
         let mut total_active_balance = 0;
 
         // TODO(izar): sum only the attesting set.
-        for validator in self.validators().as_base()? {
+        let ValidatorsRef::Base(validators) = self.validators() else {
+            return Err(BeaconStateError::IncorrectStateVariant);
+        };
+        for validator in validators {
             if validator.is_active_at(current_epoch) {
                 total_active_balance.safe_add_assign(validator.effective_balance)?;
             }
@@ -3097,9 +3100,13 @@ impl<E: EthSpec> BeaconState<E> {
         val: ValidatorRef<'_>,
     ) -> Result<bool, BeaconStateError> {
         // TODO(izar): only the attesting set is eligible, besides slashed validators.
-        let val = val.as_base()?;
+        if let ValidatorRef::Izar(_) = val {
+            return Err(BeaconStateError::IncorrectStateVariant);
+        }
+
         Ok(val.is_active_at(previous_epoch)
-            || (val.slashed && previous_epoch.safe_add(Epoch::new(1))? < val.withdrawable_epoch))
+            || (val.slashed()
+                && previous_epoch.safe_add(Epoch::new(1))? < val.withdrawable_epoch()))
     }
 
     /// Passing `previous_epoch` to this function rather than computing it internally provides

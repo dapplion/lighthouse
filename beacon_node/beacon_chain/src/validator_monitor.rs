@@ -2189,8 +2189,7 @@ mod tests {
                 .set_opt_execution_payload_header(generate_genesis_header::<E>(&spec))
                 .build_genesis_state(&keypairs, 0, Hash256::ZERO, &spec)
                 .unwrap();
-            let validators = state.validators().as_base().unwrap().to_vec();
-            state.take_validators();
+            let validators = state.take_validators().to_vec();
             let mut monitor = ValidatorMonitor::new(
                 ValidatorMonitorConfig::default(),
                 Arc::new(Mutex::new(BeaconProposerCache::default())),
@@ -2221,7 +2220,7 @@ mod tests {
                 .unwrap()
                 .pubkey_base_mut()
                 .unwrap() = validators[32].pubkey;
-            assert!(state.validators().as_base().unwrap().has_pending_updates());
+            assert!(state.clone().take_validators().has_pending_updates());
             monitor.process_valid_state(Epoch::new(0), &state, &spec);
             assert_eq!(monitor.validators[&validators[32].pubkey].index, Some(32));
             let expected_indices = validators

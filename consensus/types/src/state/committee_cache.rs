@@ -10,7 +10,7 @@ use swap_or_not_shuffle::shuffle_list;
 use crate::{
     attestation::{AttestationDuty, BeaconCommittee, CommitteeIndex},
     core::{ChainSpec, Domain, Epoch, EthSpec, Slot},
-    state::{BeaconState, BeaconStateError},
+    state::{BeaconState, BeaconStateError, ValidatorsRef},
     validator::ValidatorBase,
 };
 
@@ -133,8 +133,10 @@ impl CommitteeCache {
         }
 
         // TODO(izar): shuffle only the attesting set.
-        let active_validator_indices =
-            get_active_validator_indices(state.validators().as_base()?, epoch);
+        let ValidatorsRef::Base(validators) = state.validators() else {
+            return Err(BeaconStateError::IncorrectStateVariant);
+        };
+        let active_validator_indices = get_active_validator_indices(validators, epoch);
 
         if active_validator_indices.is_empty() {
             return Err(BeaconStateError::InsufficientValidators);

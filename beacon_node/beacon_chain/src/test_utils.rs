@@ -961,11 +961,12 @@ where
         let head_state = &head.snapshot.beacon_state;
         let validator = head_state
             .get_validator(validator_index)
-            .and_then(ValidatorRef::as_base)
             .expect("validator should exist");
 
         assert!(
-            validator.has_eth1_withdrawal_credential(&self.spec),
+            validator
+                .has_eth1_withdrawal_credential(&self.spec)
+                .unwrap(),
             "validator {validator_index} should have eth1 withdrawal credentials"
         );
 
@@ -973,10 +974,12 @@ where
             .get_execution_withdrawal_address(&self.spec)
             .expect("validator should have execution withdrawal address");
 
+        let pubkey = *validator.pubkey_base().unwrap();
+
         ConsolidationRequest {
             source_address,
-            source_pubkey: validator.pubkey,
-            target_pubkey: validator.pubkey,
+            source_pubkey: pubkey,
+            target_pubkey: pubkey,
         }
     }
 

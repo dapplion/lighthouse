@@ -10,7 +10,7 @@ use tree_hash::TreeHash;
 use types::{
     AbstractExecPayload, BeaconState, BeaconStateError, ChainSpec, EthSpec, ExecPayload,
     ExpectedWithdrawals, ExpectedWithdrawalsCapella, ExpectedWithdrawalsElectra,
-    ExpectedWithdrawalsGloas, ValidatorBase, Withdrawal, Withdrawals,
+    ExpectedWithdrawalsGloas, ValidatorRef, Withdrawal, Withdrawals,
 };
 
 /// Compute the next batch of withdrawals which should be included in a block.
@@ -153,7 +153,7 @@ pub fn get_pending_partial_withdrawals<E: EthSpec>(
         }
 
         let validator_index = withdrawal.validator_index;
-        let validator = state.get_validator(validator_index as usize)?.as_base()?;
+        let validator = state.get_validator(validator_index as usize)?;
         let balance = get_balance_after_withdrawals(state, validator_index, withdrawals)?;
 
         if is_eligible_for_partial_withdrawals(validator, balance, spec) {
@@ -277,7 +277,7 @@ pub fn get_validators_sweep_withdrawals<E: EthSpec>(
             break;
         }
 
-        let validator = state.get_validator(validator_index as usize)?.as_base()?;
+        let validator = state.get_validator(validator_index as usize)?;
         let balance = get_balance_after_withdrawals(state, validator_index, withdrawals)?;
 
         if validator.is_fully_withdrawable_validator(balance, epoch, spec, fork_name) {
@@ -346,14 +346,14 @@ pub fn get_builder_balance_after_withdrawals<E: EthSpec>(
 }
 
 fn is_eligible_for_partial_withdrawals(
-    validator: &ValidatorBase,
+    validator: ValidatorRef<'_>,
     balance: u64,
     spec: &ChainSpec,
 ) -> bool {
     let has_sufficient_effective_balance =
-        validator.effective_balance >= spec.min_activation_balance;
+        validator.effective_balance() >= spec.min_activation_balance;
     let has_excess_balance = balance > spec.min_activation_balance;
-    validator.exit_epoch == spec.far_future_epoch
+    validator.exit_epoch() == spec.far_future_epoch
         && has_sufficient_effective_balance
         && has_excess_balance
 }

@@ -50,14 +50,6 @@ impl<E: EthSpec> Clone for ValidatorsRef<'_, E> {
 impl<E: EthSpec> Copy for ValidatorsRef<'_, E> {}
 
 impl<'a, E: EthSpec> ValidatorsRef<'a, E> {
-    /// The registry as a list of pre-Izar records. Errors for an Izar state.
-    pub fn as_base(self) -> Result<ValidatorsBaseRef<'a, E>, BeaconStateError> {
-        match self {
-            Self::Base(list) => Ok(list),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
-        }
-    }
-
     pub fn len(self) -> usize {
         match self {
             Self::Base(list) => list.len(),
@@ -194,16 +186,7 @@ mod tests {
         assert_eq!(balances(registry.iter_from(1).unwrap()), [1, 2]);
         assert_eq!(registry.tree_hash_root(), list.tree_hash_root());
         assert_eq!(
-            registry.as_base().unwrap_err(),
-            BeaconStateError::IncorrectStateVariant
-        );
-        let validator = registry.get(0).unwrap();
-        assert_eq!(
-            validator.as_base(),
-            Err(BeaconStateError::IncorrectStateVariant)
-        );
-        assert_eq!(
-            validator.pubkey_base(),
+            registry.get(0).unwrap().pubkey_base(),
             Err(BeaconStateError::IncorrectStateVariant)
         );
 

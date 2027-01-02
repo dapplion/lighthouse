@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use safe_arith::{ArithError, SafeArith};
-use types::{BeaconState, BeaconStateError, EthSpec};
+use types::{BeaconState, BeaconStateError, EthSpec, ValidatorsRef};
 
 #[derive(Debug, PartialEq, Clone, Default)]
 pub struct JustifiedBalances {
@@ -29,9 +29,10 @@ impl JustifiedBalances {
         let mut slashed_balances = BTreeMap::new();
 
         // TODO(izar): count only the core of the attesting set.
-        let effective_balances = state
-            .validators()
-            .as_base()?
+        let ValidatorsRef::Base(validators) = state.validators() else {
+            return Err(BeaconStateError::IncorrectStateVariant);
+        };
+        let effective_balances = validators
             .iter()
             .enumerate()
             .map(|(i, validator)| {

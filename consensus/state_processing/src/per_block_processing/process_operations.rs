@@ -810,6 +810,7 @@ pub fn apply_deposit<E: EthSpec>(
 }
 
 // Make sure to build the pubkey cache before calling this function
+// TODO(izar): look up the validator by its XMSS key and check only its execution address.
 pub fn process_withdrawal_requests<E: EthSpec>(
     state: &mut BeaconState<E>,
     requests: &[WithdrawalRequest],
@@ -831,9 +832,9 @@ pub fn process_withdrawal_requests<E: EthSpec>(
             continue;
         };
 
-        let validator = state.get_validator(validator_index)?.as_base()?;
+        let validator = state.get_validator(validator_index)?;
         // Verify withdrawal credentials
-        let has_correct_credential = validator.has_execution_withdrawal_credential(spec);
+        let has_correct_credential = validator.has_execution_withdrawal_credential(spec)?;
         let is_correct_source_address = validator
             .get_execution_withdrawal_address(spec)
             .map(|addr| addr == request.source_address)
@@ -849,14 +850,14 @@ pub fn process_withdrawal_requests<E: EthSpec>(
         }
 
         // Verify exit has not been initiated
-        if validator.exit_epoch != spec.far_future_epoch {
+        if validator.exit_epoch() != spec.far_future_epoch {
             continue;
         }
 
         // Verify the validator has been active long enough
         if state.current_epoch()
             < validator
-                .activation_epoch
+                .activation_epoch()
                 .safe_add(spec.shard_committee_period)?
         {
             continue;
@@ -873,14 +874,14 @@ pub fn process_withdrawal_requests<E: EthSpec>(
 
         let balance = state.get_balance(validator_index)?;
         let has_sufficient_effective_balance =
-            validator.effective_balance >= spec.min_activation_balance;
+            validator.effective_balance() >= spec.min_activation_balance;
         let has_excess_balance = balance
             > spec
                 .min_activation_balance
                 .safe_add(pending_balance_to_withdraw)?;
 
         // Only allow partial withdrawals with compounding withdrawal credentials
-        if validator.has_compounding_withdrawal_credential(spec)
+        if validator.has_compounding_withdrawal_credential(spec)?
             && has_sufficient_effective_balance
             && has_excess_balance
         {
@@ -1040,6 +1041,8 @@ fn process_builder_exit_request<E: EthSpec>(
 }
 
 // Make sure to build the pubkey cache before calling this function
+// TODO(izar): look up the validators by their XMSS keys and check only the execution address of the
+// source.
 pub fn process_consolidation_requests<E: EthSpec>(
     state: &mut BeaconState<E>,
     consolidation_requests: &[ConsolidationRequest],
@@ -1071,19 +1074,13 @@ fn is_valid_switch_to_compounding_request<E: EthSpec>(
         return Ok(false);
     };
 
-    let source_validator = state.get_validator(source_index)?.as_base()?;
+    let source_validator = state.get_validator(source_index)?;
     // Verify the source withdrawal credentials
     // Note: We need to specifically check for eth1 withdrawal credentials here
     // If the validator is already compounding, the compounding request is not valid.
     if let Some(withdrawal_address) = source_validator
-        .has_eth1_withdrawal_credential(spec)
-        .then(|| {
-            source_validator
-                .withdrawal_credentials
-                .as_slice()
-                .get(12..)
-                .map(Address::from_slice)
-        })
+        .has_eth1_withdrawal_credential(spec)?
+        .then(|| source_validator.get_execution_withdrawal_address(spec))
         .flatten()
     {
         if withdrawal_address != consolidation_request.source_address {
@@ -1100,7 +1097,7 @@ fn is_valid_switch_to_compounding_request<E: EthSpec>(
         return Ok(false);
     }
     // Verify exits for source has not been initiated
-    if source_validator.exit_epoch != spec.far_future_epoch {
+    if source_validator.exit_epoch() != spec.far_future_epoch {
         return Ok(false);
     }
 
@@ -1154,7 +1151,7 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     };
 
-    let source_validator = state.get_validator(source_index)?.as_base()?;
+    let source_validator = state.get_validator(source_index)?;
     // Verify the source withdrawal credentials
     if let Some(withdrawal_address) = source_validator.get_execution_withdrawal_address(spec) {
         if withdrawal_address != consolidation_request.source_address {
@@ -1165,9 +1162,9 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     }
 
-    let target_validator = state.get_validator(target_index)?.as_base()?;
+    let target_validator = state.get_validator(target_index)?;
     // Verify the target has compounding withdrawal credentials
-    if !target_validator.has_compounding_withdrawal_credential(spec) {
+    if !target_validator.has_compounding_withdrawal_credential(spec)? {
         return Ok(());
     }
 
@@ -1179,15 +1176,15 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     }
     // Verify exits for source and target have not been initiated
-    if source_validator.exit_epoch != spec.far_future_epoch
-        || target_validator.exit_epoch != spec.far_future_epoch
+    if source_validator.exit_epoch() != spec.far_future_epoch
+        || target_validator.exit_epoch() != spec.far_future_epoch
     {
         return Ok(());
     }
     // Verify the source has been active long enough
     if current_epoch
         < source_validator
-            .activation_epoch
+            .activation_epoch()
             .safe_add(spec.shard_committee_period)?
     {
         return Ok(());
@@ -1199,7 +1196,7 @@ pub fn process_consolidation_request<E: EthSpec>(
 
     // Initiate source validator exit and append pending consolidation
     let source_exit_epoch = state
-        .compute_consolidation_epoch_and_update_churn(source_validator.effective_balance, spec)?;
+        .compute_consolidation_epoch_and_update_churn(source_validator.effective_balance(), spec)?;
     *state.get_validator_mut(source_index)?.exit_epoch_mut() = source_exit_epoch;
     *state
         .get_validator_mut(source_index)?
@@ -1336,14 +1333,14 @@ fn process_validator_pq_registration_request<E: EthSpec>(
     let Some(validator_index) = state.pubkey_cache().get(&request.validator_pubkey) else {
         return Ok(());
     };
-    let validator = state.get_validator(validator_index)?.as_base()?;
+    let validator = state.get_validator(validator_index)?;
 
     // Verify the validator has not initiated an exit
-    if validator.exit_epoch != spec.far_future_epoch {
+    if validator.exit_epoch() != spec.far_future_epoch {
         return Ok(());
     }
     // Verify the validator has execution withdrawal credentials
-    if !validator.has_execution_withdrawal_credential(spec) {
+    if !validator.has_execution_withdrawal_credential(spec)? {
         return Ok(());
     }
     // Verify the request comes from the validator's withdrawal address

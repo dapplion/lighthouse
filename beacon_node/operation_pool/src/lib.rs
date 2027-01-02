@@ -719,8 +719,8 @@ impl<E: EthSpec> OperationPool<E> {
                 address_change.signature_is_still_valid(&state.fork())
                     && state
                         .get_validator(address_change.as_inner().message.validator_index as usize)
-                        .and_then(ValidatorRef::as_base)
-                        .is_ok_and(|validator| !validator.has_execution_withdrawal_credential(spec))
+                        .and_then(|validator| validator.has_execution_withdrawal_credential(spec))
+                        .is_ok_and(|has_credential| !has_credential)
             },
             |address_change| address_change.as_inner().clone(),
             E::MaxBlsToExecutionChanges::to_usize(),
@@ -744,8 +744,8 @@ impl<E: EthSpec> OperationPool<E> {
                 address_change.signature_is_still_valid(&state.fork())
                     && state
                         .get_validator(address_change.as_inner().message.validator_index as usize)
-                        .and_then(ValidatorRef::as_base)
-                        .is_ok_and(|validator| !validator.has_eth1_withdrawal_credential(spec))
+                        .and_then(|validator| validator.has_eth1_withdrawal_credential(spec))
+                        .is_ok_and(|has_credential| !has_credential)
             },
             |address_change| address_change.as_inner().clone(),
             usize::MAX,

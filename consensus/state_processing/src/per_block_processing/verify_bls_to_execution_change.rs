@@ -22,15 +22,14 @@ pub fn verify_bls_to_execution_change<E: EthSpec>(
 ) -> Result<()> {
     let address_change = &signed_address_change.message;
 
-    let validator = state
+    let withdrawal_credentials = state
         .validators()
         .get(address_change.validator_index as usize)
         .ok_or_else(|| error(Invalid::ValidatorUnknown(address_change.validator_index)))?
-        .as_base()?;
+        .withdrawal_credentials()?;
 
     verify!(
-        validator
-            .withdrawal_credentials
+        withdrawal_credentials
             .as_slice()
             .first()
             .map(|byte| *byte == spec.bls_withdrawal_prefix_byte)
@@ -42,7 +41,7 @@ pub fn verify_bls_to_execution_change<E: EthSpec>(
     // future.
     let pubkey_hash = hash(address_change.from_bls_pubkey.as_serialized());
     verify!(
-        validator.withdrawal_credentials.as_slice().get(1..) == pubkey_hash.get(1..),
+        withdrawal_credentials.as_slice().get(1..) == pubkey_hash.get(1..),
         Invalid::WithdrawalCredentialsMismatch
     );
 

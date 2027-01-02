@@ -6,7 +6,10 @@ use fixed_bytes::FixedBytesExtended;
 use safe_arith::SafeArith;
 use tracing::instrument;
 use types::state::{EpochCache, EpochCacheError, EpochCacheKey};
-use types::{ActivationQueue, BeaconState, ChainSpec, EthSpec, ForkName, Hash256};
+use types::{
+    ActivationQueue, BeaconState, BeaconStateError, ChainSpec, EthSpec, ForkName, Hash256,
+    ValidatorsRef,
+};
 
 /// Precursor to an `EpochCache`.
 pub struct PreEpochCache {
@@ -163,7 +166,10 @@ pub fn initialize_epoch_cache<E: EthSpec>(
     let mut activation_queue = ActivationQueue::default();
 
     // TODO(izar): compute the base reward from the total active stake.
-    for (index, validator) in state.validators().as_base()?.iter().enumerate() {
+    let ValidatorsRef::Base(validators) = state.validators() else {
+        return Err(BeaconStateError::IncorrectStateVariant.into());
+    };
+    for (index, validator) in validators.iter().enumerate() {
         effective_balances.push(validator.effective_balance);
 
         // Add to speculative activation queue.

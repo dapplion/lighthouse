@@ -1145,12 +1145,7 @@ fn validator_pq_registration_request(
 ) -> ValidatorPqRegistrationRequest {
     ValidatorPqRegistrationRequest {
         source_address: address,
-        validator_pubkey: state
-            .get_validator(index)
-            .unwrap()
-            .as_base()
-            .unwrap()
-            .pubkey,
+        validator_pubkey: *state.get_validator(index).unwrap().pubkey_base().unwrap(),
         pq_data,
         sweep_threshold,
     }
@@ -1171,9 +1166,8 @@ fn consolidation_pq_data(state: &BeaconState<Spec>, target: usize) -> Bytes80 {
         state
             .get_validator(target)
             .unwrap()
-            .as_base()
+            .pubkey_base()
             .unwrap()
-            .pubkey
             .as_serialized(),
     );
     pq_data
@@ -1431,8 +1425,8 @@ async fn consolidation_source_keeps_pq_registration() {
 
     let request = ConsolidationRequest {
         source_address: address,
-        source_pubkey: state.get_validator(0).unwrap().as_base().unwrap().pubkey,
-        target_pubkey: state.get_validator(1).unwrap().as_base().unwrap().pubkey,
+        source_pubkey: *state.get_validator(0).unwrap().pubkey_base().unwrap(),
+        target_pubkey: *state.get_validator(1).unwrap().pubkey_base().unwrap(),
     };
     process_operations::process_consolidation_requests(&mut state, &[request], &spec).unwrap();
     assert_eq!(state.pending_consolidations().unwrap().len(), 1);

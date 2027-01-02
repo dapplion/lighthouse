@@ -8,7 +8,8 @@ use metrics::set_gauge;
 use tracing::instrument;
 use types::{
     BeaconState, BeaconStateError, ChainSpec, Epoch, EpochTotalBalances, EthSpec,
-    ParticipationFlags, ProgressiveBalancesCache, ValidatorBase, is_progressive_balances_enabled,
+    ParticipationFlags, ProgressiveBalancesCache, ValidatorBase, ValidatorsRef,
+    is_progressive_balances_enabled,
 };
 
 /// Initializes the `ProgressiveBalancesCache` if it is unbuilt.
@@ -33,9 +34,10 @@ pub fn initialize_progressive_balances_cache<E: EthSpec>(
     let mut previous_epoch_cache = EpochTotalBalances::new(spec);
     let mut current_epoch_cache = EpochTotalBalances::new(spec);
     // TODO(izar): count only the attesting set, and only its core for justification.
-    for ((validator, current_epoch_flags), previous_epoch_flags) in state
-        .validators()
-        .as_base()?
+    let ValidatorsRef::Base(validators) = state.validators() else {
+        return Err(BeaconStateError::IncorrectStateVariant);
+    };
+    for ((validator, current_epoch_flags), previous_epoch_flags) in validators
         .iter()
         .zip(state.current_epoch_participation()?)
         .zip(state.previous_epoch_participation()?)

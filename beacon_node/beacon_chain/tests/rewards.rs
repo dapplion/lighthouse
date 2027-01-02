@@ -143,10 +143,10 @@ async fn test_sync_committee_rewards() {
 
     let mut mismatches = vec![];
 
-    for validator in state.validators().as_base().unwrap() {
+    for validator in state.validators() {
         let validator_index = state
             .clone()
-            .get_validator_index(&validator.pubkey)
+            .get_validator_index(validator.pubkey_base().unwrap())
             .unwrap()
             .unwrap();
         let pre_state_balance = *parent_state.balances().get(validator_index).unwrap();

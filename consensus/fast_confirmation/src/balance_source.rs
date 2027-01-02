@@ -2,7 +2,7 @@
 
 use crate::Error;
 use safe_arith::SafeArith;
-use types::{BeaconState, ChainSpec, Epoch, EthSpec, Hash256};
+use types::{BeaconState, ChainSpec, Epoch, EthSpec, Hash256, ValidatorsRef};
 
 /// Cache key identifying the validator-set view a `BalanceSourceData` was built from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,10 +78,11 @@ impl BalanceSourceData {
         let current_epoch = state.current_epoch();
         let key = BalanceSourceKey::compute(state, block_root)?;
         // TODO(izar): count only the core of the attesting set.
-        let validators = state
-            .validators()
-            .as_base()
-            .map_err(|e| Error::UnableToObtainCheckpointState(format!("{e:?}")))?;
+        let ValidatorsRef::Base(validators) = state.validators() else {
+            return Err(Error::UnableToObtainCheckpointState(
+                "Izar state".to_string(),
+            ));
+        };
         let mut effective_balances = Vec::with_capacity(validators.len());
         let mut slashed = Vec::with_capacity(validators.len());
         let mut total_active_balance = 0u64;

@@ -76,15 +76,7 @@ pub struct Validator {
     pub withdrawable_epoch: Epoch,
 }
 
-impl<'a> ValidatorRef<'a> {
-    /// The pre-Izar record. Errors for an Izar validator.
-    pub fn as_base(self) -> Result<&'a ValidatorBase, BeaconStateError> {
-        match self {
-            Self::Base(validator) => Ok(validator),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
-        }
-    }
-
+impl ValidatorRef<'_> {
     pub fn is_active_at(&self, epoch: Epoch) -> bool {
         self.activation_epoch() <= epoch && epoch < self.exit_epoch()
     }
@@ -130,6 +122,101 @@ impl<'a> ValidatorRef<'a> {
     fn is_eligible_for_activation_queue_electra(&self, spec: &ChainSpec) -> bool {
         self.activation_eligibility_epoch() == spec.far_future_epoch
             && self.effective_balance() >= spec.min_activation_balance
+    }
+
+    /// Returns `true` if the validator has eth1 withdrawal credential.
+    ///
+    /// Errors for an Izar validator, which has no withdrawal credentials.
+    pub fn has_eth1_withdrawal_credential(
+        &self,
+        spec: &ChainSpec,
+    ) -> Result<bool, BeaconStateError> {
+        match self {
+            Self::Base(validator) => Ok(validator.has_eth1_withdrawal_credential(spec)),
+            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+
+    /// Check if ``validator`` has an 0x02 prefixed "compounding" withdrawal credential.
+    ///
+    /// Errors for an Izar validator, which has no withdrawal credentials.
+    pub fn has_compounding_withdrawal_credential(
+        &self,
+        spec: &ChainSpec,
+    ) -> Result<bool, BeaconStateError> {
+        match self {
+            Self::Base(validator) => Ok(validator.has_compounding_withdrawal_credential(spec)),
+            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+
+    /// Returns `true` if the validator has a 0x01 or 0x02 prefixed withdrawal credential.
+    ///
+    /// Errors for an Izar validator, which has no withdrawal credentials.
+    pub fn has_execution_withdrawal_credential(
+        &self,
+        spec: &ChainSpec,
+    ) -> Result<bool, BeaconStateError> {
+        match self {
+            Self::Base(validator) => Ok(validator.has_execution_withdrawal_credential(spec)),
+            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+
+    /// Get the execution withdrawal address if this validator has one initialized.
+    pub fn get_execution_withdrawal_address(&self, spec: &ChainSpec) -> Option<Address> {
+        match self {
+            Self::Base(validator) => validator.get_execution_withdrawal_address(spec),
+            Self::Izar(validator) => (validator.execution_address != Address::ZERO)
+                .then_some(validator.execution_address),
+        }
+    }
+
+    /// Returns `true` if the validator is fully withdrawable at some epoch.
+    pub fn is_fully_withdrawable_validator(
+        &self,
+        balance: u64,
+        epoch: Epoch,
+        spec: &ChainSpec,
+        current_fork: ForkName,
+    ) -> bool {
+        match self {
+            Self::Base(validator) => {
+                validator.is_fully_withdrawable_validator(balance, epoch, spec, current_fork)
+            }
+            Self::Izar(validator) => {
+                validator.execution_address != Address::ZERO
+                    && validator.withdrawable_epoch <= epoch
+                    && balance > 0
+            }
+        }
+    }
+
+    /// Returns `true` if the validator is partially withdrawable.
+    pub fn is_partially_withdrawable_validator(
+        &self,
+        balance: u64,
+        spec: &ChainSpec,
+        current_fork: ForkName,
+    ) -> bool {
+        match self {
+            Self::Base(validator) => {
+                validator.is_partially_withdrawable_validator(balance, spec, current_fork)
+            }
+            Self::Izar(validator) => {
+                validator.execution_address != Address::ZERO
+                    && validator.effective_balance == validator.max_effective_balance
+                    && balance > validator.max_effective_balance
+            }
+        }
+    }
+
+    /// Returns the max effective balance for a validator in gwei.
+    pub fn get_max_effective_balance(&self, spec: &ChainSpec, current_fork: ForkName) -> u64 {
+        match self {
+            Self::Base(validator) => validator.get_max_effective_balance(spec, current_fork),
+            Self::Izar(validator) => validator.max_effective_balance,
+        }
     }
 }
 

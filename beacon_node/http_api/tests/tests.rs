@@ -903,7 +903,7 @@ impl ApiTester {
                 let state_opt = state_id.state(&self.chain).ok();
                 let validators: Vec<ValidatorBase> = match state_opt.as_ref() {
                     Some((state, _execution_optimistic, _finalized)) => {
-                        state.validators().as_base().unwrap().to_vec()
+                        state.clone().take_validators().to_vec()
                     }
                     None => vec![],
                 };
@@ -998,7 +998,7 @@ impl ApiTester {
         for state_id in self.interesting_state_ids() {
             let state_opt = state_id.state(&self.chain).ok();
             let validators: Vec<ValidatorBase> = match state_opt.as_ref() {
-                Some((state, _, _)) => state.validators().as_base().unwrap().to_vec(),
+                Some((state, _, _)) => state.clone().take_validators().to_vec(),
                 None => vec![],
             };
             let all_ssz_result = self
@@ -1140,7 +1140,7 @@ impl ApiTester {
                 let state_opt = state_id.state(&self.chain).ok();
                 let validators: Vec<ValidatorBase> = match state_opt.as_ref() {
                     Some((state, _execution_optimistic, _finalized)) => {
-                        state.validators().as_base().unwrap().to_vec()
+                        state.clone().take_validators().to_vec()
                     }
                     None => vec![],
                 };
@@ -1181,14 +1181,12 @@ impl ApiTester {
                     if validator_indices.is_empty() {
                         state
                             .validators()
-                            .as_base()
-                            .unwrap()
                             .iter()
                             .enumerate()
                             .map(|(index, validator)| ValidatorIdentityData {
                                 index: index as u64,
-                                pubkey: validator.pubkey,
-                                activation_epoch: validator.activation_epoch,
+                                pubkey: *validator.pubkey_base().unwrap(),
+                                activation_epoch: validator.activation_epoch(),
                             })
                             .collect()
                     } else {
@@ -1197,16 +1195,11 @@ impl ApiTester {
                         for i in validator_indices {
                             if i < state.validators().len() as u64 {
                                 // access each validator, and then transform the data into ValidatorIdentityData
-                                let validator = state
-                                    .validators()
-                                    .as_base()
-                                    .unwrap()
-                                    .get(i as usize)
-                                    .unwrap();
+                                let validator = state.validators().get(i as usize).unwrap();
                                 validators.push(ValidatorIdentityData {
                                     index: i,
-                                    pubkey: validator.pubkey,
-                                    activation_epoch: validator.activation_epoch,
+                                    pubkey: *validator.pubkey_base().unwrap(),
+                                    activation_epoch: validator.activation_epoch(),
                                 });
                             }
                         }
@@ -1228,7 +1221,7 @@ impl ApiTester {
                 let state_opt = state_id.state(&self.chain).ok();
 
                 let validators: Vec<ValidatorBase> = match state_opt.as_ref() {
-                    Some((state, _, _)) => state.validators().as_base().unwrap().to_vec(),
+                    Some((state, _, _)) => state.clone().take_validators().to_vec(),
                     None => vec![],
                 };
 
@@ -1282,30 +1275,23 @@ impl ApiTester {
                     if validator_indices.is_empty() {
                         state
                             .validators()
-                            .as_base()
-                            .unwrap()
                             .iter()
                             .enumerate()
                             .map(|(index, validator)| ValidatorIdentityData {
                                 index: index as u64,
-                                pubkey: validator.pubkey,
-                                activation_epoch: validator.activation_epoch,
+                                pubkey: *validator.pubkey_base().unwrap(),
+                                activation_epoch: validator.activation_epoch(),
                             })
                             .collect()
                     } else {
                         let mut validators = Vec::with_capacity(validator_indices.len());
                         for i in validator_indices {
                             if i < state.validators().len() as u64 {
-                                let validator = state
-                                    .validators()
-                                    .as_base()
-                                    .unwrap()
-                                    .get(i as usize)
-                                    .unwrap();
+                                let validator = state.validators().get(i as usize).unwrap();
                                 validators.push(ValidatorIdentityData {
                                     index: i,
-                                    pubkey: validator.pubkey,
-                                    activation_epoch: validator.activation_epoch,
+                                    pubkey: *validator.pubkey_base().unwrap(),
+                                    activation_epoch: validator.activation_epoch(),
                                 });
                             }
                         }
@@ -1329,7 +1315,7 @@ impl ApiTester {
                         .ok()
                         .map(|(state, _execution_optimistic, _finalized)| state);
                     let validators: Vec<ValidatorBase> = match state_opt.as_ref() {
-                        Some(state) => state.validators().as_base().unwrap().to_vec(),
+                        Some(state) => state.clone().take_validators().to_vec(),
                         None => vec![],
                     };
                     let validator_index_ids = validator_indices
@@ -1407,9 +1393,8 @@ impl ApiTester {
                                 continue;
                             }
                             let validator = state
-                                .validators()
-                                .as_base()
-                                .unwrap()
+                                .clone()
+                                .take_validators()
                                 .get(i as usize)
                                 .unwrap()
                                 .clone();
@@ -1679,7 +1664,7 @@ impl ApiTester {
                 .ok()
                 .map(|(state, _execution_optimistic, _finalized)| state);
             let validators = match state_opt.as_ref() {
-                Some(state) => state.validators().as_base().unwrap().to_vec(),
+                Some(state) => state.clone().take_validators().to_vec(),
                 None => vec![],
             };
 
@@ -5130,13 +5115,12 @@ impl ApiTester {
                         .unwrap()
                     {
                         let expected = AttesterData {
-                            pubkey: state
+                            pubkey: *state
                                 .validators()
-                                .as_base()
-                                .unwrap()
                                 .get(i as usize)
                                 .unwrap()
-                                .pubkey,
+                                .pubkey_base()
+                                .unwrap(),
                             validator_index: i,
                             committees_at_slot: duty.committees_at_slot,
                             committee_index: duty.index,
@@ -5245,13 +5229,12 @@ impl ApiTester {
                     let index = state
                         .get_beacon_proposer_index(slot, &self.chain.spec)
                         .unwrap();
-                    let pubkey = state
+                    let pubkey = *state
                         .validators()
-                        .as_base()
-                        .unwrap()
                         .get(index)
                         .unwrap()
-                        .pubkey;
+                        .pubkey_base()
+                        .unwrap();
 
                     ProposerData {
                         pubkey,
@@ -5338,13 +5321,12 @@ impl ApiTester {
                     let index = state
                         .get_beacon_proposer_index(slot, &self.chain.spec)
                         .unwrap();
-                    let pubkey = state
+                    let pubkey = *state
                         .validators()
-                        .as_base()
-                        .unwrap()
                         .get(index)
                         .unwrap()
-                        .pubkey;
+                        .pubkey_base()
+                        .unwrap();
 
                     ProposerData {
                         pubkey,
@@ -5528,16 +5510,12 @@ impl ApiTester {
                 let expected_duties: Vec<PtcDuty> = indices
                     .iter()
                     .filter_map(|&validator_index| {
-                        let validator = state
-                            .validators()
-                            .as_base()
-                            .unwrap()
-                            .get(validator_index as usize)?;
+                        let validator = state.validators().get(validator_index as usize)?;
                         let slot = state
                             .get_ptc_assignment(validator_index as usize, epoch, &self.chain.spec)
                             .unwrap()?;
                         Some(PtcDuty {
-                            pubkey: validator.pubkey,
+                            pubkey: *validator.pubkey_base().unwrap(),
                             validator_index,
                             slot,
                         })
@@ -7844,8 +7822,6 @@ impl ApiTester {
             .head_snapshot()
             .beacon_state
             .validators()
-            .as_base()
-            .unwrap()
             .into_iter()
             .zip(fee_recipients)
             .enumerate()
@@ -7903,8 +7879,6 @@ impl ApiTester {
             .head_snapshot()
             .beacon_state
             .validators()
-            .as_base()
-            .unwrap()
             .into_iter()
             .zip(fee_recipients)
             .enumerate()
@@ -7944,8 +7918,6 @@ impl ApiTester {
             .head_snapshot()
             .beacon_state
             .validators()
-            .as_base()
-            .unwrap()
             .into_iter()
             .zip(fee_recipients)
             .enumerate()
@@ -7979,8 +7951,6 @@ impl ApiTester {
         // Construct the expected response
         let expected: Vec<StandardLivenessResponseData> = head_state
             .validators()
-            .as_base()
-            .unwrap()
             .iter()
             .enumerate()
             .map(|(index, _)| StandardLivenessResponseData {
@@ -9819,8 +9789,6 @@ impl ApiTester {
         // Construct the expected response
         let expected: Vec<LivenessResponseData> = head_state
             .validators()
-            .as_base()
-            .unwrap()
             .iter()
             .enumerate()
             .map(|(index, _)| LivenessResponseData {

@@ -16,7 +16,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 use store::{DBColumn, Error as StoreError, StoreItem, StoreOp};
 use tracing::instrument;
-use types::{BeaconState, Hash256};
+use types::{BeaconState, Hash256, ValidatorsRef};
 
 /// Provides a mapping of `validator_index -> validator_publickey`.
 ///
@@ -217,7 +217,10 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         i: usize,
     ) -> Option<Cow<'a, PublicKey>> {
         // TODO(izar): return the XMSS key. The cached keys of an Izar state are the old BLS keys.
-        if i >= state.validators().as_base().ok()?.len() {
+        if let ValidatorsRef::Izar(_) = state.validators() {
+            return None;
+        }
+        if i >= state.validators().len() {
             return None;
         }
         self.get(i)
@@ -268,11 +271,9 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         // TODO(izar): index the XMSS keys. Until then only the old BLS keys in the cache are found.
         state
             .validators()
-            .as_base()
-            .ok()?
             .iter_from(self.len())
             .ok()?
-            .position(|validator| validator.pubkey == *pubkey)
+            .position(|validator| validator.pubkey_base() == Ok(pubkey))
             .map(|i| self.len() + i)
     }
 
@@ -342,14 +343,21 @@ impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
     /// Get the public key (in bytes form) for the validator with index `i` in the head state.
     pub fn get_pubkey_bytes(&self, i: usize) -> Option<PublicKeyBytes> {
         // TODO(izar): return the XMSS key. The cached keys of an Izar state are the old BLS keys.
-        let validators = self.head.beacon_state.validators().as_base().ok()?;
-        if i >= validators.len() {
+        if let ValidatorsRef::Izar(_) = self.head.beacon_state.validators() {
             return None;
         }
-        self.pubkey_cache
-            .get_pubkey_bytes(i)
-            .copied()
-            .or_else(|| validators.get(i).map(|validator| validator.pubkey))
+        if !self.contains_index(i) {
+            return None;
+        }
+        self.pubkey_cache.get_pubkey_bytes(i).copied().or_else(|| {
+            self.head
+                .beacon_state
+                .validators()
+                .get(i)?
+                .pubkey_base()
+                .ok()
+                .copied()
+        })
     }
 
     /// Returns `true` if the head state contains a validator with index `i`.
@@ -961,11 +969,11 @@ mod test {
         let pending_deposits = [
             make_deposit(
                 &keypairs[0],
-                genesis_state
+                *genesis_state
                     .get_validator(0)
-                    .and_then(types::ValidatorRef::as_base)
                     .unwrap()
-                    .withdrawal_credentials,
+                    .withdrawal_credentials()
+                    .unwrap(),
                 churn_limit,
             ),
             make_deposit(
@@ -1017,12 +1025,11 @@ mod test {
         assert!(side_state.fork_name_unchecked().gloas_enabled());
         assert_eq!(side_state.validators().len(), num_initial + 1);
         assert_eq!(
-            side_state
+            *side_state
                 .get_validator(new_index)
                 .unwrap()
-                .as_base()
-                .unwrap()
-                .pubkey,
+                .pubkey_base()
+                .unwrap(),
             pubkey_a
         );
         let side_blocks = [side_block_1, side_block_2];
@@ -1115,12 +1122,11 @@ mod test {
 
         // Validator 64 is B on the canonical chain, which the victim has followed.
         assert_eq!(
-            state
+            *state
                 .get_validator(new_index)
                 .unwrap()
-                .as_base()
-                .unwrap()
-                .pubkey,
+                .pubkey_base()
+                .unwrap(),
             pubkey_b
         );
         assert_eq!(victim.head_block_root(), honest.head_block_root());
