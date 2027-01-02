@@ -1414,7 +1414,7 @@ impl ApiTester {
                                 .unwrap()
                                 .clone();
                             let status = ValidatorStatus::from_validator(
-                                &validator,
+                                (&validator).into(),
                                 epoch,
                                 far_future_epoch,
                             );
@@ -1711,7 +1711,7 @@ impl ApiTester {
                             index: i as u64,
                             balance: *state.balances().get(i).unwrap(),
                             status: ValidatorStatus::from_validator(
-                                &validator,
+                                (&validator).into(),
                                 epoch,
                                 far_future_epoch,
                             ),

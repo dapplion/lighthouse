@@ -736,7 +736,6 @@ pub fn post_validator_register_validator<T: BeaconChainTypes>(
                                         let validator = head_snapshot
                                             .beacon_state
                                             .get_validator(validator_index)
-                                            .and_then(types::ValidatorRef::as_base)
                                             .ok()?;
                                         let validator_status = ValidatorStatus::from_validator(
                                             validator,

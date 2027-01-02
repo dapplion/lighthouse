@@ -49,7 +49,7 @@ pub fn get_beacon_state_validators<T: BeaconChainTypes>(
                         // filter by status(es) if provided and map the result
                         .filter_map(|(index, (validator, balance))| {
                             let status = api_types::ValidatorStatus::from_validator(
-                                validator,
+                                validator.into(),
                                 epoch,
                                 far_future_epoch,
                             );

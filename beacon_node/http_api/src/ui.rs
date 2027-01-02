@@ -38,7 +38,7 @@ pub fn get_validator_count<T: BeaconChainTypes>(
         .with_head(|head| {
             let state = &head.beacon_state;
             let epoch = state.current_epoch();
-            for validator in state.validators().as_base()? {
+            for validator in state.validators() {
                 let status =
                     ValidatorStatus::from_validator(validator, epoch, spec.far_future_epoch);
 

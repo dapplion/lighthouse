@@ -806,7 +806,7 @@ pub fn get_beacon_state_validators_id<T: BeaconChainTypes>(
                                                 balance,
                                                 status:
                                                     eth2::types::ValidatorStatus::from_validator(
-                                                        validator,
+                                                        validator.into(),
                                                         epoch,
                                                         far_future_epoch,
                                                     ),
