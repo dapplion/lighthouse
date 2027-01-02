@@ -1244,7 +1244,8 @@ impl<E: EthSpec> BeaconState<E> {
         if epoch >= self.compute_activation_exit_epoch(self.current_epoch(), spec)? {
             Err(BeaconStateError::EpochOutOfBounds)
         } else {
-            // TODO(izar): return the attesting set of `epoch`.
+            // TODO(izar): return the attesting set of `epoch`. `get_beacon_proposer_indices` calls this
+            // function, but it needs `get_attesting_candidates`: all active, unslashed validators.
             let ValidatorsRef::Base(validators) = self.validators() else {
                 return Err(BeaconStateError::IncorrectStateVariant);
             };
@@ -1718,7 +1719,7 @@ impl<E: EthSpec> BeaconState<E> {
         }
 
         // Not using the cached validator indices since they are shuffled.
-        // TODO(izar): draw from all active validators, not from the attesting set.
+        // TODO(izar): draw from `get_attesting_candidates`, not from the attesting set.
         let mut indices = self.get_active_validator_indices(epoch, spec)?;
 
         // Post-Gloas, slashed validators are excluded from proposer selection
@@ -2656,7 +2657,8 @@ impl<E: EthSpec> BeaconState<E> {
 
         let mut total_active_balance = 0;
 
-        // TODO(izar): sum only the attesting set.
+        // TODO(izar): sum only the attesting set. The churn limits read this total, but they need
+        // `get_total_core_balance`, which excludes the orbit.
         let ValidatorsRef::Base(validators) = self.validators() else {
             return Err(BeaconStateError::IncorrectStateVariant);
         };
