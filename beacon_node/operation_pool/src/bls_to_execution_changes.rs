@@ -105,6 +105,13 @@ impl<E: EthSpec> BlsToExecutionChanges<E> {
         head_state: &BeaconState<E>,
         spec: &ChainSpec,
     ) {
+        // The Izar block body has no address changes.
+        if head_state.fork_name_unchecked().izar_enabled() {
+            self.queue.clear();
+            self.by_validator_index.clear();
+            return;
+        }
+
         let mut validator_indices_pruned = vec![];
 
         self.queue.retain(|address_change| {
@@ -113,10 +120,9 @@ impl<E: EthSpec> BlsToExecutionChanges<E> {
                 .validators()
                 .get(validator_index as usize)
                 .is_none_or(|validator| {
-                    // From Izar no address change can be included, so all of them are pruned.
                     let prune = validator
                         .has_execution_withdrawal_credential(spec)
-                        .unwrap_or(true)
+                        .is_ok_and(|has_credential| has_credential)
                         && head_block
                             .message()
                             .body()

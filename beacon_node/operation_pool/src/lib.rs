@@ -657,6 +657,10 @@ impl<E: EthSpec> OperationPool<E> {
     where
         F: Fn(&SignedVoluntaryExit) -> bool,
     {
+        // The Izar block body has no voluntary exits.
+        if state.fork_name_unchecked().izar_enabled() {
+            return vec![];
+        }
         filter_limit_operations(
             self.voluntary_exits.read().values(),
             |exit| {
@@ -712,10 +716,13 @@ impl<E: EthSpec> OperationPool<E> {
         state: &BeaconState<E>,
         spec: &ChainSpec,
     ) -> Vec<SignedBlsToExecutionChange> {
+        // The Izar block body has no address changes.
+        if state.fork_name_unchecked().izar_enabled() {
+            return vec![];
+        }
         filter_limit_operations(
             self.bls_to_execution_changes.read().iter_lifo(),
             |address_change| {
-                // From Izar no address change can be included, so none of them is returned.
                 address_change.signature_is_still_valid(&state.fork())
                     && state
                         .get_validator(address_change.as_inner().message.validator_index as usize)
