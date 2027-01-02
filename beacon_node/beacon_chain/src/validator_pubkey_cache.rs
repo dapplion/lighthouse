@@ -216,7 +216,8 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         state: &'a BeaconState<T::EthSpec>,
         i: usize,
     ) -> Option<Cow<'a, PublicKey>> {
-        if i >= state.validators().len() {
+        // TODO(izar): return the XMSS key. The cached keys of an Izar state are the old BLS keys.
+        if i >= state.validators().as_base().ok()?.len() {
             return None;
         }
         self.get(i)
@@ -264,7 +265,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
             return (index < state.validators().len()).then_some(index);
         }
         // A validator missing from the cache can only be beyond the end of it.
-        // TODO(izar): index the XMSS keys. Until then an uncached Izar validator looks unknown.
+        // TODO(izar): index the XMSS keys. Until then only the old BLS keys in the cache are found.
         state
             .validators()
             .as_base()
@@ -340,19 +341,15 @@ impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
 
     /// Get the public key (in bytes form) for the validator with index `i` in the head state.
     pub fn get_pubkey_bytes(&self, i: usize) -> Option<PublicKeyBytes> {
-        if !self.contains_index(i) {
+        // TODO(izar): return the XMSS key. The cached keys of an Izar state are the old BLS keys.
+        let validators = self.head.beacon_state.validators().as_base().ok()?;
+        if i >= validators.len() {
             return None;
         }
-        // TODO(izar): return the XMSS key. Until then an uncached Izar validator looks unknown.
-        self.pubkey_cache.get_pubkey_bytes(i).copied().or_else(|| {
-            self.head
-                .beacon_state
-                .validators()
-                .get(i)?
-                .pubkey_base()
-                .ok()
-                .copied()
-        })
+        self.pubkey_cache
+            .get_pubkey_bytes(i)
+            .copied()
+            .or_else(|| validators.get(i).map(|validator| validator.pubkey))
     }
 
     /// Returns `true` if the head state contains a validator with index `i`.

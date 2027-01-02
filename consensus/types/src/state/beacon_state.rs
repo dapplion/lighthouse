@@ -1,4 +1,4 @@
-use std::{fmt, hash::Hash, mem, sync::Arc};
+use std::{fmt, hash::Hash, sync::Arc};
 
 use bls::{AggregatePublicKey, PublicKeyBytes, Signature};
 use compare_fields::CompareFields;
@@ -1718,6 +1718,7 @@ impl<E: EthSpec> BeaconState<E> {
         }
 
         // Not using the cached validator indices since they are shuffled.
+        // TODO(izar): draw from all active validators, not from the attesting set.
         let mut indices = self.get_active_validator_indices(epoch, spec)?;
 
         // Post-Gloas, slashed validators are excluded from proposer selection
@@ -2976,7 +2977,7 @@ impl<E: EthSpec> BeaconState<E> {
     /// never re-add a pubkey.
     #[instrument(skip_all, level = "debug")]
     pub fn update_pubkey_cache(&mut self) -> Result<(), BeaconStateError> {
-        let mut pubkey_cache = mem::take(self.pubkey_cache_mut());
+        let mut pubkey_cache = self.pubkey_cache().clone();
         let start_index = pubkey_cache.len();
 
         for (i, validator) in self.validators().iter_from(start_index)?.enumerate() {
@@ -3095,9 +3096,10 @@ impl<E: EthSpec> BeaconState<E> {
         previous_epoch: Epoch,
         val: ValidatorRef<'_>,
     ) -> Result<bool, BeaconStateError> {
+        // TODO(izar): only the attesting set is eligible, besides slashed validators.
+        let val = val.as_base()?;
         Ok(val.is_active_at(previous_epoch)
-            || (val.slashed()
-                && previous_epoch.safe_add(Epoch::new(1))? < val.withdrawable_epoch()))
+            || (val.slashed && previous_epoch.safe_add(Epoch::new(1))? < val.withdrawable_epoch))
     }
 
     /// Passing `previous_epoch` to this function rather than computing it internally provides
