@@ -299,7 +299,7 @@ const HEADER_SLOT_OFFSET: usize = 520;
 /// The remaining payload fields are retained in [`ExecutionPayloadHeaderGloas`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
 pub struct ExecutionPayloadBody<E: EthSpec> {
-    pub transactions: ProgressiveTransactions,
+    pub transactions: ProgressiveTransactions<E>,
     pub withdrawals: ProgressiveWithdrawals<E>,
     pub block_access_list: BlockAccessList,
 }
@@ -340,7 +340,7 @@ impl<E: EthSpec> From<&ExecutionPayloadGloas<E>> for ExecutionPayloadHeaderGloas
 impl<E: EthSpec> ExecutionPayloadHeaderGloas<E> {
     pub fn into_payload(
         self,
-        transactions: ProgressiveTransactions,
+        transactions: ProgressiveTransactions<E>,
         withdrawals: ProgressiveWithdrawals<E>,
         block_access_list: BlockAccessList,
     ) -> ExecutionPayloadGloas<E> {
@@ -532,7 +532,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeSummary<E> {
 
     pub fn into_envelope_from_payload_body(
         self,
-        transactions: ProgressiveTransactions,
+        transactions: ProgressiveTransactions<E>,
         withdrawals: ProgressiveWithdrawals<E>,
         block_access_list: BlockAccessList,
     ) -> SignedExecutionPayloadEnvelope<E> {
