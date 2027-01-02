@@ -146,11 +146,10 @@ pub struct HDiff {
     /// validators array manually significantly speeds up the computation of the diff (+10x faster)
     /// and result in the same minimal diff. As the `Validator` record is unlikely to change,
     /// maintaining this extra complexity should be okay.
-    #[superstruct(only(V0), partial_getter(rename = "validators_diff_v0"))]
+    ///
+    /// `V1` is the diff to a state from Izar onwards, with the whole record of each validator that
+    /// is new or changed.
     validators_diff: ValidatorsDiff,
-    /// `V1` is the diff to a state from Izar onwards.
-    #[superstruct(only(V1), partial_getter(rename = "validators_diff_v1"))]
-    validators_diff: ValidatorsDiffIzar,
     /// `historical_roots` is an unbounded forever growing (after Capella it's
     /// historical_summaries) list of unique roots. This data is pure entropy so there's no point
     /// in compressing it. As it's an append only list, the optimal diff + compression is just the
@@ -174,13 +173,6 @@ pub struct CompressedU64Diff {
 
 #[derive(Debug, PartialEq, Encode, Decode)]
 pub struct ValidatorsDiff {
-    bytes: Vec<u8>,
-}
-
-/// The whole record of each validator that is new or changed, as a compressed list of
-/// `ValidatorIzarDiffEntry`.
-#[derive(Debug, PartialEq, Encode, Decode)]
-pub struct ValidatorsDiffIzar {
     bytes: Vec<u8>,
 }
 
@@ -277,8 +269,12 @@ impl HDiffBuffer {
             + self.balances.len() * std::mem::size_of::<u64>()
             + self.inactivity_scores.len() * std::mem::size_of::<u64>()
             + match &self.validators {
-                ValidatorsBuffer::Base(validators) => std::mem::size_of_val(validators.as_slice()),
-                ValidatorsBuffer::Izar(validators) => std::mem::size_of_val(validators.as_slice()),
+                ValidatorsBuffer::Base(validators) => {
+                    validators.len() * std::mem::size_of::<ValidatorBase>()
+                }
+                ValidatorsBuffer::Izar(validators) => {
+                    validators.len() * std::mem::size_of::<ValidatorIzar>()
+                }
             }
             + self.historical_roots.len() * std::mem::size_of::<Hash256>()
             + self.historical_summaries.len() * std::mem::size_of::<HistoricalSummary>()
@@ -298,33 +294,36 @@ impl HDiff {
             &target.inactivity_scores,
             config,
         )?;
-        let historical_roots =
-            AppendOnlyDiff::compute(&source.historical_roots, &target.historical_roots)?;
-        let historical_summaries =
-            AppendOnlyDiff::compute(&source.historical_summaries, &target.historical_summaries)?;
         let validators_diff = match (&source.validators, &target.validators) {
             (ValidatorsBuffer::Base(xs), ValidatorsBuffer::Base(ys)) => {
                 ValidatorsDiff::compute(xs, ys, config)?
             }
-            (source_validators, ValidatorsBuffer::Izar(ys)) => {
-                let xs = match source_validators {
-                    // The fork replaces every record, so the diff has all of them.
-                    ValidatorsBuffer::Base(_) => &[],
-                    ValidatorsBuffer::Izar(xs) => xs.as_slice(),
-                };
-                return Ok(HDiff::V1(HDiffV1 {
-                    state_diff,
-                    balances_diff,
-                    inactivity_scores_diff,
-                    validators_diff: ValidatorsDiffIzar::compute(xs, ys, config)?,
-                    historical_roots,
-                    historical_summaries,
-                }));
+            // The fork replaces every record, so the diff has all of them.
+            (ValidatorsBuffer::Base(_), ValidatorsBuffer::Izar(ys)) => {
+                ValidatorsDiff::compute_izar(&[], ys, config)?
+            }
+            (ValidatorsBuffer::Izar(xs), ValidatorsBuffer::Izar(ys)) => {
+                ValidatorsDiff::compute_izar(xs, ys, config)?
             }
             (ValidatorsBuffer::Izar(_), ValidatorsBuffer::Base(_)) => {
                 return Err(Error::IncompatibleValidators);
             }
         };
+        let historical_roots =
+            AppendOnlyDiff::compute(&source.historical_roots, &target.historical_roots)?;
+        let historical_summaries =
+            AppendOnlyDiff::compute(&source.historical_summaries, &target.historical_summaries)?;
+
+        if let ValidatorsBuffer::Izar(_) = &target.validators {
+            return Ok(HDiff::V1(HDiffV1 {
+                state_diff,
+                balances_diff,
+                inactivity_scores_diff,
+                validators_diff,
+                historical_roots,
+                historical_summaries,
+            }));
+        }
 
         Ok(HDiff::V0(HDiffV0 {
             state_diff,
@@ -350,11 +349,11 @@ impl HDiff {
                 return Err(Error::IncompatibleValidators);
             }
             (HDiff::V1(diff), ValidatorsBuffer::Izar(xs)) => {
-                diff.validators_diff.apply(xs, config)?
+                diff.validators_diff.apply_izar(xs, config)?
             }
             (HDiff::V1(diff), ValidatorsBuffer::Base(_)) => {
                 let mut xs = vec![];
-                diff.validators_diff.apply(&mut xs, config)?;
+                diff.validators_diff.apply_izar(&mut xs, config)?;
                 source.validators = ValidatorsBuffer::Izar(xs);
             }
         }
@@ -375,10 +374,7 @@ impl HDiff {
             self.state_diff().size(),
             self.balances_diff().size(),
             self.inactivity_scores_diff().size(),
-            match self {
-                HDiff::V0(diff) => diff.validators_diff.size(),
-                HDiff::V1(diff) => diff.validators_diff.size(),
-            },
+            self.validators_diff().size(),
             self.historical_roots().size(),
             self.historical_summaries().size(),
         ]
@@ -668,8 +664,8 @@ struct ValidatorDiffEntry {
     validator_diff: ValidatorBase,
 }
 
-impl ValidatorsDiffIzar {
-    pub fn compute(
+impl ValidatorsDiff {
+    pub fn compute_izar(
         xs: &[ValidatorIzar],
         ys: &[ValidatorIzar],
         config: &StoreConfig,
@@ -698,7 +694,11 @@ impl ValidatorsDiffIzar {
         })
     }
 
-    pub fn apply(&self, xs: &mut Vec<ValidatorIzar>, config: &StoreConfig) -> Result<(), Error> {
+    pub fn apply_izar(
+        &self,
+        xs: &mut Vec<ValidatorIzar>,
+        config: &StoreConfig,
+    ) -> Result<(), Error> {
         let uncompressed_bytes = config
             .decompress_bytes(&self.bytes)
             .map_err(Error::Compression)?;
@@ -718,11 +718,6 @@ impl ValidatorsDiffIzar {
         }
 
         Ok(())
-    }
-
-    /// Byte size of this instance
-    pub fn size(&self) -> usize {
-        self.bytes.len()
     }
 }
 
