@@ -51,7 +51,7 @@ excluded_paths = [
     "tests/.*/eip7805",
     # Heze light client types are not implemented
     "tests/.*/heze/ssz_static/LightClient.*/.*",
-    "tests/.*/heze/light_client/.*",
+    "tests/.*/heze/light_client/(sync|update_ranking|data_collection)/.*",
     # Izar fork is not implemented
     "tests/.*/izar/.*",
     # Every case has a config.yaml since v1.7.0-beta.5, only some handlers apply it.
