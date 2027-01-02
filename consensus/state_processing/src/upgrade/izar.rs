@@ -40,6 +40,9 @@ pub fn upgrade_state_to_izar<E: EthSpec>(
         state_roots: pre.state_roots.clone(),
         historical_roots: mem::take(&mut pre.historical_roots),
         // Registry
+        // TODO(izar): the registry, the builders and the attesting sets are not migrated yet, so this
+        // state is not valid for processing.
+        validators: <_>::default(),
         balances: mem::take(&mut pre.balances),
         // Randomness
         randao_mixes: pre.randao_mixes.clone(),
@@ -71,18 +74,15 @@ pub fn upgrade_state_to_izar<E: EthSpec>(
         pending_consolidations: pre.pending_consolidations.clone(),
         proposer_lookahead: mem::take(&mut pre.proposer_lookahead),
         // Gloas
+        builders: <_>::default(),
         next_withdrawal_builder_index: pre.next_withdrawal_builder_index,
         execution_payload_availability: pre.execution_payload_availability.clone(),
         builder_pending_payments: pre.builder_pending_payments.clone(),
         builder_pending_withdrawals: mem::take(&mut pre.builder_pending_withdrawals),
         latest_block_hash: pre.latest_block_hash,
         payload_expected_withdrawals: mem::take(&mut pre.payload_expected_withdrawals),
-        // Izar removes `validator_pq_registrations` and `builder_pq_registrations` (EIP-8530)
-        // TODO(izar): the registry, the builders and the attesting sets are not migrated yet, so this
-        // state is not valid for processing.
-        validators: <_>::default(),
-        builders: <_>::default(),
         ptc_window: <_>::default(),
+        // Izar removes `validator_pq_registrations` and `builder_pq_registrations` (EIP-8530)
         attesting_sets: <_>::default(),
         core_entry_balance: 0,
         pending_validator_deposits: <_>::default(),
