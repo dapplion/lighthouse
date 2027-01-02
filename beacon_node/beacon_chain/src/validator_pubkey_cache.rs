@@ -16,7 +16,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 use store::{DBColumn, Error as StoreError, StoreItem, StoreOp};
 use tracing::instrument;
-use types::{BeaconState, BeaconStateError, Hash256, ValidatorsRef};
+use types::{BeaconState, Hash256, ValidatorsRef};
 
 /// Provides a mapping of `validator_index -> validator_publickey`.
 ///
@@ -216,7 +216,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         state: &'a BeaconState<T::EthSpec>,
         i: usize,
     ) -> Option<Cow<'a, PublicKey>> {
-        // TODO(izar): return the XMSS key. The cached keys of an Izar state are the old BLS keys.
+        // An Izar validator has no BLS key. The cached keys are from before the fork.
         if let ValidatorsRef::Izar(_) = state.validators() {
             return None;
         }
@@ -264,11 +264,12 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         state: &BeaconState<T::EthSpec>,
         pubkey: &PublicKeyBytes,
     ) -> Option<usize> {
+        // For an Izar state this finds validators by their old BLS keys. XMSS keys are looked up in
+        // the state.
         if let Some(index) = self.get_index(pubkey) {
             return (index < state.validators().len()).then_some(index);
         }
         // A validator missing from the cache can only be beyond the end of it.
-        // TODO(izar): index the XMSS keys. Until then only the old BLS keys in the cache are found.
         state
             .validators()
             .iter_from(self.len())
@@ -315,7 +316,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
 /// and key on every chain descending from the finalized checkpoint, including the head.
 pub struct HeadPubkeys<'a, T: BeaconChainTypes> {
     pubkey_cache: RwLockReadGuard<'a, ValidatorPubkeyCache<T>>,
-    head: Arc<BeaconSnapshot<T::EthSpec>>,
+    pub(crate) head: Arc<BeaconSnapshot<T::EthSpec>>,
 }
 
 impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
@@ -341,19 +342,18 @@ impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
     }
 
     /// Get the public key (in bytes form) for the validator with index `i` in the head state.
-    pub fn get_pubkey_bytes(&self, i: usize) -> Result<Option<PublicKeyBytes>, BeaconChainError> {
-        // TODO(izar): return the XMSS key. The cached keys of an Izar state are the old BLS keys.
+    pub fn get_pubkey_bytes(&self, i: usize) -> Option<PublicKeyBytes> {
+        // An Izar validator has no BLS key. The cached keys are from before the fork.
         let ValidatorsRef::Base(validators) = self.head.beacon_state.validators() else {
-            return Err(BeaconStateError::IncorrectStateVariant.into());
+            return None;
         };
         if !self.contains_index(i) {
-            return Ok(None);
+            return None;
         }
-        Ok(self
-            .pubkey_cache
+        self.pubkey_cache
             .get_pubkey_bytes(i)
             .copied()
-            .or_else(|| validators.get(i).map(|validator| validator.pubkey)))
+            .or_else(|| validators.get(i).map(|validator| validator.pubkey))
     }
 
     /// Returns `true` if the head state contains a validator with index `i`.
@@ -844,14 +844,14 @@ mod test {
         let pubkeys = HeadPubkeys::new(&harness.chain.canonical_head, &cache);
         assert_eq!(pubkeys.get(31).unwrap().as_ref(), &keypairs[31].pk);
         assert_eq!(
-            pubkeys.get_pubkey_bytes(31).unwrap(),
+            pubkeys.get_pubkey_bytes(31),
             Some(PublicKeyBytes::from(&keypairs[31].pk))
         );
         assert!(pubkeys.contains_index(31));
 
         assert!(cache.read().get(32).is_some());
         assert!(pubkeys.get(32).is_none());
-        assert!(pubkeys.get_pubkey_bytes(32).unwrap().is_none());
+        assert!(pubkeys.get_pubkey_bytes(32).is_none());
         assert!(!pubkeys.contains_index(32));
     }
 

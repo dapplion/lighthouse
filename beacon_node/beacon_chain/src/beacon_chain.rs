@@ -1700,7 +1700,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         validator_index: usize,
     ) -> Result<Option<PublicKeyBytes>, Error> {
-        self.head_pubkeys().get_pubkey_bytes(validator_index)
+        let pubkeys = self.head_pubkeys();
+        // TODO(izar): read the XMSS keys from the head state.
+        let ValidatorsRef::Base(_) = pubkeys.head.beacon_state.validators() else {
+            return Err(BeaconStateError::IncorrectStateVariant.into());
+        };
+        Ok(pubkeys.get_pubkey_bytes(validator_index))
     }
 
     /// As per `Self::validator_pubkey_bytes` but will resolve multiple indices at once to avoid
@@ -1713,10 +1718,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         validator_indices: &[usize],
     ) -> Result<HashMap<usize, PublicKeyBytes>, Error> {
         let pubkeys = self.head_pubkeys();
+        // TODO(izar): read the XMSS keys from the head state.
+        let ValidatorsRef::Base(_) = pubkeys.head.beacon_state.validators() else {
+            return Err(BeaconStateError::IncorrectStateVariant.into());
+        };
 
         let mut map = HashMap::with_capacity(validator_indices.len());
         for &validator_index in validator_indices {
-            if let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index)? {
+            if let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index) {
                 map.insert(validator_index, pubkey);
             }
         }
@@ -1817,11 +1826,15 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         };
 
         let pubkeys = self.head_pubkeys();
+        // TODO(izar): read the XMSS keys from the head state.
+        let ValidatorsRef::Base(_) = pubkeys.head.beacon_state.validators() else {
+            return Err(BeaconStateError::IncorrectStateVariant.into());
+        };
 
         let duties = validator_indices
             .iter()
             .map(|&validator_index| -> Result<Option<PtcDuty>, Error> {
-                let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index as usize)? else {
+                let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index as usize) else {
                     return Ok(None);
                 };
                 let slot_opt =

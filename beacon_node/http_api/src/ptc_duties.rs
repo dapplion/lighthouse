@@ -155,20 +155,17 @@ fn compute_ptc_duties_from_shuffling_cache<T: BeaconChainTypes>(
     let duties = request_indices
         .iter()
         .map(|&validator_index| {
-            let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index as usize)? else {
-                return Ok(None);
-            };
-            Ok(ptcs
+            let pubkey = pubkeys.get_pubkey_bytes(validator_index as usize)?;
+            let (slot, _) = ptcs
                 .iter()
-                .find(|(_, ptc)| ptc.0.contains(&(validator_index as usize)))
-                .map(|(slot, _)| PtcDuty {
-                    validator_index,
-                    slot: *slot,
-                    pubkey,
-                }))
+                .find(|(_, ptc)| ptc.0.contains(&(validator_index as usize)))?;
+            Some(PtcDuty {
+                validator_index,
+                slot: *slot,
+                pubkey,
+            })
         })
-        .collect::<Result<_, BeaconChainError>>()
-        .map_err(warp_utils::reject::unhandled_error)?;
+        .collect();
 
     // The head is pre-Gloas, so it's always the dependent root.
     convert_to_api_response(duties, head_block_root, execution_optimistic)
