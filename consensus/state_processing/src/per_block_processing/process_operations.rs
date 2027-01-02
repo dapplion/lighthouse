@@ -12,8 +12,7 @@ use std::collections::HashMap;
 use typenum::U33;
 use types::consts::altair::{PARTICIPATION_FLAG_WEIGHTS, PROPOSER_WEIGHT, WEIGHT_DENOMINATOR};
 use types::consts::gloas::PAYLOAD_BUILDER_VERSION;
-use types::consts::izar::XMSS_DEPOSIT_PREFIX;
-use types::{BuildersRef, is_builder_withdrawal_credential};
+use types::is_builder_withdrawal_credential;
 
 pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     state: &mut BeaconState<E>,
@@ -956,8 +955,7 @@ fn process_builder_deposit_request<E: EthSpec>(
 
     // TODO(izar): process the deposits of Izar builders, and refund those of a Heze payload.
     let builder_index = state
-        .builders()?
-        .as_base()?
+        .builders_base()?
         .iter()
         .position(|builder| builder.pubkey == builder_deposit_request.pubkey);
 
@@ -1014,21 +1012,10 @@ fn process_builder_exit_request<E: EthSpec>(
     builder_exit_request: &BuilderExitRequest,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    let builder_index = match state.builders()? {
-        BuildersRef::Base(builders) => builders
-            .iter()
-            .position(|builder| builder.pubkey == builder_exit_request.pubkey),
-        // [Modified in Izar:EIP8530] No builder has a BLS public key, which has no prefix.
-        BuildersRef::Izar(builders) => builder_exit_request
-            .pubkey
-            .serialize()
-            .strip_prefix(&XMSS_DEPOSIT_PREFIX)
-            .and_then(|pubkey| {
-                builders
-                    .iter()
-                    .position(|builder| builder.pubkey.as_ref() == pubkey)
-            }),
-    };
+    let builder_index = state
+        .builders()?
+        .iter()
+        .position(|builder| builder.is_request_pubkey(&builder_exit_request.pubkey));
     let Some(builder_index) = builder_index.map(|i| i as u64) else {
         return Ok(());
     };
@@ -1462,7 +1449,7 @@ impl BuilderPqRegistrationIndex {
             registered.insert(request.pq_data, false);
         }
 
-        for (i, builder) in state.builders()?.as_base()?.iter().enumerate() {
+        for (i, builder) in state.builders_base()?.iter().enumerate() {
             if let Some(builder_index) = builder_indices.get_mut(&builder.pubkey) {
                 // Use the first builder with the public key, as the spec does
                 builder_index.get_or_insert(i as u64);

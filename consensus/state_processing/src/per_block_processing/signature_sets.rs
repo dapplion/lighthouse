@@ -91,7 +91,7 @@ where
         .get(builder_index as usize)
         .and_then(|b| {
             // TODO(izar): an Izar builder has no BLS key, so it is reported as unknown.
-            let pk: Option<PublicKey> = b.as_base().ok()?.pubkey.decompress().ok();
+            let pk: Option<PublicKey> = b.pubkey_base().ok()?.decompress().ok();
             pk
         })
         .map(Cow::Owned)

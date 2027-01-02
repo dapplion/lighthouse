@@ -2,6 +2,7 @@ use crate::state_id::StateId;
 use beacon_chain::{BeaconChain, BeaconChainTypes};
 use eth2::types::{BuilderData, BuilderId, BuilderStatus, ExecutionOptimisticFinalizedResponse};
 use std::{collections::HashSet, sync::Arc};
+use types::BuilderRef;
 
 pub fn get_beacon_state_builders<T: BeaconChainTypes>(
     state_id: StateId,
@@ -45,7 +46,7 @@ pub fn get_beacon_state_builders<T: BeaconChainTypes>(
                         })
                         .filter_map(|(index, builder)| {
                             let status = BuilderStatus::from_builder(
-                                builder,
+                                BuilderRef::Base(builder),
                                 finalized_epoch,
                                 far_future_epoch,
                             );

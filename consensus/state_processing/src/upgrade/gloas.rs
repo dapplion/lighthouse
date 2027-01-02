@@ -546,8 +546,8 @@ mod tests {
     ) {
         // The cached path must be indistinguishable from full verification.
         assert_eq!(
-            full_post.builders().unwrap().as_base().unwrap().to_vec(),
-            cached_post.builders().unwrap().as_base().unwrap().to_vec()
+            full_post.builders_base().unwrap().to_vec(),
+            cached_post.builders_base().unwrap().to_vec()
         );
         assert_eq!(
             full_post.pending_deposits().unwrap().to_vec(),
@@ -555,7 +555,7 @@ mod tests {
         );
 
         // Sanity check the expected onboarding semantics.
-        let builders = full_post.builders().unwrap().as_base().unwrap().to_vec();
+        let builders = full_post.builders_base().unwrap().to_vec();
         assert_eq!(builders.len(), 1);
         assert_eq!(builders[0].pubkey, fixture.builder_deposit.pubkey);
         assert_eq!(

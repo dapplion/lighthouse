@@ -722,18 +722,14 @@ fn parent_payload_exits_builder_on_matching_exit_request() {
     let ctx = TestContext::new();
     let head = ctx.canonical_head.cached_head();
     let head_state = &head.snapshot.beacon_state;
-    let builder = head_state
-        .get_builder(0)
-        .expect("builder 0 should exist")
-        .as_base()
-        .unwrap();
+    let builder = head_state.get_builder(0).expect("builder 0 should exist");
     let parent_block =
         ctx.slot_1_proto_block(exit_test_parent_root(), exit_test_parent_payload_hash());
     ctx.put_envelope_with_builder_exit(
         exit_test_parent_root(),
         BuilderExitRequest {
-            source_address: builder.execution_address,
-            pubkey: builder.pubkey,
+            source_address: builder.execution_address(),
+            pubkey: *builder.pubkey_base().unwrap(),
         },
     );
 
@@ -750,18 +746,14 @@ fn parent_payload_exit_from_other_address_does_not_exit_builder() {
     let ctx = TestContext::new();
     let head = ctx.canonical_head.cached_head();
     let head_state = &head.snapshot.beacon_state;
-    let builder = head_state
-        .get_builder(0)
-        .expect("builder 0 should exist")
-        .as_base()
-        .unwrap();
+    let builder = head_state.get_builder(0).expect("builder 0 should exist");
     let parent_block =
         ctx.slot_1_proto_block(exit_test_parent_root(), exit_test_parent_payload_hash());
     ctx.put_envelope_with_builder_exit(
         exit_test_parent_root(),
         BuilderExitRequest {
             source_address: Address::repeat_byte(0xee),
-            pubkey: builder.pubkey,
+            pubkey: *builder.pubkey_base().unwrap(),
         },
     );
 
@@ -794,18 +786,14 @@ fn parent_payload_exit_check_uses_summary_after_body_pruning() {
     let ctx = TestContext::new();
     let head = ctx.canonical_head.cached_head();
     let head_state = &head.snapshot.beacon_state;
-    let builder = head_state
-        .get_builder(0)
-        .expect("builder 0 should exist")
-        .as_base()
-        .unwrap();
+    let builder = head_state.get_builder(0).expect("builder 0 should exist");
     let parent_block =
         ctx.slot_1_proto_block(exit_test_parent_root(), exit_test_parent_payload_hash());
     ctx.put_envelope_with_builder_exit(
         exit_test_parent_root(),
         BuilderExitRequest {
-            source_address: builder.execution_address,
-            pubkey: builder.pubkey,
+            source_address: builder.execution_address(),
+            pubkey: *builder.pubkey_base().unwrap(),
         },
     );
     ctx.store

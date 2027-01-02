@@ -394,13 +394,13 @@ pub enum BuilderStatus {
 
 impl BuilderStatus {
     pub fn from_builder(
-        builder: &BuilderBase,
+        builder: BuilderRef<'_>,
         finalized_epoch: Epoch,
         far_future_epoch: Epoch,
     ) -> Self {
-        if builder.withdrawable_epoch != far_future_epoch {
+        if builder.withdrawable_epoch() != far_future_epoch {
             Self::Exited
-        } else if builder.deposit_epoch < finalized_epoch {
+        } else if builder.deposit_epoch() < finalized_epoch {
             Self::Active
         } else {
             Self::Pending

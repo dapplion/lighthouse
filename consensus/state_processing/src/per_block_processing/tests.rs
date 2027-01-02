@@ -1894,7 +1894,7 @@ async fn izar_builder_upgrade_and_exit() {
                 .unwrap();
         }
     }
-    let bls_keys = state.builders().unwrap().as_base().unwrap().to_vec();
+    let bls_keys = state.builders_base().unwrap().to_vec();
     *state.finalized_checkpoint_mut() = Checkpoint {
         epoch: Epoch::new(1),
         root: Hash256::ZERO,

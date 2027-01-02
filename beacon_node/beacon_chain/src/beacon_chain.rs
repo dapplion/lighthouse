@@ -8189,7 +8189,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             return Ok(());
         }
 
-        let pubkey = state.get_builder(bid.builder_index)?.as_base()?.pubkey;
+        let pubkey = *state.get_builder(bid.builder_index)?.pubkey_base()?;
         if self
             .circuit_breaker
             .ban_builder(pubkey, block_root, block_slot, current_slot)
@@ -8241,7 +8241,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             return;
         };
         // TODO(izar): ban Izar builders, which have XMSS keys.
-        let Ok(builder) = builder.as_base() else {
+        let Ok(pubkey) = builder.pubkey_base() else {
             warn!(
                 builder_index,
                 ?block_root,
@@ -8249,13 +8249,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             );
             return;
         };
-        let pubkey = builder.pubkey;
         let Ok(current_slot) = self.slot() else {
             return;
         };
         if self
             .circuit_breaker
-            .ban_builder(pubkey, block_root, block_slot, current_slot)
+            .ban_builder(*pubkey, block_root, block_slot, current_slot)
             == BanOutcome::New
         {
             warn!(

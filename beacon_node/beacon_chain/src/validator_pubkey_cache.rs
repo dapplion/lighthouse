@@ -1095,9 +1095,7 @@ mod test {
                 assert_eq!(state.validators().len(), num_initial);
                 assert!(
                     state
-                        .builders()
-                        .unwrap()
-                        .as_base()
+                        .builders_base()
                         .unwrap()
                         .iter()
                         .any(|builder| builder.pubkey == pubkey_a)

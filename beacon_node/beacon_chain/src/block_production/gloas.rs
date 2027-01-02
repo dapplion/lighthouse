@@ -1178,8 +1178,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 );
                 return false;
             };
-            // TODO(izar): check the exits and bans of Izar builders, which have XMSS keys.
-            let Ok(builder) = builder.as_base() else {
+            // TODO(izar): check the bans of Izar builders, which have XMSS keys.
+            let Ok(pubkey) = builder.pubkey_base() else {
                 debug!(
                     builder_index,
                     "Skipping bid from an Izar builder, not supported yet"
@@ -1198,9 +1198,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             }
 
             // A builder banned for a missed reveal on the chain this proposal extends.
-            let banned = self
-                .circuit_breaker
-                .is_banned(&builder.pubkey, state, ctx.slot);
+            let banned = self.circuit_breaker.is_banned(pubkey, state, ctx.slot);
             if banned {
                 metrics::inc_counter(&metrics::BUILDER_CIRCUIT_BREAKER_FILTERED_BIDS);
                 warn!(

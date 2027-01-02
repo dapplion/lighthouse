@@ -1,4 +1,7 @@
-use crate::{Address, BeaconStateError, ChainSpec, Epoch, ForkName, Hash256};
+use crate::{
+    Address, BeaconStateError, ChainSpec, Epoch, ForkName, Hash256,
+    consts::izar::XMSS_DEPOSIT_PREFIX,
+};
 use bls::PublicKeyBytes;
 use context_deserialize::context_deserialize;
 use serde::{Deserialize, Serialize};
@@ -25,6 +28,10 @@ pub type BuilderIndex = u64;
         ),
         context_deserialize(ForkName),
         cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary)),
+    ),
+    partial_getter_error(
+        ty = "BeaconStateError",
+        expr = "BeaconStateError::IncorrectStateVariant"
     )
 )]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,12 +54,16 @@ pub struct Builder {
     pub withdrawable_epoch: Epoch,
 }
 
-impl<'a> BuilderRef<'a> {
-    /// The pre-Izar record. Errors for an Izar builder.
-    pub fn as_base(self) -> Result<&'a BuilderBase, BeaconStateError> {
+impl BuilderRef<'_> {
+    /// Returns `true` if `pubkey`, as encoded in an execution request, is the key of this builder.
+    pub fn is_request_pubkey(self, pubkey: &PublicKeyBytes) -> bool {
         match self {
-            Self::Base(builder) => Ok(builder),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+            Self::Base(builder) => builder.pubkey == *pubkey,
+            // [Modified in Izar:EIP8530] No builder has a BLS public key, which has no prefix.
+            Self::Izar(builder) => {
+                pubkey.serialize().strip_prefix(&XMSS_DEPOSIT_PREFIX)
+                    == Some(builder.pubkey.as_ref())
+            }
         }
     }
 }

@@ -1387,13 +1387,13 @@ where
 
         let builder_pubkey = state
             .get_builder(builder_index)
-            .and_then(BuilderRef::as_base)
             .expect("builder should be registered")
-            .pubkey;
+            .pubkey_base()
+            .expect("harness builders have BLS keys");
         let keypair = self
             .validator_keypairs
             .iter()
-            .find(|keypair| PublicKeyBytes::from(&keypair.pk) == builder_pubkey)
+            .find(|keypair| PublicKeyBytes::from(&keypair.pk) == *builder_pubkey)
             .expect("builder keypair should belong to a harness validator");
         let epoch = slot.epoch(E::slots_per_epoch());
         let domain = self.spec.get_domain(
@@ -1457,13 +1457,13 @@ where
 
         let builder_pubkey = post_state
             .get_builder(bid.builder_index)
-            .and_then(BuilderRef::as_base)
             .expect("builder should be registered")
-            .pubkey;
+            .pubkey_base()
+            .expect("harness builders have BLS keys");
         let keypair = self
             .validator_keypairs
             .iter()
-            .find(|keypair| PublicKeyBytes::from(&keypair.pk) == builder_pubkey)
+            .find(|keypair| PublicKeyBytes::from(&keypair.pk) == *builder_pubkey)
             .expect("builder keypair should belong to a harness validator");
         let epoch = post_state.slot().epoch(E::slots_per_epoch());
         let domain = self.spec.get_domain(
