@@ -838,7 +838,7 @@ pub fn process_withdrawal_requests<E: EthSpec>(
 
         let validator = state.get_validator(validator_index)?;
         // Verify withdrawal credentials
-        let has_correct_credential = validator.has_execution_withdrawal_credential(spec)?;
+        let has_correct_credential = validator.has_execution_withdrawal_credential(spec);
         let is_correct_source_address = validator
             .get_execution_withdrawal_address(spec)
             .map(|addr| addr == request.source_address)
@@ -885,7 +885,7 @@ pub fn process_withdrawal_requests<E: EthSpec>(
                 .safe_add(pending_balance_to_withdraw)?;
 
         // Only allow partial withdrawals with compounding withdrawal credentials
-        if validator.has_compounding_withdrawal_credential(spec)?
+        if validator.has_compounding_withdrawal_credential(spec)
             && has_sufficient_effective_balance
             && has_excess_balance
         {
@@ -1081,7 +1081,7 @@ fn is_valid_switch_to_compounding_request<E: EthSpec>(
     // Note: We need to specifically check for eth1 withdrawal credentials here
     // If the validator is already compounding, the compounding request is not valid.
     if let Some(withdrawal_address) = source_validator
-        .has_eth1_withdrawal_credential(spec)?
+        .has_eth1_withdrawal_credential(spec)
         .then(|| source_validator.get_execution_withdrawal_address(spec))
         .flatten()
     {
@@ -1171,7 +1171,7 @@ pub fn process_consolidation_request<E: EthSpec>(
 
     let target_validator = state.get_validator(target_index)?;
     // Verify the target has compounding withdrawal credentials
-    if !target_validator.has_compounding_withdrawal_credential(spec)? {
+    if !target_validator.has_compounding_withdrawal_credential(spec) {
         return Ok(());
     }
 
@@ -1347,7 +1347,7 @@ fn process_validator_pq_registration_request<E: EthSpec>(
         return Ok(());
     }
     // Verify the validator has execution withdrawal credentials
-    if !validator.has_execution_withdrawal_credential(spec)? {
+    if !validator.has_execution_withdrawal_credential(spec) {
         return Ok(());
     }
     // Verify the request comes from the validator's withdrawal address

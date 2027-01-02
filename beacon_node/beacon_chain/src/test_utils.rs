@@ -964,9 +964,7 @@ where
             .expect("validator should exist");
 
         assert!(
-            validator
-                .has_eth1_withdrawal_credential(&self.spec)
-                .unwrap(),
+            validator.has_eth1_withdrawal_credential(&self.spec),
             "validator {validator_index} should have eth1 withdrawal credentials"
         );
 

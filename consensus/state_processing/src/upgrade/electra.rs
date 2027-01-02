@@ -81,7 +81,7 @@ pub fn upgrade_to_electra<E: EthSpec>(
     // Ensure early adopters of compounding credentials go through the activation churn
     for index in 0..post.validators().len() {
         let validator = post.get_validator(index)?;
-        if validator.has_compounding_withdrawal_credential(spec)? {
+        if validator.has_compounding_withdrawal_credential(spec) {
             post.queue_excess_active_balance(index, spec)?;
         }
     }

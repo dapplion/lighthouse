@@ -1877,11 +1877,7 @@ async fn proposer_shuffling_changing_with_lookahead() {
     let validator = current_epoch_state
         .get_validator(validator_to_topup_index)
         .unwrap();
-    assert!(
-        validator
-            .has_compounding_withdrawal_credential(spec)
-            .unwrap()
-    );
+    assert!(validator.has_compounding_withdrawal_credential(spec));
     assert_eq!(validator.effective_balance(), 95_000_000_000);
 
     // The shuffling for the current epoch from `prev_epoch_state` should match the shuffling
@@ -2214,8 +2210,7 @@ async fn heze_block_production_across_boundary() {
         head_state
             .get_validator(1)
             .unwrap()
-            .has_compounding_withdrawal_credential(&harness.spec)
-            .unwrap(),
+            .has_compounding_withdrawal_credential(&harness.spec),
         "the first Heze block should process the consolidation request"
     );
 

@@ -120,9 +120,7 @@ impl<E: EthSpec> BlsToExecutionChanges<E> {
                 .validators()
                 .get(validator_index as usize)
                 .is_none_or(|validator| {
-                    let prune = validator
-                        .has_execution_withdrawal_credential(spec)
-                        .unwrap_or(false)
+                    let prune = validator.has_execution_withdrawal_credential(spec)
                         && head_block
                             .message()
                             .body()

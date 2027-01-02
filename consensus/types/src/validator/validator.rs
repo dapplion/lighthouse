@@ -134,40 +134,31 @@ impl ValidatorRef<'_> {
 
     /// Returns `true` if the validator has eth1 withdrawal credential.
     ///
-    /// Errors for an Izar validator, which has no withdrawal credentials.
-    pub fn has_eth1_withdrawal_credential(
-        &self,
-        spec: &ChainSpec,
-    ) -> Result<bool, BeaconStateError> {
+    /// An Izar validator cannot switch to compounding, so it is `false`.
+    pub fn has_eth1_withdrawal_credential(&self, spec: &ChainSpec) -> bool {
         match self {
-            Self::Base(validator) => Ok(validator.has_eth1_withdrawal_credential(spec)),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+            Self::Base(validator) => validator.has_eth1_withdrawal_credential(spec),
+            Self::Izar(_) => false,
         }
     }
 
     /// Check if ``validator`` has an 0x02 prefixed "compounding" withdrawal credential.
     ///
-    /// Errors for an Izar validator, which has no withdrawal credentials.
-    pub fn has_compounding_withdrawal_credential(
-        &self,
-        spec: &ChainSpec,
-    ) -> Result<bool, BeaconStateError> {
+    /// Every Izar validator can do what needs this credential before Izar, so it is `true`.
+    pub fn has_compounding_withdrawal_credential(&self, spec: &ChainSpec) -> bool {
         match self {
-            Self::Base(validator) => Ok(validator.has_compounding_withdrawal_credential(spec)),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+            Self::Base(validator) => validator.has_compounding_withdrawal_credential(spec),
+            Self::Izar(_) => true,
         }
     }
 
     /// Returns `true` if the validator has a 0x01 or 0x02 prefixed withdrawal credential.
     ///
-    /// Errors for an Izar validator, which has no withdrawal credentials.
-    pub fn has_execution_withdrawal_credential(
-        &self,
-        spec: &ChainSpec,
-    ) -> Result<bool, BeaconStateError> {
+    /// An Izar validator has an execution address instead, which is zero if it has none.
+    pub fn has_execution_withdrawal_credential(&self, spec: &ChainSpec) -> bool {
         match self {
-            Self::Base(validator) => Ok(validator.has_execution_withdrawal_credential(spec)),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+            Self::Base(validator) => validator.has_execution_withdrawal_credential(spec),
+            Self::Izar(validator) => validator.execution_address != Address::ZERO,
         }
     }
 
@@ -559,6 +550,25 @@ mod tests {
         let izar = Validator::Izar(crate::test_utils::test_arbitrary_instance());
         let izar_json = serde_json::to_string(&izar).unwrap();
         assert_eq!(serde_json::from_str::<Validator>(&izar_json).unwrap(), izar);
+    }
+
+    #[test]
+    fn izar_credential_checks() {
+        let spec = &crate::core::MainnetEthSpec::default_spec();
+        let mut validator: ValidatorIzar = crate::test_utils::test_arbitrary_instance();
+
+        for (execution_address, has_execution) in
+            [(Address::repeat_byte(1), true), (Address::ZERO, false)]
+        {
+            validator.execution_address = execution_address;
+            let validator = ValidatorRef::Izar(&validator);
+            assert!(!validator.has_eth1_withdrawal_credential(spec));
+            assert!(validator.has_compounding_withdrawal_credential(spec));
+            assert_eq!(
+                validator.has_execution_withdrawal_credential(spec),
+                has_execution
+            );
+        }
     }
 
     ssz_and_tree_hash_tests!(ValidatorBase);
