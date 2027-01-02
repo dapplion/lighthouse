@@ -164,3 +164,60 @@ impl<'a> Iterator for ValidatorsIter<'a> {
 }
 
 impl ExactSizeIterator for ValidatorsIter<'_> {}
+
+#[cfg(all(test, feature = "arbitrary"))]
+mod tests {
+    use super::*;
+    use crate::{core::MinimalEthSpec, test_utils::test_arbitrary_instance};
+    use milhouse::ProgressiveList;
+    use tree_hash::TreeHash;
+
+    type E = MinimalEthSpec;
+
+    #[test]
+    fn izar_validators() {
+        let validators = (0..3).map(|i| ValidatorIzar {
+            effective_balance: i,
+            ..test_arbitrary_instance()
+        });
+        let mut list =
+            ProgressiveList::<_, BTreeMap<usize, ValidatorIzar>>::try_from_iter(validators)
+                .unwrap();
+
+        let registry = ValidatorsRef::<E>::Izar(AnyListRef::Progressive(&list));
+        assert_eq!(registry.len(), 3);
+        assert_eq!(registry.get(2).unwrap().effective_balance(), 2);
+        assert!(registry.get(3).is_none());
+        let balances =
+            |iter: ValidatorsIter| iter.map(|v| v.effective_balance()).collect::<Vec<_>>();
+        assert_eq!(balances(registry.iter()), [0, 1, 2]);
+        assert_eq!(balances(registry.iter_from(1).unwrap()), [1, 2]);
+        assert_eq!(registry.tree_hash_root(), list.tree_hash_root());
+        assert_eq!(
+            registry.as_base().unwrap_err(),
+            BeaconStateError::IncorrectStateVariant
+        );
+        let validator = registry.get(0).unwrap();
+        assert_eq!(
+            validator.as_base(),
+            Err(BeaconStateError::IncorrectStateVariant)
+        );
+        assert_eq!(
+            validator.pubkey_base(),
+            Err(BeaconStateError::IncorrectStateVariant)
+        );
+
+        *ValidatorsMut::<E>::Izar(AnyListMut::Progressive(&mut list))
+            .into_get_mut(1)
+            .unwrap()
+            .effective_balance_mut() = 32;
+        assert_eq!(
+            ValidatorsMut::<E>::Izar(AnyListMut::Progressive(&mut list))
+                .into_get_mut(1)
+                .unwrap()
+                .withdrawal_credentials_mut(),
+            Err(BeaconStateError::IncorrectStateVariant)
+        );
+        assert_eq!(list.get(1).unwrap().effective_balance, 32);
+    }
+}
