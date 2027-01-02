@@ -1453,7 +1453,7 @@ mod release_tests {
         // Each validator will have a multiple of 1_000_000_000 wei.
         // Safe from overflow unless there are about 18B validators (2^64 / 1_000_000_000).
         for i in 0..state.validators().len() {
-            state.validators_mut().get_mut(i).unwrap().effective_balance = 1_000_000_000 * i as u64;
+            *state.get_validator_mut(i).unwrap().effective_balance_mut() = 1_000_000_000 * i as u64;
         }
 
         let num_validators =
@@ -1686,9 +1686,10 @@ mod release_tests {
         let proposer_index = 0;
         let current_epoch = state.current_epoch();
         let withdrawable_epoch = current_epoch + 1;
-        let validator = state.get_validator_mut(proposer_index).unwrap();
-        validator.exit_epoch = current_epoch;
-        validator.withdrawable_epoch = withdrawable_epoch;
+        let mut validator = state.get_validator_mut(proposer_index).unwrap();
+        *validator.exit_epoch_mut() = current_epoch;
+        let mut validator = state.get_validator_mut(proposer_index).unwrap();
+        *validator.withdrawable_epoch_mut() = withdrawable_epoch;
 
         let slashing: ProposerSlashing =
             harness.make_proposer_slashing(proposer_index as u64).into();
@@ -1845,9 +1846,9 @@ mod release_tests {
         let spec = &harness.spec;
         let mut state = harness.get_current_state();
         let op_pool = OperationPool::<Spec>::new();
-        state.validators_mut().get_mut(1).unwrap().effective_balance = 17_000_000_000;
-        state.validators_mut().get_mut(2).unwrap().effective_balance = 17_000_000_000;
-        state.validators_mut().get_mut(3).unwrap().effective_balance = 17_000_000_000;
+        *state.get_validator_mut(1).unwrap().effective_balance_mut() = 17_000_000_000;
+        *state.get_validator_mut(2).unwrap().effective_balance_mut() = 17_000_000_000;
+        *state.get_validator_mut(3).unwrap().effective_balance_mut() = 17_000_000_000;
 
         let slashing_1 = harness.make_attester_slashing(vec![1, 2, 3]);
         let slashing_2 = harness.make_attester_slashing(vec![4, 5, 6]);

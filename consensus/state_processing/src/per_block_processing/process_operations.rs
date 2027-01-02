@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use typenum::U33;
 use types::consts::altair::{PARTICIPATION_FLAG_WEIGHTS, PROPOSER_WEIGHT, WEIGHT_DENOMINATOR};
 use types::consts::gloas::PAYLOAD_BUILDER_VERSION;
-use types::is_builder_withdrawal_credential;
+use types::{WithdrawalCredentials, is_builder_withdrawal_credential};
 
 pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     state: &mut BeaconState<E>,
@@ -658,12 +658,13 @@ pub fn process_bls_to_execution_changes<E: EthSpec>(
         verify_bls_to_execution_change(state, signed_address_change, verify_signatures, spec)
             .map_err(|e| e.into_with_index(i))?;
 
-        state
+        let withdrawal_credentials = WithdrawalCredentials::type_0x01(
+            signed_address_change.message.to_execution_address,
+            spec,
+        );
+        *state
             .get_validator_mut(signed_address_change.message.validator_index as usize)?
-            .change_withdrawal_credentials(
-                &signed_address_change.message.to_execution_address,
-                spec,
-            );
+            .withdrawal_credentials_mut()? = withdrawal_credentials.into();
     }
 
     Ok(())
@@ -1199,9 +1200,10 @@ pub fn process_consolidation_request<E: EthSpec>(
     // Initiate source validator exit and append pending consolidation
     let source_exit_epoch = state
         .compute_consolidation_epoch_and_update_churn(source_validator.effective_balance, spec)?;
-    let source_validator = state.get_validator_mut(source_index)?;
-    source_validator.exit_epoch = source_exit_epoch;
-    source_validator.withdrawable_epoch =
+    *state.get_validator_mut(source_index)?.exit_epoch_mut() = source_exit_epoch;
+    *state
+        .get_validator_mut(source_index)?
+        .withdrawable_epoch_mut() =
         source_exit_epoch.safe_add(spec.min_validator_withdrawability_delay)?;
     state
         .pending_consolidations_mut()?

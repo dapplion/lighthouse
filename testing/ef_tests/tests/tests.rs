@@ -581,6 +581,12 @@ mod ssz_static {
         SszStaticHandler::<ExecutionRequestsHeze<Spec>, Spec>::heze_only().run();
     }
 
+    // `Handler::run` skips Izar, so the containers that are complete run their fork directly.
+    #[test]
+    fn validator_izar() {
+        SszStaticHandler::<ValidatorIzar, Spec>::default().run_for_fork(ForkName::Izar);
+    }
+
     // Gloas and later
     #[test]
     fn builder() {

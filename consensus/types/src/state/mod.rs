@@ -20,7 +20,7 @@ pub use beacon_state::{
     BeaconStateAltair, BeaconStateBase, BeaconStateBellatrix, BeaconStateCapella, BeaconStateDeneb,
     BeaconStateElectra, BeaconStateError, BeaconStateFulu, BeaconStateGloas, BeaconStateHash,
     BeaconStateHeze, BeaconStateIzar, BeaconStateRef, CACHED_EPOCHS, DEFAULT_PRE_ELECTRA_WS_PERIOD,
-    Validators, ValidatorsGloas, ValidatorsMut, ValidatorsOwned,
+    Validators, ValidatorsGloas, ValidatorsOwned,
 };
 pub use committee_cache::{
     CommitteeCache, compute_committee_index_in_epoch, compute_committee_range_in_epoch,
@@ -36,4 +36,7 @@ pub use progressive_balances_cache::{
 };
 pub use pubkey_cache::PubkeyCache;
 pub use slashings_cache::SlashingsCache;
-pub use validators_ref::{ValidatorsBaseRef, ValidatorsIter, ValidatorsIzarRef, ValidatorsRef};
+pub use validators_ref::{
+    ValidatorsBaseMut, ValidatorsBaseRef, ValidatorsIter, ValidatorsIzarMut, ValidatorsIzarRef,
+    ValidatorsMut, ValidatorsRef,
+};

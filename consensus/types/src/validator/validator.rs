@@ -37,7 +37,11 @@ use crate::{
     specific_variant_attributes(Izar(tree_hash(
         struct_behaviour = "progressive_container",
         active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
-    )))
+    ))),
+    partial_getter_error(
+        ty = "BeaconStateError",
+        expr = "BeaconStateError::IncorrectStateVariant"
+    )
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TreeHash)]
 #[serde(untagged)]
@@ -98,6 +102,37 @@ impl<'a> ValidatorRef<'a> {
     pub fn is_withdrawable_at(&self, epoch: Epoch) -> bool {
         epoch >= self.withdrawable_epoch()
     }
+
+    /// Returns `true` if the validator is eligible to join the activation queue.
+    ///
+    /// Calls the correct function depending on the provided `fork_name`.
+    pub fn is_eligible_for_activation_queue(
+        &self,
+        spec: &ChainSpec,
+        current_fork: ForkName,
+    ) -> bool {
+        if current_fork.electra_enabled() {
+            self.is_eligible_for_activation_queue_electra(spec)
+        } else {
+            self.is_eligible_for_activation_queue_base(spec)
+        }
+    }
+
+    /// Returns `true` if the validator is eligible to join the activation queue.
+    ///
+    /// Spec v0.12.1
+    fn is_eligible_for_activation_queue_base(&self, spec: &ChainSpec) -> bool {
+        self.activation_eligibility_epoch() == spec.far_future_epoch
+            && self.effective_balance() == spec.max_effective_balance
+    }
+
+    /// Returns `true` if the validator is eligible to join the activation queue.
+    ///
+    /// Modified in electra as part of EIP 7251.
+    fn is_eligible_for_activation_queue_electra(&self, spec: &ChainSpec) -> bool {
+        self.activation_eligibility_epoch() == spec.far_future_epoch
+            && self.effective_balance() >= spec.min_activation_balance
+    }
 }
 
 impl ValidatorBase {
@@ -148,37 +183,6 @@ impl ValidatorBase {
     /// Returns `true` if the validator is able to withdraw at some epoch.
     pub fn is_withdrawable_at(&self, epoch: Epoch) -> bool {
         ValidatorRef::Base(self).is_withdrawable_at(epoch)
-    }
-
-    /// Returns `true` if the validator is eligible to join the activation queue.
-    ///
-    /// Calls the correct function depending on the provided `fork_name`.
-    pub fn is_eligible_for_activation_queue(
-        &self,
-        spec: &ChainSpec,
-        current_fork: ForkName,
-    ) -> bool {
-        if current_fork.electra_enabled() {
-            self.is_eligible_for_activation_queue_electra(spec)
-        } else {
-            self.is_eligible_for_activation_queue_base(spec)
-        }
-    }
-
-    /// Returns `true` if the validator is eligible to join the activation queue.
-    ///
-    /// Spec v0.12.1
-    fn is_eligible_for_activation_queue_base(&self, spec: &ChainSpec) -> bool {
-        self.activation_eligibility_epoch == spec.far_future_epoch
-            && self.effective_balance == spec.max_effective_balance
-    }
-
-    /// Returns `true` if the validator is eligible to join the activation queue.
-    ///
-    /// Modified in electra as part of EIP 7251.
-    fn is_eligible_for_activation_queue_electra(&self, spec: &ChainSpec) -> bool {
-        self.activation_eligibility_epoch == spec.far_future_epoch
-            && self.effective_balance >= spec.min_activation_balance
     }
 
     /// Returns `true` if the validator is eligible to be activated.
@@ -245,16 +249,6 @@ impl ValidatorBase {
                     .map(Address::from_slice)
             })
             .flatten()
-    }
-
-    /// Changes withdrawal credentials to  the provided eth1 execution address.
-    ///
-    /// WARNING: this function does NO VALIDATION - it just does it!
-    pub fn change_withdrawal_credentials(&mut self, execution_address: &Address, spec: &ChainSpec) {
-        let mut bytes = [0u8; 32];
-        bytes[0] = spec.eth1_address_withdrawal_prefix_byte;
-        bytes[12..].copy_from_slice(execution_address.as_slice());
-        self.withdrawal_credentials = Hash256::from(bytes);
     }
 
     /// Returns `true` if the validator is fully withdrawable at some epoch.

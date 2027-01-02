@@ -48,11 +48,11 @@ use crate::{
     pq_registration::{BuilderPqRegistration, ValidatorPqRegistration},
     state::{
         BlockRootsIter, CommitteeCache, EpochCache, EpochCacheError, ExitCache, HistoricalBatch,
-        HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache, ValidatorsRef,
-        get_active_validator_indices,
+        HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache,
+        ValidatorsBaseMut, ValidatorsMut, ValidatorsRef, get_active_validator_indices,
     },
     sync_committee::{SyncCommittee, SyncDuty},
-    validator::{ValidatorBase, ValidatorRef},
+    validator::{ValidatorBase, ValidatorRef, ValidatorRefMut},
     withdrawal::PendingPartialWithdrawal,
 };
 
@@ -83,12 +83,6 @@ pub type BalancesGloas = ProgressiveList<u64>;
 
 // Views over list fields that are (fixed-capacity) `List`s pre-Gloas and `ProgressiveList`s
 // from Gloas onwards (EIP-7688).
-pub type ValidatorsMut<'a, E> = AnyListMut<
-    'a,
-    ValidatorBase,
-    <E as EthSpec>::ValidatorRegistryLimit,
-    BTreeMap<usize, ValidatorBase>,
->;
 pub type BalancesRef<'a, E> = AnyListRef<'a, u64, <E as EthSpec>::ValidatorRegistryLimit>;
 pub type BalancesMut<'a, E> = AnyListMut<'a, u64, <E as EthSpec>::ValidatorRegistryLimit>;
 pub type ValidatorsOwned<E> =
@@ -972,7 +966,7 @@ impl<E: EthSpec> BeaconState<E> {
     }
 
     pub fn validators_mut(&mut self) -> ValidatorsMut<'_, E> {
-        match self {
+        ValidatorsMut::Base(match self {
             Self::Base(state) => AnyListMut::Basic(&mut state.validators),
             Self::Altair(state) => AnyListMut::Basic(&mut state.validators),
             Self::Bellatrix(state) => AnyListMut::Basic(&mut state.validators),
@@ -983,7 +977,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Gloas(state) => AnyListMut::Progressive(&mut state.validators),
             Self::Heze(state) => AnyListMut::Progressive(&mut state.validators),
             Self::Izar(state) => AnyListMut::Progressive(&mut state.validators),
-        }
+        })
     }
 
     impl_any_list_accessors!(
@@ -2135,44 +2129,12 @@ impl<E: EthSpec> BeaconState<E> {
         Ok(())
     }
 
-    /// Convenience accessor for validators and balances simultaneously.
-    pub fn validators_and_balances_and_progressive_balances_mut<'a>(
-        &'a mut self,
-    ) -> (
-        ValidatorsMut<'a, E>,
-        BalancesMut<'a, E>,
-        &'a mut ProgressiveBalancesCache,
-    ) {
-        macro_rules! validators_and_balances {
-            ($state:expr, $list_variant:ident) => {
-                (
-                    AnyListMut::$list_variant(&mut $state.validators),
-                    AnyListMut::$list_variant(&mut $state.balances),
-                    &mut $state.progressive_balances_cache,
-                )
-            };
-        }
-
-        match self {
-            Self::Base(state) => validators_and_balances!(state, Basic),
-            Self::Altair(state) => validators_and_balances!(state, Basic),
-            Self::Bellatrix(state) => validators_and_balances!(state, Basic),
-            Self::Capella(state) => validators_and_balances!(state, Basic),
-            Self::Deneb(state) => validators_and_balances!(state, Basic),
-            Self::Electra(state) => validators_and_balances!(state, Basic),
-            Self::Fulu(state) => validators_and_balances!(state, Basic),
-            Self::Gloas(state) => validators_and_balances!(state, Progressive),
-            Self::Heze(state) => validators_and_balances!(state, Progressive),
-            Self::Izar(state) => validators_and_balances!(state, Progressive),
-        }
-    }
-
     #[allow(clippy::type_complexity)]
     pub fn mutable_validator_fields(
         &mut self,
     ) -> Result<
         (
-            ValidatorsMut<'_, E>,
+            ValidatorsBaseMut<'_, E>,
             BalancesMut<'_, E>,
             AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
             AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
@@ -2460,7 +2422,7 @@ impl<E: EthSpec> BeaconState<E> {
     pub fn get_validator_mut(
         &mut self,
         validator_index: usize,
-    ) -> Result<&mut ValidatorBase, BeaconStateError> {
+    ) -> Result<ValidatorRefMut<'_>, BeaconStateError> {
         self.validators_mut()
             .into_get_mut(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))
@@ -2567,16 +2529,6 @@ impl<E: EthSpec> BeaconState<E> {
             }
         }
         Ok(self.builders()?.len() as u64)
-    }
-
-    /// Safe copy-on-write accessor for the `validators` list.
-    pub fn get_validator_cow(
-        &mut self,
-        validator_index: usize,
-    ) -> Result<milhouse::Cow<'_, ValidatorBase>, BeaconStateError> {
-        self.validators_mut()
-            .into_get_cow(validator_index)
-            .ok_or(BeaconStateError::UnknownValidator(validator_index))
     }
 
     /// Return the effective balance for a validator with the given `validator_index`.
@@ -3357,11 +3309,8 @@ impl<E: EthSpec> BeaconState<E> {
         validator_index: usize,
         spec: &ChainSpec,
     ) -> Result<(), BeaconStateError> {
-        let validator = self
-            .validators_mut()
-            .into_get_mut(validator_index)
-            .ok_or(BeaconStateError::UnknownValidator(validator_index))?;
-        AsMut::<[u8; 32]>::as_mut(&mut validator.withdrawal_credentials)[0] =
+        let mut validator = self.get_validator_mut(validator_index)?;
+        AsMut::<[u8; 32]>::as_mut(validator.withdrawal_credentials_mut()?)[0] =
             spec.compounding_withdrawal_prefix_byte;
 
         self.queue_excess_active_balance(validator_index, spec)?;
