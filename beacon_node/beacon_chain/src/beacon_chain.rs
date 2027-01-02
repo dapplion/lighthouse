@@ -6895,22 +6895,24 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     let bid_stream_proposer = pre_payload_attributes
                         .as_ref()
                         .filter(|_| chain.builder_bid_streams().is_some())
-                        .and_then(|attributes| {
+                        .map(|attributes| {
                             let pubkey = cached_head
                                 .snapshot
                                 .beacon_state
                                 .validators()
                                 .get(attributes.proposer_index as usize)
-                                .and_then(|validator| validator.as_base().ok())
-                                .map(|validator| validator.pubkey);
+                                .map(|validator| validator.as_base().map(|v| v.pubkey))
+                                .transpose()?;
                             if pubkey.is_none() {
                                 debug!(
                                     proposer_index = attributes.proposer_index,
                                     "Unknown proposer pubkey; not opening builder bid streams"
                                 );
                             }
-                            pubkey
-                        });
+                            Ok::<_, Error>(pubkey)
+                        })
+                        .transpose()?
+                        .flatten();
                     let proposer_shuffling_decision_root = cached_head
                         .snapshot
                         .beacon_state

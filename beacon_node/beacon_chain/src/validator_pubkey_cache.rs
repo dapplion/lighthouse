@@ -267,8 +267,9 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         if let Some(index) = self.get_index(pubkey) {
             return (index < state.validators().len()).then_some(index);
         }
-        // A validator missing from the cache can only be beyond the end of it. An Izar registry holds
-        // no BLS keys.
+        // A validator missing from the cache can only be beyond the end of it.
+        // TODO(izar): index the XMSS keys. Until then an Izar state looks like it has no uncached
+        // validators.
         state
             .validators()
             .as_base()
@@ -347,6 +348,7 @@ impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
         if !self.contains_index(i) {
             return None;
         }
+        // TODO(izar): return the XMSS key. Until then an uncached Izar validator looks unknown.
         self.pubkey_cache.get_pubkey_bytes(i).copied().or_else(|| {
             self.head
                 .beacon_state
