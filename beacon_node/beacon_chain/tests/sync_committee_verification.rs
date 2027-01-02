@@ -1,9 +1,7 @@
 #![cfg(not(debug_assertions))]
 
 use beacon_chain::sync_committee_verification::{Error as SyncCommitteeError, SyncCommitteeData};
-use beacon_chain::test_utils::{
-    BeaconChainHarness, EphemeralHarnessType, RelativeSyncCommittee, test_spec,
-};
+use beacon_chain::test_utils::{BeaconChainHarness, EphemeralHarnessType, RelativeSyncCommittee};
 use bls::{AggregateSignature, Keypair, SecretKey};
 use fixed_bytes::FixedBytesExtended;
 use int_to_bytes::int_to_bytes32;
@@ -34,7 +32,7 @@ static KEYPAIRS: LazyLock<Vec<Keypair>> =
 
 /// Returns a beacon chain harness.
 fn get_harness(validator_count: usize) -> BeaconChainHarness<EphemeralHarnessType<E>> {
-    let mut spec = test_spec::<E>();
+    let mut spec = E::default_spec();
     spec.altair_fork_epoch = Some(Epoch::new(0));
     let harness = BeaconChainHarness::builder(Spec::default())
         .spec(spec.into())
