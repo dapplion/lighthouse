@@ -1113,6 +1113,8 @@ mod test {
                     state
                         .builders()
                         .unwrap()
+                        .as_base()
+                        .unwrap()
                         .iter()
                         .any(|builder| builder.pubkey == pubkey_a)
                 );

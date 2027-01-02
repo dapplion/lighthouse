@@ -2,6 +2,7 @@ mod activation_queue;
 mod attesting_set;
 mod balance;
 mod beacon_state;
+mod builders_ref;
 #[macro_use]
 mod committee_cache;
 mod epoch_cache;
@@ -24,6 +25,7 @@ pub use beacon_state::{
     BeaconStateHeze, BeaconStateIzar, BeaconStateRef, CACHED_EPOCHS, DEFAULT_PRE_ELECTRA_WS_PERIOD,
     Validators, ValidatorsGloas, ValidatorsListIzar, ValidatorsOwned,
 };
+pub use builders_ref::{BuildersMut, BuildersRef};
 pub use committee_cache::{
     CommitteeCache, compute_committee_index_in_epoch, compute_committee_range_in_epoch,
     get_active_validator_indices,

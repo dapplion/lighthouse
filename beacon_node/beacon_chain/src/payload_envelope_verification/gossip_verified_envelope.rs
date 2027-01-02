@@ -9,8 +9,8 @@ use store::DatabaseBlock;
 use tracing::debug;
 use tree_hash::TreeHash;
 use types::{
-    BeaconState, ChainSpec, EthSpec, ExecPayload, ExecutionBlockHash, ExecutionPayloadBid,
-    ExecutionPayloadEnvelopeRef, Hash256, InconsistentFork, SignedBeaconBlock,
+    BeaconState, BuilderRef, ChainSpec, EthSpec, ExecPayload, ExecutionBlockHash,
+    ExecutionPayloadBid, ExecutionPayloadEnvelopeRef, Hash256, InconsistentFork, SignedBeaconBlock,
     SignedExecutionPayloadEnvelope, Slot, consts::gloas::BUILDER_INDEX_SELF_BUILD,
 };
 
@@ -341,6 +341,7 @@ fn verify_unknown_block_envelope<T: BeaconChainTypes>(
         let pubkey = head
             .beacon_state
             .get_builder(builder_index)
+            .and_then(BuilderRef::as_base)
             .ok()
             .and_then(|builder| builder.pubkey.decompress().ok())
             .ok_or_else(|| rejected("builder not in head state"))?;

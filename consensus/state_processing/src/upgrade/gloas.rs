@@ -11,7 +11,7 @@ use tracing::debug;
 use tree_hash::TreeHash;
 use typenum::Unsigned;
 use types::{
-    Address, BeaconState, BeaconStateError as Error, BeaconStateGloas, Builder,
+    Address, BeaconState, BeaconStateError as Error, BeaconStateGloas, BuilderBase,
     BuilderPendingPayment, ChainSpec, EthSpec, ExecutionPayloadBid, ExecutionRequestsGloas, Fork,
     PendingDeposit, ProgressiveKzgCommitments,
     consts::gloas::{BUILDER_INDEX_SELF_BUILD, PAYLOAD_BUILDER_VERSION},
@@ -267,7 +267,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
     // keep an invalid builder deposit in the queue as a top-up.
     let mut valid_pending_validator_pubkeys: HashSet<PublicKeyBytes> = HashSet::new();
 
-    let mut builders: Vec<Builder> = Vec::new();
+    let mut builders: Vec<BuilderBase> = Vec::new();
     let mut builder_pubkey_to_index: HashMap<PublicKeyBytes, u64> = HashMap::new();
 
     for deposit in &current_pending_deposits {
@@ -295,7 +295,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
                 }
 
                 builder_pubkey_to_index.insert(deposit.pubkey, builders.len() as u64);
-                builders.push(Builder::from_deposit(
+                builders.push(BuilderBase::from_deposit(
                     deposit.pubkey,
                     PAYLOAD_BUILDER_VERSION,
                     deposit.withdrawal_credentials,
@@ -321,7 +321,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
         "Onboarded builders at the gloas fork transition"
     );
 
-    *state.builders_mut()? = ProgressiveList::try_from_iter(builders)?;
+    *state.builders_base_mut()? = ProgressiveList::try_from_iter(builders)?;
     state.set_pending_deposits_from_iter(pending_deposits)?;
 
     Ok(())
@@ -546,8 +546,8 @@ mod tests {
     ) {
         // The cached path must be indistinguishable from full verification.
         assert_eq!(
-            full_post.builders().unwrap().to_vec(),
-            cached_post.builders().unwrap().to_vec()
+            full_post.builders().unwrap().as_base().unwrap().to_vec(),
+            cached_post.builders().unwrap().as_base().unwrap().to_vec()
         );
         assert_eq!(
             full_post.pending_deposits().unwrap().to_vec(),
@@ -555,7 +555,7 @@ mod tests {
         );
 
         // Sanity check the expected onboarding semantics.
-        let builders = full_post.builders().unwrap().to_vec();
+        let builders = full_post.builders().unwrap().as_base().unwrap().to_vec();
         assert_eq!(builders.len(), 1);
         assert_eq!(builders[0].pubkey, fixture.builder_deposit.pubkey);
         assert_eq!(

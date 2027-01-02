@@ -18,6 +18,9 @@ pub fn get_beacon_state_builders<T: BeaconChainTypes>(
                         "Builders are not available for pre-Gloas states".to_string(),
                     )
                 })?;
+                let builders = builders
+                    .as_base()
+                    .map_err(warp_utils::reject::beacon_state_error)?;
                 let finalized_epoch = state.finalized_checkpoint().epoch;
                 let far_future_epoch = chain.spec.far_future_epoch;
 

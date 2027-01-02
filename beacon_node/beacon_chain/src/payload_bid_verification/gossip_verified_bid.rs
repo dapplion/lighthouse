@@ -19,7 +19,7 @@ use state_processing::signature_sets::{
 };
 use tracing::debug;
 use types::{
-    BeaconState, Builder, BuilderExitRequest, ChainSpec, EthSpec, ExecutionPayloadBid,
+    BeaconState, BuilderBase, BuilderExitRequest, ChainSpec, EthSpec, ExecutionPayloadBid,
     SignedExecutionPayloadBid, SignedProposerPreferences, Slot,
     consts::gloas::PAYLOAD_BUILDER_VERSION,
 };
@@ -186,7 +186,7 @@ pub(crate) fn verify_builder_eligibility<E: EthSpec>(
     let builder_version = head_state
         .get_builder(builder_index)
         .map_err(|_| PayloadBidError::InvalidBuilder { builder_index })?
-        .version;
+        .version();
 
     if builder_version != PAYLOAD_BUILDER_VERSION {
         return Err(PayloadBidError::InvalidBuilderVersion {
@@ -234,7 +234,7 @@ pub(crate) fn parent_payload_exits_builder<T: BeaconChainTypes>(
         return Ok(false);
     }
 
-    let builder = head_state.get_builder(bid.builder_index)?;
+    let builder = head_state.get_builder(bid.builder_index)?.as_base()?;
     // Only the execution requests are needed, and the summary survives payload body pruning.
     let parent_summary = store
         .get_payload_envelope_summary(&bid.parent_block_root)
@@ -252,7 +252,7 @@ pub(crate) fn parent_payload_exits_builder<T: BeaconChainTypes>(
 }
 
 pub(crate) fn builder_exit_requested(
-    builder: &Builder,
+    builder: &BuilderBase,
     builder_exits: &[BuilderExitRequest],
 ) -> bool {
     builder_exits.iter().any(|request| {

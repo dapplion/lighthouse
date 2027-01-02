@@ -29,8 +29,8 @@ use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
 use types::{
     Address, Attestation, AttestationGloas, AttesterSlashing, AttesterSlashingGloas, BeaconBlock,
     BeaconBlockBodyGloas, BeaconBlockBodyHeze, BeaconBlockGloas, BeaconBlockHeze, BeaconState,
-    BeaconStateError, BlobsList, BuilderExitRequest, BuilderIndex, Deposit, Eth1Data, EthSpec,
-    ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequests,
+    BeaconStateError, BlobsList, BuilderExitRequest, BuilderIndex, BuilderRef, Deposit, Eth1Data,
+    EthSpec, ExecutionBlockHash, ExecutionPayloadBid, ExecutionPayloadEnvelope, ExecutionRequests,
     ExecutionRequestsRef, FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs,
     PayloadAttestation, ProposerSlashing, RelativeEpoch, SignedBeaconBlock,
     SignedBlsToExecutionChange, SignedExecutionPayloadBid, SignedExecutionPayloadBidGloas,
@@ -1172,7 +1172,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // the caller afterwards and is never filtered.
         externals.retain(|candidate| {
             let builder_index = candidate.signed_bid.message().builder_index;
-            let Ok(builder) = state.get_builder(builder_index) else {
+            let Ok(builder) = state
+                .get_builder(builder_index)
+                .and_then(BuilderRef::as_base)
+            else {
                 warn!(
                     builder_index,
                     "Skipping bid from unknown builder (not in state)"

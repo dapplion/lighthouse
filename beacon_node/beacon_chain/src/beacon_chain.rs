@@ -8191,7 +8191,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             return Ok(());
         }
 
-        let pubkey = state.get_builder(bid.builder_index)?.pubkey;
+        let pubkey = state.get_builder(bid.builder_index)?.as_base()?.pubkey;
         if self
             .circuit_breaker
             .ban_builder(pubkey, block_root, block_slot, current_slot)
@@ -8234,7 +8234,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // The builder registry is append-only, so the head state resolves any index committed by
         // the envelope's (valid, imported) block. A miss is an internal inconsistency; skip.
         let head = self.canonical_head.cached_head();
-        let Ok(builder) = head.snapshot.beacon_state.get_builder(builder_index) else {
+        let Ok(builder) = head
+            .snapshot
+            .beacon_state
+            .get_builder(builder_index)
+            .and_then(BuilderRef::as_base)
+        else {
             debug!(
                 builder_index,
                 ?block_root,

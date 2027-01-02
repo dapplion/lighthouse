@@ -84,7 +84,12 @@ pub fn get_builder_withdrawals<E: EthSpec>(
         return Ok(None);
     };
 
-    let withdrawals_limit = E::max_withdrawals_per_payload().safe_sub(1)?;
+    let withdrawals_limit = if state.fork_name_unchecked().izar_enabled() {
+        // [Modified in Izar:EIP8394]
+        E::max_withdrawals_per_payload().safe_div(2)?
+    } else {
+        E::max_withdrawals_per_payload().safe_sub(1)?
+    };
 
     block_verify!(
         withdrawals.len() <= withdrawals_limit,
@@ -188,12 +193,10 @@ pub fn get_builders_sweep_withdrawals<E: EthSpec>(
     withdrawal_index: &mut u64,
     withdrawals: &mut Vec<Withdrawal>,
 ) -> Result<Option<u64>, BlockProcessingError> {
-    if !state.fork_name_unchecked().gloas_enabled() {
+    let Ok(builders) = state.builders() else {
         // Pre-Gloas, nothing to do.
         return Ok(None);
-    }
-    // TODO(izar): sweep the Izar builders.
-    let builders = state.builders()?;
+    };
 
     if builders.is_empty() {
         return Ok(Some(0));
@@ -224,12 +227,19 @@ pub fn get_builders_sweep_withdrawals<E: EthSpec>(
             .get(builder_index as usize)
             .ok_or(BeaconStateError::UnknownBuilder(builder_index))?;
 
-        let balance = get_builder_balance_after_withdrawals(state, builder_index, withdrawals)?;
-        if builder.withdrawable_epoch <= epoch && balance > 0 {
+        let balance = if state.fork_name_unchecked().izar_enabled() {
+            // [Modified in Izar:EIP8394] Leave enough balance for the pending payments.
+            let pending_balance =
+                state.get_pending_balance_to_withdraw_for_builder(builder_index)?;
+            builder.balance().saturating_sub(pending_balance)
+        } else {
+            get_builder_balance_after_withdrawals(state, builder_index, withdrawals)?
+        };
+        if builder.withdrawable_epoch() <= epoch && balance > 0 {
             withdrawals.push(Withdrawal {
                 index: *withdrawal_index,
                 validator_index: convert_builder_index_to_validator_index(builder_index),
-                address: builder.execution_address,
+                address: builder.execution_address(),
                 amount: balance,
             });
             withdrawal_index.safe_add_assign(1)?;
@@ -343,7 +353,7 @@ pub fn get_builder_balance_after_withdrawals<E: EthSpec>(
         .safe_sum()?;
     Ok(state
         .get_builder(builder_index)?
-        .balance
+        .balance()
         .saturating_sub(withdrawn))
 }
 
@@ -452,11 +462,10 @@ pub fn apply_withdrawals<E: EthSpec>(
         {
             let builder_index =
                 convert_validator_index_to_builder_index(withdrawal.validator_index);
-            let builder = state
-                .builders_mut()?
-                .get_mut(builder_index as usize)
-                .ok_or(BeaconStateError::UnknownBuilder(builder_index))?;
-            builder.balance = builder.balance.saturating_sub(withdrawal.amount);
+            // TODO(izar): skip the refunds of legacy deposits (`BUILDER_INDEX_DEPOSIT_REFUND`).
+            let mut builder = state.get_builder_mut(builder_index)?;
+            let balance = builder.balance_mut();
+            *balance = balance.saturating_sub(withdrawal.amount);
         } else {
             decrease_balance(
                 state,

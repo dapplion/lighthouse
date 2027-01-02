@@ -30,7 +30,8 @@ use crate::{
     },
     block::{BeaconBlock, BeaconBlockHeader, SignedBeaconBlockHash},
     builder::{
-        Builder, BuilderIndex, BuilderIzar, BuilderPendingPayment, BuilderPendingWithdrawal,
+        BuilderBase, BuilderIndex, BuilderIzar, BuilderPendingPayment, BuilderPendingWithdrawal,
+        BuilderRef, BuilderRefMut,
     },
     consolidation::PendingConsolidation,
     core::{ChainSpec, Domain, Epoch, EthSpec, Hash256, RelativeEpoch, RelativeEpochError, Slot},
@@ -49,9 +50,10 @@ use crate::{
     },
     pq_registration::{BuilderPqRegistration, ValidatorPqRegistration},
     state::{
-        AttestingSet, BlockRootsIter, CommitteeCache, EpochCache, EpochCacheError, ExitCache,
-        HistoricalBatch, HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache,
-        ValidatorsBaseMut, ValidatorsMut, ValidatorsRef, get_active_validator_indices,
+        AttestingSet, BlockRootsIter, BuildersMut, BuildersRef, CommitteeCache, EpochCache,
+        EpochCacheError, ExitCache, HistoricalBatch, HistoricalSummary, ProgressiveBalancesCache,
+        PubkeyCache, SlashingsCache, ValidatorsBaseMut, ValidatorsMut, ValidatorsRef,
+        get_active_validator_indices,
     },
     sync_committee::{SyncCommittee, SyncDuty},
     validator::{ValidatorBase, ValidatorIzar, ValidatorRef, ValidatorRefMut},
@@ -806,8 +808,8 @@ where
     // Gloas
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
-    pub builders: ProgressiveList<Builder>,
+    #[superstruct(only(Gloas, Heze), partial_getter(rename = "builders_base"))]
+    pub builders: ProgressiveList<BuilderBase>,
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(only(Izar), partial_getter(rename = "builders_izar"))]
@@ -1009,6 +1011,38 @@ impl<E: EthSpec> BeaconState<E> {
                 return ValidatorsMut::Izar(AnyListMut::Progressive(&mut state.validators));
             }
         })
+    }
+
+    /// Will return an error pre-Gloas.
+    pub fn builders(&self) -> Result<BuildersRef<'_>, BeaconStateError> {
+        match self {
+            Self::Base(_)
+            | Self::Altair(_)
+            | Self::Bellatrix(_)
+            | Self::Capella(_)
+            | Self::Deneb(_)
+            | Self::Electra(_)
+            | Self::Fulu(_) => Err(BeaconStateError::IncorrectStateVariant),
+            Self::Gloas(state) => Ok(BuildersRef::Base(&state.builders)),
+            Self::Heze(state) => Ok(BuildersRef::Base(&state.builders)),
+            Self::Izar(state) => Ok(BuildersRef::Izar(&state.builders)),
+        }
+    }
+
+    /// Will return an error pre-Gloas.
+    pub fn builders_mut(&mut self) -> Result<BuildersMut<'_>, BeaconStateError> {
+        match self {
+            Self::Base(_)
+            | Self::Altair(_)
+            | Self::Bellatrix(_)
+            | Self::Capella(_)
+            | Self::Deneb(_)
+            | Self::Electra(_)
+            | Self::Fulu(_) => Err(BeaconStateError::IncorrectStateVariant),
+            Self::Gloas(state) => Ok(BuildersMut::Base(&mut state.builders)),
+            Self::Heze(state) => Ok(BuildersMut::Base(&mut state.builders)),
+            Self::Izar(state) => Ok(BuildersMut::Izar(&mut state.builders)),
+        }
     }
 
     impl_any_list_accessors!(
@@ -2508,9 +2542,24 @@ impl<E: EthSpec> BeaconState<E> {
     /// Safe indexer for the `builders` list.
     ///
     /// Will return an error pre-Gloas, or for out-of-bounds indices.
-    pub fn get_builder(&self, builder_index: BuilderIndex) -> Result<&Builder, BeaconStateError> {
+    pub fn get_builder(
+        &self,
+        builder_index: BuilderIndex,
+    ) -> Result<BuilderRef<'_>, BeaconStateError> {
         self.builders()?
             .get(builder_index as usize)
+            .ok_or(BeaconStateError::UnknownBuilder(builder_index))
+    }
+
+    /// Safe mutator for the `builders` list.
+    ///
+    /// Will return an error pre-Gloas, or for out-of-bounds indices.
+    pub fn get_builder_mut(
+        &mut self,
+        builder_index: BuilderIndex,
+    ) -> Result<BuilderRefMut<'_>, BeaconStateError> {
+        self.builders_mut()?
+            .into_get_mut(builder_index as usize)
             .ok_or(BeaconStateError::UnknownBuilder(builder_index))
     }
 
@@ -2574,7 +2623,7 @@ impl<E: EthSpec> BeaconState<E> {
         // up elsewhere. It has been retconned into the spec to support index reuse but so far
         // index reuse is only relevant for builders.
         let builder_index = self.get_index_for_new_builder()?;
-        let builder = Builder::from_deposit(
+        let builder = BuilderBase::from_deposit(
             pubkey,
             version,
             withdrawal_credentials,
@@ -2582,7 +2631,7 @@ impl<E: EthSpec> BeaconState<E> {
             slot.epoch(E::slots_per_epoch()),
             spec,
         )?;
-        let builders = self.builders_mut()?;
+        let builders = self.builders_base_mut()?;
 
         if builder_index == builders.len() as u64 {
             builders.push(builder)?;
@@ -2601,7 +2650,7 @@ impl<E: EthSpec> BeaconState<E> {
     pub fn get_index_for_new_builder(&self) -> Result<BuilderIndex, BeaconStateError> {
         let current_epoch = self.current_epoch();
         for (index, builder) in self.builders()?.iter().enumerate() {
-            if builder.withdrawable_epoch <= current_epoch && builder.balance == 0 {
+            if builder.withdrawable_epoch() <= current_epoch && builder.balance() == 0 {
                 return Ok(index as u64);
             }
         }
@@ -3869,7 +3918,7 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<bool, BeaconStateError> {
         let builder = self.get_builder(builder_index)?;
 
-        let builder_balance = builder.balance;
+        let builder_balance = builder.balance();
         let pending_withdrawals_amount =
             self.get_pending_balance_to_withdraw_for_builder(builder_index)?;
 
@@ -3887,7 +3936,7 @@ impl<E: EthSpec> BeaconState<E> {
         &self,
         builder_index: BuilderIndex,
     ) -> Result<u64, BeaconStateError> {
-        let balance = self.get_builder(builder_index)?.balance;
+        let balance = self.get_builder(builder_index)?.balance();
         let pending_withdrawals_amount =
             self.get_pending_balance_to_withdraw_for_builder(builder_index)?;
         Ok(balance
@@ -3902,8 +3951,8 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<bool, BeaconStateError> {
         let builder = self.get_builder(builder_index)?;
 
-        Ok(builder.deposit_epoch < self.finalized_checkpoint().epoch
-            && builder.withdrawable_epoch == spec.far_future_epoch)
+        Ok(builder.deposit_epoch() < self.finalized_checkpoint().epoch
+            && builder.withdrawable_epoch() == spec.far_future_epoch)
     }
 }
 
