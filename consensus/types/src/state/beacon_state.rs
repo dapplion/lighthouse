@@ -3289,6 +3289,9 @@ impl<E: EthSpec> BeaconState<E> {
         validator_index: usize,
         spec: &ChainSpec,
     ) -> Result<(), BeaconStateError> {
+        let validator = self.get_validator(validator_index)?;
+        let pubkey = *validator.pubkey_base()?;
+        let withdrawal_credentials = *validator.withdrawal_credentials()?;
         let balance = self
             .balances_mut()
             .into_get_mut(validator_index)
@@ -3296,9 +3299,6 @@ impl<E: EthSpec> BeaconState<E> {
         if *balance > spec.min_activation_balance {
             let excess_balance = balance.safe_sub(spec.min_activation_balance)?;
             *balance = spec.min_activation_balance;
-            let validator = self.get_validator(validator_index)?;
-            let pubkey = *validator.pubkey_base()?;
-            let withdrawal_credentials = *validator.withdrawal_credentials()?;
             self.pending_deposits_mut()?.push(PendingDeposit {
                 pubkey,
                 withdrawal_credentials,
