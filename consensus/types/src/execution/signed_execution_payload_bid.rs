@@ -68,6 +68,13 @@ impl<E: EthSpec> SignedExecutionPayloadBid<E> {
 }
 
 impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
+    pub fn is_xmss(self) -> bool {
+        match self {
+            Self::Gloas(_) => false,
+            Self::Izar(_) => true,
+        }
+    }
+
     pub fn signature(self) -> BlockSignatureRef<'a> {
         match self {
             Self::Gloas(bid) => BlockSignatureRef::Bls(&bid.signature),

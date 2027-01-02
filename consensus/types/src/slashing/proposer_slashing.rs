@@ -83,6 +83,13 @@ impl ProposerSlashing {
 }
 
 impl<'a> ProposerSlashingRef<'a> {
+    pub fn is_xmss(self) -> bool {
+        match self {
+            Self::Base(_) => false,
+            Self::Izar(_) => true,
+        }
+    }
+
     pub fn signed_header_1(self) -> SignedBeaconBlockHeaderRef<'a> {
         match self {
             Self::Base(slashing) => (&slashing.signed_header_1).into(),

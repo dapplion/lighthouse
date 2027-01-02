@@ -519,7 +519,7 @@ impl<E: EthSpec> OperationPool<E> {
             |slashing| {
                 // A block can only include slashings with the signature type of its fork.
                 slashing.signature_is_still_valid(&state.fork())
-                    && slashing.as_inner().as_izar().is_ok()
+                    && slashing.as_inner().to_ref().is_xmss()
                         == state.fork_name_unchecked().izar_enabled()
                     && state
                         .validators()
@@ -565,7 +565,7 @@ impl<E: EthSpec> OperationPool<E> {
         let relevant_attester_slashings = reader.iter().flat_map(|slashing| {
             // A block can only include slashings with the signature type of its fork.
             if slashing.signature_is_still_valid(&state.fork())
-                && slashing.as_inner().as_izar().is_ok()
+                && slashing.as_inner().to_ref().is_xmss()
                     == state.fork_name_unchecked().izar_enabled()
             {
                 AttesterSlashingMaxCover::new(slashing.as_inner().to_ref(), to_be_slashed, state)
@@ -934,6 +934,7 @@ mod release_tests {
     use bls::Keypair;
     use maplit::hashset;
     use state_processing::epoch_cache::initialize_epoch_cache;
+    use state_processing::per_block_processing::errors::BlockOperationError;
     use state_processing::state_advance::complete_state_advance;
     use state_processing::{VerifyOperation, common::get_attesting_indices_from_state};
     use std::collections::BTreeSet;
@@ -1602,9 +1603,31 @@ mod release_tests {
         }
         // An XMSS slashing cannot be verified yet, so the pool only has BLS ones.
         let proposer_slashing: ProposerSlashing = harness.make_proposer_slashing(0).into();
-        op_pool.insert_proposer_slashing(proposer_slashing.validate(&heze_state, &spec).unwrap());
+        op_pool.insert_proposer_slashing(
+            proposer_slashing
+                .clone()
+                .validate(&heze_state, &spec)
+                .unwrap(),
+        );
         let attester_slashing = harness.make_attester_slashing(vec![1]);
-        op_pool.insert_attester_slashing(attester_slashing.validate(&heze_state, &spec).unwrap());
+        op_pool.insert_attester_slashing(
+            attester_slashing
+                .clone()
+                .validate(&heze_state, &spec)
+                .unwrap(),
+        );
+        assert!(matches!(
+            proposer_slashing.validate(&izar_state, &spec),
+            Err(BlockOperationError::BeaconStateError(
+                BeaconStateError::IncorrectStateVariant
+            ))
+        ));
+        assert!(matches!(
+            attester_slashing.validate(&izar_state, &spec),
+            Err(BlockOperationError::BeaconStateError(
+                BeaconStateError::IncorrectStateVariant
+            ))
+        ));
 
         for (state, is_izar) in [(&heze_state, false), (&izar_state, true)] {
             let attestations = op_pool

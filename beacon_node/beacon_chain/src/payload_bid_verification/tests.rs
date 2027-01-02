@@ -1179,6 +1179,28 @@ fn bad_signature() {
 }
 
 #[test]
+fn bls_bid_at_izar_slot() {
+    if !fork_name_from_env().is_some_and(|f| f.gloas_enabled()) {
+        return;
+    }
+    let mut ctx = TestContext::new();
+    ctx.spec.izar_fork_epoch = Some(Epoch::new(0));
+    let gossip = ctx.gossip_ctx();
+    // No preferences: without the signature type check, the error is `NoProposerPreferences`.
+    let bid = ctx.make_signed_bid(
+        Slot::new(1),
+        0,
+        Address::ZERO,
+        30_000_000,
+        100,
+        ctx.genesis_block_root,
+    );
+
+    let result = GossipVerifiedPayloadBid::new(bid, &gossip);
+    assert!(matches!(result, Err(PayloadBidError::BadSignature)));
+}
+
+#[test]
 fn valid_bid_after_empty_genesis_uses_parent_payload_gas_limit() {
     if !fork_name_from_env().is_some_and(|f| f.gloas_enabled()) {
         return;

@@ -124,6 +124,13 @@ impl<'a, E: EthSpec> From<AttesterSlashingRef<'a, E>> for AttesterSlashingRefOnD
 }
 
 impl<'a, E: EthSpec> AttesterSlashingRef<'a, E> {
+    pub fn is_xmss(self) -> bool {
+        match self {
+            Self::Base(_) | Self::Electra(_) | Self::Gloas(_) => false,
+            Self::Izar(_) => true,
+        }
+    }
+
     pub fn clone_as_attester_slashing(self) -> AttesterSlashing<E> {
         map_attester_slashing_ref!(&'a _, self, |slashing, cons| {
             cons(slashing);

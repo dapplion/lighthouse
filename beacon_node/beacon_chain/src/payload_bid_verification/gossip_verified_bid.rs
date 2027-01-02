@@ -382,12 +382,8 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
         let bid_parent_block_root = signed_bid.message().parent_block_root;
         let bid_value = signed_bid.message().value;
         // The signature type must be the one of the bid's fork.
-        if signed_bid.as_izar().is_ok()
-            != ctx
-                .spec
-                .fork_name_at_slot::<T::EthSpec>(bid_slot)
-                .izar_enabled()
-        {
+        let bid_fork = ctx.spec.fork_name_at_slot::<T::EthSpec>(bid_slot);
+        if signed_bid.to_ref().is_xmss() != bid_fork.izar_enabled() {
             return Err(PayloadBidError::BadSignature);
         }
         verify_bid_slot_range(ctx.slot_clock, bid_slot, ctx.spec)?;
