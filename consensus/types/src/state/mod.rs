@@ -23,7 +23,7 @@ pub use beacon_state::{
     BeaconStateAltair, BeaconStateBase, BeaconStateBellatrix, BeaconStateCapella, BeaconStateDeneb,
     BeaconStateElectra, BeaconStateError, BeaconStateFulu, BeaconStateGloas, BeaconStateHash,
     BeaconStateHeze, BeaconStateIzar, BeaconStateRef, CACHED_EPOCHS, DEFAULT_PRE_ELECTRA_WS_PERIOD,
-    Validators, ValidatorsGloas, ValidatorsListIzar, ValidatorsOwned,
+    Validators, ValidatorsGloas, ValidatorsIzar, ValidatorsOwned,
 };
 pub use builders_ref::{BuildersMut, BuildersRef};
 pub use committee_cache::{

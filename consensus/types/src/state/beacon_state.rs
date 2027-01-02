@@ -83,7 +83,7 @@ pub type Balances<E> = List<u64, <E as EthSpec>::ValidatorRegistryLimit>;
 
 // Progressive (EIP-7688) variants of the above, used from Gloas onwards.
 pub type ValidatorsGloas = ProgressiveList<ValidatorBase, BTreeMap<usize, ValidatorBase>>;
-pub type ValidatorsListIzar = ProgressiveList<ValidatorIzar, BTreeMap<usize, ValidatorIzar>>;
+pub type ValidatorsIzar = ProgressiveList<ValidatorIzar, BTreeMap<usize, ValidatorIzar>>;
 pub type BalancesGloas = ProgressiveList<u64>;
 
 // Views over list fields that are (fixed-capacity) `List`s pre-Gloas and `ProgressiveList`s
@@ -580,7 +580,7 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(only(Izar), partial_getter(rename = "validators_izar"))]
-    pub validators: ValidatorsListIzar,
+    pub validators: ValidatorsIzar,
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
