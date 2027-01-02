@@ -77,6 +77,7 @@ impl BalanceSourceData {
     ) -> Result<Self, Error> {
         let current_epoch = state.current_epoch();
         let key = BalanceSourceKey::compute(state, block_root)?;
+        // TODO(izar): count only the core of the attesting set.
         let validators = state
             .validators()
             .as_base()

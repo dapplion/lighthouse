@@ -28,6 +28,7 @@ impl JustifiedBalances {
         let mut num_active_validators = 0u64;
         let mut slashed_balances = BTreeMap::new();
 
+        // TODO(izar): count only the core of the attesting set.
         let effective_balances = state
             .validators()
             .as_base()?

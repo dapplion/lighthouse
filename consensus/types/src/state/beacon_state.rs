@@ -1244,6 +1244,7 @@ impl<E: EthSpec> BeaconState<E> {
         if epoch >= self.compute_activation_exit_epoch(self.current_epoch(), spec)? {
             Err(BeaconStateError::EpochOutOfBounds)
         } else {
+            // TODO(izar): return the attesting set of `epoch`.
             Ok(get_active_validator_indices(
                 self.validators().as_base()?,
                 epoch,
@@ -2654,6 +2655,7 @@ impl<E: EthSpec> BeaconState<E> {
 
         let mut total_active_balance = 0;
 
+        // TODO(izar): sum only the attesting set.
         for validator in self.validators().as_base()? {
             if validator.is_active_at(current_epoch) {
                 total_active_balance.safe_add_assign(validator.effective_balance)?;

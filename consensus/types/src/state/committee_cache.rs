@@ -132,6 +132,7 @@ impl CommitteeCache {
             return Err(BeaconStateError::TooManyValidators);
         }
 
+        // TODO(izar): shuffle only the attesting set.
         let active_validator_indices =
             get_active_validator_indices(state.validators().as_base()?, epoch);
 

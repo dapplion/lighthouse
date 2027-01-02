@@ -162,6 +162,7 @@ pub fn initialize_epoch_cache<E: EthSpec>(
     let mut effective_balances = Vec::with_capacity(state.validators().len());
     let mut activation_queue = ActivationQueue::default();
 
+    // TODO(izar): compute the base reward from the total active stake.
     for (index, validator) in state.validators().as_base()?.iter().enumerate() {
         effective_balances.push(validator.effective_balance);
 

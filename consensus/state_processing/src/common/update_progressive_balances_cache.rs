@@ -32,6 +32,7 @@ pub fn initialize_progressive_balances_cache<E: EthSpec>(
     let previous_epoch = state.previous_epoch();
     let mut previous_epoch_cache = EpochTotalBalances::new(spec);
     let mut current_epoch_cache = EpochTotalBalances::new(spec);
+    // TODO(izar): count only the attesting set, and only its core for justification.
     for ((validator, current_epoch_flags), previous_epoch_flags) in state
         .validators()
         .as_base()?
