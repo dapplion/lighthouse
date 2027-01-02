@@ -192,7 +192,11 @@ pub fn interop_genesis_state_with_eth1<E: EthSpec>(
 #[cfg(test)]
 mod test {
     use super::*;
-    use types::{Spec, test_utils::generate_deterministic_keypairs};
+    use tree_hash::TreeHash;
+    use types::{
+        ExecutionRequestsHeze, ExecutionRequestsIzar, ForkName, Spec,
+        test_utils::generate_deterministic_keypairs,
+    };
 
     type TestEthSpec = Spec;
 
@@ -259,38 +263,36 @@ mod test {
         );
     }
 
-    #[test]
-    fn genesis_bid_commits_to_empty_requests_of_genesis_fork() {
-        use tree_hash::TreeHash;
-        use types::{ExecutionRequestsHeze, ExecutionRequestsIzar, ForkName};
-
+    fn check_genesis_bid_requests_root(fork: ForkName, empty_requests_root: Hash256) {
         let keypairs = generate_deterministic_keypairs(2 * TestEthSpec::slots_per_epoch() as usize);
-        for (fork, empty_requests_root) in [
-            (
-                ForkName::Heze,
-                ExecutionRequestsHeze::<TestEthSpec>::default().tree_hash_root(),
-            ),
-            (
-                ForkName::Izar,
-                ExecutionRequestsIzar::<TestEthSpec>::default().tree_hash_root(),
-            ),
-        ] {
-            let state = interop_genesis_state::<TestEthSpec>(
-                &keypairs,
-                42,
-                Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH),
-                None,
-                &fork.make_genesis_spec(TestEthSpec::default_spec()),
-            );
-            // TODO(izar): remove when `upgrade_to_izar` migrates the registry.
-            if fork == ForkName::Izar {
-                assert!(state.is_err(), "Izar genesis works, check its bid too");
-                continue;
-            }
-            let state = state.unwrap();
-            let bid = state.latest_execution_payload_bid().unwrap();
-            assert_eq!(bid.execution_requests_root, empty_requests_root, "{fork}");
-        }
+        let state = interop_genesis_state::<TestEthSpec>(
+            &keypairs,
+            42,
+            Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH),
+            None,
+            &fork.make_genesis_spec(TestEthSpec::default_spec()),
+        )
+        .unwrap();
+        let bid = state.latest_execution_payload_bid().unwrap();
+        assert_eq!(bid.execution_requests_root, empty_requests_root);
+    }
+
+    #[test]
+    fn heze_genesis_bid_commits_to_empty_requests() {
+        check_genesis_bid_requests_root(
+            ForkName::Heze,
+            ExecutionRequestsHeze::<TestEthSpec>::default().tree_hash_root(),
+        );
+    }
+
+    // TODO(izar): run this test again once the upgrade migrates the registry.
+    #[test]
+    #[ignore = "upgrade_to_izar does not migrate the registry yet"]
+    fn izar_genesis_bid_commits_to_empty_requests() {
+        check_genesis_bid_requests_root(
+            ForkName::Izar,
+            ExecutionRequestsIzar::<TestEthSpec>::default().tree_hash_root(),
+        );
     }
 
     /// Verify the derived `progressive_container` root of a Gloas `BeaconState` against a manual

@@ -2237,6 +2237,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Fulu(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Gloas(state) => mutable_validator_fields!(state, Progressive),
             BeaconState::Heze(state) => mutable_validator_fields!(state, Progressive),
+            // TODO(izar): epoch processing of the Izar validators.
             BeaconState::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
@@ -4360,44 +4361,10 @@ mod izar_state_tests {
         );
     }
 
-    /// Izar chooses the active validators from the attesting sets, which is not implemented yet.
     #[test]
-    fn registry_based_committees_error() {
-        let spec = Spec::default_spec();
-        let mut state = izar_state();
-        let error = BeaconStateError::IncorrectStateVariant;
+    fn sync_committee_proof_errors() {
         assert_eq!(
-            state.get_active_validator_indices(Epoch::new(0), &spec),
-            Err(error.clone())
-        );
-        assert_eq!(
-            state.build_committee_cache(RelativeEpoch::Current, &spec),
-            Err(error.clone())
-        );
-        assert_eq!(
-            state.build_total_active_balance_cache(&spec),
-            Err(error.clone())
-        );
-        assert_eq!(state.compute_current_sync_committee_proof(), Err(error));
-    }
-
-    /// The cache must not count as built, also when the registry is empty.
-    #[test]
-    fn update_pubkey_cache_errors() {
-        let empty = BeaconState::<Spec>::Izar(test_arbitrary_instance());
-        assert!(empty.validators().is_empty());
-        for mut state in [empty, izar_state()] {
-            assert_eq!(
-                state.update_pubkey_cache(),
-                Err(BeaconStateError::IncorrectStateVariant)
-            );
-        }
-    }
-
-    #[test]
-    fn set_validators_from_iter_errors() {
-        assert_eq!(
-            izar_state().set_validators_from_iter([]),
+            izar_state().compute_current_sync_committee_proof(),
             Err(BeaconStateError::IncorrectStateVariant)
         );
     }

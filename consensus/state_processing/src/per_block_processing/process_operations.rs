@@ -920,18 +920,14 @@ pub fn process_deposit_requests<E: EthSpec>(
         }
         let slot = state.slot();
 
-        // Izar has no `pending_deposits`, so do not skip the deposit.
-        state.pending_deposits()?;
         // [New in Electra:EIP7251]
-        if let Ok(mut pending_deposits) = state.pending_deposits_mut() {
-            pending_deposits.push(PendingDeposit {
-                pubkey: request.pubkey,
-                withdrawal_credentials: request.withdrawal_credentials,
-                amount: request.amount,
-                signature: request.signature.clone(),
-                slot,
-            })?;
-        }
+        state.pending_deposits_mut()?.push(PendingDeposit {
+            pubkey: request.pubkey,
+            withdrawal_credentials: request.withdrawal_credentials,
+            amount: request.amount,
+            signature: request.signature.clone(),
+            slot,
+        })?;
     }
 
     Ok(())

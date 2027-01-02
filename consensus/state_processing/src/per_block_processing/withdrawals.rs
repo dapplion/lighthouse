@@ -192,6 +192,7 @@ pub fn get_builders_sweep_withdrawals<E: EthSpec>(
         // Pre-Gloas, nothing to do.
         return Ok(None);
     }
+    // TODO(izar): sweep the Izar builders.
     let builders = state.builders()?;
 
     if builders.is_empty() {
