@@ -275,18 +275,19 @@ mod test {
                 ExecutionRequestsIzar::<TestEthSpec>::default().tree_hash_root(),
             ),
         ] {
-            // TODO(izar): remove when `upgrade_to_izar` migrates the registry.
-            if fork == ForkName::Izar {
-                continue;
-            }
             let state = interop_genesis_state::<TestEthSpec>(
                 &keypairs,
                 42,
                 Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH),
                 None,
                 &fork.make_genesis_spec(TestEthSpec::default_spec()),
-            )
-            .unwrap();
+            );
+            // TODO(izar): remove when `upgrade_to_izar` migrates the registry.
+            if fork == ForkName::Izar {
+                assert!(state.is_err(), "Izar genesis works, check its bid too");
+                continue;
+            }
+            let state = state.unwrap();
             let bid = state.latest_execution_payload_bid().unwrap();
             assert_eq!(bid.execution_requests_root, empty_requests_root, "{fork}");
         }
