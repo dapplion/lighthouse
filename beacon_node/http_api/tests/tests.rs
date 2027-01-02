@@ -3130,9 +3130,7 @@ impl ApiTester {
     }
 
     pub async fn test_post_beacon_pool_attestations_valid_v2(mut self) -> Self {
-        if self.single_attestations.is_empty() {
-            return self;
-        }
+        assert!(!self.single_attestations.is_empty());
         let fork_name = self
             .single_attestations
             .first()
@@ -3257,9 +3255,7 @@ impl ApiTester {
         self
     }
     pub async fn test_post_beacon_pool_attestations_invalid_v2(mut self) -> Self {
-        if self.single_attestations.is_empty() {
-            return self;
-        }
+        assert!(!self.single_attestations.is_empty());
         let mut attestations = Vec::new();
         for attestation in &self.single_attestations {
             let mut invalid_attestation = attestation.clone();
@@ -11228,7 +11224,7 @@ async fn beacon_pools_post_attestations_invalid_v1() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_pools_post_attestations_valid_v2() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_pool_attestations_valid_v2()
         .await;
@@ -11236,7 +11232,7 @@ async fn beacon_pools_post_attestations_valid_v2() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn beacon_pools_post_attestations_invalid_v2() {
-    ApiTester::new()
+    ApiTester::new_with_hard_forks()
         .await
         .test_post_beacon_pool_attestations_invalid_v2()
         .await;
