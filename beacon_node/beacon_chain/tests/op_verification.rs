@@ -410,7 +410,7 @@ async fn slashings_cache_matches_state_after_block_import() {
 
 #[test]
 fn attester_slashing() {
-    let harness = get_fork_harness(ForkName::Fulu);
+    let harness = slashing_harness(test_spec::<E>(), Epoch::max_value());
 
     // First third of the validators
     let first_third = (0..VALIDATOR_COUNT as u64 / 3).collect::<Vec<_>>();
@@ -479,7 +479,7 @@ fn attester_slashing() {
 
 #[tokio::test]
 async fn attester_slashing_duplicate_in_state() {
-    let harness = get_fork_harness(ForkName::Fulu);
+    let harness = slashing_harness(test_spec::<E>(), Epoch::max_value());
 
     // Slash a validator.
     let slashed_validator = 0;

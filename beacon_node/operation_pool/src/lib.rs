@@ -997,7 +997,7 @@ mod release_tests {
     async fn sync_contribution_test_state<E: EthSpec>(
         num_committees: usize,
     ) -> (BeaconChainHarness<EphemeralHarnessType<E>>, ChainSpec) {
-        let mut spec = E::default_spec();
+        let mut spec = test_spec::<E>();
         spec.altair_fork_epoch = Some(Epoch::new(0));
 
         let num_validators =
