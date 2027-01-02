@@ -268,6 +268,7 @@ fn build_chain_inner(
     for _ in 0..seed_validators {
         seed_state
             .validators_mut()
+            .into_base()
             .unwrap()
             .push(ValidatorBase {
                 effective_balance: spec.max_effective_balance,

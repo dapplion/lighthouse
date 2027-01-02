@@ -35,6 +35,7 @@ pub fn all_benches(c: &mut Criterion) {
             // TODO: Only change a few things, and not the pubkey
             *target_state
                 .validators_mut()
+                .into_base()
                 .unwrap()
                 .into_get_mut(index)
                 .unwrap() = rand_validator(&mut rng);
@@ -108,6 +109,7 @@ fn append_validator(state: &mut BeaconState<E>, mut rng: impl Rng) {
     }
     state
         .validators_mut()
+        .into_base()
         .unwrap()
         .push(rand_validator(&mut rng))
         .unwrap();

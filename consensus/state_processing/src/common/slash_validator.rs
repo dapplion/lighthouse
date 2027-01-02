@@ -25,13 +25,14 @@ pub fn slash_validator<E: EthSpec>(
 
     initiate_validator_exit(state, slashed_index, spec)?;
 
-    let validator = state.get_validator_mut(slashed_index)?;
-    validator.slashed = true;
-    validator.withdrawable_epoch = cmp::max(
-        validator.withdrawable_epoch,
+    *state.get_validator_mut(slashed_index)?.slashed_mut() = true;
+    *state
+        .get_validator_mut(slashed_index)?
+        .withdrawable_epoch_mut() = cmp::max(
+        state.get_validator(slashed_index)?.withdrawable_epoch(),
         epoch.safe_add(E::EpochsPerSlashingsVector::to_u64())?,
     );
-    let validator_effective_balance = validator.effective_balance;
+    let validator_effective_balance = state.get_validator(slashed_index)?.effective_balance();
     state.set_slashings(
         epoch,
         state

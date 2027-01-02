@@ -1625,7 +1625,12 @@ mod tests {
         let mut state: BeaconState<E> = BeaconState::new(0, Default::default(), spec);
         for validator in validators {
             let balance = validator.effective_balance;
-            state.validators_mut().unwrap().push(validator).unwrap();
+            state
+                .validators_mut()
+                .into_base()
+                .unwrap()
+                .push(validator)
+                .unwrap();
             state.balances_mut().push(balance).unwrap();
         }
         state
@@ -1822,6 +1827,7 @@ mod tests {
             };
             state
                 .validators_mut()
+                .into_base()
                 .unwrap()
                 .push(validator)
                 .expect("push validator");
@@ -1877,7 +1883,10 @@ mod tests {
         // Simulate a slashing landing in a new head block within the same epoch (mirroring what
         // `slash_validator` does to the state).
         let effective_balance = spec.max_effective_balance;
-        state.get_validator_mut(0).expect("validator 0").slashed = true;
+        *state
+            .get_validator_mut(0)
+            .expect("validator 0")
+            .slashed_mut() = true;
         state
             .set_slashings(state.current_epoch(), effective_balance)
             .expect("set slashings");

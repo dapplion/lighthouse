@@ -32,7 +32,7 @@ pub fn process_registry_updates<E: EthSpec>(
         .collect();
 
     for index in indices_to_update {
-        let validator = state.get_validator_mut(index)?;
+        let validator = state.get_validator_mut(index)?.into_base()?;
         if validator.is_eligible_for_activation_queue(spec, fork_name) {
             validator.activation_eligibility_epoch = current_epoch.safe_add(1)?;
         }
@@ -52,7 +52,7 @@ pub fn process_registry_updates<E: EthSpec>(
 
     let delayed_activation_epoch = state.compute_activation_exit_epoch(current_epoch, spec)?;
     for index in activation_queue {
-        state.get_validator_mut(index)?.activation_epoch = delayed_activation_epoch;
+        *state.get_validator_mut(index)?.activation_epoch_mut() = delayed_activation_epoch;
     }
 
     Ok(())

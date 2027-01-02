@@ -1,11 +1,11 @@
-use milhouse::{AnyListIter, AnyListRef};
+use milhouse::{AnyListIter, AnyListMut, AnyListRef};
 use std::collections::BTreeMap;
 use tree_hash::Hash256;
 
 use crate::{
     core::EthSpec,
     state::BeaconStateError,
-    validator::{ValidatorBase, ValidatorIzar, ValidatorRef},
+    validator::{ValidatorBase, ValidatorIzar, ValidatorRef, ValidatorRefMut},
 };
 
 pub type ValidatorsBaseRef<'a, E> = AnyListRef<
@@ -15,6 +15,18 @@ pub type ValidatorsBaseRef<'a, E> = AnyListRef<
     BTreeMap<usize, ValidatorBase>,
 >;
 pub type ValidatorsIzarRef<'a, E> = AnyListRef<
+    'a,
+    ValidatorIzar,
+    <E as EthSpec>::ValidatorRegistryLimit,
+    BTreeMap<usize, ValidatorIzar>,
+>;
+pub type ValidatorsBaseMut<'a, E> = AnyListMut<
+    'a,
+    ValidatorBase,
+    <E as EthSpec>::ValidatorRegistryLimit,
+    BTreeMap<usize, ValidatorBase>,
+>;
+pub type ValidatorsIzarMut<'a, E> = AnyListMut<
     'a,
     ValidatorIzar,
     <E as EthSpec>::ValidatorRegistryLimit,
@@ -85,6 +97,38 @@ impl<'a, E: EthSpec> IntoIterator for ValidatorsRef<'a, E> {
 
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
+    }
+}
+
+/// Mutable view over the validator registry of any fork.
+#[derive(Debug)]
+pub enum ValidatorsMut<'a, E: EthSpec> {
+    Base(ValidatorsBaseMut<'a, E>),
+    Izar(ValidatorsIzarMut<'a, E>),
+}
+
+impl<'a, E: EthSpec> ValidatorsMut<'a, E> {
+    /// The registry as a list of pre-Izar records. Errors for an Izar state.
+    pub fn into_base(self) -> Result<ValidatorsBaseMut<'a, E>, BeaconStateError> {
+        match self {
+            Self::Base(list) => Ok(list),
+            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+
+    pub fn into_get_mut(self, index: usize) -> Option<ValidatorRefMut<'a>> {
+        match self {
+            Self::Base(list) => list.into_get_mut(index).map(ValidatorRefMut::Base),
+            Self::Izar(list) => list.into_get_mut(index).map(ValidatorRefMut::Izar),
+        }
+    }
+
+    pub fn apply_updates(&mut self) -> Result<(), BeaconStateError> {
+        match self {
+            Self::Base(list) => list.apply_updates()?,
+            Self::Izar(list) => list.apply_updates()?,
+        }
+        Ok(())
     }
 }
 

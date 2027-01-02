@@ -1120,6 +1120,8 @@ fn set_withdrawal_address(
     state
         .get_validator_mut(index)
         .unwrap()
+        .into_base()
+        .unwrap()
         .withdrawal_credentials = withdrawal_credentials;
 }
 
@@ -1357,7 +1359,7 @@ async fn validator_pq_consolidation_requests() {
     );
 
     // A validator cannot consolidate into a target that is not active.
-    state.get_validator_mut(1).unwrap().activation_epoch = spec.far_future_epoch;
+    *state.get_validator_mut(1).unwrap().activation_epoch_mut() = spec.far_future_epoch;
     let requests = [validator_pq_registration_request(
         &state,
         3,

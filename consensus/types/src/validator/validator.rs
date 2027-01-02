@@ -100,6 +100,16 @@ impl<'a> ValidatorRef<'a> {
     }
 }
 
+impl<'a> ValidatorRefMut<'a> {
+    /// The pre-Izar record. Errors for an Izar validator.
+    pub fn into_base(self) -> Result<&'a mut ValidatorBase, BeaconStateError> {
+        match self {
+            Self::Base(validator) => Ok(validator),
+            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+}
+
 impl ValidatorBase {
     #[allow(clippy::arithmetic_side_effects)]
     pub fn from_deposit(

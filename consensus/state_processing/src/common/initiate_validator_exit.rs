@@ -8,10 +8,10 @@ pub fn initiate_validator_exit<E: EthSpec>(
     index: usize,
     spec: &ChainSpec,
 ) -> Result<(), Error> {
-    let validator = state.get_validator_cow(index)?;
+    let validator = state.get_validator(index)?;
 
     // Return if the validator already initiated exit
-    if validator.exit_epoch != spec.far_future_epoch {
+    if validator.exit_epoch() != spec.far_future_epoch {
         return Ok(());
     }
 
@@ -36,9 +36,8 @@ pub fn initiate_validator_exit<E: EthSpec>(
         exit_queue_epoch
     };
 
-    let validator = state.get_validator_mut(index)?;
-    validator.exit_epoch = exit_queue_epoch;
-    validator.withdrawable_epoch =
+    *state.get_validator_mut(index)?.exit_epoch_mut() = exit_queue_epoch;
+    *state.get_validator_mut(index)?.withdrawable_epoch_mut() =
         exit_queue_epoch.safe_add(spec.min_validator_withdrawability_delay)?;
 
     state

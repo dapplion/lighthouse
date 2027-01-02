@@ -2203,11 +2203,12 @@ mod tests {
             for validator in &validators[..32] {
                 state
                     .validators_mut()
+                    .into_base()
                     .unwrap()
                     .push(validator.clone())
                     .unwrap();
             }
-            state.validators_mut().unwrap().apply_updates().unwrap();
+            state.validators_mut().apply_updates().unwrap();
             monitor.process_valid_state(Epoch::new(0), &state, &spec);
             assert_eq!(monitor.indices.len(), 32);
             assert_eq!(monitor.num_validators(), 0);
@@ -2221,10 +2222,17 @@ mod tests {
             // Leave the append and the new validator's pubkey update pending in Milhouse.
             state
                 .validators_mut()
+                .into_base()
                 .unwrap()
                 .push(validators[31].clone())
                 .unwrap();
-            state.validators_mut().unwrap().get_mut(32).unwrap().pubkey = validators[32].pubkey;
+            state
+                .validators_mut()
+                .into_base()
+                .unwrap()
+                .get_mut(32)
+                .unwrap()
+                .pubkey = validators[32].pubkey;
             assert!(state.validators().as_base().unwrap().has_pending_updates());
             monitor.process_valid_state(Epoch::new(0), &state, &spec);
             assert_eq!(monitor.validators[&validators[32].pubkey].index, Some(32));
@@ -2244,7 +2252,7 @@ mod tests {
                 Some(123)
             );
 
-            state.validators_mut().unwrap().apply_updates().unwrap();
+            state.validators_mut().apply_updates().unwrap();
             monitor.process_valid_state(Epoch::new(0), &state, &spec);
             assert_eq!(monitor.indices, expected_indices);
             assert_eq!(

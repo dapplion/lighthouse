@@ -67,7 +67,7 @@ async fn ejected_validator_keeps_pq_registration() {
             .push(registration(validator_index))
             .unwrap();
     }
-    state.get_validator_mut(0).unwrap().effective_balance = spec.ejection_balance;
+    *state.get_validator_mut(0).unwrap().effective_balance_mut() = spec.ejection_balance;
 
     process_epoch(&mut state, &spec).unwrap();
     assert_ne!(

@@ -52,10 +52,10 @@ use crate::{
     state::{
         AttestingSet, BlockRootsIter, CommitteeCache, EpochCache, EpochCacheError, ExitCache,
         HistoricalBatch, HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache,
-        ValidatorsRef, get_active_validator_indices,
+        ValidatorsBaseMut, ValidatorsMut, ValidatorsRef, get_active_validator_indices,
     },
     sync_committee::{SyncCommittee, SyncDuty},
-    validator::{ValidatorBase, ValidatorIzar, ValidatorRef},
+    validator::{ValidatorBase, ValidatorIzar, ValidatorRef, ValidatorRefMut},
     withdrawal::PendingPartialWithdrawal,
 };
 
@@ -87,12 +87,6 @@ pub type BalancesGloas = ProgressiveList<u64>;
 
 // Views over list fields that are (fixed-capacity) `List`s pre-Gloas and `ProgressiveList`s
 // from Gloas onwards (EIP-7688).
-pub type ValidatorsMut<'a, E> = AnyListMut<
-    'a,
-    ValidatorBase,
-    <E as EthSpec>::ValidatorRegistryLimit,
-    BTreeMap<usize, ValidatorBase>,
->;
 pub type BalancesRef<'a, E> = AnyListRef<'a, u64, <E as EthSpec>::ValidatorRegistryLimit>;
 pub type BalancesMut<'a, E> = AnyListMut<'a, u64, <E as EthSpec>::ValidatorRegistryLimit>;
 pub type ValidatorsOwned<E> =
@@ -1007,8 +1001,8 @@ impl<E: EthSpec> BeaconState<E> {
         })
     }
 
-    pub fn validators_mut(&mut self) -> Result<ValidatorsMut<'_, E>, BeaconStateError> {
-        Ok(match self {
+    pub fn validators_mut(&mut self) -> ValidatorsMut<'_, E> {
+        ValidatorsMut::Base(match self {
             Self::Base(state) => AnyListMut::Basic(&mut state.validators),
             Self::Altair(state) => AnyListMut::Basic(&mut state.validators),
             Self::Bellatrix(state) => AnyListMut::Basic(&mut state.validators),
@@ -1018,7 +1012,9 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Fulu(state) => AnyListMut::Basic(&mut state.validators),
             Self::Gloas(state) => AnyListMut::Progressive(&mut state.validators),
             Self::Heze(state) => AnyListMut::Progressive(&mut state.validators),
-            Self::Izar(_) => return Err(BeaconStateError::IncorrectStateVariant),
+            Self::Izar(state) => {
+                return ValidatorsMut::Izar(AnyListMut::Progressive(&mut state.validators));
+            }
         })
     }
 
@@ -2175,35 +2171,32 @@ impl<E: EthSpec> BeaconState<E> {
     /// Convenience accessor for validators and balances simultaneously.
     pub fn validators_and_balances_and_progressive_balances_mut<'a>(
         &'a mut self,
-    ) -> Result<
-        (
-            ValidatorsMut<'a, E>,
-            BalancesMut<'a, E>,
-            &'a mut ProgressiveBalancesCache,
-        ),
-        BeaconStateError,
-    > {
+    ) -> (
+        ValidatorsMut<'a, E>,
+        BalancesMut<'a, E>,
+        &'a mut ProgressiveBalancesCache,
+    ) {
         macro_rules! validators_and_balances {
-            ($state:expr, $list_variant:ident) => {
-                Ok((
-                    AnyListMut::$list_variant(&mut $state.validators),
+            ($state:expr, $record:ident, $list_variant:ident) => {
+                (
+                    ValidatorsMut::$record(AnyListMut::$list_variant(&mut $state.validators)),
                     AnyListMut::$list_variant(&mut $state.balances),
                     &mut $state.progressive_balances_cache,
-                ))
+                )
             };
         }
 
         match self {
-            Self::Base(state) => validators_and_balances!(state, Basic),
-            Self::Altair(state) => validators_and_balances!(state, Basic),
-            Self::Bellatrix(state) => validators_and_balances!(state, Basic),
-            Self::Capella(state) => validators_and_balances!(state, Basic),
-            Self::Deneb(state) => validators_and_balances!(state, Basic),
-            Self::Electra(state) => validators_and_balances!(state, Basic),
-            Self::Fulu(state) => validators_and_balances!(state, Basic),
-            Self::Gloas(state) => validators_and_balances!(state, Progressive),
-            Self::Heze(state) => validators_and_balances!(state, Progressive),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+            Self::Base(state) => validators_and_balances!(state, Base, Basic),
+            Self::Altair(state) => validators_and_balances!(state, Base, Basic),
+            Self::Bellatrix(state) => validators_and_balances!(state, Base, Basic),
+            Self::Capella(state) => validators_and_balances!(state, Base, Basic),
+            Self::Deneb(state) => validators_and_balances!(state, Base, Basic),
+            Self::Electra(state) => validators_and_balances!(state, Base, Basic),
+            Self::Fulu(state) => validators_and_balances!(state, Base, Basic),
+            Self::Gloas(state) => validators_and_balances!(state, Base, Progressive),
+            Self::Heze(state) => validators_and_balances!(state, Base, Progressive),
+            Self::Izar(state) => validators_and_balances!(state, Izar, Progressive),
         }
     }
 
@@ -2212,7 +2205,7 @@ impl<E: EthSpec> BeaconState<E> {
         &mut self,
     ) -> Result<
         (
-            ValidatorsMut<'_, E>,
+            ValidatorsBaseMut<'_, E>,
             BalancesMut<'_, E>,
             AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
             AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
@@ -2501,8 +2494,8 @@ impl<E: EthSpec> BeaconState<E> {
     pub fn get_validator_mut(
         &mut self,
         validator_index: usize,
-    ) -> Result<&mut ValidatorBase, BeaconStateError> {
-        self.validators_mut()?
+    ) -> Result<ValidatorRefMut<'_>, BeaconStateError> {
+        self.validators_mut()
             .into_get_mut(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))
     }
@@ -2526,13 +2519,15 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<usize, BeaconStateError> {
         let index = self.validators().len();
         let fork_name = self.fork_name_unchecked();
-        self.validators_mut()?.push(ValidatorBase::from_deposit(
-            pubkey,
-            withdrawal_credentials,
-            amount,
-            fork_name,
-            spec,
-        ))?;
+        self.validators_mut()
+            .into_base()?
+            .push(ValidatorBase::from_deposit(
+                pubkey,
+                withdrawal_credentials,
+                amount,
+                fork_name,
+                spec,
+            ))?;
         self.balances_mut().push(amount)?;
 
         // Altair or later initializations.
@@ -2608,16 +2603,6 @@ impl<E: EthSpec> BeaconState<E> {
             }
         }
         Ok(self.builders()?.len() as u64)
-    }
-
-    /// Safe copy-on-write accessor for the `validators` list.
-    pub fn get_validator_cow(
-        &mut self,
-        validator_index: usize,
-    ) -> Result<milhouse::Cow<'_, ValidatorBase>, BeaconStateError> {
-        self.validators_mut()?
-            .into_get_cow(validator_index)
-            .ok_or(BeaconStateError::UnknownValidator(validator_index))
     }
 
     /// Return the effective balance for a validator with the given `validator_index`.
@@ -3191,7 +3176,7 @@ impl<E: EthSpec> BeaconState<E> {
     ///
     /// Initialize the tree hash cache if it isn't already initialized.
     pub fn update_validators_tree_hash_cache(&mut self) -> Result<Hash256, BeaconStateError> {
-        self.validators_mut()?.apply_updates()?;
+        self.validators_mut().apply_updates()?;
         Ok(self.validators().tree_hash_root())
     }
 
@@ -3413,7 +3398,8 @@ impl<E: EthSpec> BeaconState<E> {
         spec: &ChainSpec,
     ) -> Result<(), BeaconStateError> {
         let validator = self
-            .validators_mut()?
+            .validators_mut()
+            .into_base()?
             .into_get_mut(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))?;
         AsMut::<[u8; 32]>::as_mut(&mut validator.withdrawal_credentials)[0] =
@@ -4457,11 +4443,23 @@ mod izar_state_tests {
             state.build_total_active_balance_cache(&spec),
             Err(error.clone())
         );
+        assert_eq!(state.compute_current_sync_committee_proof(), Err(error));
+    }
+
+    #[test]
+    fn get_validator_mut_izar() {
+        let mut state: BeaconStateIzar<Spec> = test_arbitrary_instance();
+        state.validators = <_>::default();
+        state.validators.push(test_arbitrary_instance()).unwrap();
+        let mut state = BeaconState::Izar(state);
+
+        let exit_epoch = state.get_validator(0).unwrap().exit_epoch() + 1;
+        *state.get_validator_mut(0).unwrap().exit_epoch_mut() = exit_epoch;
+        assert_eq!(state.get_validator(0).unwrap().exit_epoch(), exit_epoch);
         assert_eq!(
-            state.compute_current_sync_committee_proof(),
-            Err(error.clone())
+            state.get_validator_mut(0).unwrap().into_base().err(),
+            Some(BeaconStateError::IncorrectStateVariant)
         );
-        assert_eq!(state.validators_mut().err(), Some(error));
     }
 }
 
