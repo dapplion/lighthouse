@@ -810,13 +810,17 @@ pub fn apply_deposit<E: EthSpec>(
 }
 
 // Make sure to build the pubkey cache before calling this function
-// TODO(izar): look up the validator by its XMSS key and check only its execution address.
 pub fn process_withdrawal_requests<E: EthSpec>(
     state: &mut BeaconState<E>,
     requests: &[WithdrawalRequest],
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
     for request in requests {
+        // TODO(izar): look up the validator by its XMSS key.
+        if let ValidatorsRef::Izar(_) = state.validators() {
+            return Err(BeaconStateError::IncorrectStateVariant.into());
+        }
+
         let amount = request.amount;
         let is_full_exit_request = amount == spec.full_exit_request_amount;
 
@@ -1041,8 +1045,6 @@ fn process_builder_exit_request<E: EthSpec>(
 }
 
 // Make sure to build the pubkey cache before calling this function
-// TODO(izar): look up the validators by their XMSS keys and check only the execution address of the
-// source.
 pub fn process_consolidation_requests<E: EthSpec>(
     state: &mut BeaconState<E>,
     consolidation_requests: &[ConsolidationRequest],
@@ -1109,6 +1111,11 @@ pub fn process_consolidation_request<E: EthSpec>(
     consolidation_request: &ConsolidationRequest,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
+    // TODO(izar): look up the validators by their XMSS keys.
+    if let ValidatorsRef::Izar(_) = state.validators() {
+        return Err(BeaconStateError::IncorrectStateVariant.into());
+    }
+
     if is_valid_switch_to_compounding_request(state, consolidation_request, spec)? {
         let Some(source_index) = state
             .pubkey_cache()
