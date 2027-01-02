@@ -52,11 +52,15 @@ pub fn core_topics_to_subscribe<E: EthSpec>(
 ) -> Vec<GossipKind> {
     let mut topics = vec![
         GossipKind::BeaconBlock,
-        GossipKind::BeaconAggregateAndProof,
-        GossipKind::VoluntaryExit,
         GossipKind::ProposerSlashing,
         GossipKind::AttesterSlashing,
     ];
+
+    // Removed in Izar
+    if !fork_name.izar_enabled() {
+        topics.push(GossipKind::BeaconAggregateAndProof);
+        topics.push(GossipKind::VoluntaryExit);
+    }
 
     if opts.subscribe_all_subnets {
         for i in 0..spec.attestation_subnet_count {
@@ -64,7 +68,8 @@ pub fn core_topics_to_subscribe<E: EthSpec>(
         }
     }
 
-    if fork_name.altair_enabled() {
+    // Izar removes the sync committees and the light client
+    if fork_name.altair_enabled() && !fork_name.izar_enabled() {
         topics.push(GossipKind::SignedContributionAndProof);
 
         if opts.subscribe_all_subnets {
@@ -79,7 +84,7 @@ pub fn core_topics_to_subscribe<E: EthSpec>(
         }
     }
 
-    if fork_name.capella_enabled() {
+    if fork_name.capella_enabled() && !fork_name.izar_enabled() {
         topics.push(GossipKind::BlsToExecutionChange);
     }
 
@@ -107,11 +112,12 @@ pub fn core_topics_to_subscribe<E: EthSpec>(
 /// For example: the `Attestation` topic is not subscribed as a core topic if
 /// subscribe_all_subnets = false` but we may subscribe to it outside of a fork
 /// boundary if the node is an aggregator.
-pub fn is_fork_non_core_topic(topic: &GossipTopic, _fork_name: ForkName) -> bool {
+pub fn is_fork_non_core_topic(topic: &GossipTopic, fork_name: ForkName) -> bool {
     match topic.kind() {
-        // Node may be aggregator of attestation and sync_committee_message topics for all known
-        // forks
-        GossipKind::Attestation(_) | GossipKind::SyncCommitteeMessage(_) => true,
+        // Node may be aggregator of attestation topics for all known forks
+        GossipKind::Attestation(_) => true,
+        // Izar removes the sync committees
+        GossipKind::SyncCommitteeMessage(_) => !fork_name.izar_enabled(),
         // All these topics are core-only
         GossipKind::BeaconBlock
         | GossipKind::BeaconAggregateAndProof
@@ -586,8 +592,7 @@ mod tests {
         let s = HashSet::from_iter([1, 2].map(DataColumnSubnetId::new));
         let mut topic_config = get_topic_config(&s);
         topic_config.enable_light_client_server = true;
-        let latest_fork = *ForkName::list_all().last().unwrap();
-        let topics = core_topics_to_subscribe::<E>(latest_fork, &topic_config, &spec);
+        let topics = core_topics_to_subscribe::<E>(ForkName::Heze, &topic_config, &spec);
 
         let mut expected_topics = vec![
             GossipKind::BeaconBlock,
@@ -610,6 +615,30 @@ mod tests {
                 "Should contain {:?}",
                 expected_topic
             );
+        }
+    }
+
+    #[test]
+    fn removed_topics_are_not_subscribed_in_izar() {
+        let spec = get_spec();
+        let removed_topics = [
+            GossipKind::BeaconAggregateAndProof,
+            GossipKind::VoluntaryExit,
+            GossipKind::SignedContributionAndProof,
+            GossipKind::SyncCommitteeMessage(SyncSubnetId::new(0)),
+            GossipKind::BlsToExecutionChange,
+            GossipKind::LightClientFinalityUpdate,
+            GossipKind::LightClientOptimisticUpdate,
+        ];
+
+        let heze_topics = all_topics_at_fork::<E>(ForkName::Heze, &spec);
+        let izar_topics = all_topics_at_fork::<E>(ForkName::Izar, &spec);
+        for kind in removed_topics {
+            assert!(heze_topics.contains(&kind), "{kind:?}");
+            assert!(!izar_topics.contains(&kind), "{kind:?}");
+
+            let topic = GossipTopic::new(kind, GossipEncoding::default(), [0; 4]);
+            assert!(!is_fork_non_core_topic(&topic, ForkName::Izar));
         }
     }
 }
