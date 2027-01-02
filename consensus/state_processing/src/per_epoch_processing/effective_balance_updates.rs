@@ -20,38 +20,35 @@ pub fn process_effective_balance_updates<E: EthSpec>(
         .safe_div(spec.hysteresis_quotient)?;
     let downward_threshold = hysteresis_increment.safe_mul(spec.hysteresis_downward_multiplier)?;
     let upward_threshold = hysteresis_increment.safe_mul(spec.hysteresis_upward_multiplier)?;
-    let balances = state.balances();
-    let mut new_effective_balances = vec![];
+    let state_base = state.as_base_mut()?;
+    let balances = &state_base.balances;
+    let mut validators_iter = state_base.validators.iter_cow();
 
-    for (index, validator) in state.validators().iter().enumerate() {
+    while let Some((index, validator)) = validators_iter.next_cow() {
         let balance = balances
             .get(index)
             .copied()
             .ok_or(BeaconStateError::BalancesOutOfBounds(index))?;
 
         let new_effective_balance = if balance.safe_add(downward_threshold)?
-            < validator.effective_balance()
-            || validator.effective_balance().safe_add(upward_threshold)? < balance
+            < validator.effective_balance
+            || validator.effective_balance.safe_add(upward_threshold)? < balance
         {
             std::cmp::min(
                 balance.safe_sub(balance.safe_rem(spec.effective_balance_increment)?)?,
                 spec.max_effective_balance,
             )
         } else {
-            validator.effective_balance()
+            validator.effective_balance
         };
 
         if validator.is_active_at(next_epoch) {
             new_total_active_balance.safe_add_assign(new_effective_balance)?;
         }
 
-        if new_effective_balance != validator.effective_balance() {
-            new_effective_balances.push((index, new_effective_balance));
+        if new_effective_balance != validator.effective_balance {
+            validator.into_mut()?.effective_balance = new_effective_balance;
         }
-    }
-
-    for (index, new_effective_balance) in new_effective_balances {
-        *state.get_validator_mut(index)?.effective_balance_mut() = new_effective_balance;
     }
 
     state.set_total_active_balance(next_epoch, new_total_active_balance, spec);
