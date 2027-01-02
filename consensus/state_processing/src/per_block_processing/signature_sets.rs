@@ -72,7 +72,7 @@ where
         .get(validator_index)
         .and_then(|v| {
             // TODO(izar): return the XMSS key. Until then an Izar validator looks unknown.
-            let pk: Option<PublicKey> = v.as_base().ok()?.pubkey.decompress().ok();
+            let pk: Option<PublicKey> = v.pubkey_base().ok()?.decompress().ok();
             pk
         })
         .map(Cow::Owned)

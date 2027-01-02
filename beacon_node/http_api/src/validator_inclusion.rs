@@ -86,25 +86,23 @@ pub fn validator_inclusion_data<T: BeaconChainTypes>(
     };
 
     // Obtain the validator *before* transitioning the state into the next epoch.
-    let validator = if let Ok(validator) = state.get_validator(validator_index) {
-        validator
-            .as_base()
-            .map_err(warp_utils::reject::beacon_state_error)?
-            .clone()
-    } else {
+    let Ok(validator) = state.get_validator(validator_index) else {
         return Ok(None);
     };
+    let is_slashed = validator.slashed();
+    let is_withdrawable_in_current_epoch = validator.is_withdrawable_at(epoch);
+    let current_epoch_effective_balance_gwei = validator.effective_balance();
 
     let summary = get_epoch_processing_summary(&mut state, &chain.spec)?;
 
     Ok(Some(ValidatorInclusionData {
-        is_slashed: validator.slashed,
-        is_withdrawable_in_current_epoch: validator.is_withdrawable_at(epoch),
+        is_slashed,
+        is_withdrawable_in_current_epoch,
         is_active_unslashed_in_current_epoch: summary
             .is_active_unslashed_in_current_epoch(validator_index),
         is_active_unslashed_in_previous_epoch: summary
             .is_active_unslashed_in_previous_epoch(validator_index),
-        current_epoch_effective_balance_gwei: validator.effective_balance,
+        current_epoch_effective_balance_gwei,
         is_current_epoch_target_attester: summary
             .is_current_epoch_target_attester(validator_index)
             .map_err(convert_cache_error)?,

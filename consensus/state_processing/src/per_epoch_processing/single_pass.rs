@@ -1156,8 +1156,8 @@ impl PendingDepositsContext {
             let mut is_validator_withdrawn = false;
             let opt_validator_index = state.pubkey_cache().get(&deposit.pubkey);
             if let Some(validator_index) = opt_validator_index {
-                let validator = state.get_validator(validator_index)?.as_base()?;
-                let already_exited = validator.exit_epoch < spec.far_future_epoch;
+                let validator = state.get_validator(validator_index)?;
+                let already_exited = validator.exit_epoch() < spec.far_future_epoch;
                 // In the spec process_registry_updates is called before process_pending_deposits
                 // so we must account for process_registry_updates ejecting the validator for low balance
                 // and setting the exit_epoch to < far_future_epoch. Note that in the spec the effective
@@ -1168,9 +1168,9 @@ impl PendingDepositsContext {
                 // EF tests require us to run epoch_processing functions in isolation.
                 let will_be_exited = config.registry_updates
                     && (validator.is_active_at(current_epoch)
-                        && validator.effective_balance <= spec.ejection_balance);
+                        && validator.effective_balance() <= spec.ejection_balance);
                 is_validator_exited = already_exited || will_be_exited;
-                is_validator_withdrawn = validator.withdrawable_epoch < next_epoch;
+                is_validator_withdrawn = validator.withdrawable_epoch() < next_epoch;
             }
 
             if is_validator_withdrawn {
@@ -1287,12 +1287,12 @@ fn process_pending_consolidations<E: EthSpec>(
     for pending_consolidation in pending_consolidations.iter() {
         let source_index = pending_consolidation.source_index as usize;
         let target_index = pending_consolidation.target_index as usize;
-        let source_validator = state.get_validator(source_index)?.as_base()?;
-        if source_validator.slashed {
+        let source_validator = state.get_validator(source_index)?;
+        if source_validator.slashed() {
             next_pending_consolidation.safe_add_assign(1)?;
             continue;
         }
-        if source_validator.withdrawable_epoch > next_epoch {
+        if source_validator.withdrawable_epoch() > next_epoch {
             break;
         }
 
@@ -1302,7 +1302,7 @@ fn process_pending_consolidations<E: EthSpec>(
                 .balances()
                 .get(source_index)
                 .ok_or(BeaconStateError::UnknownValidator(source_index))?,
-            source_validator.effective_balance,
+            source_validator.effective_balance(),
         );
 
         // Move active balance to target. Excess balance is withdrawable.

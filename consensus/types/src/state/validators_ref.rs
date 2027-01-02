@@ -1,4 +1,4 @@
-use milhouse::{AnyListIter, AnyListMut, AnyListRef};
+use milhouse::{AnyListIter, AnyListMut, AnyListRef, Error as MilhouseError};
 use std::collections::BTreeMap;
 use tree_hash::Hash256;
 
@@ -80,6 +80,13 @@ impl<'a, E: EthSpec> ValidatorsRef<'a, E> {
         match self {
             Self::Base(list) => ValidatorsIter::Base(list.iter()),
             Self::Izar(list) => ValidatorsIter::Izar(list.iter()),
+        }
+    }
+
+    pub fn iter_from(self, index: usize) -> Result<ValidatorsIter<'a>, MilhouseError> {
+        match self {
+            Self::Base(list) => list.iter_from(index).map(ValidatorsIter::Base),
+            Self::Izar(list) => list.iter_from(index).map(ValidatorsIter::Izar),
         }
     }
 

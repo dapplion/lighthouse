@@ -201,11 +201,11 @@ impl ValidatorStatuses {
         let current_epoch = state.current_epoch();
         let previous_epoch = state.previous_epoch();
 
-        for validator in state.validators().as_base()?.iter() {
-            let effective_balance = validator.effective_balance;
+        for validator in state.validators().iter() {
+            let effective_balance = validator.effective_balance();
             let mut status = ValidatorStatus {
-                is_slashed: validator.slashed,
-                is_eligible: state.is_eligible_validator(previous_epoch, validator.into())?,
+                is_slashed: validator.slashed(),
+                is_eligible: state.is_eligible_validator(previous_epoch, validator)?,
                 is_withdrawable_in_current_epoch: validator.is_withdrawable_at(current_epoch),
                 current_epoch_effective_balance: effective_balance,
                 ..ValidatorStatus::default()

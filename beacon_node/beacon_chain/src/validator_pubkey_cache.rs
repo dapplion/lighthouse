@@ -119,13 +119,9 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
             // They can't be skipped because the cache is indexed by position.
             let mut new_pubkeys = vec![];
             let mut num_finalized = 0;
-            for validator in state
-                .validators()
-                .as_base()?
-                .iter_from(self.pubkeys.len())?
-            {
-                new_pubkeys.push(validator.pubkey);
-                if validator.activation_eligibility_epoch <= finalized_epoch {
+            for validator in state.validators().iter_from(self.pubkeys.len())? {
+                new_pubkeys.push(*validator.pubkey_base()?);
+                if validator.activation_eligibility_epoch() <= finalized_epoch {
                     num_finalized = new_pubkeys.len();
                 }
             }
@@ -354,9 +350,9 @@ impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
                 .beacon_state
                 .validators()
                 .get(i)?
-                .as_base()
+                .pubkey_base()
                 .ok()
-                .map(|validator| validator.pubkey)
+                .copied()
         })
     }
 

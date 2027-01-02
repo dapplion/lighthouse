@@ -487,19 +487,20 @@ impl<E: EthSpec> ValidatorMonitor<E> {
         // Start after known indices without walking the entire registry. A shorter fork can have
         // fewer validators than we have already indexed, in which case there is nothing to add.
         let start_index = self.indices.len();
-        let validators = state.validators().as_base();
-        if let Err(e) = &validators {
-            error!(error = ?e, "Validator monitor cannot index new validators");
-        }
-        if let Ok(validators) = validators
-            && let Ok(validators) = validators.iter_from(start_index)
-        {
+        if let Ok(validators) = state.validators().iter_from(start_index) {
             for (i, validator) in (start_index..).zip(validators) {
                 let i = i as u64;
-                if let Some(validator) = self.validators.get_mut(&validator.pubkey) {
+                let pubkey = match validator.pubkey_base() {
+                    Ok(pubkey) => pubkey,
+                    Err(e) => {
+                        error!(error = ?e, "Validator monitor cannot index new validators");
+                        break;
+                    }
+                };
+                if let Some(validator) = self.validators.get_mut(pubkey) {
                     validator.set_index(i)
                 }
-                self.indices.insert(i, validator.pubkey);
+                self.indices.insert(i, *pubkey);
             }
         }
 

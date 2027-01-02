@@ -220,10 +220,9 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
 
         let pubkey_bytes = if builder_index == BUILDER_INDEX_SELF_BUILD {
             let validator_index = state.latest_block_header().proposer_index;
-            state
+            *state
                 .get_validator(validator_index as usize)?
-                .as_base()?
-                .pubkey
+                .pubkey_base()?
         } else {
             state.get_builder(builder_index)?.pubkey
         };

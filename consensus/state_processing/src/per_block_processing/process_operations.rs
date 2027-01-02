@@ -1368,7 +1368,7 @@ fn process_validator_pq_registration_request<E: EthSpec>(
         else {
             return Ok(());
         };
-        let target_validator = state.get_validator(target_index)?.as_base()?;
+        let target_validator = state.get_validator(target_index)?;
         let target_index = target_index as u64;
 
         // Verify the target is another validator
@@ -1381,7 +1381,7 @@ fn process_validator_pq_registration_request<E: EthSpec>(
         }
         // Verify the target is active and has not initiated an exit
         if !target_validator.is_active_at(state.current_epoch())
-            || target_validator.exit_epoch != spec.far_future_epoch
+            || target_validator.exit_epoch() != spec.far_future_epoch
         {
             return Ok(());
         }

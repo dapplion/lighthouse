@@ -6018,14 +6018,13 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         let proposer_index = state.get_beacon_proposer_index(state.slot(), &self.spec)? as u64;
 
-        let pubkey = state
+        let pubkey = *state
             .validators()
             .get(proposer_index as usize)
             .ok_or(BlockProductionError::BeaconChain(Box::new(
                 BeaconChainError::ValidatorIndexUnknown(proposer_index as usize),
             )))?
-            .as_base()?
-            .pubkey;
+            .pubkey_base()?;
 
         let builder_params = BuilderParams {
             pubkey,
@@ -6901,7 +6900,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                                 .beacon_state
                                 .validators()
                                 .get(attributes.proposer_index as usize)
-                                .map(|validator| validator.as_base().map(|v| v.pubkey))
+                                .map(|validator| validator.pubkey_base().copied())
                                 .transpose()?;
                             if pubkey.is_none() {
                                 debug!(

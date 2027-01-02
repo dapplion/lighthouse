@@ -1851,7 +1851,7 @@ impl<E: EthSpec> BeaconState<E> {
 
         let pubkeys = sync_committee_indices
             .iter()
-            .map(|&index| self.get_validator(index)?.as_base().map(|v| v.pubkey))
+            .map(|&index| self.get_validator(index)?.pubkey_base().copied())
             .collect::<Result<Vec<_>, _>>()?;
         let decompressed_pubkeys = pubkeys
             .iter()
@@ -1880,10 +1880,9 @@ impl<E: EthSpec> BeaconState<E> {
         Ok(validator_indices
             .iter()
             .map(|&validator_index| {
-                let pubkey = self
+                let pubkey = *self
                     .get_validator(validator_index as usize)?
-                    .as_base()?
-                    .pubkey;
+                    .pubkey_base()?;
 
                 Ok(SyncDuty::from_sync_committee(
                     validator_index,
@@ -2978,14 +2977,9 @@ impl<E: EthSpec> BeaconState<E> {
         let mut pubkey_cache = mem::take(self.pubkey_cache_mut());
         let start_index = pubkey_cache.len();
 
-        for (i, validator) in self
-            .validators()
-            .as_base()?
-            .iter_from(start_index)?
-            .enumerate()
-        {
+        for (i, validator) in self.validators().iter_from(start_index)?.enumerate() {
             let index = start_index.safe_add(i)?;
-            let success = pubkey_cache.insert(validator.pubkey, index);
+            let success = pubkey_cache.insert(*validator.pubkey_base()?, index);
             if !success {
                 return Err(BeaconStateError::PubkeyCacheInconsistent);
             }
@@ -3291,10 +3285,12 @@ impl<E: EthSpec> BeaconState<E> {
         if *balance > spec.min_activation_balance {
             let excess_balance = balance.safe_sub(spec.min_activation_balance)?;
             *balance = spec.min_activation_balance;
-            let validator = self.get_validator(validator_index)?.as_base()?.clone();
+            let validator = self.get_validator(validator_index)?;
+            let pubkey = *validator.pubkey_base()?;
+            let withdrawal_credentials = *validator.withdrawal_credentials()?;
             self.pending_deposits_mut()?.push(PendingDeposit {
-                pubkey: validator.pubkey,
-                withdrawal_credentials: validator.withdrawal_credentials,
+                pubkey,
+                withdrawal_credentials,
                 amount: excess_balance,
                 signature: Signature::infinity()?.into(),
                 slot: spec.genesis_slot,

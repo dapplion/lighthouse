@@ -17,10 +17,9 @@ pub fn upgrade_to_electra<E: EthSpec>(
     let activation_exit_epoch = spec.compute_activation_exit_epoch(epoch)?;
     let earliest_exit_epoch = pre_state
         .validators()
-        .as_base()?
         .iter()
-        .filter(|v| v.exit_epoch != spec.far_future_epoch)
-        .map(|v| v.exit_epoch)
+        .filter(|v| v.exit_epoch() != spec.far_future_epoch)
+        .map(|v| v.exit_epoch())
         .max()
         .unwrap_or(activation_exit_epoch)
         .max(activation_exit_epoch)
@@ -42,12 +41,12 @@ pub fn upgrade_to_electra<E: EthSpec>(
     *post.consolidation_balance_to_consume_mut()? = post.get_consolidation_churn_limit(spec)?;
 
     // Add validators that are not yet active to pending balance deposits
-    let validators = post.validators().as_base()?;
+    let validators = post.validators();
     let pre_activation = validators
         .iter()
         .enumerate()
-        .filter(|(_, validator)| validator.activation_epoch == spec.far_future_epoch)
-        .sorted_by_key(|(index, validator)| (validator.activation_eligibility_epoch, *index))
+        .filter(|(_, validator)| validator.activation_epoch() == spec.far_future_epoch)
+        .sorted_by_key(|(index, validator)| (validator.activation_eligibility_epoch(), *index))
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
 
@@ -64,9 +63,9 @@ pub fn upgrade_to_electra<E: EthSpec>(
         *post
             .get_validator_mut(index)?
             .activation_eligibility_epoch_mut() = spec.far_future_epoch;
-        let validator = post.get_validator(index)?.as_base()?;
-        let pubkey = validator.pubkey;
-        let withdrawal_credentials = validator.withdrawal_credentials;
+        let validator = post.get_validator(index)?;
+        let pubkey = *validator.pubkey_base()?;
+        let withdrawal_credentials = *validator.withdrawal_credentials()?;
 
         post.pending_deposits_mut()?
             .push(PendingDeposit {
