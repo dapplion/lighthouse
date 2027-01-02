@@ -190,10 +190,14 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
         + Send
         + Debug
         + PartialEq;
+
     /*
      * New in Izar
      */
     type AttestingSetLimit: Unsigned + Clone + Sync + Send + Debug + PartialEq;
+    /// `ATTESTING_SET_LIMIT // SLOTS_PER_EPOCH`, the limit of `XMSSSignatures`.
+    type AttestingSetLimitPerSlot: Unsigned + Clone + Sync + Send + Debug + PartialEq;
+    type MaxAttestationsIzar: Unsigned + Clone + Sync + Send + Debug + PartialEq;
 
     fn default_spec() -> ChainSpec;
 
@@ -566,6 +570,8 @@ macro_rules! preset_types {
         type MaxBuilderPqRegistrationRequestsPerPayload =
             U<{ $spec::MAX_BUILDER_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD }>;
         type AttestingSetLimit = U<{ $spec::ATTESTING_SET_LIMIT }>;
+        type AttestingSetLimitPerSlot = U<{ $spec::ATTESTING_SET_LIMIT / $spec::SLOTS_PER_EPOCH }>;
+        type MaxAttestationsIzar = U<{ $spec::MAX_ATTESTATIONS_IZAR }>;
     };
 }
 

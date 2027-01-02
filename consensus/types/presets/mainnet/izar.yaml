@@ -8,3 +8,8 @@ PTC_SIZE_IZAR: 64
 ATTESTING_SET_EPOCHS: 3
 # 2**14 (= 16,384) validators
 ATTESTING_SET_LIMIT: 16384
+
+# Max operations per block
+# ---------------------------------------------------------------
+# 2**4 (= 16)
+MAX_ATTESTATIONS_IZAR: 16
