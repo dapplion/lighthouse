@@ -564,8 +564,8 @@ mod test {
 
         // Give the last 8 validators an activation eligibility epoch that is not finalized yet.
         for i in 40..48 {
-            let validator = state.get_validator_mut(i).unwrap().into_base().unwrap();
-            validator.activation_eligibility_epoch = Epoch::new(1);
+            let mut validator = state.get_validator_mut(i).unwrap();
+            *validator.activation_eligibility_epoch_mut() = Epoch::new(1);
         }
         assert_eq!(state.finalized_checkpoint().epoch, Epoch::new(0));
 
@@ -588,8 +588,8 @@ mod test {
 
         // A validator that never becomes eligible for activation (e.g. a deposit of less than
         // 32 ETH) is still imported when a later validator is finalized.
-        let validator = state.get_validator_mut(10).unwrap().into_base().unwrap();
-        validator.activation_eligibility_epoch = E::default_spec().far_future_epoch;
+        let mut validator = state.get_validator_mut(10).unwrap();
+        *validator.activation_eligibility_epoch_mut() = E::default_spec().far_future_epoch;
 
         let cache = ValidatorPubkeyCache::<T>::new(&state, get_store()).unwrap();
         check_cache_get(&cache, &keypairs[..]);
@@ -603,8 +603,8 @@ mod test {
 
         // Add 16 more validators, one of which never becomes eligible for activation.
         let (mut state, keypairs) = get_state(48);
-        let validator = state.get_validator_mut(40).unwrap().into_base().unwrap();
-        validator.activation_eligibility_epoch = E::default_spec().far_future_epoch;
+        let mut validator = state.get_validator_mut(40).unwrap();
+        *validator.activation_eligibility_epoch_mut() = E::default_spec().far_future_epoch;
 
         assert_eq!(cache.import_new_pubkeys(&state).unwrap().len(), 16);
         check_cache_get(&cache, &keypairs[..]);
@@ -616,8 +616,8 @@ mod test {
 
         // With no finalized validator after them, ineligible validators are left out.
         for i in 46..48 {
-            let validator = state.get_validator_mut(i).unwrap().into_base().unwrap();
-            validator.activation_eligibility_epoch = E::default_spec().far_future_epoch;
+            let mut validator = state.get_validator_mut(i).unwrap();
+            *validator.activation_eligibility_epoch_mut() = E::default_spec().far_future_epoch;
         }
 
         let cache = ValidatorPubkeyCache::<T>::new(&state, get_store()).unwrap();
@@ -630,8 +630,8 @@ mod test {
 
         // Leave the last 8 validators out of the cache.
         for i in 40..48 {
-            let validator = state.get_validator_mut(i).unwrap().into_base().unwrap();
-            validator.activation_eligibility_epoch = Epoch::new(1);
+            let mut validator = state.get_validator_mut(i).unwrap();
+            *validator.activation_eligibility_epoch_mut() = Epoch::new(1);
         }
         let cache = ValidatorPubkeyCache::<T>::new(&state, get_store()).unwrap();
         assert_eq!(cache.len(), 40);
@@ -683,10 +683,10 @@ mod test {
         drop(tmp);
 
         for i in num_initial..total {
-            let validator = genesis_state.get_validator_mut(i).unwrap();
-            let validator = validator.into_base().unwrap();
-            validator.activation_eligibility_epoch = eligibility_epoch;
-            validator.activation_epoch = spec.far_future_epoch;
+            let mut validator = genesis_state.get_validator_mut(i).unwrap();
+            *validator.activation_eligibility_epoch_mut() = eligibility_epoch;
+            let mut validator = genesis_state.get_validator_mut(i).unwrap();
+            *validator.activation_epoch_mut() = spec.far_future_epoch;
         }
         genesis_state.drop_all_caches().unwrap();
 
@@ -861,8 +861,8 @@ mod test {
     fn get_index_for_state_ignores_validators_not_in_state() {
         let (mut state, keypairs) = get_state(48);
         for i in 40..48 {
-            let validator = state.get_validator_mut(i).unwrap().into_base().unwrap();
-            validator.activation_eligibility_epoch = Epoch::new(1);
+            let mut validator = state.get_validator_mut(i).unwrap();
+            *validator.activation_eligibility_epoch_mut() = Epoch::new(1);
         }
         let cache = ValidatorPubkeyCache::<T>::new(&state, get_store()).unwrap();
         assert_eq!(cache.len(), 40);

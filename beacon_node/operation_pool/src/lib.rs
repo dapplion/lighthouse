@@ -1583,10 +1583,10 @@ mod release_tests {
         let proposer_index = 0;
         let current_epoch = state.current_epoch();
         let withdrawable_epoch = current_epoch + 1;
-        let validator = state.get_validator_mut(proposer_index).unwrap();
-        let validator = validator.into_base().unwrap();
-        validator.exit_epoch = current_epoch;
-        validator.withdrawable_epoch = withdrawable_epoch;
+        let mut validator = state.get_validator_mut(proposer_index).unwrap();
+        *validator.exit_epoch_mut() = current_epoch;
+        let mut validator = state.get_validator_mut(proposer_index).unwrap();
+        *validator.withdrawable_epoch_mut() = withdrawable_epoch;
 
         let slashing = harness.make_proposer_slashing(proposer_index as u64);
         op_pool.insert_proposer_slashing(slashing.clone().validate(&state, &harness.spec).unwrap());

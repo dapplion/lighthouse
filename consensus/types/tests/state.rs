@@ -94,13 +94,8 @@ async fn test_beacon_proposer_index<E: EthSpec>() {
     // Test with two validators per slot, first validator has zero balance.
     let mut state = build_state::<E>((E::slots_per_epoch() as usize).mul(2)).await;
     let slot0_candidate0 = ith_candidate(&state, Slot::new(0), 0, &spec);
-    state
-        .validators_mut()
-        .into_base()
-        .unwrap()
-        .get_mut(slot0_candidate0)
-        .unwrap()
-        .effective_balance = 0;
+    let mut validator = state.get_validator_mut(slot0_candidate0).unwrap();
+    *validator.effective_balance_mut() = 0;
     test(&state, Slot::new(0), 1);
     for i in 1..E::slots_per_epoch() {
         test(&state, Slot::from(i), 0);

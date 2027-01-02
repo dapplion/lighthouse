@@ -14,6 +14,7 @@ type E = Spec;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn state_by_root_pruned_from_fork_choice() {
     let validator_count = 24;
+    // TODO(izar): use ForkName::latest() again once an Izar state can process blocks.
     let spec = ForkName::Heze.make_genesis_spec(E::default_spec());
 
     let tester = InteractiveTester::<E>::new_with_initializer_and_mutator(

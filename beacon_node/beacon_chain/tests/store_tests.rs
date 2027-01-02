@@ -2267,6 +2267,7 @@ async fn heze_block_production_across_boundary() {
 }
 
 /// Ensure the harness can produce and import a chain across the Izar fork boundary
+// TODO(izar): run this test again once the upgrade migrates the registry.
 #[ignore = "upgrade_to_izar does not migrate the registry yet"]
 #[tokio::test]
 async fn izar_block_production_across_boundary() {
