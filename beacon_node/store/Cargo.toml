@@ -42,7 +42,6 @@ beacon_chain = { workspace = true }
 criterion = { workspace = true }
 rand = { workspace = true, features = ["small_rng"] }
 tempfile = { workspace = true }
-types = { workspace = true, features = ["arbitrary"] }
 
 [[bench]]
 name = "hdiff"

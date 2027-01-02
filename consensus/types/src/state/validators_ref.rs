@@ -138,13 +138,6 @@ impl<'a, E: EthSpec> ValidatorsMut<'a, E> {
     }
 }
 
-/// The validator registry of any fork as a `Vec`.
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub enum ValidatorsVec {
-    Base(Vec<ValidatorBase>),
-    Izar(Vec<ValidatorIzar>),
-}
-
 #[derive(Debug)]
 pub enum ValidatorsIter<'a> {
     Base(AnyListIter<'a, ValidatorBase, BTreeMap<usize, ValidatorBase>>),
