@@ -32,29 +32,25 @@ pub fn get_beacon_state_validators<T: BeaconChainTypes>(
                     .filter(|list| !list.is_empty())
                     .map(HashSet::from_iter);
 
-                // TODO(izar): return the Izar records.
-                let ValidatorsRef::Base(validators) = state.validators() else {
-                    return Err(warp_utils::reject::beacon_state_error(
-                        BeaconStateError::IncorrectStateVariant,
-                    ));
-                };
-
                 Ok((
-                    validators
+                    state
+                        .validators()
                         .iter()
                         .zip(state.balances().iter())
                         .enumerate()
                         // filter by validator id(s) if provided
                         .filter(|(index, (validator, _))| {
                             ids_filter_set.as_ref().is_none_or(|ids_set| {
-                                ids_set.contains(&ValidatorId::PublicKey(validator.pubkey))
-                                    || ids_set.contains(&ValidatorId::Index(*index as u64))
+                                // TODO(izar): filter by XMSS key.
+                                validator.pubkey_base().is_ok_and(|pubkey| {
+                                    ids_set.contains(&ValidatorId::PublicKey(*pubkey))
+                                }) || ids_set.contains(&ValidatorId::Index(*index as u64))
                             })
                         })
                         // filter by status(es) if provided and map the result
                         .filter_map(|(index, (validator, balance))| {
                             let status = api_types::ValidatorStatus::from_validator(
-                                validator.into(),
+                                validator,
                                 epoch,
                                 far_future_epoch,
                             );
@@ -70,7 +66,7 @@ pub fn get_beacon_state_validators<T: BeaconChainTypes>(
                                     index: index as u64,
                                     balance: *balance,
                                     status,
-                                    validator: validator.clone(),
+                                    validator: validator.clone_as_validator(),
                                 })
                             } else {
                                 None
@@ -107,23 +103,19 @@ pub fn get_beacon_state_validator_balances<T: BeaconChainTypes>(
                     None => None,
                 };
 
-                // TODO(izar): filter by XMSS key.
-                let ValidatorsRef::Base(validators) = state.validators() else {
-                    return Err(warp_utils::reject::beacon_state_error(
-                        BeaconStateError::IncorrectStateVariant,
-                    ));
-                };
-
                 Ok((
-                    validators
+                    state
+                        .validators()
                         .iter()
                         .zip(state.balances().iter())
                         .enumerate()
                         // filter by validator id(s) if provided
                         .filter(|(index, (validator, _))| {
                             ids_filter_set.as_ref().is_none_or(|ids_set| {
-                                ids_set.contains(&ValidatorId::PublicKey(validator.pubkey))
-                                    || ids_set.contains(&ValidatorId::Index(*index as u64))
+                                // TODO(izar): filter by XMSS key.
+                                validator.pubkey_base().is_ok_and(|pubkey| {
+                                    ids_set.contains(&ValidatorId::PublicKey(*pubkey))
+                                }) || ids_set.contains(&ValidatorId::Index(*index as u64))
                             })
                         })
                         .map(|(index, (_, balance))| ValidatorBalanceData {

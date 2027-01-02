@@ -43,7 +43,8 @@ use crate::{
         expr = "BeaconStateError::IncorrectStateVariant"
     )
 )]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
 pub struct Validator {
     #[superstruct(only(Izar))]
     #[serde(with = "serde_utils::quoted_u8")]
@@ -77,6 +78,13 @@ pub struct Validator {
 }
 
 impl ValidatorRef<'_> {
+    pub fn clone_as_validator(self) -> Validator {
+        match self {
+            Self::Base(validator) => Validator::Base(validator.clone()),
+            Self::Izar(validator) => Validator::Izar(validator.clone()),
+        }
+    }
+
     pub fn is_active_at(&self, epoch: Epoch) -> bool {
         self.activation_epoch() <= epoch && epoch < self.exit_epoch()
     }
@@ -528,6 +536,29 @@ mod tests {
         assert!(!v.is_withdrawable_at(epoch - 1));
         assert!(v.is_withdrawable_at(epoch));
         assert!(v.is_withdrawable_at(epoch + 1));
+    }
+
+    #[test]
+    fn json_round_trip() {
+        let base = Validator::Base(ValidatorBase::default());
+        let base_json = format!(
+            concat!(
+                r#"{{"pubkey":"0x{}","withdrawal_credentials":"0x{}","#,
+                r#""effective_balance":"18446744073709551615","slashed":false,"#,
+                r#""activation_eligibility_epoch":"18446744073709551615","#,
+                r#""activation_epoch":"18446744073709551615","#,
+                r#""exit_epoch":"18446744073709551615","#,
+                r#""withdrawable_epoch":"18446744073709551615"}}"#
+            ),
+            "00".repeat(48),
+            "00".repeat(32)
+        );
+        assert_eq!(serde_json::to_string(&base).unwrap(), base_json);
+        assert_eq!(serde_json::from_str::<Validator>(&base_json).unwrap(), base);
+
+        let izar = Validator::Izar(crate::test_utils::test_arbitrary_instance());
+        let izar_json = serde_json::to_string(&izar).unwrap();
+        assert_eq!(serde_json::from_str::<Validator>(&izar_json).unwrap(), izar);
     }
 
     ssz_and_tree_hash_tests!(ValidatorBase);

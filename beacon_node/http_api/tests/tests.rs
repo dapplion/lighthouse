@@ -1411,7 +1411,7 @@ impl ApiTester {
                                     index: i,
                                     balance: *state.balances().get(i as usize).unwrap(),
                                     status,
-                                    validator,
+                                    validator: validator.into(),
                                 });
                             }
                         }
@@ -1700,7 +1700,7 @@ impl ApiTester {
                                 epoch,
                                 far_future_epoch,
                             ),
-                            validator: validator.clone(),
+                            validator: validator.clone().into(),
                         }
                     };
 
