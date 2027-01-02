@@ -2267,7 +2267,7 @@ async fn heze_block_production_across_boundary() {
 }
 
 /// Ensure the harness can produce and import a chain across the Izar fork boundary
-#[ignore = "upgrade_to_izar is not implemented yet"]
+#[ignore = "upgrade_to_izar does not migrate the registry yet"]
 #[tokio::test]
 async fn izar_block_production_across_boundary() {
     let gloas_fork_epoch = Epoch::new(1);

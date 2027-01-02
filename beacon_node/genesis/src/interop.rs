@@ -265,20 +265,23 @@ mod test {
         use types::{ExecutionRequestsHeze, ForkName};
 
         let keypairs = generate_deterministic_keypairs(2 * TestEthSpec::slots_per_epoch() as usize);
-        // TODO(izar): add Izar when `upgrade_to_izar` is implemented.
-        let state = interop_genesis_state::<TestEthSpec>(
-            &keypairs,
-            42,
-            Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH),
-            None,
-            &ForkName::Heze.make_genesis_spec(TestEthSpec::default_spec()),
-        )
-        .unwrap();
-        let bid = state.latest_execution_payload_bid().unwrap();
-        assert_eq!(
-            bid.execution_requests_root,
-            ExecutionRequestsHeze::<TestEthSpec>::default().tree_hash_root()
-        );
+        // TODO(izar): add Izar when `upgrade_to_izar` migrates the registry.
+        #[allow(clippy::single_element_loop)]
+        for (fork, empty_requests_root) in [(
+            ForkName::Heze,
+            ExecutionRequestsHeze::<TestEthSpec>::default().tree_hash_root(),
+        )] {
+            let state = interop_genesis_state::<TestEthSpec>(
+                &keypairs,
+                42,
+                Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH),
+                None,
+                &fork.make_genesis_spec(TestEthSpec::default_spec()),
+            )
+            .unwrap();
+            let bid = state.latest_execution_payload_bid().unwrap();
+            assert_eq!(bid.execution_requests_root, empty_requests_root, "{fork}");
+        }
     }
 
     /// Verify the derived `progressive_container` root of a Gloas `BeaconState` against a manual
