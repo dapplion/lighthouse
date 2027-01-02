@@ -60,13 +60,11 @@ pub fn upgrade_to_electra<E: EthSpec>(
         let balance_copy = *balance;
         *balance = 0_u64;
 
-        let validator = post
-            .validators_mut()
-            .into_base()?
-            .into_get_mut(index)
-            .ok_or(Error::UnknownValidator(index))?;
-        validator.effective_balance = 0;
-        validator.activation_eligibility_epoch = spec.far_future_epoch;
+        *post.get_validator_mut(index)?.effective_balance_mut() = 0;
+        *post
+            .get_validator_mut(index)?
+            .activation_eligibility_epoch_mut() = spec.far_future_epoch;
+        let validator = post.get_validator(index)?.as_base()?;
         let pubkey = validator.pubkey;
         let withdrawal_credentials = validator.withdrawal_credentials;
 

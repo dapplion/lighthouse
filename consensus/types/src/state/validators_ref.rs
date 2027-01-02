@@ -108,18 +108,12 @@ pub enum ValidatorsMut<'a, E: EthSpec> {
 }
 
 impl<'a, E: EthSpec> ValidatorsMut<'a, E> {
-    /// The registry as a list of pre-Izar records. Errors for an Izar state.
-    pub fn into_base(self) -> Result<ValidatorsBaseMut<'a, E>, BeaconStateError> {
-        match self {
-            Self::Base(list) => Ok(list),
-            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
-        }
-    }
-
     /// Append a pre-Izar record. Errors for an Izar state.
     pub fn push(self, validator: ValidatorBase) -> Result<(), BeaconStateError> {
-        self.into_base()?.push(validator)?;
-        Ok(())
+        match self {
+            Self::Base(mut list) => Ok(list.push(validator)?),
+            Self::Izar(_) => Err(BeaconStateError::IncorrectStateVariant),
+        }
     }
 
     pub fn into_get_mut(self, index: usize) -> Option<ValidatorRefMut<'a>> {

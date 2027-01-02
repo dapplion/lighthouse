@@ -1131,12 +1131,11 @@ fn set_withdrawal_address(
     let mut withdrawal_credentials = Hash256::ZERO;
     withdrawal_credentials.as_mut_slice()[0] = prefix;
     withdrawal_credentials.as_mut_slice()[12..].copy_from_slice(address.as_slice());
-    state
+    *state
         .get_validator_mut(index)
         .unwrap()
-        .into_base()
-        .unwrap()
-        .withdrawal_credentials = withdrawal_credentials;
+        .withdrawal_credentials_mut()
+        .unwrap() = withdrawal_credentials;
 }
 
 fn validator_pq_registration_request(

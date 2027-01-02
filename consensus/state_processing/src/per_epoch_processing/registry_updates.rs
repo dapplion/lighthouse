@@ -1,7 +1,7 @@
 use crate::per_epoch_processing::single_pass::{SinglePassConfig, process_epoch_single_pass};
 use crate::{common::initiate_validator_exit, per_epoch_processing::Error};
 use safe_arith::SafeArith;
-use types::{BeaconState, ChainSpec, EthSpec, ValidatorBase};
+use types::{BeaconState, ChainSpec, EthSpec, ValidatorRef};
 
 /// Performs a validator registry update, if required.
 ///
@@ -15,28 +15,30 @@ pub fn process_registry_updates<E: EthSpec>(
     // We assume it's safe to re-order the change in eligibility and `initiate_validator_exit`.
     // Rest assured exiting validators will still be exited in the same order as in the spec.
     let current_epoch = state.current_epoch();
-    let is_ejectable = |validator: &ValidatorBase| {
+    let is_ejectable = |validator: ValidatorRef| {
         validator.is_active_at(current_epoch)
-            && validator.effective_balance <= spec.ejection_balance
+            && validator.effective_balance() <= spec.ejection_balance
     };
     let fork_name = state.fork_name_unchecked();
     let indices_to_update: Vec<_> = state
         .validators()
-        .as_base()?
         .iter()
         .enumerate()
         .filter(|(_, validator)| {
-            validator.is_eligible_for_activation_queue(spec, fork_name) || is_ejectable(validator)
+            validator.is_eligible_for_activation_queue(spec, fork_name) || is_ejectable(*validator)
         })
         .map(|(idx, _)| idx)
         .collect();
 
     for index in indices_to_update {
-        let validator = state.get_validator_mut(index)?.into_base()?;
+        let validator = state.get_validator(index)?;
+        let is_ejectable = is_ejectable(validator);
         if validator.is_eligible_for_activation_queue(spec, fork_name) {
-            validator.activation_eligibility_epoch = current_epoch.safe_add(1)?;
+            *state
+                .get_validator_mut(index)?
+                .activation_eligibility_epoch_mut() = current_epoch.safe_add(1)?;
         }
-        if is_ejectable(validator) {
+        if is_ejectable {
             initiate_validator_exit(state, index, spec)?;
         }
     }

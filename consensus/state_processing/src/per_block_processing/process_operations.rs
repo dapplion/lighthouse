@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use typenum::U33;
 use types::consts::altair::{PARTICIPATION_FLAG_WEIGHTS, PROPOSER_WEIGHT, WEIGHT_DENOMINATOR};
 use types::consts::gloas::PAYLOAD_BUILDER_VERSION;
-use types::is_builder_withdrawal_credential;
+use types::{WithdrawalCredentials, is_builder_withdrawal_credential};
 
 pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     state: &mut BeaconState<E>,
@@ -656,13 +656,13 @@ pub fn process_bls_to_execution_changes<E: EthSpec>(
         verify_bls_to_execution_change(state, signed_address_change, verify_signatures, spec)
             .map_err(|e| e.into_with_index(i))?;
 
-        state
+        let withdrawal_credentials = WithdrawalCredentials::type_0x01(
+            signed_address_change.message.to_execution_address,
+            spec,
+        );
+        *state
             .get_validator_mut(signed_address_change.message.validator_index as usize)?
-            .into_base()?
-            .change_withdrawal_credentials(
-                &signed_address_change.message.to_execution_address,
-                spec,
-            );
+            .withdrawal_credentials_mut()? = withdrawal_credentials.into();
     }
 
     Ok(())

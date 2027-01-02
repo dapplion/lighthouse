@@ -260,23 +260,18 @@ pub fn process_activations<E: EthSpec>(
     state: &mut BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), BeaconStateError> {
-    let (validators, balances, _) = state.validators_and_balances_and_progressive_balances_mut();
-    // This fn only runs for phase0.
-    let mut validators = validators.into_base()?;
-    let mut validators_iter = validators.iter_cow();
-    while let Some((index, validator)) = validators_iter.next_cow() {
-        let validator = validator.into_mut()?;
-        let balance = balances
-            .get(index)
-            .copied()
-            .ok_or(BeaconStateError::BalancesOutOfBounds(index))?;
-        validator.effective_balance = std::cmp::min(
+    for index in 0..state.validators().len() {
+        let balance = state.get_balance(index)?;
+        let effective_balance = std::cmp::min(
             balance.safe_sub(balance.safe_rem(spec.effective_balance_increment)?)?,
             spec.max_effective_balance,
         );
-        if validator.effective_balance == spec.max_effective_balance {
-            validator.activation_eligibility_epoch = E::genesis_epoch();
-            validator.activation_epoch = E::genesis_epoch();
+        *state.get_validator_mut(index)?.effective_balance_mut() = effective_balance;
+        if effective_balance == spec.max_effective_balance {
+            *state
+                .get_validator_mut(index)?
+                .activation_eligibility_epoch_mut() = E::genesis_epoch();
+            *state.get_validator_mut(index)?.activation_epoch_mut() = E::genesis_epoch();
         }
     }
     Ok(())

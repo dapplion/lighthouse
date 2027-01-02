@@ -2194,42 +2194,6 @@ impl<E: EthSpec> BeaconState<E> {
         Ok(())
     }
 
-    /// Convenience accessor for validators and balances simultaneously.
-    pub fn validators_and_balances_and_progressive_balances_mut<'a>(
-        &'a mut self,
-    ) -> (
-        ValidatorsMut<'a, E>,
-        BalancesMut<'a, E>,
-        &'a mut ProgressiveBalancesCache,
-    ) {
-        macro_rules! validators_and_balances {
-            ($state:expr, $list_variant:ident) => {
-                (
-                    ValidatorsMut::Base(AnyListMut::$list_variant(&mut $state.validators)),
-                    AnyListMut::$list_variant(&mut $state.balances),
-                    &mut $state.progressive_balances_cache,
-                )
-            };
-        }
-
-        match self {
-            Self::Base(state) => validators_and_balances!(state, Basic),
-            Self::Altair(state) => validators_and_balances!(state, Basic),
-            Self::Bellatrix(state) => validators_and_balances!(state, Basic),
-            Self::Capella(state) => validators_and_balances!(state, Basic),
-            Self::Deneb(state) => validators_and_balances!(state, Basic),
-            Self::Electra(state) => validators_and_balances!(state, Basic),
-            Self::Fulu(state) => validators_and_balances!(state, Basic),
-            Self::Gloas(state) => validators_and_balances!(state, Progressive),
-            Self::Heze(state) => validators_and_balances!(state, Progressive),
-            Self::Izar(state) => (
-                ValidatorsMut::Izar(AnyListMut::Progressive(&mut state.validators)),
-                AnyListMut::Progressive(&mut state.balances),
-                &mut state.progressive_balances_cache,
-            ),
-        }
-    }
-
     #[allow(clippy::type_complexity)]
     pub fn mutable_validator_fields(
         &mut self,
@@ -3436,12 +3400,8 @@ impl<E: EthSpec> BeaconState<E> {
         validator_index: usize,
         spec: &ChainSpec,
     ) -> Result<(), BeaconStateError> {
-        let validator = self
-            .validators_mut()
-            .into_base()?
-            .into_get_mut(validator_index)
-            .ok_or(BeaconStateError::UnknownValidator(validator_index))?;
-        AsMut::<[u8; 32]>::as_mut(&mut validator.withdrawal_credentials)[0] =
+        let mut validator = self.get_validator_mut(validator_index)?;
+        AsMut::<[u8; 32]>::as_mut(validator.withdrawal_credentials_mut()?)[0] =
             spec.compounding_withdrawal_prefix_byte;
 
         self.queue_excess_active_balance(validator_index, spec)?;
@@ -4425,7 +4385,11 @@ mod izar_state_tests {
         *state.get_validator_mut(0).unwrap().exit_epoch_mut() = exit_epoch;
         assert_eq!(state.get_validator(0).unwrap().exit_epoch(), exit_epoch);
         assert_eq!(
-            state.get_validator_mut(0).unwrap().into_base().err(),
+            state
+                .get_validator_mut(0)
+                .unwrap()
+                .withdrawal_credentials_mut()
+                .err(),
             Some(BeaconStateError::IncorrectStateVariant)
         );
     }
