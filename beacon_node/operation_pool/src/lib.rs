@@ -742,6 +742,10 @@ impl<E: EthSpec> OperationPool<E> {
         state: &BeaconState<E>,
         spec: &ChainSpec,
     ) -> Vec<SignedBlsToExecutionChange> {
+        // The Izar block body has no address changes.
+        if state.fork_name_unchecked().izar_enabled() {
+            return vec![];
+        }
         let mut changes = filter_limit_operations(
             self.bls_to_execution_changes
                 .read()
