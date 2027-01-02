@@ -16,7 +16,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 use store::{DBColumn, Error as StoreError, StoreItem, StoreOp};
 use tracing::instrument;
-use types::{BeaconState, Hash256, ValidatorsRef};
+use types::{BeaconState, BeaconStateError, Hash256, ValidatorsRef};
 
 /// Provides a mapping of `validator_index -> validator_publickey`.
 ///
@@ -341,23 +341,19 @@ impl<'a, T: BeaconChainTypes> HeadPubkeys<'a, T> {
     }
 
     /// Get the public key (in bytes form) for the validator with index `i` in the head state.
-    pub fn get_pubkey_bytes(&self, i: usize) -> Option<PublicKeyBytes> {
+    pub fn get_pubkey_bytes(&self, i: usize) -> Result<Option<PublicKeyBytes>, BeaconChainError> {
         // TODO(izar): return the XMSS key. The cached keys of an Izar state are the old BLS keys.
-        if let ValidatorsRef::Izar(_) = self.head.beacon_state.validators() {
-            return None;
-        }
+        let ValidatorsRef::Base(validators) = self.head.beacon_state.validators() else {
+            return Err(BeaconStateError::IncorrectStateVariant.into());
+        };
         if !self.contains_index(i) {
-            return None;
+            return Ok(None);
         }
-        self.pubkey_cache.get_pubkey_bytes(i).copied().or_else(|| {
-            self.head
-                .beacon_state
-                .validators()
-                .get(i)?
-                .pubkey_base()
-                .ok()
-                .copied()
-        })
+        Ok(self
+            .pubkey_cache
+            .get_pubkey_bytes(i)
+            .copied()
+            .or_else(|| validators.get(i).map(|validator| validator.pubkey)))
     }
 
     /// Returns `true` if the head state contains a validator with index `i`.
@@ -848,14 +844,14 @@ mod test {
         let pubkeys = HeadPubkeys::new(&harness.chain.canonical_head, &cache);
         assert_eq!(pubkeys.get(31).unwrap().as_ref(), &keypairs[31].pk);
         assert_eq!(
-            pubkeys.get_pubkey_bytes(31),
+            pubkeys.get_pubkey_bytes(31).unwrap(),
             Some(PublicKeyBytes::from(&keypairs[31].pk))
         );
         assert!(pubkeys.contains_index(31));
 
         assert!(cache.read().get(32).is_some());
         assert!(pubkeys.get(32).is_none());
-        assert!(pubkeys.get_pubkey_bytes(32).is_none());
+        assert!(pubkeys.get_pubkey_bytes(32).unwrap().is_none());
         assert!(!pubkeys.contains_index(32));
     }
 

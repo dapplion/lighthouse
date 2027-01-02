@@ -1700,7 +1700,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         validator_index: usize,
     ) -> Result<Option<PublicKeyBytes>, Error> {
-        Ok(self.head_pubkeys().get_pubkey_bytes(validator_index))
+        self.head_pubkeys().get_pubkey_bytes(validator_index)
     }
 
     /// As per `Self::validator_pubkey_bytes` but will resolve multiple indices at once to avoid
@@ -1716,7 +1716,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         let mut map = HashMap::with_capacity(validator_indices.len());
         for &validator_index in validator_indices {
-            if let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index) {
+            if let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index)? {
                 map.insert(validator_index, pubkey);
             }
         }
@@ -1821,7 +1821,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let duties = validator_indices
             .iter()
             .map(|&validator_index| -> Result<Option<PtcDuty>, Error> {
-                let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index as usize) else {
+                let Some(pubkey) = pubkeys.get_pubkey_bytes(validator_index as usize)? else {
                     return Ok(None);
                 };
                 let slot_opt =
