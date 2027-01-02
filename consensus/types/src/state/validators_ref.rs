@@ -116,6 +116,12 @@ impl<'a, E: EthSpec> ValidatorsMut<'a, E> {
         }
     }
 
+    /// Append a pre-Izar record. Errors for an Izar state.
+    pub fn push(self, validator: ValidatorBase) -> Result<(), BeaconStateError> {
+        self.into_base()?.push(validator)?;
+        Ok(())
+    }
+
     pub fn into_get_mut(self, index: usize) -> Option<ValidatorRefMut<'a>> {
         match self {
             Self::Base(list) => list.into_get_mut(index).map(ValidatorRefMut::Base),

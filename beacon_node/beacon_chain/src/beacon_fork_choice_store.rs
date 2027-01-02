@@ -421,8 +421,6 @@ mod tests {
         for i in 0..4u64 {
             state
                 .validators_mut()
-                .into_base()
-                .unwrap()
                 .push(ValidatorBase {
                     effective_balance: 32_000_000_000,
                     slashed: i == 1,

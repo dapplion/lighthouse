@@ -2523,8 +2523,7 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<usize, BeaconStateError> {
         let index = self.validators().len();
         let fork_name = self.fork_name_unchecked();
-        let mut validators = self.validators_mut().into_base()?;
-        validators.push(ValidatorBase::from_deposit(
+        self.validators_mut().push(ValidatorBase::from_deposit(
             pubkey,
             withdrawal_credentials,
             amount,

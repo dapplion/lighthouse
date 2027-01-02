@@ -105,8 +105,6 @@ fn append_validator(state: &mut BeaconState<E>, mut rng: impl Rng) {
     }
     state
         .validators_mut()
-        .into_base()
-        .unwrap()
         .push(rand_validator(&mut rng))
         .unwrap();
 }

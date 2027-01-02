@@ -212,8 +212,6 @@ mod tests {
         for _ in 0..n {
             state
                 .validators_mut()
-                .into_base()
-                .unwrap()
                 .push(ValidatorBase {
                     effective_balance: spec.max_effective_balance,
                     activation_epoch: Epoch::new(0),
