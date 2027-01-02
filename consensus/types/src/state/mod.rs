@@ -37,6 +37,6 @@ pub use progressive_balances_cache::{
 pub use pubkey_cache::PubkeyCache;
 pub use slashings_cache::SlashingsCache;
 pub use validators_ref::{
-    ValidatorsBaseMut, ValidatorsBaseRef, ValidatorsIter, ValidatorsIzarMut, ValidatorsIzarRef,
-    ValidatorsMut, ValidatorsRef,
+    ValidatorCow, ValidatorsBaseMut, ValidatorsBaseRef, ValidatorsIter, ValidatorsIterCow,
+    ValidatorsIzarMut, ValidatorsIzarRef, ValidatorsMut, ValidatorsRef,
 };

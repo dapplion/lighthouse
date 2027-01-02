@@ -48,8 +48,8 @@ use crate::{
     pq_registration::{BuilderPqRegistration, ValidatorPqRegistration},
     state::{
         BlockRootsIter, CommitteeCache, EpochCache, EpochCacheError, ExitCache, HistoricalBatch,
-        HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache,
-        ValidatorsBaseMut, ValidatorsMut, ValidatorsRef, get_active_validator_indices,
+        HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache, ValidatorsMut,
+        ValidatorsRef, get_active_validator_indices,
     },
     sync_committee::{SyncCommittee, SyncDuty},
     validator::{ValidatorBase, ValidatorRef, ValidatorRefMut},
@@ -2136,7 +2136,7 @@ impl<E: EthSpec> BeaconState<E> {
         &mut self,
     ) -> Result<
         (
-            ValidatorsBaseMut<'_, E>,
+            ValidatorsMut<'_, E>,
             BalancesMut<'_, E>,
             AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
             AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
@@ -2150,7 +2150,7 @@ impl<E: EthSpec> BeaconState<E> {
         macro_rules! mutable_validator_fields {
             ($state:expr, $list_variant:ident) => {
                 Ok((
-                    AnyListMut::$list_variant(&mut $state.validators),
+                    ValidatorsMut::Base(AnyListMut::$list_variant(&mut $state.validators)),
                     AnyListMut::$list_variant(&mut $state.balances),
                     AnyListRef::$list_variant(&$state.previous_epoch_participation),
                     AnyListRef::$list_variant(&$state.current_epoch_participation),

@@ -18,11 +18,12 @@ use typenum::Unsigned;
 use types::{
     ActivationQueue, BeaconState, BeaconStateError, BuilderPendingPayment, ChainSpec, Checkpoint,
     CommitteeCache, DepositData, Epoch, EthSpec, ExitCache, ForkName, ParticipationFlags,
-    PendingDeposit, ProgressiveBalancesCache, RelativeEpoch, ValidatorBase, ValidatorRef,
+    PendingDeposit, ProgressiveBalancesCache, RelativeEpoch, ValidatorRef, ValidatorsRef,
     consts::altair::{
         NUM_FLAG_INDICES, PARTICIPATION_FLAG_WEIGHTS, TIMELY_HEAD_FLAG_INDEX,
         TIMELY_TARGET_FLAG_INDEX, WEIGHT_DENOMINATOR,
     },
+    state::ValidatorCow,
 };
 
 pub struct SinglePassConfig {
@@ -210,12 +211,18 @@ pub fn process_epoch_single_pass<E: EthSpec>(
         epoch_cache,
     ) = state.mutable_validator_fields()?;
 
-    let num_validators = validators.len();
+    let num_validators = validators.as_ref().len();
+
+    // TODO(izar): apply the rules for the attesting set, the churn and the inactivity scores, and keep
+    // the Izar validators in the summary.
+    let ValidatorsRef::Base(validators_base) = validators.as_ref() else {
+        return Err(BeaconStateError::IncorrectStateVariant.into());
+    };
 
     // Take a snapshot of the validators and participation before mutating. This is used for
     // informational purposes (e.g. by the validator monitor).
     let summary = ParticipationEpochSummary::new(
-        validators.as_ref().to_owned_list(),
+        validators_base.to_owned_list(),
         previous_epoch_participation.to_owned_list(),
         current_epoch_participation.to_owned_list(),
         previous_epoch,
@@ -259,10 +266,11 @@ pub fn process_epoch_single_pass<E: EthSpec>(
             .next_cow()
             .ok_or(BeaconStateError::UnknownValidator(index))?;
 
-        let is_active_current_epoch = validator.is_active_at(current_epoch);
-        let is_active_previous_epoch = validator.is_active_at(previous_epoch);
+        let is_active_current_epoch = validator.to_ref().is_active_at(current_epoch);
+        let is_active_previous_epoch = validator.to_ref().is_active_at(previous_epoch);
         let is_eligible = is_active_previous_epoch
-            || (validator.slashed && previous_epoch.safe_add(1)? < validator.withdrawable_epoch);
+            || (validator.to_ref().slashed()
+                && previous_epoch.safe_add(1)? < validator.to_ref().withdrawable_epoch());
 
         let base_reward = if is_eligible {
             epoch_cache.get_base_reward(index)?
@@ -272,10 +280,10 @@ pub fn process_epoch_single_pass<E: EthSpec>(
 
         let validator_info = &ValidatorInfo {
             index,
-            effective_balance: validator.effective_balance,
+            effective_balance: validator.to_ref().effective_balance(),
             base_reward,
             is_eligible,
-            is_slashed: validator.slashed,
+            is_slashed: validator.to_ref().slashed(),
             is_active_current_epoch,
             is_active_previous_epoch,
             previous_epoch_participation,
@@ -325,7 +333,13 @@ pub fn process_epoch_single_pass<E: EthSpec>(
 
         // `process_slashings`
         if conf.slashings {
-            process_single_slashing(&mut balance, &validator, slashings_ctxt, state_ctxt, spec)?;
+            process_single_slashing(
+                &mut balance,
+                validator.to_ref(),
+                slashings_ctxt,
+                state_ctxt,
+                spec,
+            )?;
         }
 
         // `process_pending_deposits`
@@ -819,7 +833,7 @@ impl RewardsAndPenaltiesContext {
 
 #[allow(clippy::too_many_arguments)]
 fn process_single_registry_update(
-    validator: &mut Cow<ValidatorBase>,
+    validator: &mut ValidatorCow,
     validator_info: &ValidatorInfo,
     exit_cache: &mut ExitCache,
     activation_queues: Option<(&BTreeSet<usize>, &mut ActivationQueue)>,
@@ -853,7 +867,7 @@ fn process_single_registry_update(
 }
 
 fn process_single_registry_update_pre_electra(
-    validator: &mut Cow<ValidatorBase>,
+    validator: &mut ValidatorCow,
     validator_info: &ValidatorInfo,
     exit_cache: &mut ExitCache,
     activation_queue: &BTreeSet<usize>,
@@ -863,24 +877,28 @@ fn process_single_registry_update_pre_electra(
 ) -> Result<(), Error> {
     let current_epoch = state_ctxt.current_epoch;
 
-    if ValidatorRef::Base(validator).is_eligible_for_activation_queue(spec, state_ctxt.fork_name) {
-        validator.make_mut()?.activation_eligibility_epoch = current_epoch.safe_add(1)?;
+    if validator
+        .to_ref()
+        .is_eligible_for_activation_queue(spec, state_ctxt.fork_name)
+    {
+        *validator.make_mut()?.activation_eligibility_epoch_mut() = current_epoch.safe_add(1)?;
     }
 
-    if validator.is_active_at(current_epoch) && validator.effective_balance <= spec.ejection_balance
+    if validator.to_ref().is_active_at(current_epoch)
+        && validator.to_ref().effective_balance() <= spec.ejection_balance
     {
         initiate_validator_exit(validator, exit_cache, state_ctxt, None, None, spec)?;
     }
 
     if activation_queue.contains(&validator_info.index) {
-        validator.make_mut()?.activation_epoch =
+        *validator.make_mut()?.activation_epoch_mut() =
             spec.compute_activation_exit_epoch(current_epoch)?;
     }
 
     // Caching: add to speculative activation queue for next epoch.
     next_epoch_activation_queue.add_if_could_be_eligible_for_activation(
         validator_info.index,
-        validator,
+        validator.to_ref(),
         state_ctxt.next_epoch,
         spec,
     );
@@ -889,7 +907,7 @@ fn process_single_registry_update_pre_electra(
 }
 
 fn process_single_registry_update_post_electra(
-    validator: &mut Cow<ValidatorBase>,
+    validator: &mut ValidatorCow,
     exit_cache: &mut ExitCache,
     state_ctxt: &StateContext,
     earliest_exit_epoch: &mut Epoch,
@@ -898,11 +916,15 @@ fn process_single_registry_update_post_electra(
 ) -> Result<(), Error> {
     let current_epoch = state_ctxt.current_epoch;
 
-    if ValidatorRef::Base(validator).is_eligible_for_activation_queue(spec, state_ctxt.fork_name) {
-        validator.make_mut()?.activation_eligibility_epoch = current_epoch.safe_add(1)?;
+    if validator
+        .to_ref()
+        .is_eligible_for_activation_queue(spec, state_ctxt.fork_name)
+    {
+        *validator.make_mut()?.activation_eligibility_epoch_mut() = current_epoch.safe_add(1)?;
     }
 
-    if validator.is_active_at(current_epoch) && validator.effective_balance <= spec.ejection_balance
+    if validator.to_ref().is_active_at(current_epoch)
+        && validator.to_ref().effective_balance() <= spec.ejection_balance
     {
         initiate_validator_exit(
             validator,
@@ -914,11 +936,14 @@ fn process_single_registry_update_post_electra(
         )?;
     }
 
-    if validator.is_eligible_for_activation_with_finalized_checkpoint(
-        &state_ctxt.finalized_checkpoint,
-        spec,
-    ) {
-        validator.make_mut()?.activation_epoch =
+    if validator
+        .to_ref()
+        .is_eligible_for_activation_with_finalized_checkpoint(
+            &state_ctxt.finalized_checkpoint,
+            spec,
+        )
+    {
+        *validator.make_mut()?.activation_epoch_mut() =
             spec.compute_activation_exit_epoch(current_epoch)?;
     }
 
@@ -926,7 +951,7 @@ fn process_single_registry_update_post_electra(
 }
 
 fn initiate_validator_exit(
-    validator: &mut Cow<ValidatorBase>,
+    validator: &mut ValidatorCow,
     exit_cache: &mut ExitCache,
     state_ctxt: &StateContext,
     earliest_exit_epoch: Option<&mut Epoch>,
@@ -934,7 +959,7 @@ fn initiate_validator_exit(
     spec: &ChainSpec,
 ) -> Result<(), Error> {
     // Return if the validator already initiated exit
-    if validator.exit_epoch != spec.far_future_epoch {
+    if validator.to_ref().exit_epoch() != spec.far_future_epoch {
         return Ok(());
     }
 
@@ -960,9 +985,8 @@ fn initiate_validator_exit(
         exit_queue_epoch
     };
 
-    let validator = validator.make_mut()?;
-    validator.exit_epoch = exit_queue_epoch;
-    validator.withdrawable_epoch =
+    *validator.make_mut()?.exit_epoch_mut() = exit_queue_epoch;
+    *validator.make_mut()?.withdrawable_epoch_mut() =
         exit_queue_epoch.safe_add(spec.min_validator_withdrawability_delay)?;
 
     exit_cache.record_validator_exit(exit_queue_epoch)?;
@@ -970,13 +994,13 @@ fn initiate_validator_exit(
 }
 
 fn compute_exit_epoch_and_update_churn(
-    validator: &mut Cow<ValidatorBase>,
+    validator: &mut ValidatorCow,
     state_ctxt: &StateContext,
     earliest_exit_epoch_state: &mut Epoch,
     exit_balance_to_consume_state: &mut u64,
     spec: &ChainSpec,
 ) -> Result<Epoch, Error> {
-    let exit_balance = validator.effective_balance;
+    let exit_balance = validator.to_ref().effective_balance();
     let mut earliest_exit_epoch = std::cmp::max(
         *earliest_exit_epoch_state,
         spec.compute_activation_exit_epoch(state_ctxt.current_epoch)?,
@@ -1073,22 +1097,23 @@ impl SlashingsContext {
 
 fn process_single_slashing(
     balance: &mut Cow<u64>,
-    validator: &ValidatorBase,
+    validator: ValidatorRef,
     slashings_ctxt: &SlashingsContext,
     state_ctxt: &StateContext,
     spec: &ChainSpec,
 ) -> Result<(), Error> {
-    if validator.slashed && slashings_ctxt.target_withdrawable_epoch == validator.withdrawable_epoch
+    if validator.slashed()
+        && slashings_ctxt.target_withdrawable_epoch == validator.withdrawable_epoch()
     {
         let increment = spec.effective_balance_increment;
         let penalty = if state_ctxt.fork_name.electra_enabled() {
-            let effective_balance_increments = validator.effective_balance.safe_div(increment)?;
+            let effective_balance_increments = validator.effective_balance().safe_div(increment)?;
             slashings_ctxt
                 .penalty_per_effective_balance_increment
                 .safe_mul(effective_balance_increments)?
         } else {
             let penalty_numerator = validator
-                .effective_balance
+                .effective_balance()
                 .safe_div(increment)?
                 .safe_mul(slashings_ctxt.adjusted_total_slashing_balance)?;
             penalty_numerator
@@ -1372,14 +1397,14 @@ impl EffectiveBalancesContext {
 /// `PreEpochCache` we must register _some_ effective balance for them immediately.
 fn process_single_dummy_effective_balance_update(
     validator_index: usize,
-    validator: &Cow<ValidatorBase>,
+    validator: &ValidatorCow,
     next_epoch_cache: &mut PreEpochCache,
     state_ctxt: &StateContext,
 ) -> Result<(), Error> {
     // Populate the effective balance cache with the current effective balance. This will be
     // overriden when `process_single_effective_balance_update` is called.
-    let is_active_next_epoch = validator.is_active_at(state_ctxt.next_epoch);
-    let temporary_effective_balance = validator.effective_balance;
+    let is_active_next_epoch = validator.to_ref().is_active_at(state_ctxt.next_epoch);
+    let temporary_effective_balance = validator.to_ref().effective_balance();
     next_epoch_cache.update_effective_balance(
         validator_index,
         temporary_effective_balance,
@@ -1393,7 +1418,7 @@ fn process_single_dummy_effective_balance_update(
 fn process_single_effective_balance_update(
     validator_index: usize,
     balance: u64,
-    validator: &mut Cow<ValidatorBase>,
+    validator: &mut ValidatorCow,
     validator_current_epoch_participation: ParticipationFlags,
     next_epoch_cache: &mut PreEpochCache,
     progressive_balances: &mut ProgressiveBalancesCache,
@@ -1403,13 +1428,16 @@ fn process_single_effective_balance_update(
 ) -> Result<(), Error> {
     // Use the higher effective balance limit if post-Electra and compounding withdrawal credentials
     // are set.
-    let effective_balance_limit = validator.get_max_effective_balance(spec, state_ctxt.fork_name);
+    let effective_balance_limit = validator
+        .to_ref()
+        .get_max_effective_balance(spec, state_ctxt.fork_name);
 
-    let old_effective_balance = validator.effective_balance;
+    let old_effective_balance = validator.to_ref().effective_balance();
     let new_effective_balance = if balance.safe_add(eb_ctxt.downward_threshold)?
-        < validator.effective_balance
+        < validator.to_ref().effective_balance()
         || validator
-            .effective_balance
+            .to_ref()
+            .effective_balance()
             .safe_add(eb_ctxt.upward_threshold)?
             < balance
     {
@@ -1418,18 +1446,18 @@ fn process_single_effective_balance_update(
             effective_balance_limit,
         )
     } else {
-        validator.effective_balance
+        validator.to_ref().effective_balance()
     };
 
-    let is_active_next_epoch = validator.is_active_at(state_ctxt.next_epoch);
+    let is_active_next_epoch = validator.to_ref().is_active_at(state_ctxt.next_epoch);
 
     if new_effective_balance != old_effective_balance {
-        validator.make_mut()?.effective_balance = new_effective_balance;
+        *validator.make_mut()?.effective_balance_mut() = new_effective_balance;
 
         // Update progressive balances cache for the *current* epoch, which will soon become the
         // previous epoch once the epoch transition completes.
         progressive_balances.on_effective_balance_change(
-            validator.slashed,
+            validator.to_ref().slashed(),
             validator_current_epoch_participation,
             old_effective_balance,
             new_effective_balance,

@@ -1,4 +1,4 @@
-use milhouse::{AnyListIter, AnyListMut, AnyListRef, Error as MilhouseError};
+use milhouse::{AnyListIter, AnyListIterCow, AnyListMut, AnyListRef, Cow, Error as MilhouseError};
 use std::collections::BTreeMap;
 use tree_hash::Hash256;
 
@@ -107,6 +107,27 @@ pub enum ValidatorsMut<'a, E: EthSpec> {
 }
 
 impl<'a, E: EthSpec> ValidatorsMut<'a, E> {
+    pub fn as_ref(&self) -> ValidatorsRef<'_, E> {
+        match self {
+            Self::Base(list) => ValidatorsRef::Base(list.as_ref()),
+            Self::Izar(list) => ValidatorsRef::Izar(list.as_ref()),
+        }
+    }
+
+    pub fn get_cow(&mut self, index: usize) -> Option<ValidatorCow<'_>> {
+        match self {
+            Self::Base(list) => list.get_cow(index).map(ValidatorCow::Base),
+            Self::Izar(list) => list.get_cow(index).map(ValidatorCow::Izar),
+        }
+    }
+
+    pub fn iter_cow(&mut self) -> ValidatorsIterCow<'_> {
+        match self {
+            Self::Base(list) => ValidatorsIterCow::Base(list.iter_cow()),
+            Self::Izar(list) => ValidatorsIterCow::Izar(list.iter_cow()),
+        }
+    }
+
     /// Append a pre-Izar record. Errors for an Izar state.
     pub fn push(self, validator: ValidatorBase) -> Result<(), BeaconStateError> {
         match self {
@@ -157,6 +178,46 @@ impl<'a> Iterator for ValidatorsIter<'a> {
 
 impl ExactSizeIterator for ValidatorsIter<'_> {}
 
+pub enum ValidatorsIterCow<'a> {
+    Base(AnyListIterCow<'a, ValidatorBase, BTreeMap<usize, ValidatorBase>>),
+    Izar(AnyListIterCow<'a, ValidatorIzar, BTreeMap<usize, ValidatorIzar>>),
+}
+
+impl ValidatorsIterCow<'_> {
+    pub fn next_cow(&mut self) -> Option<(usize, ValidatorCow<'_>)> {
+        match self {
+            Self::Base(iter) => iter
+                .next_cow()
+                .map(|(index, validator)| (index, ValidatorCow::Base(validator))),
+            Self::Izar(iter) => iter
+                .next_cow()
+                .map(|(index, validator)| (index, ValidatorCow::Izar(validator))),
+        }
+    }
+}
+
+/// Copy-on-write access to a validator of any fork.
+pub enum ValidatorCow<'a> {
+    Base(Cow<'a, ValidatorBase>),
+    Izar(Cow<'a, ValidatorIzar>),
+}
+
+impl ValidatorCow<'_> {
+    pub fn to_ref(&self) -> ValidatorRef<'_> {
+        match self {
+            Self::Base(validator) => ValidatorRef::Base(validator),
+            Self::Izar(validator) => ValidatorRef::Izar(validator),
+        }
+    }
+
+    pub fn make_mut(&mut self) -> Result<ValidatorRefMut<'_>, MilhouseError> {
+        match self {
+            Self::Base(validator) => validator.make_mut().map(ValidatorRefMut::Base),
+            Self::Izar(validator) => validator.make_mut().map(ValidatorRefMut::Izar),
+        }
+    }
+}
+
 #[cfg(all(test, feature = "arbitrary"))]
 mod tests {
     use super::*;
@@ -202,5 +263,21 @@ mod tests {
             Err(BeaconStateError::IncorrectStateVariant)
         );
         assert_eq!(list.get(1).unwrap().effective_balance, 32);
+
+        list.apply_updates().unwrap();
+        let mut registry = ValidatorsMut::<E>::Izar(AnyListMut::Progressive(&mut list));
+        let mut iter = registry.iter_cow();
+        while let Some((index, validator)) = iter.next_cow() {
+            assert_eq!(validator.to_ref().effective_balance(), [0, 32, 2][index]);
+        }
+        let mut validator = registry.get_cow(2).unwrap();
+        assert_eq!(validator.to_ref().effective_balance(), 2);
+        assert!(!list.has_pending_updates());
+
+        let mut registry = ValidatorsMut::<E>::Izar(AnyListMut::Progressive(&mut list));
+        validator = registry.get_cow(2).unwrap();
+        *validator.make_mut().unwrap().effective_balance_mut() = 33;
+        assert_eq!(validator.to_ref().effective_balance(), 33);
+        assert!(list.has_pending_updates());
     }
 }

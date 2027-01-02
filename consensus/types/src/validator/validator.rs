@@ -132,6 +132,46 @@ impl ValidatorRef<'_> {
             && self.effective_balance() >= spec.min_activation_balance
     }
 
+    /// Returns `true` if the validator is eligible to be activated.
+    pub fn is_eligible_for_activation<E: EthSpec>(
+        &self,
+        state: &BeaconState<E>,
+        spec: &ChainSpec,
+    ) -> bool {
+        self.is_eligible_for_activation_with_finalized_checkpoint(
+            &state.finalized_checkpoint(),
+            spec,
+        )
+    }
+
+    /// Returns `true` if the validator is eligible to be activated.
+    pub fn is_eligible_for_activation_with_finalized_checkpoint(
+        &self,
+        finalized_checkpoint: &Checkpoint,
+        spec: &ChainSpec,
+    ) -> bool {
+        // Placement in queue is finalized
+        self.activation_eligibility_epoch() <= finalized_checkpoint.epoch
+        // Has not yet been activated
+        && self.activation_epoch() == spec.far_future_epoch
+    }
+
+    /// Returns `true` if the validator *could* be eligible for activation at `epoch`.
+    ///
+    /// Eligibility depends on finalization, so we assume best-possible finalization. This function
+    /// returning true is a necessary but *not sufficient* condition for a validator to activate in
+    /// the epoch transition at the end of `epoch`.
+    pub fn could_be_eligible_for_activation_at(&self, epoch: Epoch, spec: &ChainSpec) -> bool {
+        // Has not yet been activated
+        self.activation_epoch() == spec.far_future_epoch
+        // Placement in queue could be finalized.
+        //
+        // NOTE: the epoch distance is 1 rather than 2 because we consider the activations that
+        // occur at the *end* of `epoch`, after `process_justification_and_finalization` has already
+        // updated the state's checkpoint.
+        && self.activation_eligibility_epoch() < epoch
+    }
+
     /// Returns `true` if the validator has eth1 withdrawal credential.
     ///
     /// An Izar validator cannot switch to compounding, so it is `false`.
@@ -267,46 +307,6 @@ impl ValidatorBase {
     /// Returns `true` if the validator is able to withdraw at some epoch.
     pub fn is_withdrawable_at(&self, epoch: Epoch) -> bool {
         ValidatorRef::Base(self).is_withdrawable_at(epoch)
-    }
-
-    /// Returns `true` if the validator is eligible to be activated.
-    pub fn is_eligible_for_activation<E: EthSpec>(
-        &self,
-        state: &BeaconState<E>,
-        spec: &ChainSpec,
-    ) -> bool {
-        self.is_eligible_for_activation_with_finalized_checkpoint(
-            &state.finalized_checkpoint(),
-            spec,
-        )
-    }
-
-    /// Returns `true` if the validator is eligible to be activated.
-    pub fn is_eligible_for_activation_with_finalized_checkpoint(
-        &self,
-        finalized_checkpoint: &Checkpoint,
-        spec: &ChainSpec,
-    ) -> bool {
-        // Placement in queue is finalized
-        self.activation_eligibility_epoch <= finalized_checkpoint.epoch
-        // Has not yet been activated
-        && self.activation_epoch == spec.far_future_epoch
-    }
-
-    /// Returns `true` if the validator *could* be eligible for activation at `epoch`.
-    ///
-    /// Eligibility depends on finalization, so we assume best-possible finalization. This function
-    /// returning true is a necessary but *not sufficient* condition for a validator to activate in
-    /// the epoch transition at the end of `epoch`.
-    pub fn could_be_eligible_for_activation_at(&self, epoch: Epoch, spec: &ChainSpec) -> bool {
-        // Has not yet been activated
-        self.activation_epoch == spec.far_future_epoch
-        // Placement in queue could be finalized.
-        //
-        // NOTE: the epoch distance is 1 rather than 2 because we consider the activations that
-        // occur at the *end* of `epoch`, after `process_justification_and_finalization` has already
-        // updated the state's checkpoint.
-        && self.activation_eligibility_epoch < epoch
     }
 
     /// Returns `true` if the validator has eth1 withdrawal credential.
